@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\InviteStatus;
+use App\Exceptions\InviteNotUsable;
+use App\Http\DeviceCookie;
+use App\Models\DeviceSession;
+use App\Models\Invite;
+use App\Services\InviteActivator;
+use App\Support\InAppBrowser;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class InviteController extends Controller
+{
+    /**
+     * Pakvietimo puslapis. Vien atidarius nuorodą vieta neužimama (D-072):
+     * nuorodas patys atidaro pašto skeneriai ir žinučių programėlės.
+     */
+    public function show(Request $request, string $token): Response
+    {
+        $invite = Invite::findByToken($token);
+
+        if ($invite === null) {
+            return $this->unusable('not_found', 404);
+        }
+
+        if ($this->activatedOnThisDevice($request, $invite)) {
+            return redirect()->route('app.albums');
+        }
+
+        $status = $invite->status();
+
+        if ($status !== InviteStatus::Active) {
+            return $this->unusable($status->value, 410);
+        }
+
+        if (InAppBrowser::matches($request->userAgent())) {
+            return response()->view('invite.in_app_browser');
+        }
+
+        return response()->view('invite.show', [
+            'token' => $token,
+            'devicesLeft' => $invite->max_devices - $invite->devicesInUse(),
+        ]);
+    }
+
+    public function activate(Request $request, InviteActivator $activator, string $token): Response
+    {
+        $invite = Invite::findByToken($token);
+
+        if ($invite === null) {
+            return $this->unusable('not_found', 404);
+        }
+
+        if ($this->activatedOnThisDevice($request, $invite)) {
+            return redirect()->route('app.albums');
+        }
+
+        if (InAppBrowser::matches($request->userAgent())) {
+            return response()->view('invite.in_app_browser', [], 403);
+        }
+
+        try {
+            $deviceToken = $activator->activate($invite, $request->userAgent());
+        } catch (InviteNotUsable $e) {
+            return $this->unusable($e->status->value, 410);
+        }
+
+        return redirect()
+            ->route('app.albums')
+            ->withCookie(DeviceCookie::make($deviceToken));
+    }
+
+    private function activatedOnThisDevice(Request $request, Invite $invite): bool
+    {
+        $token = $request->cookie(DeviceCookie::name());
+
+        if (! is_string($token) || $token === '') {
+            return false;
+        }
+
+        $device = DeviceSession::findActiveByToken($token);
+
+        return $device !== null && $device->invite_id === $invite->id;
+    }
+
+    private function unusable(string $reason, int $status): Response
+    {
+        return response()->view('invite.unusable', ['reason' => $reason], $status);
+    }
+}

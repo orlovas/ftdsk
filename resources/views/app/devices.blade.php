@@ -1,0 +1,32 @@
+@extends('layouts.app')
+
+@section('title', __('ftdsk.devices.title'))
+
+@section('nav')
+    @include('app._nav')
+@endsection
+
+@section('content')
+    <h1 class="title">{{ __('ftdsk.devices.title') }}</h1>
+    <p class="muted">{{ __('ftdsk.devices.lead') }}</p>
+
+    <ul class="rows">
+        @foreach ($devices as $device)
+            <li class="rows__item">
+                <div class="rows__main">
+                    <span>{{ $device->user_agent ?? __('ftdsk.devices.unknown') }}</span>
+                    @if ($device->id === $currentId)
+                        <span class="muted">({{ __('ftdsk.devices.current') }})</span>
+                    @endif
+                    @if ($device->last_seen_at !== null)
+                        <span class="muted small">{{ __('ftdsk.devices.last_seen', ['when' => $device->last_seen_at->format('Y-m-d H:i')]) }}</span>
+                    @endif
+                </div>
+                <form method="post" action="{{ route('app.devices.revoke', ['device' => $device->id]) }}">
+                    @csrf
+                    <button class="link link--button" type="submit">{{ __('ftdsk.devices.revoke') }}</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+@endsection

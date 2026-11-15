@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DeviceSession;
+use App\Support\SecretToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DeviceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_browser_without_a_device_cookie_cannot_open_the_cabinet(): void
+    {
+        $this->get(route('app.albums'))
+            ->assertUnauthorized()
+            ->assertSee(__('ftdsk.auth.required.title'));
+    }
+
+    public function test_an_unknown_device_cookie_is_rejected(): void
+    {
+        $this->asDevice(SecretToken::generate())
+            ->get(route('app.albums'))
+            ->assertUnauthorized();
+    }
+
+    public function test_a_revoked_device_loses_access_on_its_next_request(): void
+    {
+        $issued = $this->issueInvite();
+        $laptop = $this->activateInvite($issued['token']);
+        $phone = $this->activateInvite($issued['token']);
+
+        $this->asDevice($phone)->get(route('app.albums'))->assertOk();
+
+        $phoneSession = DeviceSession::findActiveByToken($phone);
+        $this->assertNotNull($phoneSession);
+
+        $this->asDevice($laptop)
+            ->post(route('app.devices.revoke', ['device' => $phoneSession->id]))
+            ->assertRedirect(route('app.devices'));
+
+        $this->asDevice($phone)->get(route('app.albums'))->assertUnauthorized();
+        $this->asDevice($laptop)->get(route('app.albums'))->assertOk();
+    }
+
+    public function test_revoking_the_current_device_signs_it_out(): void
+    {
+        $issued = $this->issueInvite();
+        $laptop = $this->activateInvite($issued['token']);
+
+        $session = DeviceSession::findActiveByToken($laptop);
+        $this->assertNotNull($session);
+
+        $this->asDevice($laptop)
+            ->post(route('app.devices.revoke', ['device' => $session->id]))
+            ->assertRedirect(route('home'));
+
+        $this->asDevice($laptop)->get(route('app.albums'))->assertUnauthorized();
+    }
+
+    public function test_a_device_of_another_account_cannot_be_revoked(): void
+    {
+        $mine = $this->activateInvite($this->issueInvite()['token']);
+        $theirs = $this->activateInvite($this->issueInvite()['token']);
+
+        $theirSession = DeviceSession::findActiveByToken($theirs);
+        $this->assertNotNull($theirSession);
+
+        $this->asDevice($mine)
+            ->post(route('app.devices.revoke', ['device' => $theirSession->id]))
+            ->assertNotFound();
+
+        $this->asDevice($theirs)->get(route('app.albums'))->assertOk();
+    }
+
+    public function test_the_devices_page_lists_only_devices_of_the_account(): void
+    {
+        $issued = $this->issueInvite();
+        $laptop = $this->activateInvite($issued['token']);
+        $this->activateInvite($issued['token']);
+        $this->activateInvite($this->issueInvite()['token']);
+
+        $response = $this->asDevice($laptop)->get(route('app.devices'))->assertOk();
+
+        $this->assertCount(2, $response->viewData('devices'));
+    }
+
+    public function test_the_health_route_answers(): void
+    {
+        $this->get('/up')->assertOk();
+    }
+}
