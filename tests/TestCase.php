@@ -8,6 +8,7 @@ use App\Models\Invite;
 use App\Services\InviteIssuer;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -52,7 +53,7 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * @param  TestResponse<\Symfony\Component\HttpFoundation\Response>  $response
+     * @param  TestResponse<Response>  $response
      */
     protected function deviceTokenFrom(TestResponse $response): string
     {

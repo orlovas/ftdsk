@@ -19,7 +19,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ftdsk"
+          --health-cmd "pg_isready -U ftdsk -d ftdsk_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -53,7 +53,9 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: Static analysis (Larastan)
+        if: ${{ !cancelled() }}
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
       - name: Tests (PostgreSQL)
+        if: ${{ !cancelled() }}
         run: php artisan test

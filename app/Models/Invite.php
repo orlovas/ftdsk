@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $account_id
  * @property int $max_devices
  * @property Carbon $expires_at
+ * @property-read Account|null $account
  */
 class Invite extends Model
 {
