@@ -1,4 +1,4 @@
-# Vietinė aplinka (briefs/B-02, 0.1). Tikri raktai čia nenaudojami.
+# Vietinė aplinka. Tikri raktai čia nenaudojami.
 services:
     app:
         build: .
@@ -24,32 +24,7 @@ services:
             timeout: 5s
             retries: 10
 
-    # OVH Object Storage pakaitalas (nuo PR 2).
-    minio:
-        image: minio/minio
-        command: server /data --console-address ':9001'
-        environment:
-            MINIO_ROOT_USER: ftdsk
-            MINIO_ROOT_PASSWORD: ftdsk-local-only
-        ports:
-            - '9000:9000'
-            - '9001:9001'
-        volumes:
-            - minio:/data
-
-    # Hetzner Storage Box pakaitalas (nuo PR 6).
-    sftp:
-        image: atmoz/sftp
-        command: ftdsk:ftdsk-local-only:1001::archive
-        ports:
-            - '2222:22'
-
-    # Laiškų gaudyklė (nuo PR 4).
-    mailpit:
-        image: axllent/mailpit
-        ports:
-            - '8025:8025'
+# MinIO (PR 2), SFTP (PR 6) ir laiškų gaudyklė (PR 4) pridedami tuose PR, kuriems jų reikia.
 
 volumes:
     postgres:
-    minio:
