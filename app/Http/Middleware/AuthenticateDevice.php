@@ -16,14 +16,14 @@ class AuthenticateDevice
     {
         $token = $request->cookie(DeviceCookie::name());
 
-        $device = is_string($token) && $token !== ''
-            ? DeviceSession::findActiveByToken($token)
-            : null;
+        if (! is_string($token) || $token === '') {
+            return $this->deny();
+        }
 
-        if ($device === null || ! is_string($token)) {
-            return response()
-                ->view('auth.required', [], 401)
-                ->withCookie(DeviceCookie::forget());
+        $device = DeviceSession::findActiveByToken($token);
+
+        if ($device === null) {
+            return $this->deny();
         }
 
         $this->touch($device);
@@ -39,6 +39,13 @@ class AuthenticateDevice
         }
 
         return $response;
+    }
+
+    private function deny(): Response
+    {
+        return response()
+            ->view('auth.required', [], 401)
+            ->withCookie(DeviceCookie::forget());
     }
 
     private function touch(DeviceSession $device): void
