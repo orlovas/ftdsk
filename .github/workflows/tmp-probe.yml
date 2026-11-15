@@ -3,33 +3,20 @@ on:
   push:
     branches: ['tmp/pr-2-lock']
 jobs:
-  lock:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: pdo_pgsql, intl, mbstring, zip
-          coverage: none
-      - run: composer require aws/aws-sdk-php --no-interaction --no-progress
-      - run: git diff composer.json
-      - run: |
-          echo '-----LOCK-BEGIN-----'
-          cat composer.lock
-          echo '-----LOCK-END-----'
   rustfs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          docker pull rustfs/rustfs:1.0.5
           docker pull rustfs/rustfs:latest
           docker image inspect rustfs/rustfs:latest --format '{{json .RepoDigests}} {{json .Config.Entrypoint}} {{json .Config.Cmd}} {{json .Config.Env}} {{json .Config.Labels}} {{json .Config.Healthcheck}} {{json .Config.User}}'
       - run: |
-          docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=ftdsk -e RUSTFS_SECRET_KEY=ftdsk-local-secret rustfs/rustfs:latest
+          docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=ftdsk -e RUSTFS_SECRET_KEY=ftdsk-local-secret rustfs/rustfs:1.0.5
           for i in $(seq 1 30); do curl -fsS http://localhost:9000/health/ready && break; sleep 1; done; echo
           docker logs s3 2>&1 | tail -30
           docker exec s3 sh -c 'id; ls -la / /data; which rc rustfs sh wget curl' || true
       - run: |
+          set +e
           export AWS_ACCESS_KEY_ID=ftdsk AWS_SECRET_ACCESS_KEY=ftdsk-local-secret AWS_DEFAULT_REGION=us-east-1
           E=http://localhost:9000
           aws --version
@@ -56,4 +43,19 @@ jobs:
           curl -sS -i -X PUT "${URL}0" --data-binary @f.bin | head -12
           echo '--- put with 127.0.0.1 host (different host than signed)'
           curl -sS -i -X PUT "${URL/localhost/127.0.0.1}" --data-binary @f.bin | head -12
+          echo '--- preflight other origin'
+          curl -sS -i -X OPTIONS "$URL" -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: PUT' | head -20
+          echo '--- put again same key (overwrite?)'
+          head -c 1000 /dev/urandom > g.bin
+          curl -sS -o /dev/null -w '%{http_code}\n' -X PUT "$URL" --data-binary @g.bin
+          aws --endpoint-url $E s3api head-object --bucket ftdsk-originals --key o/a/b/c
+          echo '--- restart with CORS env limited'
+          docker rm -f s3
+          docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=ftdsk -e RUSTFS_SECRET_KEY=ftdsk-local-secret -e RUSTFS_CORS_ALLOWED_ORIGINS=http://localhost:8000 rustfs/rustfs:1.0.5
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:9000/health/ready && break; sleep 1; done
+          aws --endpoint-url $E s3api create-bucket --bucket ftdsk-originals
+          curl -sS -i -X OPTIONS "$URL" -H 'Origin: http://localhost:8000' -H 'Access-Control-Request-Method: PUT' -H 'Access-Control-Request-Headers: content-type' | head -20
+          curl -sS -i -X OPTIONS "$URL" -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: PUT' | head -20
+          curl -sS -i -X PUT "$URL" -H 'Origin: http://localhost:8000' -H 'Content-Type: image/jpeg' --data-binary @f.bin | head -20
           docker logs s3 2>&1 | tail -20
+          which google-chrome chromium; google-chrome --version; node --version; php --version | head -1
