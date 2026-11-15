@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\InviteStatus;
+use App\Enums\Plan;
+use App\Support\SecretToken;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property string $id
+ * @property string $token_hash
+ * @property Plan $plan
+ * @property string|null $account_id
+ * @property int $max_devices
+ * @property Carbon $expires_at
+ * @property-read Account|null $account
+ */
+class Invite extends Model
+{
+    use HasUlids;
+
+    protected $fillable = [
+        'token_hash',
+        'plan',
+        'max_devices',
+        'expires_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'plan' => Plan::class,
+            'max_devices' => 'integer',
+            'expires_at' => 'datetime',
+        ];
+    }
+
+    public static function findByToken(string $token): ?self
+    {
+        return self::query()->where('token_hash', SecretToken::hash($token))->first();
+    }
+
+    /**
+     * @return BelongsTo<Account, $this>
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * @return HasMany<DeviceSession, $this>
+     */
+    public function deviceSessions(): HasMany
+    {
+        return $this->hasMany(DeviceSession::class);
+    }
+
+    /**
+     * Užimtų vietų skaičius: tik neatšaukti įrenginiai.
+     * Atskiro skaitiklio nėra, kad skaičius negalėtų išsiskirti su tikrove.
+     */
+    public function devicesInUse(): int
+    {
+        return $this->deviceSessions()->whereNull('revoked_at')->count();
+    }
+
+    public function status(): InviteStatus
+    {
+        if ($this->expires_at->isPast()) {
+            return InviteStatus::Expired;
+        }
+
+        if ($this->devicesInUse() >= $this->max_devices) {
+            return InviteStatus::Exhausted;
+        }
+
+        return InviteStatus::Active;
+    }
+}

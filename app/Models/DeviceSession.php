@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\SecretToken;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property string $id
+ * @property string $account_id
+ * @property string|null $invite_id
+ * @property string $token_hash
+ * @property string|null $user_agent
+ * @property Carbon|null $last_seen_at
+ * @property Carbon|null $revoked_at
+ * @property Carbon|null $created_at
+ * @property-read Account $account
+ */
+class DeviceSession extends Model
+{
+    use HasUlids;
+
+    protected $fillable = [
+        'account_id',
+        'invite_id',
+        'token_hash',
+        'user_agent',
+        'last_seen_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'last_seen_at' => 'datetime',
+            'revoked_at' => 'datetime',
+        ];
+    }
+
+    public static function findActiveByToken(string $token): ?self
+    {
+        return self::query()
+            ->where('token_hash', SecretToken::hash($token))
+            ->whereNull('revoked_at')
+            ->first();
+    }
+
+    /**
+     * @return BelongsTo<Account, $this>
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function revoke(): void
+    {
+        $this->revoked_at = Carbon::now();
+        $this->save();
+    }
+}

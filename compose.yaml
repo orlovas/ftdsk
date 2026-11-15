@@ -1,0 +1,30 @@
+# Vietinė aplinka. Tikri raktai čia nenaudojami.
+services:
+    app:
+        build: .
+        ports:
+            - '8000:8000'
+        volumes:
+            - .:/app
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    postgres:
+        image: postgres:17
+        environment:
+            POSTGRES_USER: ftdsk
+            POSTGRES_PASSWORD: ftdsk
+            POSTGRES_DB: ftdsk
+        volumes:
+            - postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U ftdsk']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+# MinIO (PR 2), SFTP (PR 6) ir laiškų gaudyklė (PR 4) pridedami tuose PR, kuriems jų reikia.
+
+volumes:
+    postgres:

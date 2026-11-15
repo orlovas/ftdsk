@@ -1,0 +1,166 @@
+/*
+ * ftdsk: dizaino kintamieji ir baziniai stiliai (ADR-B10, D-116…D-119).
+ * Vienintelė vieta, kur gyvena spalvos, šriftai ir tarpai.
+ */
+
+:root {
+    --color-bg: #ffffff;
+    --color-text: #111111;
+    --color-muted: #6b6b6b;
+    --color-line: #e5e5e5;
+    --color-ground: #f3f3f3;
+    --color-dark: #0b0b0b;
+    --color-viewer: #000000;
+    --color-error: #b3261e;
+
+    --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-display: 'Instrument Serif', Georgia, serif;
+
+    --text-small: 13px;
+    --text-body: 15px;
+    --text-large: 17px;
+    --text-title: 32px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 16px;
+    --space-4: 24px;
+    --space-5: 48px;
+    --space-6: 64px;
+    --space-7: 96px;
+    --space-8: 120px;
+
+    --control-height: 48px;
+    --touch-min: 44px;
+    --radius: 0;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+}
+
+a {
+    color: inherit;
+}
+
+.bar {
+    min-height: var(--space-6);
+    padding: 0 var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.bar__brand {
+    font-size: var(--text-large);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.bar__nav {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.page {
+    width: 100%;
+    max-width: 1008px;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-4) var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.page > * {
+    margin: 0;
+}
+
+.page--narrow {
+    max-width: 560px;
+    padding-top: var(--space-7);
+}
+
+.title {
+    font-size: var(--text-title);
+    line-height: 1.2;
+    font-weight: 600;
+}
+
+.muted {
+    color: var(--color-muted);
+}
+
+.small {
+    font-size: var(--text-small);
+}
+
+.button {
+    height: var(--control-height);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--color-text);
+    color: var(--color-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.link {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.link[aria-current='page'] {
+    font-weight: 600;
+}
+
+.link--button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.rows {
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-text);
+}
+
+.rows__item {
+    padding: var(--space-3) 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+}
+
+.rows__main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
