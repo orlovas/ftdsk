@@ -54,10 +54,14 @@ const browser = await puppeteer.launch({
     executablePath: process.env.CHROME || '/usr/bin/google-chrome',
     headless: true,
     args: ['--no-sandbox'],
+    // Laukiama iki keliolikos minučių (2,25 GB), todėl protokolo laiko riba išjungta.
+    protocolTimeout: 0,
 });
 
 /** Visos naršyklės užklausos: iš jų matyti, kur keliauja failų baitai. */
 const requests = [];
+// Kiek klaidų iš naršyklės jau išspausdinta (kad žurnalas neišsipūstų).
+let noted = 0;
 
 async function openPage(url) {
     const page = await browser.newPage();
@@ -65,6 +69,18 @@ async function openPage(url) {
     await page.setViewport({ width: 1280, height: 720 });
     page.on('dialog', (dialog) => dialog.accept());
     page.on('pageerror', (error) => console.log(`  [page error] ${error.message}`));
+    page.on('console', (message) => {
+        if (message.type() === 'error' && noted++ < 40) {
+            console.log(`  [console] ${message.text().slice(0, 300)}`);
+        }
+    });
+    page.on('response', async (response) => {
+        if (response.status() >= 400 && noted++ < 40) {
+            const body = await response.text().catch(() => '');
+
+            console.log(`  [${response.status()}] ${response.request().method()} ${response.url().slice(0, 120)} ${body.slice(0, 300)}`);
+        }
+    });
     page.on('request', (request) => {
         requests.push({
             method: request.method(),
