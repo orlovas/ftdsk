@@ -95,14 +95,18 @@ function folder(name, count) {
     return dir;
 }
 
-/** Aplankas su atsitiktiniais baitais: tik įkėlimo ekranui, apdorojimas tokius failus atmeta. */
-function randomFolder(name, count, bytes) {
+/**
+ * Aplankas iš mažų tikrų nuotraukų (kas dešimtas – poaplankyje). Tikros todėl, kad atsitiktiniai baitai
+ * būtų atmesti („rejected“) per sekundę, o atmestas failas nebelaikomas priimtu: perkrovus skirtuką jis
+ * keliamas iš naujo ir bandymas, kuris tikrina eilės atkūrimą, matytų kitokią eilę.
+ */
+function smallFolder(name, count) {
     const dir = path.join(root, name);
 
     fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
 
     for (let i = 1; i <= count; i++) {
-        fs.writeFileSync(path.join(dir, i % 10 === 0 ? 'sub' : '', `IMG_${String(i).padStart(4, '0')}.jpg`), crypto.randomBytes(bytes + i));
+        fs.writeFileSync(path.join(dir, i % 10 === 0 ? 'sub' : '', `IMG_${String(i).padStart(4, '0')}.jpg`), fixture(`small-${(i % 4) + 1}.jpg`).bytes);
     }
 
     return dir;
@@ -327,7 +331,7 @@ try {
 
     // 3 punktas: skirtukas perkraunamas įkėlimo viduryje – eilė atkuriama.
     const slow = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * 1024 * 1024 };
-    const reloadDir = randomFolder('Perkrovimas', 60, 512 * 1024);
+    const reloadDir = smallFolder('Perkrovimas', 60);
     page = await openPage(`${APP}/app/albums/new`);
     let cdp = await page.createCDPSession();
     await cdp.send('Network.emulateNetworkConditions', slow);
@@ -342,10 +346,10 @@ try {
     await finished(page, '60 iš 60', 300000);
     const reloadAlbum = albumOf(page);
     check('3: perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo', true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“`);
-    check('3: bazėje 60 priimtų, nė vienos „uploading“', sql(`select count(*) filter (where status in ('processing', 'rejected')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
+    check('3: bazėje 60 priimtų, nė vienos „uploading“', sql(`select count(*) filter (where status in ('processing', 'ready')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
 
     // 2 punktas: ryšys dingsta įkėlimo viduryje ir grįžta – įkėlimas tęsiasi pats.
-    const offlineDir = randomFolder('Rysys', 60, 512 * 1024);
+    const offlineDir = smallFolder('Rysys', 60);
     page = await openPage(`${APP}/app/albums/new`);
     cdp = await page.createCDPSession();
     await cdp.send('Network.emulateNetworkConditions', slow);
@@ -361,7 +365,7 @@ try {
     await finished(page, '60 iš 60', 300000);
     const offlineAlbum = albumOf(page);
     check('2: be ryšio rodomas pranešimas, o ryšiui grįžus įkėlimas baigiamas pats', note.startsWith('Nėra interneto ryšio'), `be ryšio ${process.env.OFFLINE_SECONDS || 60} s ties „${whileOffline}“`);
-    check('2: bazėje 60 priimtų, nė vienos „uploading“ ar „failed“', sql(`select count(*) filter (where status in ('processing', 'rejected')) || '/' || count(*) from photos where album_id = '${offlineAlbum}'`) === '60/60');
+    check('2: bazėje 60 priimtų, nė vienos „uploading“ ar „failed“', sql(`select count(*) filter (where status in ('processing', 'ready')) || '/' || count(*) from photos where album_id = '${offlineAlbum}'`) === '60/60');
 
     // PR 3, 5 punktas: sugadintas failas po trijų bandymų tampa „failed“, nepažįstamas – „rejected“, kiti „ready“.
     const brokenDir = path.join(root, 'Sugadinti');

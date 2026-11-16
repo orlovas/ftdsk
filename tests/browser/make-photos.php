@@ -26,6 +26,11 @@ for ($seed = 1; $seed <= 6; $seed++) {
     file_put_contents("$dir/jpeg-$seed.jpg", Images::jpeg(Images::photo($width, $height, $seed), 88));
 }
 
+// Maži kadrai (apie pusę megabaito): perkrovimo ir ryšio dingimo bandymams, kur reikia daug greitai keliamų, bet tikrų nuotraukų.
+for ($seed = 1; $seed <= 4; $seed++) {
+    file_put_contents("$dir/small-$seed.jpg", Images::jpeg(Images::photo(1800, 1400, 20 + $seed), 88));
+}
+
 // Kiti tipai, kuriuos fotografai kelia: PNG, 16 bitų TIFF ir HEIC.
 $frame = Images::photo(1600, 1066, 7);
 file_put_contents("$dir/png.png", Images::png($frame));
