@@ -16,6 +16,9 @@ class ImageSupportTest extends TestCase
 {
     public function test_libvips_is_new_enough_for_the_options_the_renderer_uses(): void
     {
+        // php-vips įkelia libvips tik pirmą kartą panaudojus; be to versijos tikrinimas meta klaidą.
+        Image::black(1, 1);
+
         $this->assertTrue(Config::atLeast(8, 15), 'libvips '.Config::version().' is older than 8.15 (the "keep" save option).');
     }
 

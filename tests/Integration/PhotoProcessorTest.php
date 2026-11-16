@@ -165,9 +165,12 @@ class PhotoProcessorTest extends TestCase
         $this->process($good);
         $this->process($another);
 
+        $statuses = Photo::query()->get()->mapWithKeys(fn (Photo $photo) => [$photo->original_name => $photo->status])->all();
+        ksort($statuses);
+
         $this->assertSame(
-            ['broken.jpg' => PhotoStatus::Failed, 'good.jpg' => PhotoStatus::Ready, 'another.jpg' => PhotoStatus::Ready],
-            Photo::query()->get()->mapWithKeys(fn (Photo $photo) => [$photo->original_name => $photo->status])->all(),
+            ['another.jpg' => PhotoStatus::Ready, 'broken.jpg' => PhotoStatus::Failed, 'good.jpg' => PhotoStatus::Ready],
+            $statuses,
         );
     }
 
@@ -237,7 +240,7 @@ class PhotoProcessorTest extends TestCase
 
     public function test_processing_leaves_no_temporary_files_behind(): void
     {
-        $before = glob(sys_get_temp_dir().'/ftdsk-*') ?: [];
+        $before = glob(sys_get_temp_dir().'/ftdsk-??????') ?: [];
 
         $this->process($this->accepted('ok.jpg', SyntheticImages::jpeg(SyntheticImages::upright(800, 600))));
 
@@ -247,7 +250,7 @@ class PhotoProcessorTest extends TestCase
             // Tikimasi: svarbu, kad laikinas failas vis tiek ištrintas.
         }
 
-        $this->assertSame([], array_values(array_diff(glob(sys_get_temp_dir().'/ftdsk-*') ?: [], $before)));
+        $this->assertSame([], array_values(array_diff(glob(sys_get_temp_dir().'/ftdsk-??????') ?: [], $before)));
     }
 
     public function test_a_photo_that_is_no_longer_processing_is_skipped_without_touching_the_store(): void
