@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-# Vietinės aplinkos paleidimas: priklausomybės, .env, raktas, migracijos, serveris.
+# Vietinės aplinkos paleidimas: priklausomybės, .env, raktas, migracijos, originalų kibiras, serveris.
 
 composer install --no-interaction
 
@@ -10,5 +10,7 @@ composer install --no-interaction
 grep -q '^APP_KEY=.\+' .env || php artisan key:generate
 
 php artisan migrate --force
+
+php artisan ftdsk:originals-bucket
 
 exec php artisan serve --host=0.0.0.0 --port=8000

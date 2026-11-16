@@ -4,14 +4,46 @@ namespace Tests;
 
 use App\Enums\Plan;
 use App\Http\DeviceCookie;
+use App\Models\Account;
+use App\Models\DeviceSession;
 use App\Models\Invite;
 use App\Services\InviteIssuer;
+use App\Storage\OriginalStore;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakeOriginalStore;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected FakeOriginalStore $originals;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Testai neina į tikrą saugyklą; tikroji S3 realizacija tikrinama tests/Integration.
+        $this->originals = new FakeOriginalStore;
+        $this->app->instance(OriginalStore::class, $this->originals);
+    }
+
+    /**
+     * Nauja paskyra su vienu prijungtu įrenginiu. Grąžina įrenginio žetoną.
+     */
+    protected function signIn(Plan $plan = Plan::Free): string
+    {
+        return $this->activateInvite($this->issueInvite($plan)['token']);
+    }
+
+    protected function accountOf(string $deviceToken): Account
+    {
+        $device = DeviceSession::findActiveByToken($deviceToken);
+
+        $this->assertNotNull($device);
+
+        return $device->account;
+    }
+
     /**
      * @return array{invite: Invite, token: string}
      */

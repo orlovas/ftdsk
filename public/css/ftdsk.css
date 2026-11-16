@@ -20,6 +20,7 @@
     --text-body: 15px;
     --text-large: 17px;
     --text-title: 32px;
+    --text-figure: clamp(56px, 9vw, 112px);
 
     --space-1: 4px;
     --space-2: 8px;
@@ -33,12 +34,19 @@
     --control-height: 48px;
     --touch-min: 44px;
     --radius: 0;
+    --line: 1px;
+    --line-strong: 2px;
+    --cover-small: 48px;
 }
 
 *,
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
@@ -119,6 +127,9 @@ a {
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
 }
 
 .link {
@@ -163,4 +174,140 @@ a {
     display: flex;
     flex-direction: column;
     overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.error {
+    color: var(--color-error);
+}
+
+.split {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+}
+
+.split > * {
+    margin: 0;
+}
+
+.split--center {
+    align-items: center;
+}
+
+/* Albumų sąrašas (D-123): eilutės, be plytelių. */
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+}
+
+.table th {
+    padding: 0 var(--space-3) var(--space-2) 0;
+    border-bottom: var(--line) solid var(--color-text);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    font-weight: 400;
+    text-align: left;
+}
+
+.table td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.table__cover {
+    width: calc(var(--cover-small) + var(--space-3));
+}
+
+.table__title {
+    font-weight: 600;
+    text-underline-offset: 4px;
+}
+
+.cover-placeholder {
+    width: var(--cover-small);
+    height: var(--cover-small);
+    background: var(--color-line);
+}
+
+/* Įkėlimas (D-122): vienas didelis skaičius, plona linija, apimtis dešinėje. */
+
+.page--upload {
+    max-width: 768px;
+    padding-top: var(--space-7);
+}
+
+.drop,
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.drop > *,
+.progress > * {
+    margin: 0;
+}
+
+.drop .link {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+.drop .link:focus-within {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--space-1);
+}
+
+/* Tempiant failus virš lango, zona yra visas langas. */
+.is-dragover::after {
+    content: '';
+    position: fixed;
+    inset: var(--space-2);
+    border: var(--line-strong) solid var(--color-text);
+    pointer-events: none;
+}
+
+.figure {
+    font-size: var(--text-figure);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.meter {
+    height: var(--line-strong);
+    background: var(--color-line);
+}
+
+.meter__fill {
+    width: 0;
+    height: 100%;
+    background: var(--color-text);
+}
+
+.label {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    font-weight: 400;
+}
+
+.problem__reason {
+    color: var(--color-muted);
 }

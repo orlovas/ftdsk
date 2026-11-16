@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\PhotoStatus;
+use App\Exceptions\QuotaExceeded;
+use App\Models\Account;
+use App\Models\Album;
+use App\Models\Photo;
+use App\Storage\OriginalStore;
+use App\Uploads\DeclaredFile;
+use App\Uploads\Verdict;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Įkėlimo pradžia (D-026): ką iš nutempto aplanko reikia kelti, ar telpa į limitą,
+ * ir pasirašytos nuorodos porcijomis.
+ */
+final class UploadIntake
+{
+    public function __construct(
+        private readonly Quota $quota,
+        private readonly PhotoTransitions $transitions,
+        private readonly OriginalStore $originals,
+    ) {}
+
+    /**
+     * Nieko nekeičia: pasako, kuriuos failus reikia kelti (D-075), ir ar jie telpa į limitą.
+     *
+     * @param  list<DeclaredFile>  $files
+     * @return array{verdicts: list<Verdict>, quota: QuotaExceeded|null}
+     */
+    public function plan(Album $album, array $files): array
+    {
+        $verdicts = $this->verdicts($album, $files);
+
+        try {
+            $this->quota->assertFits($album->account, $this->newBytes($verdicts));
+        } catch (QuotaExceeded $e) {
+            return ['verdicts' => $verdicts, 'quota' => $e];
+        }
+
+        return ['verdicts' => $verdicts, 'quota' => null];
+    }
+
+    /**
+     * Sukuria nuotraukų eilutes būsenos „uploading“ ir išduoda joms pasirašytas nuorodas.
+     * Jau pradėtam failui nauja eilutė nekuriama – tik pratęsiama nuoroda.
+     *
+     * @param  list<DeclaredFile>  $files
+     * @return list<array{verdict: Verdict, photo: Photo|null, url: string|null}>
+     *
+     * @throws QuotaExceeded
+     */
+    public function open(Album $album, array $files): array
+    {
+        $expiresAt = Carbon::now()->addMinutes((int) config('ftdsk.upload.url_ttl_minutes'));
+
+        return DB::transaction(function () use ($album, $files, $expiresAt): array {
+            // Paskyros eilutė užrakinama, kad dvi vienalaikės porcijos kartu neperžengtų limito.
+            $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+
+            $verdicts = $this->verdicts($album, $files);
+
+            $this->quota->assertFits($account, $this->newBytes($verdicts));
+
+            $opened = [];
+
+            foreach ($verdicts as $verdict) {
+                if ($verdict->status !== Verdict::UPLOAD) {
+                    $opened[] = ['verdict' => $verdict, 'photo' => null, 'url' => null];
+
+                    continue;
+                }
+
+                $photo = $verdict->uploading === null
+                    ? $this->transitions->startUpload($album, $verdict->file, $expiresAt)
+                    : $this->transitions->extendUpload($verdict->uploading, $expiresAt);
+
+                $opened[] = [
+                    'verdict' => $verdict,
+                    'photo' => $photo,
+                    'url' => $this->originals->uploadUrl($photo->original_key, $expiresAt),
+                ];
+            }
+
+            return $opened;
+        });
+    }
+
+    /**
+     * @param  list<DeclaredFile>  $files
+     * @return list<Verdict>
+     */
+    private function verdicts(Album $album, array $files): array
+    {
+        $extensions = (array) config('ftdsk.upload.extensions');
+        $maxBytes = (int) config('ftdsk.upload.max_file_bytes');
+        $existing = $this->existingByName($album, $files);
+
+        $verdicts = [];
+
+        foreach ($files as $file) {
+            if (! in_array($file->extension(), $extensions, true)) {
+                $verdicts[] = Verdict::rejected($file, 'type');
+
+                continue;
+            }
+
+            if ($file->size === 0) {
+                $verdicts[] = Verdict::rejected($file, 'empty');
+
+                continue;
+            }
+
+            if ($file->size > $maxBytes) {
+                $verdicts[] = Verdict::rejected($file, 'size');
+
+                continue;
+            }
+
+            $same = ($existing->get($file->name) ?? new Collection)
+                ->whereStrict('bytes_declared', $file->size);
+
+            if ($same->contains(fn (Photo $photo) => $photo->status->isStored())) {
+                $verdicts[] = Verdict::done($file);
+
+                continue;
+            }
+
+            $verdicts[] = Verdict::upload($file, $same->first());
+        }
+
+        return $verdicts;
+    }
+
+    /**
+     * Albumo nuotraukos, kurios dar keliamos arba jau priimtos, pagal failo vardą.
+     *
+     * @param  list<DeclaredFile>  $files
+     * @return Collection<string, Collection<int, Photo>>
+     */
+    private function existingByName(Album $album, array $files): Collection
+    {
+        $photos = new Collection;
+
+        foreach (array_chunk(array_map(fn (DeclaredFile $file) => $file->name, $files), 500) as $names) {
+            $photos = $photos->concat(
+                $album->photos()
+                    ->whereNull('deleted_at')
+                    ->whereIn('status', [PhotoStatus::Uploading, ...PhotoStatus::stored()])
+                    ->whereIn('original_name', $names)
+                    ->get()
+            );
+        }
+
+        return $photos->groupBy('original_name');
+    }
+
+    /**
+     * @param  list<Verdict>  $verdicts
+     */
+    private function newBytes(array $verdicts): int
+    {
+        return array_sum(array_map(fn (Verdict $verdict) => $verdict->newBytes(), $verdicts));
+    }
+}

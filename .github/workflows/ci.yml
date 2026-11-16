@@ -58,4 +58,44 @@ jobs:
 
       - name: Tests (PostgreSQL)
         if: ${{ !cancelled() }}
-        run: php artisan test
+        run: php artisan test --testsuite=Feature
+
+  # Vietinė aplinka tokia, kokią paleidžia „make up“: programa, PostgreSQL ir S3 konteineris.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: make up
+        run: |
+          make up
+          docker compose up -d --wait --wait-timeout 600
+
+      - name: Tests inside the stack (sqlite + the S3 container)
+        run: docker compose exec -T app php artisan test
+
+      - name: Sweeper is scheduled and runs
+        run: |
+          docker compose exec -T app php artisan schedule:list
+          docker compose exec -T app php artisan ftdsk:sweep-uploads
+          docker compose ps
+
+      - name: Browser upload test (453 files, 2.25 GB)
+        run: |
+          cd tests/browser
+          npm ci
+          INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) SHOTS="$RUNNER_TEMP/shots" node upload.mjs
+
+      - name: Screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: upload-screens
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: docker compose logs --tail=200

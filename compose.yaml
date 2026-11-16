@@ -1,4 +1,15 @@
 # Vietinė aplinka. Tikri raktai čia nenaudojami.
+
+# Vietinė originalų saugykla – paslauga „s3“ žemiau; raktai sutampa su jos RUSTFS_* reikšmėmis.
+# Naršyklė saugyklą pasiekia per localhost, programa – vidiniu vardu, todėl adresai du.
+x-app-environment: &app-environment
+    ORIGINALS_ENDPOINT: http://s3:9000
+    ORIGINALS_PUBLIC_ENDPOINT: http://localhost:9000
+    ORIGINALS_REGION: us-east-1
+    ORIGINALS_BUCKET: ftdsk-originals
+    ORIGINALS_KEY: ftdsk
+    ORIGINALS_SECRET: ftdsk-local-secret
+
 services:
     app:
         build: .
@@ -6,8 +17,28 @@ services:
             - '8000:8000'
         volumes:
             - .:/app
+        environment: *app-environment
         depends_on:
             postgres:
+                condition: service_healthy
+            s3:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'php', '-r', 'exit(@file_get_contents("http://127.0.0.1:8000/up") === false ? 1 : 0);']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+            start_period: 300s
+
+    # Kas minutę žadina tvarkaraštį: iš jo kas 15 minučių dirba įkėlimų šlavėjas (D-027).
+    scheduler:
+        build: .
+        command: ['php', 'artisan', 'schedule:work']
+        volumes:
+            - .:/app
+        environment: *app-environment
+        depends_on:
+            app:
                 condition: service_healthy
 
     postgres:
@@ -24,7 +55,27 @@ services:
             timeout: 5s
             retries: 10
 
-# MinIO (PR 2), SFTP (PR 6) ir laiškų gaudyklė (PR 4) pridedami tuose PR, kuriems jų reikia.
+    # S3 suderinama saugykla vietoje OVH Object Storage. RustFS (Apache-2.0), oficialus atvaizdas
+    # iš Docker Hub: https://hub.docker.com/r/rustfs/rustfs. MinIO atvaizdų Docker Hub nebėra.
+    s3:
+        image: rustfs/rustfs:1.0.5
+        ports:
+            - '9000:9000'
+        environment:
+            RUSTFS_ACCESS_KEY: ftdsk
+            RUSTFS_SECRET_KEY: ftdsk-local-secret
+            # Naršyklė kelia failus tiesiai į saugyklą iš programos adreso (CORS).
+            RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:8000
+        volumes:
+            - originals:/data
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health/ready']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+# SFTP (PR 6) ir laiškų gaudyklė (PR 4) pridedami tuose PR, kuriems jų reikia.
 
 volumes:
     postgres:
+    originals:
