@@ -8,6 +8,8 @@ use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
 use App\Uploads\DeclaredFile;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -85,10 +87,11 @@ class SweepUploadsTest extends TestCase
 
     public function test_the_sweeper_is_scheduled_every_fifteen_minutes(): void
     {
-        $this->artisan('schedule:list')
-            ->expectsOutputToContain('*/15 * * * *')
-            ->expectsOutputToContain('ftdsk:sweep-uploads')
-            ->assertSuccessful();
+        $events = collect(app(Schedule::class)->events())
+            ->filter(fn (Event $event) => str_contains((string) $event->command, 'ftdsk:sweep-uploads'));
+
+        $this->assertCount(1, $events);
+        $this->assertSame('*/15 * * * *', $events->first()->expression);
     }
 
     private function startUpload(string $name, int $bytes): Photo

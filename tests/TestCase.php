@@ -69,7 +69,8 @@ abstract class TestCase extends BaseTestCase
      */
     protected function asDevice(string $deviceToken): static
     {
-        return $this->asNewBrowser()->withCookie(DeviceCookie::name(), $deviceToken);
+        // withCredentials: be jo JSON užklausos (postJson) slapukų nesiunčia.
+        return $this->asNewBrowser()->withCredentials()->withCookie(DeviceCookie::name(), $deviceToken);
     }
 
     /**
