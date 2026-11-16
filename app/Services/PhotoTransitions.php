@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
+use App\Jobs\ProcessPhoto;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\Preview;
+use App\Processing\ProcessingResult;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Uploads\DeclaredFile;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +21,14 @@ use Illuminate\Support\Facades\Log;
 /**
  * Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (B-02, 0.4, 7 invariantas).
  *
- * uploading → processing arba failed. Tolesni perėjimai (ready, rejected) atsiras su apdorojimu (PR 3).
- * Iš saugyklos čia niekas netrinama: nepavykusio ar pakeisto failo objektas lieka (2 invariantas).
+ * uploading → processing arba failed; processing → ready, failed arba rejected (apdorojimas, D-029).
+ * Į „processing“ nuotrauka pereina čia ir čia pat pastatoma apdorojimo užduotis: tuo keliu eina ir naršyklės
+ * patvirtinimas, ir šlavėjas. Iš saugyklos čia niekas netrinama: nepavykusio ar pakeisto failo objektas lieka
+ * (2 invariantas).
+ *
+ * Paskyros apimtis (bytes_originals) lygi priimtų originalų sumai, t. y. nuotraukų būsenose processing ir ready.
+ * Todėl priėmimas ją padidina, o perėjimas į failed ar rejected sumažina: objektas saugykloje lieka, bet fotografui
+ * neberodomas ir kvotos neberiboja.
  */
 final class PhotoTransitions
 {
@@ -103,6 +113,85 @@ final class PhotoTransitions
             $account->increment('bytes_originals', (int) $actualBytes);
 
             $this->replaceSameName($locked, $account);
+
+            // Po transakcijos: užduotis neturi startuoti anksčiau, nei eilutė tampa matoma.
+            ProcessPhoto::dispatch($locked->id)->afterCommit();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * processing → ready: hash, matmenys, vidutinė spalva ir variantų eilutės įrašomos vienoje transakcijoje,
+     * todėl „ready“ visada reiškia, kad visi variantai yra. Kitų būsenų ir pažymėtų deleted_at nuotraukų neliečia.
+     */
+    public function markReady(Photo $photo, ProcessingResult $result): Photo
+    {
+        return $this->finishProcessing($photo, function (Photo $locked) use ($result): void {
+            $locked->status = PhotoStatus::Ready;
+            $locked->crc32 = $result->crc32;
+            $locked->sha256 = $result->sha256;
+            $locked->width = $result->width;
+            $locked->height = $result->height;
+            $locked->avg_color = $result->avgColor;
+            $locked->save();
+
+            foreach ($result->previews as $stored) {
+                $preview = new Preview;
+                $preview->photo_id = $locked->id;
+                $preview->variant = $stored->variant;
+                $preview->key = $stored->key;
+                $preview->bytes = $stored->bytes;
+                $preview->save();
+            }
+        });
+    }
+
+    /**
+     * processing → rejected: failas nėra JPEG, HEIC, PNG ar TIFF (D-029, 1 žingsnis). Kartoti nėra prasmės.
+     */
+    public function reject(Photo $photo, string $reason): Photo
+    {
+        return $this->finishProcessing($photo, function (Photo $locked, Account $account) use ($reason): void {
+            $locked->status = PhotoStatus::Rejected;
+            $locked->save();
+
+            $account->decrement('bytes_originals', (int) $locked->bytes);
+
+            Log::warning('Photo rejected.', ['photo' => $locked->id, 'original_key' => $locked->original_key, 'reason' => $reason]);
+        });
+    }
+
+    /**
+     * processing → failed: visi bandymai išnaudoti (D-029). Kitos albumo nuotraukos tuo nesustabdomos.
+     */
+    public function failProcessing(Photo $photo, string $reason): Photo
+    {
+        return $this->finishProcessing($photo, function (Photo $locked, Account $account) use ($reason): void {
+            $locked->status = PhotoStatus::Failed;
+            $locked->save();
+
+            $account->decrement('bytes_originals', (int) $locked->bytes);
+
+            Log::error('Photo processing failed.', ['photo' => $locked->id, 'original_key' => $locked->original_key, 'reason' => $reason]);
+        });
+    }
+
+    /**
+     * @param  Closure(Photo, Account): void  $apply
+     */
+    private function finishProcessing(Photo $photo, Closure $apply): Photo
+    {
+        return DB::transaction(function () use ($photo, $apply): Photo {
+            // Ta pati eilių tvarka kaip verifyUpload: pirma paskyra, paskui nuotrauka.
+            $account = Account::query()->lockForUpdate()->findOrFail($photo->album->account_id);
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            if ($locked->status !== PhotoStatus::Processing || $locked->deleted_at !== null) {
+                return $locked;
+            }
+
+            $apply($locked, $account);
 
             return $locked;
         });

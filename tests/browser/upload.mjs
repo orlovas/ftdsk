@@ -1,22 +1,25 @@
 /*
- * Naršyklės testas įkėlimo ekranui (B-02, PR 2, priėmimo punktai 1–6).
+ * Naršyklės testas: įkėlimo ekranas (B-02, PR 2, priėmimo punktai 1–6) ir apdorojimas (PR 3, punktai 1, 2, 5, 6).
  *
- * Dirba prieš tikrą vietinę aplinką (make up): programa, PostgreSQL ir S3 konteineris.
- * Failai generuojami – atsitiktiniai baitai su nuotraukų plėtiniais; tikrų nuotraukų čia nėra.
+ * Dirba prieš tikrą vietinę aplinką (make up): programa, PostgreSQL, S3 konteineris ir du apdorojimo darbuotojai.
+ * Failai – sugeneruotos nuotraukos iš tests/browser/make-photos.php; tikrų nuotraukų čia nėra.
  *
+ *   docker compose exec -T app php tests/browser/make-photos.php
  *   INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) node upload.mjs
  *
- * Aplinkos kintamieji: FILES (453), FILE_MB (5), CHROME (kelias iki Chrome), SHOTS (aplankas ekrano nuotraukoms).
+ * Aplinkos kintamieji: FILES (453), PHOTOS (aplankas su sugeneruotais failais), CHROME (kelias iki Chrome),
+ * SHOTS (aplankas ekrano nuotraukoms), BROKEN_WITHIN (kiek sekundžių laukti, kol sugadintas failas taps „failed“).
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 
 const FILES = Number(process.env.FILES || 453);
-const FILE_BYTES = Math.round(Number(process.env.FILE_MB || 5) * 1024 * 1024);
+const PHOTOS = process.env.PHOTOS || path.join(path.dirname(new URL(import.meta.url).pathname), 'photos');
 const APP = 'http://localhost:8000';
 const S3 = 'http://localhost:9000';
 const shots = process.env.SHOTS || '';
@@ -35,16 +38,71 @@ function sql(query) {
     }).trim();
 }
 
+/** CRC32 (tas pats, kurį skaičiuoja darbuotojas: zlib/ZIP variantas). */
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+
+    for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+
+    return c >>> 0;
+});
+
+function crc32(buffer) {
+    let crc = 0xffffffff;
+
+    for (const byte of buffer) {
+        crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    }
+
+    return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Sugeneruoti failai: pavadinimas → baitai, SHA-256, CRC32. */
+const fixtures = new Map();
+
+for (const name of fs.readdirSync(PHOTOS)) {
+    const bytes = fs.readFileSync(path.join(PHOTOS, name));
+
+    fixtures.set(name, { bytes, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), crc32: crc32(bytes) });
+}
+
+const fixture = (name) => fixtures.get(name) ?? (() => { throw new Error(`Trūksta ${name} aplanke ${PHOTOS}: paleisk make-photos.php`); })();
+
+/** Kuris sugeneruotas failas guli po numeriu i: dauguma JPEG, kartais PNG, TIFF ir HEIC. */
+function sourceOf(i) {
+    if (i % 90 === 7) return { ext: 'png', fixture: fixture('png.png') };
+    if (i % 90 === 11) return { ext: 'tif', fixture: fixture('tiff.tif') };
+    if (i % 90 === 13) return { ext: 'heic', fixture: fixture('heic.heic') };
+
+    return { ext: 'jpg', fixture: fixture(`jpeg-${(i % 6) + 1}.jpg`) };
+}
+
 /** Aplankas su sugeneruotais failais; kas dešimtas – poaplankyje. */
-function folder(name, count, bytes) {
+function folder(name, count) {
     const dir = path.join(root, name);
 
     fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
 
     for (let i = 1; i <= count; i++) {
-        const file = `IMG_${String(i).padStart(4, '0')}.jpg`;
+        const { ext, fixture: source } = sourceOf(i);
+        const file = `IMG_${String(i).padStart(4, '0')}.${ext}`;
 
-        fs.writeFileSync(path.join(dir, i % 10 === 0 ? 'sub' : '', file), crypto.randomBytes(bytes + i));
+        fs.writeFileSync(path.join(dir, i % 10 === 0 ? 'sub' : '', file), source.bytes);
+    }
+
+    return dir;
+}
+
+/** Aplankas su atsitiktiniais baitais: tik įkėlimo ekranui, apdorojimas tokius failus atmeta. */
+function randomFolder(name, count, bytes) {
+    const dir = path.join(root, name);
+
+    fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
+
+    for (let i = 1; i <= count; i++) {
+        fs.writeFileSync(path.join(dir, i % 10 === 0 ? 'sub' : '', `IMG_${String(i).padStart(4, '0')}.jpg`), crypto.randomBytes(bytes + i));
     }
 
     return dir;
@@ -106,6 +164,21 @@ async function drop(page, dir) {
     await cdp.detach();
 }
 
+/** Laukia, kol sąlyga išsipildys; grąžina false, jei neišsipildė per timeoutMs. */
+async function waitFor(condition, timeoutMs, everyMs = 2000) {
+    const until = Date.now() + timeoutMs;
+
+    while (Date.now() < until) {
+        if (condition()) {
+            return true;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, everyMs));
+    }
+
+    return condition();
+}
+
 const counter = (page) => page.$eval('#upload-count', (element) => element.textContent);
 
 const finished = (page, text, timeout) => page.waitForFunction(
@@ -140,7 +213,7 @@ try {
 
     // 1 punktas: aplankas iš FILES failų atsiduria saugykloje, ekrane „N iš N“, bazėje N įrašų.
     // 5 punktas: 30 MB failas ir .mp4 atmetami dar prieš įkėlimą.
-    const wedding = folder('Ieva ir Tomas', FILES, FILE_BYTES);
+    const wedding = folder('Ieva ir Tomas', FILES);
     fs.writeFileSync(path.join(wedding, 'big.jpg'), Buffer.alloc(30 * 1024 * 1024));
     fs.writeFileSync(path.join(wedding, 'video.mp4'), crypto.randomBytes(100000));
     fs.writeFileSync(path.join(wedding, '.DS_Store'), 'x');
@@ -150,15 +223,16 @@ try {
     await reached(page, Math.ceil(FILES / 3), 600000);
     await shot(page, '2-keliama');
     await finished(page, `${FILES} iš ${FILES}`, 1200000);
-    const seconds = Math.round((Date.now() - started) / 1000);
+    const uploadedAt = Date.now();
+    const seconds = Math.round((uploadedAt - started) / 1000);
     await shot(page, '3-ikelta');
 
     const album = albumOf(page);
-    const totalBytes = sql(`select coalesce(sum(bytes), 0) from photos where album_id = '${album}' and status = 'processing' and deleted_at is null`);
+    const totalBytes = sql(`select coalesce(sum(bytes), 0) from photos where album_id = '${album}' and status in ('processing', 'ready') and deleted_at is null`);
 
     check(`1: ekrane „${FILES} iš ${FILES}“`, true, `${seconds} s, ${(Number(totalBytes) / 1024 ** 3).toFixed(2)} GB`);
     check(`1: bazėje ${FILES} įrašų`, sql(`select count(*) from photos where album_id = '${album}'`) === String(FILES));
-    check('1: visi įrašai „processing“, dydis saugykloje lygus deklaruotam', sql(`select count(*) from photos where album_id = '${album}' and status = 'processing' and bytes = bytes_declared and deleted_at is null`) === String(FILES));
+    check('1: visi įrašai priimti („processing“ arba jau „ready“), dydis saugykloje lygus deklaruotam', sql(`select count(*) from photos where album_id = '${album}' and status in ('processing', 'ready') and bytes = bytes_declared and deleted_at is null`) === String(FILES));
     check('1: albumas pavadintas aplanko vardu', sql(`select title from albums where id = '${album}'`) === 'Ieva ir Tomas');
     check('1: uploaded_seq nuo 1 iki N be pasikartojimų', sql(`select min(uploaded_seq) || '-' || max(uploaded_seq) || '-' || count(distinct uploaded_seq) from photos where album_id = '${album}'`) === `1-${FILES}-${FILES}`);
     check('1: paskyros apimtis lygi priimtų originalų sumai', sql(`select a.bytes_originals from accounts a join albums b on b.account_id = a.id where b.id = '${album}'`) === totalBytes, totalBytes);
@@ -173,7 +247,32 @@ try {
     const toApp = requests.filter((request) => request.url.startsWith(APP) && request.hasBody);
     const largest = Math.max(...toApp.map((request) => request.bodyBytes));
     check('6: visi PUT eina tiesiai į saugyklą', puts() === FILES && requests.every((request) => request.method !== 'PUT' || request.url.startsWith(S3)), `${puts()} PUT į ${S3}`);
-    check('6: didžiausia užklausa programai – ne failas', largest < 100000 && largest < FILE_BYTES, `${toApp.length} užklausų su turiniu, didžiausia ${largest} B`);
+    check('6: didžiausia užklausa programai – ne failas', largest < 100000, `${toApp.length} užklausų su turiniu, didžiausia ${largest} B`);
+
+    // PR 3, 1 ir 2 punktai: apdorojimas. Laukiama, kol albume nebelieka „processing“; matuojamas laikas.
+    console.log(`  [mašina] ${os.cpus().length} CPU (${os.cpus()[0].model}), ${(os.totalmem() / 1024 ** 3).toFixed(1)} GB RAM`);
+    const settled = await waitFor(() => sql(`select count(*) from photos where album_id = '${album}' and status = 'processing' and deleted_at is null`) === '0', 30 * 60 * 1000, 3000);
+    const processedAt = Date.now();
+    const afterUpload = Math.round((processedAt - uploadedAt) / 1000);
+    const sinceDrop = Math.round((processedAt - started) / 1000);
+    const byStatus = sql(`select status || '=' || count(*) from photos where album_id = '${album}' and deleted_at is null group by status order by status`).split('\n').join(', ');
+
+    check(`PR3-1: visos ${FILES} nuotraukos apdorotos („ready“)`, settled && byStatus === `ready=${FILES}`, `${byStatus}; po įkėlimo dar ${afterUpload} s, nuo nutempimo ${sinceDrop} s, ${(FILES / sinceDrop).toFixed(2)} nuotr./s`);
+    check('PR3-1: kiekviena turi du variantus, sha256, crc32, width, height, avg_color', sql(`select count(*) from photos p where album_id = '${album}' and deleted_at is null and status = 'ready' and sha256 ~ '^[0-9a-f]{64}$' and crc32 ~ '^[0-9a-f]{8}$' and width > 0 and height > 0 and avg_color ~ '^#[0-9a-f]{6}$' and (select count(*) from previews v where v.photo_id = p.id) = 2`) === String(FILES));
+    check('PR3-1: variantų failų aplanke 2 × N', execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `find storage/app/previews/p/${album} -type f | wc -l`], { encoding: 'utf8' }).trim() === String(2 * FILES));
+
+    // 2 punktas: darbuotojo suskaičiuotos sumos lygios tam, ką naršyklė išsiuntė (tai vietinių failų sumos).
+    const rows = sql(`select original_name || '|' || sha256 || '|' || crc32 || '|' || original_key from photos where album_id = '${album}' and deleted_at is null`).split('\n').map((line) => line.split('|'));
+    const expected = (name) => sourceOf(Number(name.match(/IMG_(\d+)/)[1])).fixture;
+    const wrong = rows.filter(([name, sha, crc]) => expected(name).sha256 !== sha || expected(name).crc32 !== crc);
+    check('PR3-2: sha256 ir crc32 bazėje lygūs vietinių failų sumoms (visiems)', rows.length === FILES && wrong.length === 0, `${rows.length - wrong.length} iš ${rows.length}`);
+
+    // Dar kartą perskaitoma iš saugyklos jau po apdorojimo (imtis): objektas turi likti tas pats.
+    const sample = rows.filter((_, index) => index % Math.ceil(FILES / 25) === 0);
+    const reread = execFileSync('docker', ['compose', 'exec', '-T', 'app', 'php', 'artisan', 'tinker', `--execute=foreach (explode(',', '${sample.map((row) => row[3]).join(',')}') as $key) { echo $key.' '.hash('sha256', stream_get_contents(app(App\\Storage\\OriginalStore::class)->read($key))).PHP_EOL; }`], { encoding: 'utf8', maxBuffer: 1 << 24 })
+        .split('\n').filter((line) => /^o\/\S+ [0-9a-f]{64}$/.test(line.trim())).map((line) => line.trim().split(' '));
+    const changed = sample.filter(([name, , , key]) => reread.find(([k]) => k === key)?.[1] !== expected(name).sha256);
+    check('PR3-2: objektų saugykloje po apdorojimo sha256 tas pats (imtis)', reread.length === sample.length && changed.length === 0, `${reread.length - changed.length} iš ${sample.length}`);
 
     // 4 punktas: tas pats aplankas dar kartą – nė vienas failas nekeliamas antrą kartą.
     let before = puts();
@@ -183,8 +282,9 @@ try {
     check('4: bazėje tiek pat įrašų', sql(`select count(*) from photos where album_id = '${album}'`) === String(FILES));
 
     // D-075, D-128: pakeistas failas pakeičia senąjį, naujas pridedamas.
-    fs.writeFileSync(path.join(wedding, 'IMG_0003.jpg'), crypto.randomBytes(FILE_BYTES + 777));
-    fs.writeFileSync(path.join(wedding, 'IMG_9999.jpg'), crypto.randomBytes(FILE_BYTES));
+    assert.notEqual(fixture('jpeg-5.jpg').bytes.length, sourceOf(3).fixture.bytes.length, 'pakeistas failas turi skirtis dydžiu');
+    fs.writeFileSync(path.join(wedding, 'IMG_0003.jpg'), fixture('jpeg-5.jpg').bytes);
+    fs.writeFileSync(path.join(wedding, 'IMG_9999.jpg'), fixture('jpeg-2.jpg').bytes);
     before = puts();
     await drop(page, wedding);
     await finished(page, `${FILES + 1} iš ${FILES + 1}`, 120000);
@@ -194,11 +294,12 @@ try {
     // Albumų sąrašas.
     await page.goto(`${APP}/app`);
     await shot(page, '4-albumai');
-    check('albumų sąraše būsena „Apdorojama“', (await page.$eval('table', (table) => table.textContent)).includes('Apdorojama'));
+    const listed = await page.$eval('table', (table) => table.textContent);
+    check('albumų sąraše būsena „Apdorojama“ arba „Paruošta“', listed.includes('Apdorojama') || listed.includes('Paruošta'));
 
     // 3 punktas: skirtukas perkraunamas įkėlimo viduryje – eilė atkuriama.
     const slow = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * 1024 * 1024 };
-    const reloadDir = folder('Perkrovimas', 60, 512 * 1024);
+    const reloadDir = randomFolder('Perkrovimas', 60, 512 * 1024);
     page = await openPage(`${APP}/app/albums/new`);
     let cdp = await page.createCDPSession();
     await cdp.send('Network.emulateNetworkConditions', slow);
@@ -213,10 +314,10 @@ try {
     await finished(page, '60 iš 60', 300000);
     const reloadAlbum = albumOf(page);
     check('3: perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo', true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“`);
-    check('3: bazėje 60 priimtų, nė vienos „uploading“', sql(`select count(*) filter (where status = 'processing') || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
+    check('3: bazėje 60 priimtų, nė vienos „uploading“', sql(`select count(*) filter (where status in ('processing', 'rejected')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
 
     // 2 punktas: ryšys dingsta įkėlimo viduryje ir grįžta – įkėlimas tęsiasi pats.
-    const offlineDir = folder('Rysys', 60, 512 * 1024);
+    const offlineDir = randomFolder('Rysys', 60, 512 * 1024);
     page = await openPage(`${APP}/app/albums/new`);
     cdp = await page.createCDPSession();
     await cdp.send('Network.emulateNetworkConditions', slow);
@@ -232,7 +333,31 @@ try {
     await finished(page, '60 iš 60', 300000);
     const offlineAlbum = albumOf(page);
     check('2: be ryšio rodomas pranešimas, o ryšiui grįžus įkėlimas baigiamas pats', note.startsWith('Nėra interneto ryšio'), `be ryšio ${process.env.OFFLINE_SECONDS || 60} s ties „${whileOffline}“`);
-    check('2: bazėje 60 priimtų, nė vienos „uploading“ ar „failed“', sql(`select count(*) filter (where status = 'processing') || '/' || count(*) from photos where album_id = '${offlineAlbum}'`) === '60/60');
+    check('2: bazėje 60 priimtų, nė vienos „uploading“ ar „failed“', sql(`select count(*) filter (where status in ('processing', 'rejected')) || '/' || count(*) from photos where album_id = '${offlineAlbum}'`) === '60/60');
+
+    // PR 3, 5 punktas: sugadintas failas po trijų bandymų tampa „failed“, nepažįstamas – „rejected“, kiti „ready“.
+    const brokenDir = path.join(root, 'Sugadinti');
+    fs.mkdirSync(brokenDir, { recursive: true });
+
+    for (const index of [1, 2, 3]) {
+        fs.writeFileSync(path.join(brokenDir, `good_${index}.jpg`), fixture(`jpeg-${index}.jpg`).bytes);
+    }
+
+    fs.writeFileSync(path.join(brokenDir, 'broken.jpg'), fixture('broken.jpg').bytes);
+    fs.writeFileSync(path.join(brokenDir, 'garbage.jpg'), fixture('garbage.jpg').bytes);
+
+    page = await openPage(`${APP}/app/albums/new`);
+    await drop(page, brokenDir);
+    await finished(page, '5 iš 5', 120000);
+    const brokenAlbum = albumOf(page);
+    const brokenFrom = Date.now();
+    const brokenSettled = await waitFor(() => sql(`select count(*) from photos where album_id = '${brokenAlbum}' and status = 'processing'`) === '0', Number(process.env.BROKEN_WITHIN || 480) * 1000, 3000);
+    const brokenSeconds = Math.round((Date.now() - brokenFrom) / 1000);
+    const outcome = sql(`select original_name || '=' || status from photos where album_id = '${brokenAlbum}' order by original_name`).split('\n').join(', ');
+    check('PR3-5: sugadintas „failed“, nepažįstamas „rejected“, kiti trys „ready“', brokenSettled && outcome === 'broken.jpg=failed, garbage.jpg=rejected, good_1.jpg=ready, good_2.jpg=ready, good_3.jpg=ready', `${outcome}; ${brokenSeconds} s`);
+    check('PR3-5: bandymai kartojami su pauze (trys bandymai, dvi pauzės po 60 s)', brokenSeconds >= 100, `${brokenSeconds} s`);
+    check('PR3-5: klaida įrašyta į žurnalą', execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', 'grep -c "Photo processing failed" storage/logs/laravel.log || true'], { encoding: 'utf8' }).trim() !== '0');
+    check('PR3-5: nepavykusi nuotrauka kvotos neberiboja', sql(`select a.bytes_originals = (select coalesce(sum(p.bytes), 0) from photos p join albums b on b.id = p.album_id where b.account_id = a.id and p.deleted_at is null and p.status in ('processing', 'ready')) from accounts a join albums b on b.account_id = a.id where b.id = '${brokenAlbum}'`) === 't');
 } finally {
     await browser.close();
     fs.rmSync(root, { recursive: true, force: true });

@@ -1,18 +1,23 @@
-# Naršyklės testas: įkėlimas
+# Naršyklės testas: įkėlimas ir apdorojimas
 
-Tikrina B-02 PR 2 priėmimo punktus tikroje naršyklėje prieš vietinę aplinką:
-aplankas nutempiamas ant lango, failai keliauja į S3 konteinerį, rezultatas tikrinamas ekrane ir bazėje.
+Tikrina tikroje naršyklėje prieš vietinę aplinką:
 
-Failai generuojami (atsitiktiniai baitai su plėtiniu `.jpg`). Tikrų nuotraukų čia nėra ir būti negali.
+- B-02 PR 2 priėmimo punktus: aplankas nutempiamas ant lango, failai keliauja į S3 konteinerį, rezultatas tikrinamas ekrane ir bazėje;
+- B-02 PR 3 punktus: 453 nuotraukos apdorojamos (du variantai, sha256, crc32, matmenys, vidutinė spalva), sumos lygios vietinių failų sumoms, objektai saugykloje po apdorojimo tie patys, sugadintas failas po trijų bandymų tampa „failed“, nepažįstamas – „rejected“. Išvestyje spausdinamas faktinis laikas ir mašina.
+
+Failai sugeneruoti (spalvoti gradientai su triukšmu: JPEG 6000 × 4000 apie 5 MB, PNG, 16 bitų TIFF, HEIC, nukirstas JPEG, atsitiktiniai baitai).
+Tikrų nuotraukų čia nėra ir būti negali.
 
 ```
 make up
+docker compose exec -T app php tests/browser/make-photos.php
 cd tests/browser
 npm ci
 INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) node upload.mjs
 ```
 
 Reikia Node 20+ ir Chrome (`CHROME=/kelias/iki/chrome`, numatyta `/usr/bin/google-chrome`).
-`FILES` ir `FILE_MB` keičia aplanko dydį (numatyta 453 failai po 5 MB – apie 2,25 GB).
+`FILES` keičia aplanko dydį (numatyta 453), `PHOTOS` – aplanką su sugeneruotais failais (numatyta `tests/browser/photos`).
+Apdorojimo laikas priklauso nuo mašinos: darbuotojų du, po vieną libvips giją (D-028).
 
 GitHub Actions šį testą paleidžia darbe „stack“.

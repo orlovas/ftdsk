@@ -21,4 +21,13 @@ interface OriginalStore
      * @throws OriginalStoreUnavailable kai saugykla neatsako arba atsako klaida
      */
     public function size(string $key): ?int;
+
+    /**
+     * Originalo turinys srautu: apdorojimas jį skaito vieną kartą (D-043). Tik skaitymas, rašymo čia nėra.
+     *
+     * @return resource
+     *
+     * @throws OriginalStoreUnavailable kai objekto nėra arba saugykla neatsako
+     */
+    public function read(string $key);
 }

@@ -10,6 +10,7 @@ use App\Models\Invite;
 use App\Services\InviteIssuer;
 use App\Storage\OriginalStore;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\FakeOriginalStore;
@@ -25,6 +26,9 @@ abstract class TestCase extends BaseTestCase
         // Testai neina į tikrą saugyklą; tikroji S3 realizacija tikrinama tests/Integration.
         $this->originals = new FakeOriginalStore;
         $this->app->instance(OriginalStore::class, $this->originals);
+
+        // Apdorojimo užduotys testuose nevykdomos savaime: jas kviečia pats testas (arba tikrina, kad jos pastatytos).
+        Queue::fake();
     }
 
     /**

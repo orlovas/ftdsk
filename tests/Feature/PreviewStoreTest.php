@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Storage\BunnyPreviewStore;
+use App\Storage\FolderPreviewStore;
+use App\Storage\PreviewStore;
+use App\Storage\PreviewStoreUnavailable;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+/**
+ * PreviewStore: aplankas vietoje ir testuose, Bunny gamyboje. Tikro Bunny testai neliečia (CLAUDE.md).
+ */
+class PreviewStoreTest extends TestCase
+{
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->root = sys_get_temp_dir().'/ftdsk-previews-'.bin2hex(random_bytes(4));
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->root.'/p/*/*/*') ?: [] as $file) {
+            unlink($file);
+        }
+
+        foreach (glob($this->root.'/p/*/*') ?: [] as $directory) {
+            rmdir($directory);
+        }
+
+        foreach (glob($this->root.'/p/*') ?: [] as $directory) {
+            rmdir($directory);
+        }
+
+        foreach ([$this->root.'/p', $this->root] as $directory) {
+            if (is_dir($directory)) {
+                rmdir($directory);
+            }
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_the_folder_store_writes_the_key_as_a_path_and_leaves_no_temporary_files(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+
+        $store->put('p/album/photo/thumb-0123456789abcdef.webp', 'thumb-bytes', 'image/webp');
+
+        $this->assertSame('thumb-bytes', file_get_contents($this->root.'/p/album/photo/thumb-0123456789abcdef.webp'));
+        $this->assertSame(['thumb-0123456789abcdef.webp'], array_map('basename', glob($this->root.'/p/album/photo/*')));
+    }
+
+    public function test_writing_the_same_key_again_is_harmless(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+
+        $store->put('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg', 'same', 'image/jpeg');
+        $store->put('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg', 'same', 'image/jpeg');
+
+        $this->assertSame('same', file_get_contents($this->root.'/p/album/photo/view-aaaaaaaaaaaaaaaa.jpg'));
+    }
+
+    public function test_the_bunny_store_puts_the_object_into_the_storage_zone_with_the_access_key(): void
+    {
+        Http::fake(['storage.bunnycdn.com/*' => Http::response(['HttpCode' => 201, 'Message' => 'File uploaded.'], 201)]);
+
+        $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'thumb-bytes', 'image/webp');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->url() === 'https://storage.bunnycdn.com/ftdsk-previews/p/album/photo/thumb-0123456789abcdef.webp'
+            && $request->header('AccessKey') === ['secret-key']
+            && $request->header('Content-Type') === ['image/webp']
+            && $request->body() === 'thumb-bytes');
+    }
+
+    public function test_bunny_refusing_the_object_is_an_error(): void
+    {
+        Http::fake(['storage.bunnycdn.com/*' => Http::response(['HttpCode' => 401, 'Message' => 'Unauthorized'], 401)]);
+
+        $this->expectException(PreviewStoreUnavailable::class);
+        $this->expectExceptionMessage('HTTP 401');
+
+        $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+    }
+
+    public function test_the_configured_driver_decides_which_store_is_used(): void
+    {
+        config(['ftdsk.previews.driver' => 'folder']);
+        $this->assertInstanceOf(FolderPreviewStore::class, app(PreviewStore::class));
+
+        config(['ftdsk.previews.driver' => 'bunny', 'ftdsk.previews.bunny.zone' => 'zone', 'ftdsk.previews.bunny.access_key' => 'key']);
+        $this->assertInstanceOf(BunnyPreviewStore::class, app(PreviewStore::class));
+
+        config(['ftdsk.previews.driver' => 'ftp']);
+        $this->expectException(InvalidArgumentException::class);
+        app(PreviewStore::class);
+    }
+
+    private function bunny(): BunnyPreviewStore
+    {
+        return new BunnyPreviewStore([
+            'storage_host' => 'storage.bunnycdn.com',
+            'zone' => 'ftdsk-previews',
+            'access_key' => 'secret-key',
+            'timeout_seconds' => 5,
+        ]);
+    }
+}

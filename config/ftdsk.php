@@ -66,6 +66,62 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Apdorojimas
+    |--------------------------------------------------------------------------
+    |
+    | Kiekvienai priimtai nuotraukai eilėje atsiranda užduotis (D-029): parašas, CRC32 ir SHA-256, variantai.
+    | Nepavykus – tiek bandymų su pauze, paskui „failed“. Variantų sąrašas čia: trečias sluoksnis
+    | (Q-051, Q-058) pridedamas viena eilute; „size“ – ilgesnė kraštinė, nedidinama.
+    | Kokybės skaičiai – pradiniai, vizualiai juos turi patvirtinti Sergej.
+    |
+    */
+
+    'processing' => [
+        'queue' => 'previews',
+        'tries' => 3,
+        'retry_after_seconds' => 60,
+
+        // Vienos užduoties riba. DB_QUEUE_RETRY_AFTER (.env) turi būti didesnis, kitaip eilė užduotį atiduotų antram darbuotojui.
+        'timeout_seconds' => 120,
+
+        // „warning“: nukirstas ar sugadintas failas nepaverčiamas pusiau pilku vaizdu, o tampa nepavykusiu.
+        'fail_on' => 'warning',
+
+        // Ant kokios spalvos paliekamas PNG permatomumas.
+        'background' => [255, 255, 255],
+
+        'variants' => [
+            'thumb' => ['size' => 400, 'format' => 'webp', 'quality' => 80],
+            'view' => ['size' => 1600, 'format' => 'jpg', 'quality' => 85],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Peržiūrų saugykla
+    |--------------------------------------------------------------------------
+    |
+    | Gamyboje Bunny Storage (D-028): zona ir raktas. Vietoje ir testuose – aplankas.
+    |
+    */
+
+    'previews' => [
+        'driver' => env('PREVIEWS_DRIVER', 'folder'),
+
+        'folder' => [
+            'path' => env('PREVIEWS_FOLDER', storage_path('app/previews')),
+        ],
+
+        'bunny' => [
+            'storage_host' => env('BUNNY_STORAGE_HOST', 'storage.bunnycdn.com'),
+            'zone' => env('BUNNY_STORAGE_ZONE'),
+            'access_key' => env('BUNNY_STORAGE_KEY'),
+            'timeout_seconds' => 30,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Limitai
     |--------------------------------------------------------------------------
     |

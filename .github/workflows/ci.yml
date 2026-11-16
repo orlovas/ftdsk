@@ -38,7 +38,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, intl, mbstring, zip
+          extensions: pdo_pgsql, intl, mbstring, zip, ffi
           coverage: none
 
       - name: Install dependencies
@@ -73,8 +73,23 @@ jobs:
           make up
           docker compose up -d --wait --wait-timeout 600
 
-      - name: Tests inside the stack (sqlite + the S3 container)
+      - name: Image libraries inside the image (libvips, HEIC, TIFF)
+        run: |
+          set -o pipefail
+          docker compose exec -T app php -r 'require "vendor/autoload.php"; echo "libvips ", Jcupitt\Vips\Config::version(), PHP_EOL;'
+          docker compose exec -T app vips -l foreign | grep -E "heifload|tiffload|jpegload|pngload|webpload|heifsave|tiffsave" | sort -u
+
+      - name: Tests inside the stack (sqlite, the S3 container, libvips)
         run: docker compose exec -T app php artisan test
+
+      - name: Workers (two, VIPS_CONCURRENCY=1, memory limit)
+        run: |
+          docker compose ps worker
+          test "$(docker compose ps --status running -q worker | wc -l)" = 2
+          for id in $(docker compose ps -q worker); do
+            docker inspect "$id" --format '{{.Name}} memory-limit={{.HostConfig.Memory}}'
+            docker inspect "$id" --format '{{json .Config.Env}}' | tr ',' '\n' | grep VIPS
+          done
 
       - name: Sweeper is scheduled and runs
         run: |
@@ -82,11 +97,22 @@ jobs:
           docker compose exec -T app php artisan ftdsk:sweep-uploads
           docker compose ps
 
-      - name: Browser upload test (453 files, 2.25 GB)
+      - name: Browser test (453 generated photos, 2.25 GB; processing; broken files)
         run: |
+          echo "runner: $(nproc) CPU, $(free -m | awk '/Mem:/ {print $2}') MB RAM, $(lscpu | awk -F: '/Model name/ {gsub(/^ +/, "", $2); print $2}')"
+          docker compose exec -T app php tests/browser/make-photos.php
+          ( while true; do docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep worker >> "$RUNNER_TEMP/worker-memory.txt"; sleep 5; done ) &
           cd tests/browser
           npm ci
           INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) SHOTS="$RUNNER_TEMP/shots" node upload.mjs
+
+      - name: Worker memory during the run
+        if: ${{ !cancelled() }}
+        run: |
+          test -f "$RUNNER_TEMP/worker-memory.txt" || exit 0
+          echo "samples: $(wc -l < "$RUNNER_TEMP/worker-memory.txt")"
+          awk '{ split($2, a, "MiB"); if (a[1] + 0 > max) max = a[1] + 0 } END { print "peak worker memory: " max " MiB" }' "$RUNNER_TEMP/worker-memory.txt"
+          docker compose exec -T app sh -c 'ls storage/app/previews/p | wc -l; du -sh storage/app/previews'
 
       - name: Screenshots
         if: ${{ !cancelled() }}
