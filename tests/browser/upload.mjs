@@ -118,6 +118,8 @@ const browser = await puppeteer.launch({
 
 /** Visos naršyklės užklausos: iš jų matyti, kur keliauja failų baitai. */
 const requests = [];
+// Atsakymai su klaidos kodu ir nutrūkusios užklausos: rodomi tik laiko ribos atveju.
+const refused = [];
 // Kiek klaidų iš naršyklės jau išspausdinta (kad žurnalas neišsipūstų).
 let noted = 0;
 
@@ -138,6 +140,14 @@ async function openPage(url) {
 
             console.log(`  [${response.status()}] ${response.request().method()} ${response.url().slice(0, 120)} ${body.slice(0, 300)}`);
         }
+    });
+    page.on('response', (response) => {
+        if (response.status() >= 400) {
+            refused.push(`${response.status()} ${response.request().method()} ${response.url().replace(/[?].*/, '').slice(-70)}`);
+        }
+    });
+    page.on('requestfailed', (request) => {
+        refused.push(`FAILED ${request.method()} ${request.url().replace(/[?].*/, '').slice(-70)} ${request.failure()?.errorText ?? ''}`);
     });
     page.on('request', (request) => {
         requests.push({
@@ -181,12 +191,30 @@ async function waitFor(condition, timeoutMs, everyMs = 2000) {
 
 const counter = (page) => page.$eval('#upload-count', (element) => element.textContent);
 
-const finished = (page, text, timeout) => page.waitForFunction(
-    (expected) => document.getElementById('upload-count').textContent === expected
-        && document.documentElement.dataset.uploadState === 'idle',
-    { timeout },
-    text,
-);
+async function finished(page, text, timeout) {
+    try {
+        await page.waitForFunction(
+            (expected) => document.getElementById('upload-count').textContent === expected
+                && document.documentElement.dataset.uploadState === 'idle',
+            { timeout },
+            text,
+        );
+    } catch (error) {
+        // Laiko riba: prieš nutraukiant parodoma, ką rodė ekranas ir kas vyko tinkle.
+        const screen = await page.evaluate(() => ({
+            count: document.getElementById('upload-count')?.textContent,
+            state: document.documentElement.dataset.uploadState,
+            note: document.getElementById('upload-note')?.textContent,
+            problems: [...document.querySelectorAll('#upload-problem-list li')].map((row) => row.textContent),
+        })).catch(() => ({}));
+
+        console.log(`  [laiko riba] laukta „${text}“, ekrane: ${JSON.stringify(screen)}`);
+        console.log(`  [laiko riba] paskutinės užklausos: ${JSON.stringify(requests.slice(-12).map((request) => `${request.method} ${request.url.replace(/[?].*/, '').slice(-60)}`))}`);
+        console.log(`  [laiko riba] klaidos ir nutrūkusios užklausos (paskutinės 15 iš ${refused.length}): ${JSON.stringify(refused.slice(-15))}`);
+        await shot(page, 'laiko-riba');
+        throw error;
+    }
+}
 
 const reached = (page, count, timeout) => page.waitForFunction(
     (minimum) => Number.parseInt(document.getElementById('upload-count').textContent, 10) >= minimum,
