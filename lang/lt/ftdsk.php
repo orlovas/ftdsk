@@ -92,6 +92,7 @@ return [
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',
+        'server_down' => 'Serveris neatsako. Bandoma dar kartą – skirtuko neuždaryk.',
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 

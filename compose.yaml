@@ -1,15 +1,5 @@
 # Vietinė aplinka. Tikri raktai čia nenaudojami.
 
-# Vietinė originalų saugykla – paslauga „s3“ žemiau; raktai sutampa su jos RUSTFS_* reikšmėmis.
-# Naršyklė saugyklą pasiekia per localhost, programa – vidiniu vardu, todėl adresai du.
-x-app-environment: &app-environment
-    ORIGINALS_ENDPOINT: http://s3:9000
-    ORIGINALS_PUBLIC_ENDPOINT: http://localhost:9000
-    ORIGINALS_REGION: us-east-1
-    ORIGINALS_BUCKET: ftdsk-originals
-    ORIGINALS_KEY: ftdsk
-    ORIGINALS_SECRET: ftdsk-local-secret
-
 services:
     app:
         build: .
@@ -17,7 +7,6 @@ services:
             - '8000:8000'
         volumes:
             - .:/app
-        environment: *app-environment
         depends_on:
             postgres:
                 condition: service_healthy
@@ -36,7 +25,6 @@ services:
         command: ['php', 'artisan', 'schedule:work']
         volumes:
             - .:/app
-        environment: *app-environment
         depends_on:
             app:
                 condition: service_healthy
@@ -57,6 +45,7 @@ services:
 
     # S3 suderinama saugykla vietoje OVH Object Storage. RustFS (Apache-2.0), oficialus atvaizdas
     # iš Docker Hub: https://hub.docker.com/r/rustfs/rustfs. MinIO atvaizdų Docker Hub nebėra.
+    # Raktai ir adresai turi sutapti su ORIGINALS_* reikšmėmis faile .env.example.
     s3:
         image: rustfs/rustfs:1.0.5
         ports:

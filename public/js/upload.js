@@ -150,11 +150,22 @@
                     return null;
                 });
 
+                if (state.message === texts.server_down) {
+                    state.message = null;
+                }
+
                 if (response.ok || response.status === 422) {
                     return { status: response.status, data: data };
                 }
 
                 return fail(new Error('Unexpected response ' + response.status + ' from ' + target));
+            }
+
+            // Serveris atsako klaida, nors ryšys yra: tyliai kartoti negalima, fotografas turi tai matyti.
+            if (response !== null && attempt + 1 >= limits.retryDelaysSeconds.length && !state.message) {
+                state.message = texts.server_down;
+                state.messageIsError = true;
+                queueRender();
             }
 
             await wait(retryDelay(attempt));
