@@ -1,0 +1,32 @@
+# Laikinas: atnaujina composer.lock ten, kur pasiekiamas Packagist. Pašalinamas kitu commitu.
+name: tmp-lock
+
+on:
+  push:
+    branches: [pr-3-processing]
+    paths: ['.github/workflows/tmp-lock.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, intl, mbstring, zip, ffi
+          coverage: none
+
+      - run: composer require jcupitt/vips --no-interaction --no-progress
+
+      - run: |
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composer.json composer.lock
+          git commit -m "Add jcupitt/vips (composer require in GitHub Actions)"
+          git push
