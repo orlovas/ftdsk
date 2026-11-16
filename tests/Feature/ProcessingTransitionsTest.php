@@ -63,7 +63,7 @@ class ProcessingTransitionsTest extends TestCase
     {
         $photo = $this->processing('IMG_0001.jpg', 5000);
 
-        $ready = $this->transitions->markReady($photo, $this->result($photo));
+        $ready = $this->transitions->markReady($photo, $this->processingResult($photo));
 
         $this->assertSame(PhotoStatus::Ready, $ready->status);
 
@@ -87,8 +87,8 @@ class ProcessingTransitionsTest extends TestCase
     {
         $photo = $this->processing('IMG_0001.jpg', 5000);
 
-        $this->transitions->markReady($photo, $this->result($photo));
-        $this->transitions->markReady($photo, $this->result($photo, sha: str_repeat('cd', 32)));
+        $this->transitions->markReady($photo, $this->processingResult($photo));
+        $this->transitions->markReady($photo, $this->processingResult($photo, sha: str_repeat('cd', 32)));
 
         $this->assertSame(str_repeat('ab', 32), $photo->refresh()->sha256);
         $this->assertSame(2, $photo->previews()->count());
@@ -127,7 +127,7 @@ class ProcessingTransitionsTest extends TestCase
         $failed = $this->processing('c.jpg', 4000);
         $this->processing('d.jpg', 8000);
 
-        $this->transitions->markReady($ready, $this->result($ready));
+        $this->transitions->markReady($ready, $this->processingResult($ready));
         $this->transitions->reject($rejected, 'signature');
         $this->transitions->failProcessing($failed, 'decoder');
 
@@ -142,7 +142,7 @@ class ProcessingTransitionsTest extends TestCase
         $this->assertNotNull($old->refresh()->deleted_at);
         $this->assertSame(6000, $this->album->account->refresh()->bytes_originals);
 
-        $this->transitions->markReady($old, $this->result($old));
+        $this->transitions->markReady($old, $this->processingResult($old));
         $this->transitions->failProcessing($old, 'late failure');
 
         $this->assertSame(PhotoStatus::Processing, $old->refresh()->status);
@@ -156,7 +156,7 @@ class ProcessingTransitionsTest extends TestCase
     {
         $uploading = $this->uploading('IMG_0001.jpg', 1000);
 
-        $this->transitions->markReady($uploading, $this->result($uploading));
+        $this->transitions->markReady($uploading, $this->processingResult($uploading));
         $this->transitions->reject($uploading, 'x');
         $this->transitions->failProcessing($uploading, 'x');
 
@@ -186,7 +186,7 @@ class ProcessingTransitionsTest extends TestCase
         return Photo::previewKey($photo->album_id, $photo->id, $variant, 'aaaaaaaaaaaaaaaa', $extension);
     }
 
-    private function result(Photo $photo, string $sha = ''): ProcessingResult
+    private function processingResult(Photo $photo, string $sha = ''): ProcessingResult
     {
         return new ProcessingResult(
             '1c291ca3',

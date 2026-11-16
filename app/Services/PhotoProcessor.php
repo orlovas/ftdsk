@@ -117,7 +117,7 @@ final class PhotoProcessor
             while (! feof($source)) {
                 $chunk = fread($source, self::CHUNK_BYTES);
 
-                if ($chunk === false || (stream_get_meta_data($source)['timed_out'] ?? false)) {
+                if ($chunk === false || stream_get_meta_data($source)['timed_out']) {
                     throw new RuntimeException('Reading '.$photo->original_key.' failed or timed out.');
                 }
 
