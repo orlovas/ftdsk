@@ -34,6 +34,14 @@ class Account extends Model
     }
 
     /**
+     * @return HasMany<Album, $this>
+     */
+    public function albums(): HasMany
+    {
+        return $this->hasMany(Album::class);
+    }
+
+    /**
      * @return HasMany<DeviceSession, $this>
      */
     public function deviceSessions(): HasMany

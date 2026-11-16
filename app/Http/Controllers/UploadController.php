@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\PhotoStatus;
+use App\Exceptions\QuotaExceeded;
+use App\Models\Album;
+use App\Models\Photo;
+use App\Services\PhotoTransitions;
+use App\Services\UploadIntake;
+use App\Storage\OriginalStoreUnavailable;
+use App\Uploads\DeclaredFile;
+use App\Uploads\Verdict;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Number;
+
+/**
+ * Įkėlimo ekranas ir jo užklausos. Failų baitai per šį valdiklį neina (4 invariantas):
+ * naršyklė gauna pasirašytą nuorodą ir kelia tiesiai į saugyklą.
+ */
+class UploadController extends Controller
+{
+    /**
+     * Tuščias ekranas: albumo dar nėra, jis atsiras nutempus aplanką.
+     */
+    public function create(): View
+    {
+        return $this->screen(null);
+    }
+
+    public function show(Album $album): View
+    {
+        return $this->screen($album);
+    }
+
+    /**
+     * Kuriuos nutempto aplanko failus reikia kelti ir ar jie telpa į limitą. Nieko nekeičia.
+     */
+    public function plan(Request $request, Album $album, UploadIntake $intake): JsonResponse
+    {
+        $files = DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.max_plan_files'));
+
+        $plan = $intake->plan($album, $files);
+
+        return response()->json([
+            'files' => array_map(fn (Verdict $verdict) => $this->verdictJson($verdict), $plan['verdicts']),
+            'quota' => $plan['quota'] === null ? null : $this->quotaMessage($plan['quota']),
+        ]);
+    }
+
+    /**
+     * Porcija pasirašytų nuorodų (D-026).
+     */
+    public function open(Request $request, Album $album, UploadIntake $intake): JsonResponse
+    {
+        $files = DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.batch_size'));
+
+        try {
+            $opened = $intake->open($album, $files);
+        } catch (QuotaExceeded $e) {
+            return response()->json(['quota' => $this->quotaMessage($e)], 422);
+        }
+
+        return response()->json([
+            'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['photo'] === null ? [] : [
+                'photo' => $item['photo']->id,
+                'url' => $item['url'],
+                'expires_at' => $item['photo']->upload_expires_at->toIso8601String(),
+            ]), $opened),
+            'progress' => $this->progress($album),
+        ]);
+    }
+
+    /**
+     * Naršyklė praneša, kad failas įkeltas; serveris pats patikrina objektą saugykloje (D-027).
+     */
+    public function uploaded(Album $album, Photo $photo, PhotoTransitions $transitions): JsonResponse
+    {
+        abort_unless($photo->album_id === $album->id, 404);
+
+        try {
+            $photo = $transitions->verifyUpload($photo);
+        } catch (OriginalStoreUnavailable $e) {
+            report($e);
+
+            // Būsena nepakeista: naršyklė pakartos, o jei ne – nuotrauką patikrins šlavėjas.
+            return response()->json(['status' => $photo->status->value], 503);
+        }
+
+        return response()->json([
+            'status' => $photo->status->value,
+            'stored' => $photo->status->isStored() && $photo->deleted_at === null,
+            'progress' => $this->progress($album),
+        ]);
+    }
+
+    private function screen(?Album $album): View
+    {
+        $limits = (array) config('ftdsk.upload');
+
+        return view('app.upload', [
+            'title' => $album === null ? __('ftdsk.upload.title') : $album->title,
+            'maxMegabytes' => intdiv((int) $limits['max_file_bytes'], 1024 * 1024),
+            // Viskas, ko reikia public/js/upload.js: jokių tekstų ar skaičių pačiame scenarijuje.
+            'config' => [
+                'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],
+                'progress' => $album === null ? null : $this->progress($album),
+                'csrf' => csrf_token(),
+                'locale' => app()->getLocale(),
+                'urls' => [
+                    'createAlbum' => route('app.albums.store'),
+                    'album' => route('app.albums.show', ['album' => '__ALBUM__']),
+                    'plan' => route('app.albums.uploads.plan', ['album' => '__ALBUM__']),
+                    'open' => route('app.albums.uploads.open', ['album' => '__ALBUM__']),
+                    'uploaded' => route('app.albums.photos.uploaded', ['album' => '__ALBUM__', 'photo' => '__PHOTO__']),
+                ],
+                'limits' => [
+                    'maxFileBytes' => (int) $limits['max_file_bytes'],
+                    'extensions' => $limits['extensions'],
+                    'batchSize' => (int) $limits['batch_size'],
+                    'maxFiles' => (int) $limits['max_plan_files'],
+                    'parallel' => (int) $limits['parallel'],
+                    'retryDelaysSeconds' => $limits['retry_delays_seconds'],
+                    'urlReuseMarginMinutes' => (int) $limits['url_reuse_margin_minutes'],
+                    'restoreMaxTotalBytes' => (int) $limits['restore_max_total_bytes'],
+                ],
+                'texts' => __('ftdsk.upload') + ['uploading' => __('ftdsk.status.uploading')],
+            ],
+        ]);
+    }
+
+    /**
+     * @return array{name: string, status: string, reason?: string}
+     */
+    private function verdictJson(Verdict $verdict): array
+    {
+        return ['name' => $verdict->file->name, 'status' => $verdict->status]
+            + ($verdict->reason === null ? [] : ['reason' => $verdict->reason]);
+    }
+
+    private function quotaMessage(QuotaExceeded $e): string
+    {
+        return __('ftdsk.upload.quota', [
+            'limit' => Number::fileSize($e->limitBytes, precision: 1),
+            'used' => Number::fileSize($e->usedBytes, precision: 1),
+            'requested' => Number::fileSize($e->requestedBytes, precision: 1),
+        ]);
+    }
+
+    /**
+     * Kiek albume jau priimta, kiek dar keliama ir kurių failų įkelti nepavyko.
+     *
+     * @return array{stored: int, stored_bytes: int, uploading: int, failed: list<string>}
+     */
+    private function progress(Album $album): array
+    {
+        $photos = $album->photos()->whereNull('deleted_at');
+
+        return [
+            'stored' => (clone $photos)->whereIn('status', PhotoStatus::stored())->count(),
+            'stored_bytes' => (int) (clone $photos)->whereIn('status', PhotoStatus::stored())->sum('bytes'),
+            'uploading' => (clone $photos)->where('status', PhotoStatus::Uploading)->count(),
+            'failed' => array_values((clone $photos)->where('status', PhotoStatus::Failed)
+                ->orderBy('original_name')
+                ->limit(200)
+                ->pluck('original_name')
+                ->all()),
+        ];
+    }
+}

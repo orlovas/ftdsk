@@ -2,15 +2,61 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\CurrentDevice;
+use App\Models\Album;
+use App\Services\AlbumCreator;
+use App\Services\Quota;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Number;
 
 class AlbumController extends Controller
 {
-    /**
-     * Albumų sąrašas. PR 1 – tik tuščia būsena; albumai atsiras su įkėlimu (PR 2).
-     */
-    public function index(): View
+    public function index(Request $request, Quota $quota): View
     {
-        return view('app.albums');
+        $account = CurrentDevice::of($request)->account;
+
+        $albums = Album::withPhotoCounts()
+            ->where('account_id', $account->id)
+            ->whereNull('trashed_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $limit = $quota->limitBytes($account);
+        $used = Number::fileSize($account->bytes_originals, precision: 1);
+
+        return view('app.albums', [
+            'albums' => $albums,
+            'usage' => $limit === null
+                ? __('ftdsk.albums.usage_unlimited', ['used' => $used])
+                : __('ftdsk.albums.usage', ['used' => $used, 'limit' => Number::fileSize((int) config('ftdsk.quota.free_bytes'))]),
+        ]);
+    }
+
+    /**
+     * Albumo juodraštis sukuriamas, kai fotografas nutempia aplanką (B-02, PR 2).
+     * Pavadinimas – aplanko vardas; jei nutempti pavieniai failai, pavadinimas su data.
+     */
+    public function store(Request $request, AlbumCreator $creator): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $title = trim((string) ($validated['title'] ?? ''));
+
+        if ($title === '') {
+            $title = __('ftdsk.albums.untitled', ['date' => Carbon::now()->format('Y-m-d')]);
+        }
+
+        $album = $creator->createDraft(CurrentDevice::of($request)->account, $title);
+
+        return response()->json([
+            'id' => $album->id,
+            'title' => $album->title,
+            'url' => route('app.albums.show', ['album' => $album->id]),
+        ], 201);
     }
 }

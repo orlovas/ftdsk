@@ -1,0 +1,44 @@
+@extends('layouts.app')
+
+@section('title', $title)
+@section('page-class', 'page--upload')
+
+@section('nav')
+    @include('app._nav')
+@endsection
+
+@section('content')
+    <p class="muted" id="upload-album">{{ $title }}</p>
+
+    <div class="progress" id="upload-progress" hidden>
+        <h1 class="figure" id="upload-count" aria-live="polite"></h1>
+        <div class="meter" id="upload-meter" role="progressbar" aria-label="{{ __('ftdsk.upload.meter') }}" aria-valuemin="0">
+            <div class="meter__fill" id="upload-meter-fill"></div>
+        </div>
+        <div class="split">
+            <p id="upload-status"></p>
+            <p class="muted" id="upload-bytes"></p>
+        </div>
+        <p class="muted" id="upload-note"></p>
+    </div>
+
+    <p id="upload-message" role="status" hidden></p>
+
+    <div id="upload-problems" hidden>
+        <h2 class="label">{{ __('ftdsk.upload.problems') }}</h2>
+        <ul class="rows" id="upload-problem-list"></ul>
+    </div>
+
+    <div class="drop" id="upload-drop">
+        <p class="title" id="upload-lead">{{ __('ftdsk.upload.drop') }}</p>
+        <p class="muted">{{ __('ftdsk.upload.hint', ['mb' => $maxMegabytes]) }}</p>
+        <label class="link">
+            {{ __('ftdsk.upload.pick') }}
+            <input class="visually-hidden" id="upload-pick" type="file" webkitdirectory multiple>
+        </label>
+    </div>
+
+    <script type="application/json" id="upload-config">@json($config)</script>
+    <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
+    <script src="{{ asset('js/upload.js') }}"></script>
+@endsection

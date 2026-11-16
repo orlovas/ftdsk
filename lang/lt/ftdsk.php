@@ -43,9 +43,57 @@ return [
         ],
     ],
 
+    // Albumo būsenos: tie patys žodžiai visur (D-123).
+    'status' => [
+        'uploading' => 'Keliama',
+        'processing' => 'Apdorojama',
+        'ready' => 'Paruošta',
+        'two_copies' => 'Dvi kopijos',
+    ],
+
     'albums' => [
         'title' => 'Albumai',
         'empty' => 'Albumų dar nėra.',
+        'new' => 'Naujas albumas',
+        'untitled' => 'Albumas :date',
+        'usage' => 'Užimta :used iš :limit.',
+        'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
+        'column' => [
+            'cover' => 'Viršelis',
+            'title' => 'Pavadinimas',
+            'date' => 'Data',
+            'photos' => 'Nuotraukos',
+            'status' => 'Būsena',
+        ],
+    ],
+
+    'upload' => [
+        'title' => 'Naujas albumas',
+        'drop' => 'Nutempk čia aplanką su nuotraukomis',
+        'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
+        'hint' => 'Tinka JPG, HEIC, PNG ir TIFF failai iki :mb MB.',
+        'pick' => 'Pasirinkti aplanką',
+        'meter' => 'Įkėlimo eiga',
+        'count' => ':done iš :total',
+        'checking' => 'Tikrinama, ką reikia įkelti…',
+        'keep_open' => 'Neuždaryk šio lango, kol įkėlimas baigsis. Nutrūkus ryšiui, įkėlimas tęsis nuo tos pačios vietos.',
+        'done' => 'Visos nuotraukos įkeltos.',
+        'nothing_new' => 'Naujų ar pakeistų failų nėra – viskas jau įkelta.',
+        'offline' => 'Nėra interneto ryšio. Įkėlimas tęsis pats, kai ryšys atsiras.',
+        'resume' => 'Įkėlimas nebaigtas. Nutempk tą patį aplanką dar kartą – bus įkelti tik trūkstami failai.',
+        'problems' => 'Failai, kurių įkelti nepavyko',
+        'reason' => [
+            'type' => 'netinkamas failo tipas',
+            'size' => 'failas didesnis nei :mb MB',
+            'empty' => 'tuščias failas',
+            'failed' => 'įkelti nepavyko, nutempk failą dar kartą',
+            'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
+            'quota' => 'netelpa į paskyros limitą',
+        ],
+        'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
+        'too_many' => 'Aplanke per daug failų: daugiausia :max.',
+        'server_down' => 'Serveris neatsako. Bandoma dar kartą – skirtuko neuždaryk.',
+        'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 
     'devices' => [

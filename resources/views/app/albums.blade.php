@@ -7,6 +7,45 @@
 @endsection
 
 @section('content')
-    <h1 class="title">{{ __('ftdsk.albums.title') }}</h1>
-    <p class="muted">{{ __('ftdsk.albums.empty') }}</p>
+    <div class="split split--center">
+        <h1 class="title">{{ __('ftdsk.albums.title') }}</h1>
+        <a class="button" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
+    </div>
+
+    @if ($albums->isEmpty())
+        <p class="muted">{{ __('ftdsk.albums.empty') }}</p>
+    @else
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="table__cover"><span class="visually-hidden">{{ __('ftdsk.albums.column.cover') }}</span></th>
+                        <th scope="col">{{ __('ftdsk.albums.column.title') }}</th>
+                        <th scope="col">{{ __('ftdsk.albums.column.date') }}</th>
+                        <th scope="col">{{ __('ftdsk.albums.column.photos') }}</th>
+                        <th scope="col">{{ __('ftdsk.albums.column.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($albums as $album)
+                        <tr>
+                            <td class="table__cover"><div class="cover-placeholder" aria-hidden="true"></div></td>
+                            <td><a class="table__title" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ $album->title }}</a></td>
+                            <td class="muted">{{ $album->created_at?->format('Y-m-d') }}</td>
+                            <td>
+                                @if ($album->photos_uploading > 0)
+                                    {{ __('ftdsk.upload.count', ['done' => $album->storedCount(), 'total' => $album->storedCount() + $album->photos_uploading]) }}
+                                @else
+                                    {{ $album->storedCount() }}
+                                @endif
+                            </td>
+                            <td @class(['muted' => $album->state() !== \App\Enums\AlbumState::Ready])>{{ $album->state()?->label() }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    <p class="muted small">{{ $usage }}</p>
 @endsection

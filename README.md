@@ -13,4 +13,7 @@ make test
 make lint
 ```
 
+`make up` taip pat paleidžia vietinę originalų saugyklą (S3 API, RustFS) adresu http://localhost:9000
+ir tvarkaraštį su įkėlimų šlavėju. Naršyklės testas įkėlimui: `tests/browser/README.md`.
+
 Taisyklės modeliui, kuris rašo kodą: `CLAUDE.md`.
