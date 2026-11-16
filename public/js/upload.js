@@ -381,6 +381,7 @@
         });
 
         var fresh = [];
+        var alreadyStored = 0;
 
         plan.data.files.forEach(function (verdict, index) {
             var item = candidates[index];
@@ -395,11 +396,12 @@
                 }
             } else {
                 state.problems.delete(item.name);
+                alreadyStored++;
             }
         });
 
         if (fresh.length === 0) {
-            if (pending().length === 0 && state.problems.size === 0) {
+            if (pending().length === 0 && alreadyStored > 0) {
                 state.message = texts.nothing_new;
             }
 
