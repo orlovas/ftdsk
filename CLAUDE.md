@@ -22,9 +22,32 @@ Sprendimų statusą DECIDED deda tik Sergej. Modelis prideda tik PROPOSED eilute
 
 ## Ataskaita kiekviename PR
 
-Trys skyriai, visi privalomi: „Kas padaryta“, „Kas nepadaryta“, „Kas nepatikrinta ir kodėl“.
+PR aprašas rašomas pagal `.github/pull_request_template.md`; užpildyk visus skyrius, tuščią – žodžiu „nieko“.
+Trys skyriai privalomi (pavadinimai kaip šablone, rusiškai, kaip 08-AI-CODING-RULES 19 p.): „Что сделано“, „Что не сделано“, „Что не проверено и почему“.
 Kiekvienas teiginys apie veikimą patvirtinamas komanda ir jos išvestimi arba žingsniais žmogui.
 Ko nepaleidai – taip ir rašyk: „nepaleidau“.
+
+## Peržiūra: kad Sergej neskaitytų viso kodo
+
+- PR ne didesnis kaip ~300 eilučių be testų ir lock failų; didesnį skaldyk į du. CI parodo įspėjimą.
+- `make test` ir `make lint` paleidžiami prieš prašant Sergej. Architektūros testai (`tests/Architecture`) mašina tikrina invariantus 2, 6, 7 ir 08 taisykles 14, 16, 28, 37, 38. Testo nekeisk, kad praeitų (15 taisyklė); jei manai, kad taisyklė pasenusi, sustok ir paklausk.
+- Prieš rodant PR Sergej, paleisk subagentą `pr-reviewer` (`.claude/agents/pr-reviewer.md`) su PR šaka ir brifu. Ištaisyk radinius, o rezultatą įrašyk į aprašo skyrių „Проход свежего агента“.
+- Atgaliniu būdu pakeičiamus dalykus (kodo struktūra, pavadinimai, smulkus UX) sprendi pats ir surašyk į „Решения, которые я принял сам“. Sergej klausk tik dėl pinigų, pažadų klientams, teisinių dalykų ir duomenų schemos. Klausimų iš brifo pabaigos nesprendi (41 taisyklė).
+- „Проверить за 5 минут“ – konkretūs žingsniai su laukiamu rezultatu. Be jų PR nelaikomas paruoštu.
+
+## Rizikos zonos (Sergej skaito tik jas)
+
+PR apraše „Где смотреть код“ nurodyk tik čia patenkančius pakeistus failus ir eilutes.
+
+- Autentifikacija ir įrenginiai: `app/Http/Middleware/*`, `app/Http/DeviceCookie.php`, `app/Http/CurrentDevice.php`, `app/Services/InviteActivator.php`, `app/Services/InviteIssuer.php`, `app/Support/SecretToken.php`.
+- Prieiga prie albumų: `routes/web.php` (kurios maršrutų grupės kokį middleware turi), `EnsureAlbumOwner`.
+- Saugykla ir įkėlimas: `app/Storage/*`, `app/Services/UploadIntake.php`, `app/Http/Controllers/UploadController.php`.
+- Būsenos ir trynimas: `app/Services/PhotoTransitions.php`, `app/Console/Commands/SweepUploads.php`.
+- Pinigai ir limitai: `app/Services/Quota.php`, `app/Enums/Plan.php`, `config/ftdsk.php`.
+- Duomenų schema: `database/migrations/*`.
+- Patikrų silpninimas: `.github/workflows/*`, `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*`.
+
+Naujas failas, kuris patenka į vieną iš šių sričių, rašomas į šį sąrašą tame pačiame PR.
 
 ## Šis projektas
 
