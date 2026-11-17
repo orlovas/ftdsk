@@ -132,8 +132,8 @@ class PhotoProcessorTest extends TestCase
         $photo = $this->accepted('broken.jpg', SyntheticImages::truncated(SyntheticImages::jpeg(SyntheticImages::upright(1600, 1066))));
         $job = new ProcessPhoto($photo->id);
 
-        // Trys bandymai, kaip eilėje: kiekvienas meta klaidą ir nuotrauka lieka „processing“.
-        for ($attempt = 1; $attempt <= $job->tries; $attempt++) {
+        // Trys tikros klaidos (maxExceptions), kaip eilėje: kiekviena meta klaidą ir nuotrauka lieka „processing“.
+        for ($attempt = 1; $attempt <= $job->maxExceptions; $attempt++) {
             try {
                 $job->handle(app(PhotoProcessor::class));
                 $this->fail('A truncated file must not be processed.');
@@ -280,9 +280,13 @@ class PhotoProcessorTest extends TestCase
         return $photo;
     }
 
+    /**
+     * Tikrinamas pats PhotoProcessor: saugyklos klaidos čia turi išlėkti iš process(). Užduotis jas paverčia
+     * atidėjimu (release), tai tikrina ProcessPhotoJobTest.
+     */
     private function process(Photo $photo): void
     {
-        (new ProcessPhoto($photo->id))->handle(app(PhotoProcessor::class));
+        app(PhotoProcessor::class)->process($photo);
     }
 
     /**
