@@ -100,9 +100,10 @@ class PreviewStoreTest extends TestCase
 
     public function test_bunny_server_errors_and_throttling_are_unavailable(): void
     {
-        foreach ([429, 500, 503] as $status) {
-            Http::fake(['storage.bunnycdn.com/*' => Http::response('', $status)]);
+        // Viena imitacija su eile: pakartotinis Http::fake() senų atsakymų nepakeičia.
+        Http::fake(['storage.bunnycdn.com/*' => Http::sequence()->push('', 429)->push('', 500)->push('', 503)]);
 
+        foreach ([429, 500, 503] as $status) {
             try {
                 $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
                 $this->fail("HTTP $status must throw.");
