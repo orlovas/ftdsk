@@ -178,6 +178,31 @@ final class PhotoTransitions
     }
 
     /**
+     * failed → processing: rankinis pakartojimas (ftdsk:process-pending --failed). Vieta kvotoje grąžinama, kaip
+     * buvo prieš nesėkmę, ir kvota dėl to gali būti viršyta: failas saugykloje jau yra. Kitų būsenų neliečia.
+     */
+    public function retryFailed(Photo $photo): Photo
+    {
+        return DB::transaction(function () use ($photo): Photo {
+            $account = Account::query()->lockForUpdate()->findOrFail($photo->album->account_id);
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            if ($locked->status !== PhotoStatus::Failed || $locked->deleted_at !== null) {
+                return $locked;
+            }
+
+            $locked->status = PhotoStatus::Processing;
+            $locked->save();
+
+            $account->increment('bytes_originals', (int) $locked->bytes);
+
+            ProcessPhoto::dispatch($locked->id)->afterCommit();
+
+            return $locked;
+        });
+    }
+
+    /**
      * @param  Closure(Photo, Account): void  $apply
      */
     private function finishProcessing(Photo $photo, Closure $apply): Photo

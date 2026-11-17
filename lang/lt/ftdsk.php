@@ -58,6 +58,8 @@ return [
         'untitled' => 'Albumas :date',
         'usage' => 'Užimta :used iš :limit.',
         'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
+        // Juodraštis (Q-055): be daugiskaitos formų, kad nereikėtų linksniuoti.
+        'problems' => 'Neapdorotų nuotraukų: :count',
         'column' => [
             'cover' => 'Viršelis',
             'title' => 'Pavadinimas',

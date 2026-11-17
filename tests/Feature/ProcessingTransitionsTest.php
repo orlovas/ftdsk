@@ -164,6 +164,28 @@ class ProcessingTransitionsTest extends TestCase
         $this->assertSame(0, $uploading->previews()->count());
     }
 
+    public function test_retrying_touches_only_failed_photos(): void
+    {
+        $processing = $this->processing('still.jpg', 4000);
+        $failed = $this->processing('broken.jpg', 5000);
+        $this->transitions->failProcessing($failed, 'x');
+        $deleted = $this->processing('gone.jpg', 6000);
+        $this->transitions->failProcessing($deleted, 'x');
+        $deleted->forceFill(['deleted_at' => now()])->save();
+
+        $this->transitions->retryFailed($processing);
+        $this->transitions->retryFailed($deleted);
+
+        $this->assertSame(PhotoStatus::Processing, $processing->refresh()->status);
+        $this->assertSame(PhotoStatus::Failed, $deleted->refresh()->status);
+        $this->assertSame(4000, $this->album->account->refresh()->bytes_originals);
+
+        $this->transitions->retryFailed($failed);
+
+        $this->assertSame(PhotoStatus::Processing, $failed->refresh()->status);
+        $this->assertSame(9000, $this->album->account->refresh()->bytes_originals);
+    }
+
     private function uploading(string $name, int $bytes): Photo
     {
         return $this->transitions->startUpload(

@@ -5,31 +5,51 @@ namespace App\Jobs;
 use App\Models\Photo;
 use App\Services\PhotoProcessor;
 use App\Services\PhotoTransitions;
+use App\Storage\OriginalStoreUnavailable;
+use App\Storage\PreviewStoreUnavailable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Vienos nuotraukos apdorojimas (D-029). Bandymų skaičius, pauzė ir eilė – config/ftdsk.php.
- * Nepavykus visiems bandymams nuotrauka tampa „failed“; kitų albumo nuotraukų tai neliečia.
+ * Vienos nuotraukos apdorojimas (D-029). Skaičiai ir eilė – config/ftdsk.php.
+ *
+ * Klaida (sugadintas failas) eikvoja „maxExceptions“: po jų nuotrauka tampa „failed“. Neprieinama saugykla
+ * klaida nelaikoma: užduotis atidedama (release) ir kartojama iki „tries“ ribos. Laiko riba viršyta – „failed“
+ * iš karto (failOnTimeout). Kitų albumo nuotraukų tai neliečia.
  */
-class ProcessPhoto implements ShouldQueue
+class ProcessPhoto implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
+    /** Visi bandymai, įskaitant atidėjimus dėl neprieinamos saugyklos. */
     public int $tries;
 
+    /** Tikros klaidos (ne atidėjimai), po kurių nuotrauka tampa „failed“. */
+    public int $maxExceptions;
+
     public int $timeout;
+
+    public int $uniqueFor;
 
     public bool $failOnTimeout = true;
 
     public function __construct(public readonly string $photoId)
     {
-        $this->tries = (int) config('ftdsk.processing.tries');
+        $this->tries = (int) config('ftdsk.processing.max_attempts');
+        $this->maxExceptions = (int) config('ftdsk.processing.tries');
         $this->timeout = (int) config('ftdsk.processing.timeout_seconds');
+        $this->uniqueFor = (int) config('ftdsk.processing.unique_for_seconds');
         $this->onQueue((string) config('ftdsk.processing.queue'));
+    }
+
+    public function uniqueId(): string
+    {
+        return $this->photoId;
     }
 
     public function backoff(): int
@@ -45,7 +65,13 @@ class ProcessPhoto implements ShouldQueue
             return;
         }
 
-        $processor->process($photo);
+        try {
+            $processor->process($photo);
+        } catch (OriginalStoreUnavailable|PreviewStoreUnavailable $exception) {
+            Log::warning('Storage unavailable, processing postponed.', ['photo' => $photo->id, 'error' => $exception->getMessage()]);
+
+            $this->release((int) config('ftdsk.processing.unavailable_release_seconds'));
+        }
     }
 
     public function failed(Throwable $exception): void

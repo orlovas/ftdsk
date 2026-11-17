@@ -77,16 +77,17 @@ class Album extends Model
             'photos as photos_uploading' => self::photosIn(PhotoStatus::Uploading),
             'photos as photos_processing' => self::photosIn(PhotoStatus::Processing),
             'photos as photos_ready' => self::photosIn(PhotoStatus::Ready),
+            'photos as photos_problem' => self::photosIn(PhotoStatus::Failed, PhotoStatus::Rejected),
         ]);
     }
 
     /**
      * @return Closure(Builder<Photo>): void
      */
-    private static function photosIn(PhotoStatus $status): Closure
+    private static function photosIn(PhotoStatus ...$statuses): Closure
     {
-        return function (Builder $photos) use ($status): void {
-            $photos->whereNull('deleted_at')->where('status', $status);
+        return function (Builder $photos) use ($statuses): void {
+            $photos->whereNull('deleted_at')->whereIn('status', $statuses);
         };
     }
 

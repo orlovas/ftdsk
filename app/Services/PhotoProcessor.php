@@ -18,7 +18,8 @@ use UnexpectedValueException;
  * tikrinamas parašas, daromi variantai, jie įrašomi į PreviewStore ir tik tada nuotrauka tampa „ready“.
  *
  * Originalas saugykloje nekeičiamas: OriginalStore rašymo neturi. Į diską jis nukopijuojamas tik laikinai, kol
- * libvips dekoduoja, ir ištrinamas pabaigoje (D-028: ilgalaikių duomenų darbuotojas nelaiko).
+ * libvips dekoduoja. Laikinas failas sukuriamas tmpfile(): jį pašalina pats PHP uždarius rankenėlę arba procesui
+ * nutrūkus (D-028: ilgalaikių duomenų darbuotojas nelaiko), todėl kode nėra jokio failų trynimo.
  */
 final class PhotoProcessor
 {
@@ -41,14 +42,16 @@ final class PhotoProcessor
             return;
         }
 
-        $path = tempnam(sys_get_temp_dir(), 'ftdsk-');
+        $temporary = tmpfile();
 
-        if ($path === false) {
+        if ($temporary === false) {
             throw new RuntimeException('Cannot create a temporary file.');
         }
 
+        $path = stream_get_meta_data($temporary)['uri'];
+
         try {
-            [$crc32, $sha256, $bytes] = $this->download($photo, $path);
+            [$crc32, $sha256, $bytes] = $this->download($photo, $temporary);
 
             if ($bytes !== $photo->bytes) {
                 // Objektas po patikrinimo pasikeitė (pasirašyta nuoroda dar galiojo): su tokiu failu dirbti negalima.
@@ -87,27 +90,19 @@ final class PhotoProcessor
                 $stored,
             ));
         } finally {
-            if (is_file($path)) {
-                unlink($path);
-            }
+            fclose($temporary);
         }
     }
 
     /**
      * Vienas skaitymas: tas pats srautas keliauja į laikiną failą ir į abi kontrolines sumas.
      *
+     * @param  resource  $target  laikino failo rankenėlė; ją uždaro iškvietėjas
      * @return array{string, string, int} CRC32 (8 hex), SHA-256 (64 hex), baitų skaičius
      */
-    private function download(Photo $photo, string $path): array
+    private function download(Photo $photo, $target): array
     {
         $source = $this->originals->read($photo->original_key);
-        $target = fopen($path, 'wb');
-
-        if ($target === false) {
-            fclose($source);
-
-            throw new RuntimeException('Cannot open '.$path.' for writing.');
-        }
 
         $crc32 = hash_init('crc32b');
         $sha256 = hash_init('sha256');
@@ -125,14 +120,17 @@ final class PhotoProcessor
                 hash_update($sha256, $chunk);
 
                 if (fwrite($target, $chunk) !== strlen($chunk)) {
-                    throw new RuntimeException('Writing to '.$path.' failed.');
+                    throw new RuntimeException('Writing to the temporary file failed.');
                 }
 
                 $bytes += strlen($chunk);
             }
+
+            if (! fflush($target)) {
+                throw new RuntimeException('Flushing the temporary file failed.');
+            }
         } finally {
             fclose($source);
-            fclose($target);
         }
 
         return [hash_final($crc32), hash_final($sha256), $bytes];
