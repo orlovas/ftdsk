@@ -29,11 +29,11 @@ class ArchitectureTest extends TestCase
         $pattern = '/\bAws\\\\|Facades\\\\Storage\b|\bStorage::|\bS3Client\b|->disk\(/';
 
         $violations = [];
-        foreach ($this->phpFiles(['app', 'routes']) as $file) {
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
             if (str_starts_with($file, 'app/Storage/')) {
                 continue;
             }
-            foreach ($this->matches($pattern, $this->code($file)) as $hit) {
+            foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }
@@ -50,12 +50,12 @@ class ArchitectureTest extends TestCase
         ];
 
         $violations = [];
-        foreach ($this->phpFiles(['app', 'routes']) as $file) {
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
             if ($file === self::PHOTO_STATE_OWNER) {
                 continue;
             }
             foreach ($patterns as $pattern) {
-                foreach ($this->matches($pattern, $this->code($file)) as $hit) {
+                foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                     $violations[] = "$file: $hit";
                 }
             }
@@ -70,8 +70,8 @@ class ArchitectureTest extends TestCase
         $pattern = '/\b(deleteObjects?|forceDelete|unlink|rmdir|deleteDirectory)\s*\(/';
 
         $violations = [];
-        foreach ($this->phpFiles(['app', 'routes']) as $file) {
-            foreach ($this->matches($pattern, $this->code($file)) as $hit) {
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }
@@ -83,8 +83,8 @@ class ArchitectureTest extends TestCase
     {
         // 14 taisyklė: nėra @ ir tuščio catch.
         $violations = [];
-        foreach ($this->phpFiles(['app', 'routes', 'database']) as $file) {
-            $tokens = token_get_all(file_get_contents($this->path($file)));
+        foreach ($this->repoPhpFiles(['app', 'routes', 'database']) as $file) {
+            $tokens = token_get_all(file_get_contents($this->repoPath($file)));
             $count = count($tokens);
 
             for ($i = 0; $i < $count; $i++) {
@@ -121,17 +121,17 @@ class ArchitectureTest extends TestCase
         $pattern = '/@phpstan-ignore|@psalm-suppress|ignoreErrors|baseline/';
 
         $violations = [];
-        foreach ($this->phpFiles(['app', 'routes', 'database', 'tests']) as $file) {
+        foreach ($this->repoPhpFiles(['app', 'routes', 'database', 'tests']) as $file) {
             if ($file === 'tests/Architecture/ArchitectureTest.php') {
                 continue;
             }
-            foreach ($this->matches($pattern, file_get_contents($this->path($file))) as $hit) {
+            foreach ($this->findAll($pattern, file_get_contents($this->repoPath($file))) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }
 
-        $phpstan = file_get_contents($this->path('phpstan.neon'));
-        foreach ($this->matches($pattern, $phpstan) as $hit) {
+        $phpstan = file_get_contents($this->repoPath('phpstan.neon'));
+        foreach ($this->findAll($pattern, $phpstan) as $hit) {
             $violations[] = "phpstan.neon: $hit";
         }
 
@@ -144,11 +144,11 @@ class ArchitectureTest extends TestCase
         );
 
         $skips = [];
-        foreach ($this->phpFiles(['tests']) as $file) {
+        foreach ($this->repoPhpFiles(['tests']) as $file) {
             if ($file === 'tests/Architecture/ArchitectureTest.php') {
                 continue;
             }
-            foreach ($this->matches('/markTestSkipped|markTestIncomplete/', file_get_contents($this->path($file))) as $hit) {
+            foreach ($this->findAll('/markTestSkipped|markTestIncomplete/', file_get_contents($this->repoPath($file))) as $hit) {
                 $skips[] = "$file: $hit";
             }
         }
@@ -159,8 +159,8 @@ class ArchitectureTest extends TestCase
     {
         // 28 taisyklė.
         $irreversible = [];
-        foreach ($this->phpFiles(['database/migrations']) as $file) {
-            if (preg_match('/function\s+down\s*\(/', file_get_contents($this->path($file))) !== 1) {
+        foreach ($this->repoPhpFiles(['database/migrations']) as $file) {
+            if (preg_match('/function\s+down\s*\(/', file_get_contents($this->repoPath($file))) !== 1) {
                 $irreversible[] = $file;
             }
         }
@@ -172,14 +172,14 @@ class ArchitectureTest extends TestCase
     {
         // 38 taisyklė: šablonuose – tik __('...'), jokio įrašyto teksto.
         $violations = [];
-        foreach ($this->bladeFiles() as $file) {
-            $source = file_get_contents($this->path($file));
+        foreach ($this->repoBladeFiles() as $file) {
+            $source = file_get_contents($this->repoPath($file));
 
-            foreach ($this->matches('/\b(?:placeholder|title|alt|aria-label)\s*=\s*"([^"{]*\p{L}{2,}[^"{]*)"/u', $source) as $hit) {
+            foreach ($this->findAll('/\b(?:placeholder|title|alt|aria-label)\s*=\s*"([^"{]*\p{L}{2,}[^"{]*)"/u', $source) as $hit) {
                 $violations[] = "$file: atributas su tekstu: $hit";
             }
 
-            foreach ($this->visibleText($source) as $text) {
+            foreach ($this->visibleBladeText($source) as $text) {
                 $violations[] = "$file: tekstas šablone: $text";
             }
         }
@@ -194,11 +194,11 @@ class ArchitectureTest extends TestCase
         $skip = ['vendor', 'node_modules', '.git', 'storage'];
 
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->path(''), FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator($this->repoPath(''), FilesystemIterator::SKIP_DOTS),
         );
 
         foreach ($iterator as $info) {
-            $relative = ltrim(substr($info->getPathname(), strlen($this->path(''))), '/');
+            $relative = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
             if (in_array(explode('/', $relative)[0], $skip, true)) {
                 continue;
             }
@@ -210,7 +210,7 @@ class ArchitectureTest extends TestCase
         $this->assertSame([], $found, 'Testams – sugeneruoti vaizdai, ne tikros nuotraukos.');
     }
 
-    private function path(string $relative): string
+    private function repoPath(string $relative): string
     {
         return rtrim(dirname(__DIR__, 2).'/'.$relative, '/').($relative === '' ? '/' : '');
     }
@@ -219,36 +219,36 @@ class ArchitectureTest extends TestCase
      * @param  list<string>  $directories
      * @return list<string> keliai nuo repozitorijos šaknies
      */
-    private function phpFiles(array $directories): array
+    private function repoPhpFiles(array $directories): array
     {
-        return $this->files($directories, 'php');
+        return $this->repoFiles($directories, 'php');
     }
 
     /**
      * @return list<string>
      */
-    private function bladeFiles(): array
+    private function repoBladeFiles(): array
     {
-        return $this->files(['resources/views'], 'blade.php');
+        return $this->repoFiles(['resources/views'], 'blade.php');
     }
 
     /**
      * @param  list<string>  $directories
      * @return list<string>
      */
-    private function files(array $directories, string $suffix): array
+    private function repoFiles(array $directories, string $suffix): array
     {
         $files = [];
         foreach ($directories as $directory) {
-            if (! is_dir($this->path($directory))) {
+            if (! is_dir($this->repoPath($directory))) {
                 continue;
             }
             $iterator = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($this->path($directory), FilesystemIterator::SKIP_DOTS),
+                new RecursiveDirectoryIterator($this->repoPath($directory), FilesystemIterator::SKIP_DOTS),
             );
             foreach ($iterator as $info) {
                 if ($info->isFile() && str_ends_with($info->getFilename(), '.'.$suffix)) {
-                    $files[] = ltrim(substr($info->getPathname(), strlen($this->path(''))), '/');
+                    $files[] = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
                 }
             }
         }
@@ -260,10 +260,10 @@ class ArchitectureTest extends TestCase
     /**
      * PHP failo kodas be komentarų: kad paaiškinimas „čia nėra ->status = ...“ nesukeltų klaidingo pavojaus.
      */
-    private function code(string $file): string
+    private function codeWithoutComments(string $file): string
     {
         $code = '';
-        foreach (token_get_all(file_get_contents($this->path($file))) as $token) {
+        foreach (token_get_all(file_get_contents($this->repoPath($file))) as $token) {
             if (is_array($token)) {
                 if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
                     continue;
@@ -280,7 +280,7 @@ class ArchitectureTest extends TestCase
     /**
      * @return list<string>
      */
-    private function matches(string $pattern, string $subject): array
+    private function findAll(string $pattern, string $subject): array
     {
         preg_match_all($pattern, $subject, $found);
 
@@ -292,7 +292,7 @@ class ArchitectureTest extends TestCase
      *
      * @return list<string>
      */
-    private function visibleText(string $source): array
+    private function visibleBladeText(string $source): array
     {
         $source = preg_replace([
             '/\{\{--.*?--\}\}/s',
