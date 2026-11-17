@@ -9,6 +9,7 @@ use App\Processing\ProcessingResult;
 use App\Processing\Signature;
 use App\Processing\StoredPreview;
 use App\Storage\OriginalStore;
+use App\Storage\OriginalStoreUnavailable;
 use App\Storage\PreviewStore;
 use RuntimeException;
 use UnexpectedValueException;
@@ -18,8 +19,9 @@ use UnexpectedValueException;
  * tikrinamas parašas, daromi variantai, jie įrašomi į PreviewStore ir tik tada nuotrauka tampa „ready“.
  *
  * Originalas saugykloje nekeičiamas: OriginalStore rašymo neturi. Į diską jis nukopijuojamas tik laikinai, kol
- * libvips dekoduoja. Laikinas failas sukuriamas tmpfile(): jį pašalina pats PHP uždarius rankenėlę arba procesui
- * nutrūkus (D-028: ilgalaikių duomenų darbuotojas nelaiko), todėl kode nėra jokio failų trynimo.
+ * libvips dekoduoja. Laikinas failas sukuriamas tmpfile(): jį pašalina pats PHP uždarius rankenėlę, todėl kode nėra
+ * jokio failų trynimo. Jei procesą nutraukia SIGKILL (laiko riba, OOM), PHP failo pašalinti nespėja ir jis lieka
+ * konteinerio /tmp, kol konteineris perkuriamas; originalo ten nėra, tik laikina kopija.
  */
 final class PhotoProcessor
 {
@@ -113,7 +115,8 @@ final class PhotoProcessor
                 $chunk = fread($source, self::CHUNK_BYTES);
 
                 if ($chunk === false || stream_get_meta_data($source)['timed_out']) {
-                    throw new RuntimeException('Reading '.$photo->original_key.' failed or timed out.');
+                    // Nutrūkęs ar per lėtas skaitymas yra saugyklos sutrikimas, ne nuotraukos kaltė: užduotis atidedama.
+                    throw new OriginalStoreUnavailable('Reading '.$photo->original_key.' failed or timed out.');
                 }
 
                 hash_update($crc32, $chunk);

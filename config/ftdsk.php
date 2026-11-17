@@ -92,11 +92,15 @@ return [
         // DB_QUEUE_RETRY_AFTER (.env) turi būti didesnis, kitaip eilė užduotį atiduotų antram darbuotojui.
         'timeout_seconds' => 120,
 
-        // Kol užduotis tai pačiai nuotraukai gyva, antra nestatoma (ShouldBeUnique); užraktas baigiasi po šio laiko.
+        // Kol užduotis tai pačiai nuotraukai gyva, antra nestatoma (ShouldBeUnique), bet tik iki šio laiko: užraktas
+        // baigiasi, nors atidėta užduotis gali gyventi iki ~2 val. Tada process-pending gali pastatyti dublį. Tai
+        // nepavojinga (apdorojimas idempotentiškas), o ilgesnis užraktas atidėtų atkūrimą, jei užduotis dingtų.
         'unique_for_seconds' => 1800,
 
-        // Kiek minučių nuotrauka turi išbūti „processing“, kad ftdsk:process-pending ją pastatytų iš naujo.
+        // Kiek minučių nuotrauka turi išbūti „processing“, kad ftdsk:process-pending ją pastatytų iš naujo, ir
+        // kaip dažnai tai tikrinama (tvarkaraštis, routes/console.php).
         'stuck_after_minutes' => 30,
+        'pending_check_every_minutes' => 5,
 
         // „warning“: nukirstas ar sugadintas failas nepaverčiamas pusiau pilku vaizdu, o tampa nepavykusiu.
         // Jei tikri failai be reikalo tampa „failed“, nuleisk iki „truncated“ (PROCESSING_FAIL_ON) ir paleisk

@@ -6,6 +6,7 @@ use App\Storage\OriginalStoreUnavailable;
 use App\Storage\S3OriginalStore;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -74,11 +75,15 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame(hash('sha256', $body), hash_final($hash));
     }
 
-    public function test_reading_a_missing_object_is_an_error(): void
+    public function test_reading_a_missing_object_is_a_plain_error_not_an_outage(): void
     {
-        $this->expectException(OriginalStoreUnavailable::class);
-
-        $this->store->read('o/test/'.Str::ulid());
+        try {
+            $this->store->read('o/test/'.Str::ulid());
+            $this->fail('Reading a missing object must throw.');
+        } catch (RuntimeException $e) {
+            // 404 pakartojus nepasikeis: tai ne „saugykla neprieinama“ (kitaip nuotrauka dvi valandas „Apdorojama“).
+            $this->assertNotInstanceOf(OriginalStoreUnavailable::class, $e);
+        }
     }
 
     public function test_the_url_is_signed_for_one_object_only(): void

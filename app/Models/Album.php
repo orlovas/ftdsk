@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
  * @property int|null $photos_ready
+ * @property int|null $photos_problem
  * @property-read Account $account
  */
 class Album extends Model

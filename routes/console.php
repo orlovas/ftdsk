@@ -16,6 +16,7 @@ Schedule::command(SweepUploads::class)
     ->withoutOverlapping();
 
 // Užstrigusios „processing“ nuotraukos (dingusi užduotis, nepaleisti darbuotojai) pastatomos iš naujo.
+// Mutekso galiojimas 10 min.: jei komandą nutrauktų SIGKILL, užraktas nelaikytų jos užblokuotos parą.
 Schedule::command(ProcessPending::class)
-    ->everyFiveMinutes()
-    ->withoutOverlapping();
+    ->cron('*/'.(int) config('ftdsk.processing.pending_check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);

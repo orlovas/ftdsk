@@ -32,6 +32,8 @@ class ProcessPhotoJobTest extends TestCase
         $this->assertSame(60, $job->backoff());
         $this->assertSame(120, $job->timeout);
         $this->assertTrue($job->failOnTimeout);
+        // Be šios žymos eilė nežino, kad procesas žuvo (OOM, segfault), ir kartotų žūtį 60 kartų.
+        $this->assertTrue($job->countCrashesAsExceptions);
 
         config(['ftdsk.processing.max_attempts' => 7, 'ftdsk.processing.tries' => 5, 'ftdsk.processing.retry_after_seconds' => 10, 'ftdsk.processing.queue' => 'other']);
         $other = new ProcessPhoto('photo');
@@ -54,8 +56,9 @@ class ProcessPhotoJobTest extends TestCase
     public function test_the_worker_service_listens_to_the_configured_queue(): void
     {
         // Eilės pavadinimas yra config/ftdsk.php ir compose.yaml: jei jie išsiskiria, užduotys lieka be darbuotojo.
-        $this->assertStringContainsString(
-            '--queue='.config('ftdsk.processing.queue'),
+        // Ne komentaras ir ne panašus pavadinimas: tikslus argumentas darbuotojo komandoje.
+        $this->assertMatchesRegularExpression(
+            '/^\s+command:.*\'--queue='.preg_quote((string) config('ftdsk.processing.queue'), '/').'\'/m',
             (string) file_get_contents(base_path('compose.yaml')),
         );
     }

@@ -21,7 +21,7 @@ class ProcessPending extends Command
 {
     protected $signature = 'ftdsk:process-pending
         {--older-than= : kiek minučių nuotrauka turi būti išbuvusi „processing“ (numatyta ftdsk.processing.stuck_after_minutes)}
-        {--failed : vietoj to grąžinti „failed“ nuotraukas į apdorojimą}';
+        {--failed : vietoj to grąžinti į apdorojimą visas apdorojant nepavykusias nuotraukas (--older-than čia netaikomas)}';
 
     protected $description = 'Pastato apdorojimo užduotis užstrigusioms nuotraukoms';
 
@@ -40,6 +40,8 @@ class ProcessPending extends Command
             ->where('updated_at', '<=', Carbon::now()->subMinutes((int) $olderThan))
             ->chunkById(200, function ($photos) use (&$count): void {
                 foreach ($photos as $photo) {
+                    // Užduotis gali būti nepastatyta, jei ta pačiai nuotraukai dar galioja ShouldBeUnique užraktas:
+                    // skaičius yra bandymų pastatyti skaičius.
                     ProcessPhoto::dispatch($photo->id);
                     $count++;
                 }
@@ -47,7 +49,7 @@ class ProcessPending extends Command
 
         if ($count > 0) {
             // Užstrigimas yra signalas: darbuotojai neveikia arba užduotys dingsta (D-051 perspėjimai atsiras PR 6).
-            Log::warning('Stuck photos were requeued.', ['count' => $count, 'older_than_minutes' => (int) $olderThan]);
+            Log::warning('Stuck photos found, jobs dispatched.', ['count' => $count, 'older_than_minutes' => (int) $olderThan]);
         }
 
         $this->line('queued: '.$count);
@@ -62,6 +64,7 @@ class ProcessPending extends Command
         Photo::query()
             ->where('status', PhotoStatus::Failed)
             ->whereNull('deleted_at')
+            ->whereNotNull('bytes')
             ->chunkById(200, function ($photos) use (&$count, $transitions): void {
                 foreach ($photos as $photo) {
                     $transitions->retryFailed($photo);

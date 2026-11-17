@@ -8,6 +8,7 @@ use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
 use App\Uploads\DeclaredFile;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -47,9 +48,33 @@ class ProcessPendingTest extends TestCase
         $this->assertSame('uploading', $uploading->refresh()->status->value);
     }
 
-    public function test_the_command_runs_on_a_schedule(): void
+    public function test_the_command_runs_every_configured_number_of_minutes_and_cannot_block_itself_for_a_day(): void
     {
-        $this->artisan('schedule:list')->expectsOutputToContain('ftdsk:process-pending')->assertSuccessful();
+        $this->artisan('schedule:list')->assertSuccessful();
+
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'ftdsk:process-pending'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/'.config('ftdsk.processing.pending_check_every_minutes').' * * * *', $event->expression);
+        $this->assertSame('*/5 * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(10, $event->expiresAt);
+    }
+
+    public function test_a_failed_upload_is_not_requeued_with_the_failed_option(): void
+    {
+        $album = app(AlbumCreator::class)->createDraft($this->accountOf($this->signIn()), 'Vestuvės');
+        $transitions = app(PhotoTransitions::class);
+
+        // Objekto saugykloje nėra: nepavykęs įkėlimas, bytes tuščias.
+        $upload = $transitions->verifyUpload($transitions->startUpload($album, new DeclaredFile('never.jpg', 1000), now()->addHour()));
+        $this->assertSame(PhotoStatus::Failed, $upload->status);
+        Queue::fake();
+
+        $this->artisan('ftdsk:process-pending', ['--failed' => true])->expectsOutput('requeued failed: 0')->assertSuccessful();
+
+        $this->assertSame(PhotoStatus::Failed, $upload->refresh()->status);
+        Queue::assertNothingPushed();
     }
 
     public function test_failed_photos_come_back_only_with_the_failed_option(): void

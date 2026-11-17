@@ -2,7 +2,9 @@
 
 namespace App\Storage;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * Peržiūros Bunny Storage zonoje (D-028, D-029): PUT https://{host}/{zona}/{raktas} su AccessKey antraštėje.
@@ -19,10 +21,20 @@ final class BunnyPreviewStore implements PreviewStore
     {
         $url = 'https://'.$this->config['storage_host'].'/'.$this->config['zone'].'/'.$key;
 
-        $response = Http::withHeaders(['AccessKey' => $this->config['access_key']])
-            ->timeout($this->config['timeout_seconds'])
-            ->withBody($contents, $contentType)
-            ->put($url);
+        try {
+            $response = Http::withHeaders(['AccessKey' => $this->config['access_key']])
+                ->timeout($this->config['timeout_seconds'])
+                ->withBody($contents, $contentType)
+                ->put($url);
+        } catch (ConnectionException $e) {
+            // Ryšio nutrūkimas, DNS, laiko riba: Bunny gali pakilti vėliau.
+            throw new PreviewStoreUnavailable('Bunny PUT failed for '.$key.': '.$e->getMessage(), previous: $e);
+        }
+
+        if (HttpStatus::isRefusal($response->status())) {
+            // 401/403/404: raktas ar zona neteisingi. Pakartojimas nepadės, tad tai paprasta klaida (žr. HttpStatus).
+            throw new RuntimeException('Bunny refused PUT for '.$key.': HTTP '.$response->status());
+        }
 
         if (! $response->successful()) {
             throw new PreviewStoreUnavailable('Bunny PUT failed for '.$key.': HTTP '.$response->status());

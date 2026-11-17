@@ -7,6 +7,7 @@ use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
 use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -39,7 +40,7 @@ class AlbumProblemsTest extends TestCase
 
         $this->asDevice($token)->get(route('app.albums'))
             ->assertOk()
-            ->assertDontSee('Neapdorotų');
+            ->assertDontSee(Str::before(__('ftdsk.albums.problems', ['count' => 7]), '7'));
     }
 
     private function accepted(PhotoTransitions $transitions, $album, string $name): Photo

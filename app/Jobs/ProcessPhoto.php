@@ -38,6 +38,12 @@ class ProcessPhoto implements ShouldBeUnique, ShouldQueue
 
     public bool $failOnTimeout = true;
 
+    /**
+     * Procesas žūsta be išimties (OOM-SIGKILL, segfault libvips): be šios žymos eilė to neskaičiuoja kaip klaidos ir
+     * „toksiškas“ failas kartotų žūtį iki „tries“ ribos (60). Su žyma tai eikvoja „maxExceptions“ kaip įprasta klaida.
+     */
+    public bool $countCrashesAsExceptions = true;
+
     public function __construct(public readonly string $photoId)
     {
         $this->tries = (int) config('ftdsk.processing.max_attempts');

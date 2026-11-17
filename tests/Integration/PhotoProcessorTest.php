@@ -190,7 +190,7 @@ class PhotoProcessorTest extends TestCase
         }
     }
 
-    public function test_an_unreachable_original_store_is_an_error_to_retry(): void
+    public function test_an_unreachable_original_store_makes_the_processor_throw(): void
     {
         $photo = $this->accepted('IMG_0001.jpg', SyntheticImages::jpeg(SyntheticImages::upright(800, 600)));
         $this->originals->down = true;
@@ -264,6 +264,26 @@ class PhotoProcessorTest extends TestCase
 
         $this->assertSame(PhotoStatus::Ready, $photo->refresh()->status);
         $this->assertSame(2, $photo->previews()->count());
+    }
+
+    public function test_the_job_postpones_instead_of_failing_when_the_preview_store_is_down(): void
+    {
+        $photo = $this->accepted('IMG_0001.jpg', SyntheticImages::jpeg(SyntheticImages::upright(1200, 800)));
+        $this->app->instance(PreviewStore::class, new class implements PreviewStore
+        {
+            public function put(string $key, string $contents, string $contentType): void
+            {
+                throw new PreviewStoreUnavailable('connection reset');
+            }
+        });
+
+        // Užduotis + tikras apdorotojas + tikras libvips; neprieinama tik peržiūrų saugykla.
+        $job = (new ProcessPhoto($photo->id))->withFakeQueueInteractions();
+        $job->handle(app(PhotoProcessor::class));
+
+        $job->assertReleased((int) config('ftdsk.processing.unavailable_release_seconds'));
+        $this->assertSame(PhotoStatus::Processing, $photo->refresh()->status);
+        $this->assertSame(0, $photo->previews()->count());
     }
 
     private function accepted(string $name, string $bytes): Photo

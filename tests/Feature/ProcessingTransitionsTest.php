@@ -186,6 +186,21 @@ class ProcessingTransitionsTest extends TestCase
         $this->assertSame(9000, $this->album->account->refresh()->bytes_originals);
     }
 
+    public function test_a_failed_upload_is_not_brought_back_by_a_retry(): void
+    {
+        // Objekto saugykloje nėra: tikrinimas nepavyksta ir bytes lieka tuščias.
+        $failed = $this->transitions->verifyUpload($this->uploading('never.jpg', 1000));
+
+        $this->assertSame(PhotoStatus::Failed, $failed->status);
+        $this->assertNull($failed->bytes);
+
+        $this->transitions->retryFailed($failed);
+
+        $this->assertSame(PhotoStatus::Failed, $failed->refresh()->status);
+        $this->assertSame(0, $this->album->account->refresh()->bytes_originals);
+        Queue::assertNothingPushed();
+    }
+
     private function uploading(string $name, int $bytes): Photo
     {
         return $this->transitions->startUpload(
