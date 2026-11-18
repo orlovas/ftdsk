@@ -57,8 +57,8 @@
     // Kiek kartų iš eilės failo įkelti nepavyko ir kada bandyti vėl.
     var attempts = new Map();
     var retryTimers = new Map();
-    // Failai, kurių įkėlimo patvirtinimas serveriui jau siunčiamas (kol laukiama atsakymo, failas dar „dirba“).
-    var confirming = new Set();
+    // Kiek įkėlimo patvirtinimų siunčiama serveriui (kol laukiama atsakymo, įkėlimas dar „dirba“).
+    var confirming = 0;
     var wakeLock = null;
     var renderQueued = false;
 
@@ -601,7 +601,7 @@
             return;
         }
 
-        confirming.add(fileId);
+        confirming++;
 
         try {
             var confirmed = await api(url('uploaded', photo), {});
@@ -614,9 +614,15 @@
                 state.problems.set(file.name, reasonText('failed'));
             }
 
-            forget(fileId);
+            // Kol laukta atsakymo, „vaiduoklį“ galėjo nutempti iš naujo: failo id tas pats, bet tai jau naujas
+            // įkėlimas su savo eiga, jo čia išmesti negalima.
+            var current = uppy.getFile(fileId);
+
+            if (!current || current.isGhost || current.progress.uploadComplete) {
+                forget(fileId);
+            }
         } finally {
-            confirming.delete(fileId);
+            confirming--;
         }
     }
 
@@ -761,7 +767,7 @@
     }
 
     function isWorking() {
-        return state.checking || confirming.size > 0 || pending().some(function (file) {
+        return state.checking || confirming > 0 || pending().some(function (file) {
             return !file.isGhost;
         });
     }

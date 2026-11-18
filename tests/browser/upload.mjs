@@ -234,32 +234,34 @@ async function describeStuck(page) {
         const stuck = sql(`select original_key || '|' || original_name || '|' || bytes_declared from photos where album_id = '${album}' and status = 'uploading' and deleted_at is null order by original_name`)
             .split('\n').filter(Boolean).map((line) => line.split('|'));
 
-        // Naršyklės atsarga (IndexedDB): kiek failų atkurta, kiek iš jų „vaiduoklių“, kiek blob'ų išliko.
-        const stored = await page.evaluate(async () => {
+        // Naršyklės atsarga (IndexedDB) tik šio albumo: kiek failų atkurta, kiek iš jų „vaiduoklių“, kiek blob'ų išliko.
+        // Visi albumai laikomi toje pačioje DB (eilutės „metadata“ ir „files“ su albumo id), todėl be filtro rodytų svetimus.
+        const stored = await page.evaluate(async (albumId) => {
             const out = { blobs: 0, files: 0, ghosts: 0, complete: 0, withPhoto: 0 };
 
             for (const info of await indexedDB.databases()) {
                 const db = await new Promise((resolve, reject) => { const open = indexedDB.open(info.name); open.onsuccess = () => resolve(open.result); open.onerror = reject; });
 
                 for (const store of db.objectStoreNames) {
-                    const rows = await new Promise((resolve) => { const all = db.transaction(store, 'readonly').objectStore(store).getAll(); all.onsuccess = () => resolve(all.result); });
+                    const rows = await new Promise((resolve) => { const all = db.transaction(store, 'readonly').objectStore(store).getAll(); all.onsuccess = () => resolve(all.result); all.onerror = () => resolve([]); });
+                    const metadata = rows.filter((row) => 'metadata' in row && String(row.id).includes(albumId));
 
-                    if (rows[0] && 'metadata' in rows[0]) {
-                        const files = Object.values(JSON.parse(rows[0].metadata).files || {});
+                    if (metadata.length > 0) {
+                        const files = Object.values(JSON.parse(metadata[0].metadata).files || {});
                         out.files = files.length;
                         out.ghosts = files.filter((file) => file.isGhost).length;
                         out.complete = files.filter((file) => file.progress.uploadComplete).length;
                         out.withPhoto = files.filter((file) => file.meta && file.meta.photo).length;
-                    } else {
-                        out.blobs += rows.length;
                     }
+
+                    out.blobs += rows.filter((row) => !('metadata' in row) && String(row.store).includes(albumId)).length;
                 }
 
                 db.close();
             }
 
             return out;
-        }).catch((failure) => ({ klaida: String(failure) }));
+        }, album).catch((failure) => ({ klaida: String(failure) }));
 
         console.log(`  [laiko riba] pranešimas ekrane: „${message}“; bazėje: ${byStatus}; naršyklės atsarga: ${JSON.stringify(stored)}`);
 
@@ -267,7 +269,7 @@ async function describeStuck(page) {
             return;
         }
 
-        const sizes = new Map(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'php', 'artisan', 'tinker', `--execute=foreach (explode(',', '${stuck.map((row) => row[0]).join(',')}') as $key) { echo $key.' '.var_export(app(App\\Storage\\OriginalStore::class)->size($key), true).PHP_EOL; }`], { encoding: 'utf8', maxBuffer: 1 << 24 })
+        const sizes = new Map(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'php', 'artisan', 'tinker', `--execute=foreach (explode(',', '${stuck.map((row) => row[0]).join(',')}') as $key) { echo $key.' '.var_export(app(App\\Storage\\OriginalStore::class)->size($key), true).PHP_EOL; }`], { encoding: 'utf8', maxBuffer: 1 << 24, timeout: 60000 })
             .split('\n').map((line) => line.trim().split(' ')).filter((parts) => parts.length === 2 && parts[0].startsWith('o/')));
 
         for (const [key, name, declared] of stuck.slice(0, 20)) {
@@ -396,8 +398,10 @@ try {
     // todėl kartojamas (RELOAD_ROUNDS, numatyta 3): vienas praėjimas nieko neįrodo, o pataisą reikia matyti keliais raundais.
     const slow = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * 1024 * 1024 };
     let cdp;
+    // Nulis ar ne skaičius neturi leisti praleisti viso 3 punkto, todėl bent vienas raundas.
+    const reloadRounds = Math.max(1, Number.parseInt(process.env.RELOAD_ROUNDS ?? '3', 10) || 3);
 
-    for (let round = 1; round <= Number(process.env.RELOAD_ROUNDS || 3); round++) {
+    for (let round = 1; round <= reloadRounds; round++) {
         const reloadDir = smallFolder(`Perkrovimas ${round}`, 60);
         page = await openPage(`${APP}/app/albums/new`);
         cdp = await page.createCDPSession();
