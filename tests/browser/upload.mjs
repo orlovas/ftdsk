@@ -222,6 +222,38 @@ async function finished(page, text, timeout) {
 }
 
 /**
+ * Naršyklės atsargos (IndexedDB) būsena tik šio albumo. Be filtro rodytų svetimus albumus.
+ */
+async function savedQueue(page, albumId) {
+    return page.evaluate(async (albumId) => {
+        const out = { blobs: 0, files: 0, ghosts: 0, complete: 0, withPhoto: 0 };
+
+        for (const info of await indexedDB.databases()) {
+            const db = await new Promise((resolve, reject) => { const open = indexedDB.open(info.name); open.onsuccess = () => resolve(open.result); open.onerror = reject; });
+
+            for (const store of db.objectStoreNames) {
+                const rows = await new Promise((resolve) => { const all = db.transaction(store, 'readonly').objectStore(store).getAll(); all.onsuccess = () => resolve(all.result); all.onerror = () => resolve([]); });
+                const metadata = rows.filter((row) => 'metadata' in row && String(row.id).includes(albumId));
+
+                if (metadata.length > 0) {
+                    const files = Object.values(JSON.parse(metadata[0].metadata).files || {});
+                    out.files = files.length;
+                    out.ghosts = files.filter((file) => file.isGhost).length;
+                    out.complete = files.filter((file) => file.progress.uploadComplete).length;
+                    out.withPhoto = files.filter((file) => file.meta && file.meta.photo).length;
+                }
+
+                out.blobs += rows.filter((row) => !('metadata' in row) && String(row.store).includes(albumId)).length;
+            }
+
+            db.close();
+        }
+
+        return out;
+    }, albumId).catch((failure) => ({ klaida: String(failure) }));
+}
+
+/**
  * Laiko ribos diagnostika: kuriose eilutėse liko „uploading“ ir kodėl. Skiria tris atvejus:
  * objekto saugykloje nėra (failas neįkeltas), objektas yra, bet patvirtinimas nebuvo išsiųstas,
  * objektas yra, o patvirtinimas išsiųstas, bet nutrūko ar pavėlavo. Nieko netaiso ir nemeta klaidų.
@@ -234,34 +266,7 @@ async function describeStuck(page) {
         const stuck = sql(`select original_key || '|' || original_name || '|' || bytes_declared from photos where album_id = '${album}' and status = 'uploading' and deleted_at is null order by original_name`)
             .split('\n').filter(Boolean).map((line) => line.split('|'));
 
-        // Naršyklės atsarga (IndexedDB) tik šio albumo: kiek failų atkurta, kiek iš jų „vaiduoklių“, kiek blob'ų išliko.
-        // Visi albumai laikomi toje pačioje DB (eilutės „metadata“ ir „files“ su albumo id), todėl be filtro rodytų svetimus.
-        const stored = await page.evaluate(async (albumId) => {
-            const out = { blobs: 0, files: 0, ghosts: 0, complete: 0, withPhoto: 0 };
-
-            for (const info of await indexedDB.databases()) {
-                const db = await new Promise((resolve, reject) => { const open = indexedDB.open(info.name); open.onsuccess = () => resolve(open.result); open.onerror = reject; });
-
-                for (const store of db.objectStoreNames) {
-                    const rows = await new Promise((resolve) => { const all = db.transaction(store, 'readonly').objectStore(store).getAll(); all.onsuccess = () => resolve(all.result); all.onerror = () => resolve([]); });
-                    const metadata = rows.filter((row) => 'metadata' in row && String(row.id).includes(albumId));
-
-                    if (metadata.length > 0) {
-                        const files = Object.values(JSON.parse(metadata[0].metadata).files || {});
-                        out.files = files.length;
-                        out.ghosts = files.filter((file) => file.isGhost).length;
-                        out.complete = files.filter((file) => file.progress.uploadComplete).length;
-                        out.withPhoto = files.filter((file) => file.meta && file.meta.photo).length;
-                    }
-
-                    out.blobs += rows.filter((row) => !('metadata' in row) && String(row.store).includes(albumId)).length;
-                }
-
-                db.close();
-            }
-
-            return out;
-        }, album).catch((failure) => ({ klaida: String(failure) }));
+        const stored = await savedQueue(page, album);
 
         console.log(`  [laiko riba] pranešimas ekrane: „${message}“; bazėje: ${byStatus}; naršyklės atsarga: ${JSON.stringify(stored)}`);
 
@@ -409,6 +414,8 @@ try {
         await drop(page, reloadDir);
         await reached(page, 10, 120000);
         const atReload = await counter(page);
+        // Tik į žurnalą (sąlygos nekeičia): ką naršyklė iki perkrovimo spėjo išsaugoti, kad nesėkmės priežastį būtų galima matyti.
+        const saved = await savedQueue(page, albumOf(page));
         await page.reload();
         cdp = await page.createCDPSession();
         await cdp.send('Network.emulateNetworkConditions', slow);
@@ -416,7 +423,7 @@ try {
         const afterReload = await counter(page);
         await finished(page, '60 iš 60', 300000);
         const reloadAlbum = albumOf(page);
-        check(`3 (${round}): perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo`, true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“`);
+        check(`3 (${round}): perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo`, true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“; naršyklės atsarga prieš perkrovimą ${JSON.stringify(saved)}`);
         check(`3 (${round}): bazėje 60 priimtų, nė vienos „uploading“`, sql(`select count(*) filter (where status in ('processing', 'ready')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
     }
 
