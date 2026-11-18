@@ -7,6 +7,7 @@ use Aws\S3\S3Client;
 use DateTimeInterface;
 use GuzzleHttp\Psr7\StreamWrapper;
 use Psr\Http\Message\StreamInterface;
+use RuntimeException;
 
 /**
  * Originalai S3 suderinamoje saugykloje: OVH Object Storage (D-024), vietoje – RustFS konteineris.
@@ -65,6 +66,11 @@ final class S3OriginalStore implements OriginalStore
                 '@http' => ['stream' => true],
             ]);
         } catch (AwsException $e) {
+            if (HttpStatus::isRefusal($e->getStatusCode())) {
+                // Objekto nėra arba nėra teisių: pakartojimas nepadės (žr. HttpStatus).
+                throw new RuntimeException('GET refused for '.$key.': '.$e->getMessage(), previous: $e);
+            }
+
             throw new OriginalStoreUnavailable('GET failed for '.$key.': '.$e->getMessage(), previous: $e);
         }
 

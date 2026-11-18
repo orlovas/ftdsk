@@ -388,7 +388,10 @@ try {
     const outcome = sql(`select original_name || '=' || status from photos where album_id = '${brokenAlbum}' order by original_name`).split('\n').join(', ');
     check('PR3-5: sugadintas „failed“, nepažįstamas „rejected“, kiti trys „ready“', brokenSettled && outcome === 'broken.jpg=failed, garbage.jpg=rejected, good_1.jpg=ready, good_2.jpg=ready, good_3.jpg=ready', `${outcome}; ${brokenSeconds} s`);
     check('PR3-5: bandymai kartojami su pauze (trys bandymai, dvi pauzės po 60 s)', brokenSeconds >= 100, `${brokenSeconds} s`);
-    check('PR3-5: klaida įrašyta į žurnalą', execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', 'grep -c "Photo processing failed" storage/logs/laravel.log || true'], { encoding: 'utf8' }).trim() !== '0');
+    const brokenId = sql(`select id from photos where album_id = '${brokenAlbum}' and original_name = 'broken.jpg'`);
+    // grep -c be sutapimų spausdina 0 ir baigiasi kodu 1: „|| true“ palieka tą vieną 0, o tuščias ar nesantis žurnalas duoda 0 ir nepraeina.
+    const logged = Number(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `grep -c "Photo processing failed.*${brokenId}" storage/logs/laravel.log 2>/dev/null || true`], { encoding: 'utf8' }).trim() || 0);
+    check('PR3-5: klaida įrašyta į žurnalą (būtent šios nuotraukos)', /^[0-9A-Za-z]+$/.test(brokenId) && logged > 0, `įrašų: ${logged}`);
     check('PR3-5: nepavykusi nuotrauka kvotos neberiboja', sql(`select a.bytes_originals = (select coalesce(sum(p.bytes), 0) from photos p join albums b on b.id = p.album_id where b.account_id = a.id and p.deleted_at is null and p.status in ('processing', 'ready')) from accounts a join albums b on b.account_id = a.id where b.id = '${brokenAlbum}'`) === 't');
 } finally {
     await browser.close();

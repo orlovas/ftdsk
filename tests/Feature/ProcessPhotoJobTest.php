@@ -10,6 +10,8 @@ use App\Services\PhotoProcessor;
 use App\Services\PhotoTransitions;
 use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -25,15 +27,19 @@ class ProcessPhotoJobTest extends TestCase
         $job = new ProcessPhoto('photo');
 
         $this->assertSame('previews', $job->queue);
-        $this->assertSame(3, $job->tries);
+        $this->assertSame(60, $job->tries);
+        $this->assertSame(3, $job->maxExceptions);
         $this->assertSame(60, $job->backoff());
         $this->assertSame(120, $job->timeout);
         $this->assertTrue($job->failOnTimeout);
+        // Be šios žymos eilė nežino, kad procesas žuvo (OOM, segfault), ir kartotų žūtį 60 kartų.
+        $this->assertTrue($job->countCrashesAsExceptions);
 
-        config(['ftdsk.processing.tries' => 5, 'ftdsk.processing.retry_after_seconds' => 10, 'ftdsk.processing.queue' => 'other']);
+        config(['ftdsk.processing.max_attempts' => 7, 'ftdsk.processing.tries' => 5, 'ftdsk.processing.retry_after_seconds' => 10, 'ftdsk.processing.queue' => 'other']);
         $other = new ProcessPhoto('photo');
 
-        $this->assertSame(5, $other->tries);
+        $this->assertSame(7, $other->tries);
+        $this->assertSame(5, $other->maxExceptions);
         $this->assertSame(10, $other->backoff());
         $this->assertSame('other', $other->queue);
     }
@@ -45,6 +51,39 @@ class ProcessPhotoJobTest extends TestCase
             (int) config('ftdsk.processing.timeout_seconds'),
             (int) config('queue.connections.database.retry_after'),
         );
+    }
+
+    public function test_the_worker_service_listens_to_the_configured_queue(): void
+    {
+        // Eilės pavadinimas yra config/ftdsk.php ir compose.yaml: jei jie išsiskiria, užduotys lieka be darbuotojo.
+        // Ne komentaras ir ne panašus pavadinimas: tikslus argumentas darbuotojo komandoje.
+        $this->assertMatchesRegularExpression(
+            '/^\s+command:.*\'--queue='.preg_quote((string) config('ftdsk.processing.queue'), '/').'\'/m',
+            (string) file_get_contents(base_path('compose.yaml')),
+        );
+    }
+
+    public function test_an_unavailable_store_postpones_the_job_without_failing_the_photo(): void
+    {
+        $photo = $this->processingPhoto();
+        $this->originals->down = true;
+
+        $job = (new ProcessPhoto($photo->id))->withFakeQueueInteractions();
+        $job->handle(app(PhotoProcessor::class));
+
+        $job->assertReleased((int) config('ftdsk.processing.unavailable_release_seconds'));
+        $this->assertSame(PhotoStatus::Processing, $photo->refresh()->status);
+    }
+
+    public function test_a_second_job_for_the_same_photo_is_not_queued_while_the_first_is_alive(): void
+    {
+        Cache::flush();
+
+        ProcessPhoto::dispatch('01JPHOTOA000000000000000000');
+        ProcessPhoto::dispatch('01JPHOTOA000000000000000000');
+        ProcessPhoto::dispatch('01JPHOTOB000000000000000000');
+
+        Queue::assertPushed(ProcessPhoto::class, 2);
     }
 
     public function test_after_the_last_attempt_the_photo_becomes_failed(): void

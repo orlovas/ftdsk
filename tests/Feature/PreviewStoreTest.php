@@ -6,9 +6,11 @@ use App\Storage\BunnyPreviewStore;
 use App\Storage\FolderPreviewStore;
 use App\Storage\PreviewStore;
 use App\Storage\PreviewStoreUnavailable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -82,12 +84,41 @@ class PreviewStoreTest extends TestCase
             && $request->body() === 'thumb-bytes');
     }
 
-    public function test_bunny_refusing_the_object_is_an_error(): void
+    public function test_bunny_refusing_the_key_is_a_plain_error_that_a_retry_will_not_fix(): void
     {
         Http::fake(['storage.bunnycdn.com/*' => Http::response(['HttpCode' => 401, 'Message' => 'Unauthorized'], 401)]);
 
+        try {
+            $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+            $this->fail('A refused write must throw.');
+        } catch (RuntimeException $e) {
+            // Ne „neprieinama“: tokia klaida eikvotų bandymus ir per kelias minutes parodytų blogą raktą.
+            $this->assertNotInstanceOf(PreviewStoreUnavailable::class, $e);
+            $this->assertStringContainsString('HTTP 401', $e->getMessage());
+        }
+    }
+
+    public function test_bunny_server_errors_and_throttling_are_unavailable(): void
+    {
+        // Viena imitacija su eile: pakartotinis Http::fake() senų atsakymų nepakeičia.
+        Http::fake(['storage.bunnycdn.com/*' => Http::sequence()->push('', 429)->push('', 500)->push('', 503)]);
+
+        foreach ([429, 500, 503] as $status) {
+            try {
+                $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+                $this->fail("HTTP $status must throw.");
+            } catch (PreviewStoreUnavailable $e) {
+                $this->assertStringContainsString("HTTP $status", $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_dropped_connection_to_bunny_is_unavailable(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out'));
+
         $this->expectException(PreviewStoreUnavailable::class);
-        $this->expectExceptionMessage('HTTP 401');
+        $this->expectExceptionMessage('timed out');
 
         $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
     }

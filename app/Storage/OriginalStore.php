@@ -3,6 +3,7 @@
 namespace App\Storage;
 
 use DateTimeInterface;
+use RuntimeException;
 
 /**
  * Originalų saugykla. Vienintelis kelias prie jos iš programos kodo (B-02, 0.4, 6 invariantas).
@@ -27,7 +28,8 @@ interface OriginalStore
      *
      * @return resource
      *
-     * @throws OriginalStoreUnavailable kai objekto nėra arba saugykla neatsako
+     * @throws OriginalStoreUnavailable kai saugykla neatsako ar klysta (ryšys, 5xx): bandyti vėliau
+     * @throws RuntimeException kai saugykla atsisako (4xx: objekto nėra, nėra teisių): pakartojimas nepadės
      */
     public function read(string $key);
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ProcessPending;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -13,3 +14,9 @@ Artisan::command('inspire', function () {
 Schedule::command(SweepUploads::class)
     ->cron('*/'.(int) config('ftdsk.upload.sweep_every_minutes').' * * * *')
     ->withoutOverlapping();
+
+// Užstrigusios „processing“ nuotraukos (dingusi užduotis, nepaleisti darbuotojai) pastatomos iš naujo.
+// Mutekso galiojimas 10 min.: jei komandą nutrauktų SIGKILL, užraktas nelaikytų jos užblokuotos parą.
+Schedule::command(ProcessPending::class)
+    ->cron('*/'.(int) config('ftdsk.processing.pending_check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);

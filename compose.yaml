@@ -19,7 +19,8 @@ services:
             retries: 10
             start_period: 300s
 
-    # Kas minutę žadina tvarkaraštį: iš jo kas 15 minučių dirba įkėlimų šlavėjas (D-027).
+    # Kas minutę žadina tvarkaraštį: iš jo kas 15 minučių dirba įkėlimų šlavėjas (D-027), o kas 5 minutes
+    # ftdsk:process-pending pastato iš naujo užstrigusias apdorojimo užduotis.
     scheduler:
         build: .
         command: ['php', 'artisan', 'schedule:work']

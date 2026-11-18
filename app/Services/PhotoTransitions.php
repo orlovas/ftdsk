@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (B-02, 0.4, 7 invariantas).
  *
- * uploading → processing arba failed; processing → ready, failed arba rejected (apdorojimas, D-029).
+ * uploading → processing arba failed; processing → ready, failed arba rejected (apdorojimas, D-029);
+ * failed → processing tik ranka (retryFailed) ir tik nepavykusiam apdorojimui, ne įkėlimui.
  * Į „processing“ nuotrauka pereina čia ir čia pat pastatoma apdorojimo užduotis: tuo keliu eina ir naršyklės
  * patvirtinimas, ir šlavėjas. Iš saugyklos čia niekas netrinama: nepavykusio ar pakeisto failo objektas lieka
  * (2 invariantas).
@@ -174,6 +175,34 @@ final class PhotoTransitions
             $account->decrement('bytes_originals', (int) $locked->bytes);
 
             Log::error('Photo processing failed.', ['photo' => $locked->id, 'original_key' => $locked->original_key, 'reason' => $reason]);
+        });
+    }
+
+    /**
+     * failed → processing: rankinis pakartojimas (ftdsk:process-pending --failed), tik nuotraukoms, kurios nepavyko
+     * apdorojant. Vieta kvotoje grąžinama, kaip buvo prieš nesėkmę, ir kvota dėl to gali būti viršyta: failas
+     * saugykloje jau yra. Kitų būsenų ir nepavykusių įkėlimų neliečia.
+     */
+    public function retryFailed(Photo $photo): Photo
+    {
+        return DB::transaction(function () use ($photo): Photo {
+            $account = Account::query()->lockForUpdate()->findOrFail($photo->album->account_id);
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            // bytes nustatomas tik priėmus failą (verifyUpload). Be jo „failed“ yra nepavykęs įkėlimas, o ne
+            // apdorojimas: failo saugykloje nėra arba jis kito dydžio, jį reikia įkelti iš naujo.
+            if ($locked->status !== PhotoStatus::Failed || $locked->deleted_at !== null || $locked->bytes === null) {
+                return $locked;
+            }
+
+            $locked->status = PhotoStatus::Processing;
+            $locked->save();
+
+            $account->increment('bytes_originals', (int) $locked->bytes);
+
+            ProcessPhoto::dispatch($locked->id)->afterCommit();
+
+            return $locked;
         });
     }
 

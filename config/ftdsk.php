@@ -78,14 +78,34 @@ return [
 
     'processing' => [
         'queue' => 'previews',
+
+        // Kiek kartų užduotis gali mesti klaidą (pvz., sugadintas failas), kol nuotrauka tampa „failed“ (D-029).
         'tries' => 3,
         'retry_after_seconds' => 60,
 
-        // Vienos užduoties riba. DB_QUEUE_RETRY_AFTER (.env) turi būti didesnis, kitaip eilė užduotį atiduotų antram darbuotojui.
+        // Visų bandymų riba, įskaitant atidėjimus, kai saugykla neprieinama: tai ne nuotraukos kaltė ir „tries“
+        // neeikvoja. 60 × 120 s ≈ 2 val., paskui „failed“.
+        'max_attempts' => 60,
+        'unavailable_release_seconds' => 120,
+
+        // Vienos užduoties riba. Ją viršijus nuotrauka tampa „failed“ iš karto: tas pats failas viršytų vėl.
+        // DB_QUEUE_RETRY_AFTER (.env) turi būti didesnis, kitaip eilė užduotį atiduotų antram darbuotojui.
         'timeout_seconds' => 120,
 
+        // Kol užduotis tai pačiai nuotraukai gyva, antra nestatoma (ShouldBeUnique), bet tik iki šio laiko: užraktas
+        // baigiasi, nors atidėta užduotis gali gyventi iki ~2 val. Tada process-pending gali pastatyti dublį. Tai
+        // nepavojinga (apdorojimas idempotentiškas), o ilgesnis užraktas atidėtų atkūrimą, jei užduotis dingtų.
+        'unique_for_seconds' => 1800,
+
+        // Kiek minučių nuotrauka turi išbūti „processing“, kad ftdsk:process-pending ją pastatytų iš naujo, ir
+        // kaip dažnai tai tikrinama (tvarkaraštis, routes/console.php).
+        'stuck_after_minutes' => 30,
+        'pending_check_every_minutes' => 5,
+
         // „warning“: nukirstas ar sugadintas failas nepaverčiamas pusiau pilku vaizdu, o tampa nepavykusiu.
-        'fail_on' => 'warning',
+        // Jei tikri failai be reikalo tampa „failed“, nuleisk iki „truncated“ (PROCESSING_FAIL_ON) ir paleisk
+        // ftdsk:process-pending --failed. Tikrų failų elgesys nepatikrintas.
+        'fail_on' => env('PROCESSING_FAIL_ON', 'warning'),
 
         // Ant kokios spalvos paliekamas PNG permatomumas.
         'background' => [255, 255, 255],
