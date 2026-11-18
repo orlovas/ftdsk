@@ -58,7 +58,27 @@ jobs:
 
       - name: Tests (PostgreSQL)
         if: ${{ !cancelled() }}
-        run: php artisan test --testsuite=Feature
+        run: php artisan test --testsuite=Feature,Architecture
+
+  # PR dydis: tik įspėjimas, nieko neblokuoja. Didelio PR neįmanoma patikrinti, todėl jo neatidedama.
+  size:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Changed lines without tests and lock files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed=$(git diff --numstat "origin/${BASE_REF}...HEAD" -- . ':(exclude)tests' ':(exclude)*.lock' ':(exclude)package-lock.json' | awk '{a += $1; d += $2} END {print a + d + 0}')
+          echo "Changed lines without tests and lock files: ${changed}"
+          if [ "${changed}" -gt 300 ]; then
+            echo "::warning title=PR per didelis::${changed} pakeistų eilučių be testų ir lock failų. Riba ~300: skaldyk į du PR."
+          fi
 
   # Vietinė aplinka tokia, kokią paleidžia „make up“: programa, PostgreSQL ir S3 konteineris.
   stack:

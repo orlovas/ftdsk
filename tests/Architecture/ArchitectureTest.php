@@ -1,0 +1,318 @@
+<?php
+
+namespace Tests\Architecture;
+
+use FilesystemIterator;
+use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+/**
+ * Taisyklės iš CLAUDE.md ir 08-AI-CODING-RULES, kurias galima patikrinti mašina.
+ * Sergej nebeskaito kodo ieškodamas šių pažeidimų: čia jie krenta į raudoną.
+ *
+ * Testo nekeisk, kad praeitų (taisyklė 15). Jei taisyklė pasenusi – sustok ir paklausk.
+ */
+class ArchitectureTest extends TestCase
+{
+    /** Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (7 invariantas). */
+    private const PHOTO_STATE_OWNER = 'app/Services/PhotoTransitions.php';
+
+    /** Nuotraukų formatai, kurių repozitorijoje būti negali (37 taisyklė). */
+    private const FORBIDDEN_IMAGE_EXTENSIONS = [
+        'jpg', 'jpeg', 'heic', 'heif', 'webp', 'tif', 'tiff', 'cr2', 'cr3', 'arw', 'nef', 'dng',
+    ];
+
+    public function test_storage_sdks_are_reachable_only_through_the_store_classes(): void
+    {
+        // 6 invariantas ir 9 taisyklė: S3 / Storage fasadas tik app/Storage viduje.
+        $pattern = '/\bAws\\\\|Facades\\\\Storage\b|\bStorage::|\bS3Client\b|->disk\(/';
+
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            if (str_starts_with($file, 'app/Storage/')) {
+                continue;
+            }
+            foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
+                $violations[] = "$file: $hit";
+            }
+        }
+
+        $this->assertSame([], $violations, 'Saugykla pasiekiama tik per OriginalStore / ArchiveStore / PreviewStore.');
+    }
+
+    public function test_photo_status_and_deleted_at_change_in_one_place_only(): void
+    {
+        // 7 invariantas ir 10 taisyklė.
+        $patterns = [
+            '/->(status|deleted_at)\s*=(?!=)/',
+            '/->(update|forceFill|fill|create|updateOrCreate)\(\s*\[[^\]]*[\'"](status|deleted_at)[\'"]\s*=>/s',
+        ];
+
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            if ($file === self::PHOTO_STATE_OWNER) {
+                continue;
+            }
+            foreach ($patterns as $pattern) {
+                foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
+                    $violations[] = "$file: $hit";
+                }
+            }
+        }
+
+        $this->assertSame([], $violations, 'Būsena keičiama tik '.self::PHOTO_STATE_OWNER.'.');
+    }
+
+    public function test_nothing_is_physically_deleted_from_storage(): void
+    {
+        // 2 invariantas (alfa ir beta): tik deleted_at / trashed_at.
+        $pattern = '/\b(deleteObjects?|forceDelete|unlink|rmdir|deleteDirectory)\s*\(/';
+
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
+                $violations[] = "$file: $hit";
+            }
+        }
+
+        $this->assertSame([], $violations, 'Alfoje ir betoje fizinis trynimas draudžiamas.');
+    }
+
+    public function test_errors_are_not_silenced(): void
+    {
+        // 14 taisyklė: nėra @ ir tuščio catch.
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes', 'database']) as $file) {
+            $tokens = token_get_all(file_get_contents($this->repoPath($file)));
+            $count = count($tokens);
+
+            for ($i = 0; $i < $count; $i++) {
+                $token = $tokens[$i];
+
+                if ($token === '@') {
+                    $violations[] = "$file: @ klaidų nutildymas";
+
+                    continue;
+                }
+
+                if (is_array($token) && $token[0] === T_CATCH) {
+                    $j = $i;
+                    while ($j < $count && $tokens[$j] !== '{') {
+                        $j++;
+                    }
+                    $j++;
+                    while ($j < $count && is_array($tokens[$j]) && in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                        $j++;
+                    }
+                    if (($tokens[$j] ?? null) === '}') {
+                        $violations[] = "$file:{$token[2]}: tuščias catch";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $violations);
+    }
+
+    public function test_static_analysis_and_tests_are_not_weakened(): void
+    {
+        // 16 taisyklė: neišjungiamos patikros, kad būtų žalia.
+        $pattern = '/@phpstan-ignore|@psalm-suppress|ignoreErrors|baseline/';
+
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes', 'database', 'tests']) as $file) {
+            if ($file === 'tests/Architecture/ArchitectureTest.php') {
+                continue;
+            }
+            foreach ($this->findAll($pattern, file_get_contents($this->repoPath($file))) as $hit) {
+                $violations[] = "$file: $hit";
+            }
+        }
+
+        $phpstan = file_get_contents($this->repoPath('phpstan.neon'));
+        foreach ($this->findAll($pattern, $phpstan) as $hit) {
+            $violations[] = "phpstan.neon: $hit";
+        }
+
+        $this->assertSame([], $violations);
+
+        $this->assertSame(1, preg_match('/^\s*level:\s*(\d+|max)\s*$/m', $phpstan, $level), 'phpstan.neon turi nurodyti lygį.');
+        $this->assertTrue(
+            $level[1] === 'max' || (int) $level[1] >= 6,
+            'Larastan lygis negali būti mažesnis nei 6 (dabar '.$level[1].').',
+        );
+
+        $skips = [];
+        foreach ($this->repoPhpFiles(['tests']) as $file) {
+            if ($file === 'tests/Architecture/ArchitectureTest.php') {
+                continue;
+            }
+            foreach ($this->findAll('/markTestSkipped|markTestIncomplete/', file_get_contents($this->repoPath($file))) as $hit) {
+                $skips[] = "$file: $hit";
+            }
+        }
+        $this->assertSame([], $skips, 'Testas, kuris praleidžiamas, taisomas arba trinamas (34 taisyklė).');
+    }
+
+    public function test_every_migration_is_reversible(): void
+    {
+        // 28 taisyklė.
+        $irreversible = [];
+        foreach ($this->repoPhpFiles(['database/migrations']) as $file) {
+            if (preg_match('/function\s+down\s*\(/', file_get_contents($this->repoPath($file))) !== 1) {
+                $irreversible[] = $file;
+            }
+        }
+
+        $this->assertSame([], $irreversible, 'Migracija be down(): nekeičiama migracija galima tik su aiškiu Sergej sutikimu.');
+    }
+
+    public function test_interface_text_lives_in_language_files_only(): void
+    {
+        // 38 taisyklė: šablonuose – tik __('...'), jokio įrašyto teksto.
+        $violations = [];
+        foreach ($this->repoBladeFiles() as $file) {
+            $source = file_get_contents($this->repoPath($file));
+
+            foreach ($this->findAll('/\b(?:placeholder|title|alt|aria-label)\s*=\s*"([^"{]*\p{L}{2,}[^"{]*)"/u', $source) as $hit) {
+                $violations[] = "$file: atributas su tekstu: $hit";
+            }
+
+            foreach ($this->visibleBladeText($source) as $text) {
+                $violations[] = "$file: tekstas šablone: $text";
+            }
+        }
+
+        $this->assertSame([], $violations, 'Sąsajos tekstai – tik lang/lt/*.php.');
+    }
+
+    public function test_no_photographs_are_committed(): void
+    {
+        // 37 taisyklė: svetimų nuotraukų (ir vestuvių archyvo) repozitorijoje nėra.
+        $found = [];
+        $skip = ['vendor', 'node_modules', '.git', 'storage'];
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->repoPath(''), FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $info) {
+            $relative = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
+            if (in_array(explode('/', $relative)[0], $skip, true)) {
+                continue;
+            }
+            if ($info->isFile() && in_array(strtolower($info->getExtension()), self::FORBIDDEN_IMAGE_EXTENSIONS, true)) {
+                $found[] = $relative;
+            }
+        }
+
+        $this->assertSame([], $found, 'Testams – sugeneruoti vaizdai, ne tikros nuotraukos.');
+    }
+
+    private function repoPath(string $relative): string
+    {
+        return rtrim(dirname(__DIR__, 2).'/'.$relative, '/').($relative === '' ? '/' : '');
+    }
+
+    /**
+     * @param  list<string>  $directories
+     * @return list<string> keliai nuo repozitorijos šaknies
+     */
+    private function repoPhpFiles(array $directories): array
+    {
+        return $this->repoFiles($directories, 'php');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function repoBladeFiles(): array
+    {
+        return $this->repoFiles(['resources/views'], 'blade.php');
+    }
+
+    /**
+     * @param  list<string>  $directories
+     * @return list<string>
+     */
+    private function repoFiles(array $directories, string $suffix): array
+    {
+        $files = [];
+        foreach ($directories as $directory) {
+            if (! is_dir($this->repoPath($directory))) {
+                continue;
+            }
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($this->repoPath($directory), FilesystemIterator::SKIP_DOTS),
+            );
+            foreach ($iterator as $info) {
+                if ($info->isFile() && str_ends_with($info->getFilename(), '.'.$suffix)) {
+                    $files[] = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
+                }
+            }
+        }
+        sort($files);
+
+        return $files;
+    }
+
+    /**
+     * PHP failo kodas be komentarų: kad paaiškinimas „čia nėra ->status = ...“ nesukeltų klaidingo pavojaus.
+     */
+    private function codeWithoutComments(string $file): string
+    {
+        $code = '';
+        foreach (token_get_all(file_get_contents($this->repoPath($file))) as $token) {
+            if (is_array($token)) {
+                if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                $code .= $token[1];
+            } else {
+                $code .= $token;
+            }
+        }
+
+        return $code;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findAll(string $pattern, string $subject): array
+    {
+        preg_match_all($pattern, $subject, $found);
+
+        return array_map(trim(...), $found[0]);
+    }
+
+    /**
+     * Matomas tekstas Blade šablone, išmetus Blade, HTML, <script> ir <style>.
+     *
+     * @return list<string>
+     */
+    private function visibleBladeText(string $source): array
+    {
+        $source = preg_replace([
+            '/\{\{--.*?--\}\}/s',
+            '/<!--.*?-->/s',
+            '/<(script|style)\b.*?<\/\1>/is',
+            '/@php\b.*?@endphp/s',
+            '/\{!!.*?!!\}/s',
+            '/\{\{.*?\}\}/s',
+            '/@[A-Za-z]+\s*(\((?:[^()]|(?1))*\))?/',
+            '/<[^>]*>/s',
+        ], ' ', $source) ?? '';
+
+        $texts = [];
+        foreach (preg_split('/\R/', $source) ?: [] as $line) {
+            $line = trim($line);
+            if (preg_match('/\p{L}{2,}/u', $line) === 1) {
+                $texts[] = $line;
+            }
+        }
+
+        return $texts;
+    }
+}
