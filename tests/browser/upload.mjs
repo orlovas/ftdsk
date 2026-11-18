@@ -7,7 +7,7 @@
  *   docker compose exec -T app php tests/browser/make-photos.php
  *   INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) node upload.mjs
  *
- * Aplinkos kintamieji: FILES (453), PHOTOS (aplankas su sugeneruotais failais), CHROME (kelias iki Chrome),
+ * Aplinkos kintamieji: FILES (453), PHOTOS (aplankas su sugeneruotais failais), CHROME (kelias iki Chrome), RELOAD_ROUNDS (3: kiek kartų kartoti perkrovimo bandymą),
  * SHOTS (aplankas ekrano nuotraukoms), BROKEN_WITHIN (kiek sekundžių laukti, kol sugadintas failas taps „failed“).
  */
 import { execFileSync } from 'node:child_process';
@@ -215,8 +215,71 @@ async function finished(page, text, timeout) {
         console.log(`  [laiko riba] laukta „${text}“, ekrane: ${JSON.stringify(screen)}`);
         console.log(`  [laiko riba] paskutinės užklausos: ${JSON.stringify(requests.slice(-12).map((request) => `${request.method} ${request.url.replace(/[?].*/, '').slice(-60)}`))}`);
         console.log(`  [laiko riba] klaidos ir nutrūkusios užklausos (paskutinės 15 iš ${refused.length}): ${JSON.stringify(refused.slice(-15))}`);
+        await describeStuck(page);
         await shot(page, 'laiko-riba');
         throw error;
+    }
+}
+
+/**
+ * Laiko ribos diagnostika: kuriose eilutėse liko „uploading“ ir kodėl. Skiria tris atvejus:
+ * objekto saugykloje nėra (failas neįkeltas), objektas yra, bet patvirtinimas nebuvo išsiųstas,
+ * objektas yra, o patvirtinimas išsiųstas, bet nutrūko ar pavėlavo. Nieko netaiso ir nemeta klaidų.
+ */
+async function describeStuck(page) {
+    try {
+        const album = albumOf(page);
+        const message = await page.$eval('#upload-message', (element) => element.textContent).catch(() => '');
+        const byStatus = sql(`select status || '=' || count(*) from photos where album_id = '${album}' and deleted_at is null group by status order by status`).split('\n').join(', ');
+        const stuck = sql(`select original_key || '|' || original_name || '|' || bytes_declared from photos where album_id = '${album}' and status = 'uploading' and deleted_at is null order by original_name`)
+            .split('\n').filter(Boolean).map((line) => line.split('|'));
+
+        // Naršyklės atsarga (IndexedDB): kiek failų atkurta, kiek iš jų „vaiduoklių“, kiek blob'ų išliko.
+        const stored = await page.evaluate(async () => {
+            const out = { blobs: 0, files: 0, ghosts: 0, complete: 0, withPhoto: 0 };
+
+            for (const info of await indexedDB.databases()) {
+                const db = await new Promise((resolve, reject) => { const open = indexedDB.open(info.name); open.onsuccess = () => resolve(open.result); open.onerror = reject; });
+
+                for (const store of db.objectStoreNames) {
+                    const rows = await new Promise((resolve) => { const all = db.transaction(store, 'readonly').objectStore(store).getAll(); all.onsuccess = () => resolve(all.result); });
+
+                    if (rows[0] && 'metadata' in rows[0]) {
+                        const files = Object.values(JSON.parse(rows[0].metadata).files || {});
+                        out.files = files.length;
+                        out.ghosts = files.filter((file) => file.isGhost).length;
+                        out.complete = files.filter((file) => file.progress.uploadComplete).length;
+                        out.withPhoto = files.filter((file) => file.meta && file.meta.photo).length;
+                    } else {
+                        out.blobs += rows.length;
+                    }
+                }
+
+                db.close();
+            }
+
+            return out;
+        }).catch((failure) => ({ klaida: String(failure) }));
+
+        console.log(`  [laiko riba] pranešimas ekrane: „${message}“; bazėje: ${byStatus}; naršyklės atsarga: ${JSON.stringify(stored)}`);
+
+        if (stuck.length === 0) {
+            return;
+        }
+
+        const sizes = new Map(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'php', 'artisan', 'tinker', `--execute=foreach (explode(',', '${stuck.map((row) => row[0]).join(',')}') as $key) { echo $key.' '.var_export(app(App\\Storage\\OriginalStore::class)->size($key), true).PHP_EOL; }`], { encoding: 'utf8', maxBuffer: 1 << 24 })
+            .split('\n').map((line) => line.trim().split(' ')).filter((parts) => parts.length === 2 && parts[0].startsWith('o/')));
+
+        for (const [key, name, declared] of stuck.slice(0, 20)) {
+            const photo = key.split('/').pop();
+            const inBucket = sizes.get(key);
+            const sent = requests.filter((request) => request.method === 'POST' && request.url.includes(`/photos/${photo}/uploaded`)).length;
+            const aborted = refused.filter((line) => line.includes(`/photos/${photo}/uploaded`)).length;
+
+            console.log(`  [laiko riba] uploading: ${name}; saugykloje ${inBucket === 'NULL' ? 'nėra' : inBucket === declared ? 'visas' : `${inBucket} iš ${declared} B`}; patvirtinimų išsiųsta ${sent}, nutrūko ${aborted}`);
+        }
+    } catch (failure) {
+        console.log(`  [laiko riba] diagnostikos surinkti nepavyko: ${failure.message}`);
     }
 }
 
@@ -329,24 +392,29 @@ try {
     const listed = await page.$eval('table', (table) => table.textContent);
     check('albumų sąraše būsena „Apdorojama“ arba „Paruošta“', listed.includes('Apdorojama') || listed.includes('Paruošta'));
 
-    // 3 punktas: skirtukas perkraunamas įkėlimo viduryje – eilė atkuriama.
+    // 3 punktas: skirtukas perkraunamas įkėlimo viduryje – eilė atkuriama. Bandymas anksčiau kartais nepraeidavo,
+    // todėl kartojamas (RELOAD_ROUNDS, numatyta 3): vienas praėjimas nieko neįrodo, o pataisą reikia matyti keliais raundais.
     const slow = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * 1024 * 1024 };
-    const reloadDir = smallFolder('Perkrovimas', 60);
-    page = await openPage(`${APP}/app/albums/new`);
-    let cdp = await page.createCDPSession();
-    await cdp.send('Network.emulateNetworkConditions', slow);
-    await drop(page, reloadDir);
-    await reached(page, 10, 120000);
-    const atReload = await counter(page);
-    await page.reload();
-    cdp = await page.createCDPSession();
-    await cdp.send('Network.emulateNetworkConditions', slow);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const afterReload = await counter(page);
-    await finished(page, '60 iš 60', 300000);
-    const reloadAlbum = albumOf(page);
-    check('3: perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo', true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“`);
-    check('3: bazėje 60 priimtų, nė vienos „uploading“', sql(`select count(*) filter (where status in ('processing', 'ready')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
+    let cdp;
+
+    for (let round = 1; round <= Number(process.env.RELOAD_ROUNDS || 3); round++) {
+        const reloadDir = smallFolder(`Perkrovimas ${round}`, 60);
+        page = await openPage(`${APP}/app/albums/new`);
+        cdp = await page.createCDPSession();
+        await cdp.send('Network.emulateNetworkConditions', slow);
+        await drop(page, reloadDir);
+        await reached(page, 10, 120000);
+        const atReload = await counter(page);
+        await page.reload();
+        cdp = await page.createCDPSession();
+        await cdp.send('Network.emulateNetworkConditions', slow);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const afterReload = await counter(page);
+        await finished(page, '60 iš 60', 300000);
+        const reloadAlbum = albumOf(page);
+        check(`3 (${round}): perkrovus skirtuką eilė atkuriama ir įkėlimas baigiamas be naujo nutempimo`, true, `perkrauta ties „${atReload}“, po perkrovimo „${afterReload}“`);
+        check(`3 (${round}): bazėje 60 priimtų, nė vienos „uploading“`, sql(`select count(*) filter (where status in ('processing', 'ready')) || '/' || count(*) filter (where status = 'uploading') || '/' || count(*) from photos where album_id = '${reloadAlbum}' and deleted_at is null`) === '60/0/60');
+    }
 
     // 2 punktas: ryšys dingsta įkėlimo viduryje ir grįžta – įkėlimas tęsiasi pats.
     const offlineDir = smallFolder('Rysys', 60);
