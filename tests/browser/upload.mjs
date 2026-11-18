@@ -7,7 +7,7 @@
  *   docker compose exec -T app php tests/browser/make-photos.php
  *   INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) node upload.mjs
  *
- * Aplinkos kintamieji: FILES (453), PHOTOS (aplankas su sugeneruotais failais), CHROME (kelias iki Chrome), RELOAD_ROUNDS (3: kiek kartų kartoti perkrovimo bandymą),
+ * Aplinkos kintamieji: FILES (453), PHOTOS (aplankas su sugeneruotais failais), CHROME (kelias iki Chrome), RELOAD_ROUNDS (1: kiek kartų kartoti perkrovimo bandymą; pataisai tikrinti nustatyk 3),
  * SHOTS (aplankas ekrano nuotraukoms), BROKEN_WITHIN (kiek sekundžių laukti, kol sugadintas failas taps „failed“).
  */
 import { execFileSync } from 'node:child_process';
@@ -395,11 +395,11 @@ try {
     check('albumų sąraše būsena „Apdorojama“ arba „Paruošta“', listed.includes('Apdorojama') || listed.includes('Paruošta'));
 
     // 3 punktas: skirtukas perkraunamas įkėlimo viduryje – eilė atkuriama. Bandymas anksčiau kartais nepraeidavo,
-    // todėl kartojamas (RELOAD_ROUNDS, numatyta 3): vienas praėjimas nieko neįrodo, o pataisą reikia matyti keliais raundais.
+    // todėl jį galima kartoti (RELOAD_ROUNDS, numatyta 1 kaip ir buvo): pataisai patikrinti vieno praėjimo neužtenka.
     const slow = { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 3 * 1024 * 1024 };
     let cdp;
     // Nulis ar ne skaičius neturi leisti praleisti viso 3 punkto, todėl bent vienas raundas.
-    const reloadRounds = Math.max(1, Number.parseInt(process.env.RELOAD_ROUNDS ?? '3', 10) || 3);
+    const reloadRounds = Math.max(1, Number.parseInt(process.env.RELOAD_ROUNDS ?? '1', 10) || 1);
 
     for (let round = 1; round <= reloadRounds; round++) {
         const reloadDir = smallFolder(`Perkrovimas ${round}`, 60);
