@@ -57,6 +57,8 @@
     // Kiek kartų iš eilės failo įkelti nepavyko ir kada bandyti vėl.
     var attempts = new Map();
     var retryTimers = new Map();
+    // Failai, kurių įkėlimo patvirtinimas serveriui jau siunčiamas (kol laukiama atsakymo, failas dar „dirba“).
+    var confirming = new Set();
     var wakeLock = null;
     var renderQueued = false;
 
@@ -599,17 +601,23 @@
             return;
         }
 
-        var confirmed = await api(url('uploaded', photo), {});
+        confirming.add(fileId);
 
-        applyProgress(confirmed.data.progress);
+        try {
+            var confirmed = await api(url('uploaded', photo), {});
 
-        if (confirmed.data.stored) {
-            state.problems.delete(file.name);
-        } else {
-            state.problems.set(file.name, reasonText('failed'));
+            applyProgress(confirmed.data.progress);
+
+            if (confirmed.data.stored) {
+                state.problems.delete(file.name);
+            } else {
+                state.problems.set(file.name, reasonText('failed'));
+            }
+
+            forget(fileId);
+        } finally {
+            confirming.delete(fileId);
         }
-
-        forget(fileId);
     }
 
     function uploadFailed(fileId, error) {
@@ -700,8 +708,10 @@
             files.forEach(function (file, index) {
                 if (plan.data.files[index].status !== 'upload') {
                     settle(file.id, plan.data.files[index]);
-                } else if (file.progress.uploadComplete) {
-                    // Įkeltas, bet patvirtinti nespėta.
+                } else if (file.progress.uploadComplete || (file.isGhost && file.meta && file.meta.photo)) {
+                    // Įkeltas, bet patvirtinti nespėta. „Vaiduoklis“ su nuotraukos eilute yra tas pats atvejis:
+                    // atsarga turinį išmeta, vos įkėlimas baigiasi, o jos įrašas apie tai atsilieka kelias akimirkas.
+                    // Jei objekto saugykloje nėra, serveris pažymės „failed“ ir fotografas matys tai prie failo.
                     confirm(file.id);
                 } else if (!file.isGhost) {
                     uppy.setFileState(file.id, {
@@ -751,7 +761,7 @@
     }
 
     function isWorking() {
-        return state.checking || pending().some(function (file) {
+        return state.checking || confirming.size > 0 || pending().some(function (file) {
             return !file.isGhost;
         });
     }
