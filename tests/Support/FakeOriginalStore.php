@@ -14,6 +14,9 @@ final class FakeOriginalStore implements OriginalStore
     /** @var array<string, int> */
     public array $objects = [];
 
+    /** @var array<string, string> */
+    public array $contents = [];
+
     public bool $down = false;
 
     public function uploadUrl(string $key, DateTimeInterface $expiresAt): string
@@ -28,6 +31,32 @@ final class FakeOriginalStore implements OriginalStore
         }
 
         return $this->objects[$key] ?? null;
+    }
+
+    public function read(string $key)
+    {
+        if ($this->down) {
+            throw new OriginalStoreUnavailable('The fake store is down.');
+        }
+
+        if (! isset($this->contents[$key])) {
+            throw new OriginalStoreUnavailable('The fake store has no contents for '.$key);
+        }
+
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $this->contents[$key]);
+        rewind($stream);
+
+        return $stream;
+    }
+
+    /**
+     * Tai, ką padarytų naršyklė, kai svarbus ir turinys, o ne tik dydis.
+     */
+    public function putContents(string $key, string $contents): void
+    {
+        $this->contents[$key] = $contents;
+        $this->objects[$key] = strlen($contents);
     }
 
     /**

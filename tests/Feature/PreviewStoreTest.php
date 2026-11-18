@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Storage\BunnyPreviewStore;
+use App\Storage\FolderPreviewStore;
+use App\Storage\PreviewStore;
+use App\Storage\PreviewStoreUnavailable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * PreviewStore: aplankas vietoje ir testuose, Bunny gamyboje. Tikro Bunny testai neliečia (CLAUDE.md).
+ */
+class PreviewStoreTest extends TestCase
+{
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->root = sys_get_temp_dir().'/ftdsk-previews-'.bin2hex(random_bytes(4));
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->root.'/p/*/*/*') ?: [] as $file) {
+            unlink($file);
+        }
+
+        foreach (glob($this->root.'/p/*/*') ?: [] as $directory) {
+            rmdir($directory);
+        }
+
+        foreach (glob($this->root.'/p/*') ?: [] as $directory) {
+            rmdir($directory);
+        }
+
+        foreach ([$this->root.'/p', $this->root] as $directory) {
+            if (is_dir($directory)) {
+                rmdir($directory);
+            }
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_the_folder_store_writes_the_key_as_a_path_and_leaves_no_temporary_files(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+
+        $store->put('p/album/photo/thumb-0123456789abcdef.webp', 'thumb-bytes', 'image/webp');
+
+        $this->assertSame('thumb-bytes', file_get_contents($this->root.'/p/album/photo/thumb-0123456789abcdef.webp'));
+        $this->assertSame(['thumb-0123456789abcdef.webp'], array_map('basename', glob($this->root.'/p/album/photo/*')));
+    }
+
+    public function test_writing_the_same_key_again_is_harmless(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+
+        $store->put('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg', 'same', 'image/jpeg');
+        $store->put('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg', 'same', 'image/jpeg');
+
+        $this->assertSame('same', file_get_contents($this->root.'/p/album/photo/view-aaaaaaaaaaaaaaaa.jpg'));
+    }
+
+    public function test_the_bunny_store_puts_the_object_into_the_storage_zone_with_the_access_key(): void
+    {
+        Http::fake(['storage.bunnycdn.com/*' => Http::response(['HttpCode' => 201, 'Message' => 'File uploaded.'], 201)]);
+
+        $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'thumb-bytes', 'image/webp');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->url() === 'https://storage.bunnycdn.com/ftdsk-previews/p/album/photo/thumb-0123456789abcdef.webp'
+            && $request->header('AccessKey') === ['secret-key']
+            && $request->header('Content-Type') === ['image/webp']
+            && $request->body() === 'thumb-bytes');
+    }
+
+    public function test_bunny_refusing_the_key_is_a_plain_error_that_a_retry_will_not_fix(): void
+    {
+        Http::fake(['storage.bunnycdn.com/*' => Http::response(['HttpCode' => 401, 'Message' => 'Unauthorized'], 401)]);
+
+        try {
+            $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+            $this->fail('A refused write must throw.');
+        } catch (RuntimeException $e) {
+            // Ne „neprieinama“: tokia klaida eikvotų bandymus ir per kelias minutes parodytų blogą raktą.
+            $this->assertNotInstanceOf(PreviewStoreUnavailable::class, $e);
+            $this->assertStringContainsString('HTTP 401', $e->getMessage());
+        }
+    }
+
+    public function test_bunny_server_errors_and_throttling_are_unavailable(): void
+    {
+        // Viena imitacija su eile: pakartotinis Http::fake() senų atsakymų nepakeičia.
+        Http::fake(['storage.bunnycdn.com/*' => Http::sequence()->push('', 429)->push('', 500)->push('', 503)]);
+
+        foreach ([429, 500, 503] as $status) {
+            try {
+                $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+                $this->fail("HTTP $status must throw.");
+            } catch (PreviewStoreUnavailable $e) {
+                $this->assertStringContainsString("HTTP $status", $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_dropped_connection_to_bunny_is_unavailable(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out'));
+
+        $this->expectException(PreviewStoreUnavailable::class);
+        $this->expectExceptionMessage('timed out');
+
+        $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+    }
+
+    public function test_the_configured_driver_decides_which_store_is_used(): void
+    {
+        config(['ftdsk.previews.driver' => 'folder']);
+        $this->assertInstanceOf(FolderPreviewStore::class, app(PreviewStore::class));
+
+        config(['ftdsk.previews.driver' => 'bunny', 'ftdsk.previews.bunny.zone' => 'zone', 'ftdsk.previews.bunny.access_key' => 'key']);
+        $this->assertInstanceOf(BunnyPreviewStore::class, app(PreviewStore::class));
+
+        config(['ftdsk.previews.driver' => 'ftp']);
+        $this->expectException(InvalidArgumentException::class);
+        app(PreviewStore::class);
+    }
+
+    private function bunny(): BunnyPreviewStore
+    {
+        return new BunnyPreviewStore([
+            'storage_host' => 'storage.bunnycdn.com',
+            'zone' => 'ftdsk-previews',
+            'access_key' => 'secret-key',
+            'timeout_seconds' => 5,
+        ]);
+    }
+}

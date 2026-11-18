@@ -10,6 +10,7 @@
     "require": {
         "php": "^8.3",
         "aws/aws-sdk-php": "^3.403",
+        "jcupitt/vips": "^2.6",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },

@@ -2,9 +2,11 @@
 
 namespace Tests\Integration;
 
+use App\Storage\OriginalStoreUnavailable;
 use App\Storage\S3OriginalStore;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -45,6 +47,43 @@ class S3OriginalStoreTest extends TestCase
 
         $this->assertSame(200, $response->status(), $response->body());
         $this->assertSame(300_000, $this->store->size($key));
+    }
+
+    public function test_the_object_can_be_read_back_as_a_stream_byte_for_byte(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $body = random_bytes(1_500_000);
+
+        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
+
+        $stream = $this->store->read($key);
+
+        $this->assertIsResource($stream);
+
+        $hash = hash_init('sha256');
+        $bytes = 0;
+
+        while (! feof($stream)) {
+            $chunk = fread($stream, 65536);
+            hash_update($hash, $chunk);
+            $bytes += strlen($chunk);
+        }
+
+        fclose($stream);
+
+        $this->assertSame(1_500_000, $bytes);
+        $this->assertSame(hash('sha256', $body), hash_final($hash));
+    }
+
+    public function test_reading_a_missing_object_is_a_plain_error_not_an_outage(): void
+    {
+        try {
+            $this->store->read('o/test/'.Str::ulid());
+            $this->fail('Reading a missing object must throw.');
+        } catch (RuntimeException $e) {
+            // 404 pakartojus nepasikeis: tai ne „saugykla neprieinama“ (kitaip nuotrauka dvi valandas „Apdorojama“).
+            $this->assertNotInstanceOf(OriginalStoreUnavailable::class, $e);
+        }
     }
 
     public function test_the_url_is_signed_for_one_object_only(): void

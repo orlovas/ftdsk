@@ -39,7 +39,12 @@
                                     {{ $album->storedCount() }}
                                 @endif
                             </td>
-                            <td @class(['muted' => $album->state() !== \App\Enums\AlbumState::Ready])>{{ $album->state()?->label() }}</td>
+                            <td @class(['muted' => $album->state() !== \App\Enums\AlbumState::Ready])>
+                                {{ $album->state()?->label() }}
+                                @if ($album->photos_problem > 0)
+                                    <span class="muted small">{{ __('ftdsk.albums.problems', ['count' => $album->photos_problem]) }}</span>
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
