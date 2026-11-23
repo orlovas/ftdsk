@@ -10,8 +10,8 @@ use App\Services\AlbumCreator;
 use App\Services\AlbumPublisher;
 use App\Services\PhotoTransitions;
 use App\Uploads\DeclaredFile;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 /**
@@ -52,9 +52,11 @@ class PublishAlbumsTest extends TestCase
         $this->assertSame(0, $this->publish(), 'Naujausia veikla dar per šviežia: gali ateiti kita porcija.');
         $this->assertNull($this->album->fresh()->published_at);
 
-        $this->travel(3)->minutes();
+        $this->travel(119)->seconds();
+        $this->assertSame(0, $this->publish(), 'Ribos dar nepasiekė: 1 min. 59 s < 2 min.');
 
-        $this->assertSame(1, $this->publish());
+        $this->travel(1)->seconds();
+        $this->assertSame(1, $this->publish(), 'Lygiai po 2 min. jau galima.');
         $this->assertTrue(now()->equalTo($this->album->fresh()->published_at));
     }
 
@@ -144,9 +146,25 @@ class PublishAlbumsTest extends TestCase
         $this->travel(3)->minutes();
 
         $this->artisan('ftdsk:publish-albums')->expectsOutput('published: 1')->assertSuccessful();
+    }
 
-        Artisan::call('schedule:list');
-        $this->assertStringContainsString('ftdsk:publish-albums', Artisan::output());
+    public function test_the_command_runs_every_configured_number_of_minutes_and_cannot_block_itself_for_a_day(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'ftdsk:publish-albums'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/'.config('ftdsk.publication.check_every_minutes').' * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(10, $event->expiresAt);
+    }
+
+    public function test_a_failed_photo_does_not_hold_back_the_publication_of_the_ready_ones(): void
+    {
+        $this->ready('a.jpg');
+        $this->transitions->failProcessing($this->accepted('b.jpg'), 'sugadintas failas');
+        $this->travel(3)->minutes();
+
+        $this->assertSame(1, $this->publish());
     }
 
     // ------------------------------------------------------------ el. paštas
@@ -185,7 +203,7 @@ class PublishAlbumsTest extends TestCase
         $this->account->forceFill(['email' => null])->save();
         $this->accountOf($this->signIn())->forceFill(['email' => 'ona@example.com'])->save();
 
-        foreach (['', 'not-an-email', 'ona@example.com'] as $email) {
+        foreach (['', 'not-an-email', 'ona@example.com', ['a@example.com'], str_repeat('a', 250).'@example.com'] as $email) {
             $this->asDevice($this->device)
                 ->from(route('app.albums'))
                 ->post(route('app.account.email'), ['email' => $email])
@@ -194,6 +212,20 @@ class PublishAlbumsTest extends TestCase
         }
 
         $this->assertNull($this->account->fresh()->email);
+    }
+
+    public function test_the_error_messages_are_the_lithuanian_ones(): void
+    {
+        $this->account->forceFill(['email' => null])->save();
+        $this->accountOf($this->signIn())->forceFill(['email' => 'ona@example.com'])->save();
+
+        $this->asDevice($this->device)->from(route('app.albums'))
+            ->post(route('app.account.email'), ['email' => 'ona@example.com'])
+            ->assertSessionHasErrors(['email' => __('ftdsk.email.taken')]);
+
+        $this->asDevice($this->device)->from(route('app.albums'))
+            ->post(route('app.account.email'), ['email' => 'bloga'])
+            ->assertSessionHasErrors(['email' => __('ftdsk.email.invalid')]);
     }
 
     public function test_an_email_that_is_already_set_cannot_be_replaced_here(): void

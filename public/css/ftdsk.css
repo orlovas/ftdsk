@@ -331,3 +331,8 @@ a {
     color: var(--color-text);
     font: inherit;
 }
+
+.field:focus-visible {
+    outline: var(--line) solid var(--color-text);
+    outline-offset: 2px;
+}

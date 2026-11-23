@@ -59,7 +59,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Albumas skelbiamas pats (D-074), kai nebėra keliamų ir apdorojamų nuotraukų ir tiek minučių niekas nesikeitė.
-    | Pauzė reikalinga todėl, kad naršyklė eilutes kuria porcijomis (50) ir tarp porcijų albumas atrodo baigtas.
+    | Pauzė reikalinga todėl, kad serveris nežino, kada naršyklė baigė siųsti: ji prašo parašų ir kuria eilutes
+    | porcijomis (po 50), todėl tarp porcijų albumas gali atrodyti baigtas. Pauzė turi būti ilgesnė už šią spragą.
     |
     */
 

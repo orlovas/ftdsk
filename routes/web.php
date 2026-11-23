@@ -29,7 +29,7 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
     });
 
-    Route::post('/account/email', [AccountController::class, 'email'])->name('app.account.email');
+    Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');

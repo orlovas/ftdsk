@@ -39,9 +39,7 @@ final class AlbumPublisher
             $query->where('account_id', $account->id);
         }
 
-        return Album::query()
-            ->whereKey($query->pluck('id'))
-            ->whereNull('published_at')
-            ->update(['published_at' => $now]);
+        // Viena užklausa: published_at jau yra sąlygoje, todėl pirmas paskelbimo laikas niekada nekeičiamas.
+        return $query->update(['published_at' => $now]);
     }
 }

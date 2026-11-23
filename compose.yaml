@@ -20,7 +20,8 @@ services:
             start_period: 300s
 
     # Kas minutę žadina tvarkaraštį: iš jo kas 15 minučių dirba įkėlimų šlavėjas (D-027), o kas 5 minutes
-    # ftdsk:process-pending pastato iš naujo užstrigusias apdorojimo užduotis.
+    # ftdsk:process-pending pastato iš naujo užstrigusias apdorojimo užduotis, o kas minutę ftdsk:publish-albums
+    # paskelbia baigtus albumus.
     scheduler:
         build: .
         command: ['php', 'artisan', 'schedule:work']
