@@ -46,6 +46,7 @@ PR apraše „Где смотреть код“ nurodyk tik čia patenkančius p
 - Pinigai ir limitai: `app/Services/Quota.php`, `app/Enums/Plan.php`, `config/ftdsk.php`.
 - Duomenų schema: `database/migrations/*`.
 - Patikrų silpninimas: `.github/workflows/*`, `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*`.
+- Adresai (po pirmos nuorodos klientui nekeičiami): `app/Rules/PhotographerSlug.php`, `app/Services/AlbumCreator.php`, `app/Console/Commands/CreateInvite.php` (`--slug`), `config/ftdsk.php` blokai „account“ ir „albums“.
 
 Naujas failas, kuris patenka į vieną iš šių sričių, rašomas į šį sąrašą tame pačiame PR.
 

@@ -51,9 +51,9 @@ abstract class TestCase extends BaseTestCase
     /**
      * @return array{invite: Invite, token: string}
      */
-    protected function issueInvite(Plan $plan = Plan::Free): array
+    protected function issueInvite(Plan $plan = Plan::Free, ?string $slug = null): array
     {
-        return app(InviteIssuer::class)->issue($plan);
+        return app(InviteIssuer::class)->issue($plan, null, $slug);
     }
 
     /**

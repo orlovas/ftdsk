@@ -69,6 +69,15 @@ return [
         ],
     ],
 
+    // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
+    'slug' => [
+        'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
+        'format' => 'Adreso dalyje gali būti tik mažosios lotyniškos raidės, skaitmenys ir brūkšneliai tarp jų.',
+        'reserved' => 'Šis žodis rezervuotas sistemai.',
+        'taken' => 'Tokia adreso dalis jau užimta.',
+        'missing' => 'Nenurodytas --slug: be adreso dalies ši paskyra negalės skelbti galerijų.',
+    ],
+
     'upload' => [
         'title' => 'Naujas albumas',
         'drop' => 'Nutempk čia aplanką su nuotraukomis',

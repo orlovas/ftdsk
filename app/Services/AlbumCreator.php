@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AccessMode;
 use App\Models\Account;
 use App\Models\Album;
 use Illuminate\Support\Facades\DB;
@@ -9,11 +10,9 @@ use Illuminate\Support\Str;
 
 final class AlbumCreator
 {
-    private const SLUG_LENGTH = 80;
-
     /**
-     * Sukuria albumo juodraštį. Adreso dalis (slug) žinoma nuo pat pradžių (D-074)
-     * ir paskyroje nesikartoja.
+     * Sukuria albumo juodraštį. Adreso dalis (slug) žinoma nuo pat pradžių (D-074), paskyroje nesikartoja ir
+     * turi atsitiktinę uodegą (D-138). Albumas atidarytas nuorodai (D-137).
      */
     public function createDraft(Account $account, string $title): Album
     {
@@ -25,31 +24,35 @@ final class AlbumCreator
                 'account_id' => $account->id,
                 'title' => $title,
                 'slug' => $this->freeSlug($account, $title),
+                'access_mode' => AccessMode::Open,
             ]);
         });
     }
 
     private function freeSlug(Account $account, string $title): string
     {
-        $base = rtrim(Str::limit(Str::slug($title, language: 'lt'), self::SLUG_LENGTH, ''), '-');
+        $base = rtrim(Str::limit(Str::slug($title, language: 'lt'), (int) config('ftdsk.albums.slug_base_length'), ''), '-');
 
         if ($base === '') {
             $base = 'albumas';
         }
 
-        $taken = $account->albums()
-            ->where('slug', 'like', $base.'%')
-            ->pluck('slug')
-            ->flip();
+        do {
+            $slug = $base.'-'.$this->randomTail();
+        } while ($account->albums()->where('slug', $slug)->exists());
 
-        if (! $taken->has($base)) {
-            return $base;
+        return $slug;
+    }
+
+    private function randomTail(): string
+    {
+        $alphabet = (string) config('ftdsk.albums.slug_suffix_alphabet');
+        $tail = '';
+
+        for ($i = 0; $i < (int) config('ftdsk.albums.slug_suffix_length'); $i++) {
+            $tail .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }
 
-        for ($n = 2; ; $n++) {
-            if (! $taken->has($base.'-'.$n)) {
-                return $base.'-'.$n;
-            }
-        }
+        return $tail;
     }
 }

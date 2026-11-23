@@ -31,6 +31,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Adresai
+    |--------------------------------------------------------------------------
+    |
+    | Fotografo adreso dalis ftd.sk/{fotografas}/… (B-02, 0.5): ilgis ir žodžiai, kurių negalima imti, nes jie
+    | sutampa su kitais adresais (app, invite…) arba public/ aplankais. Po pirmos paskelbtos galerijos jos keisti
+    | negalima. Albumo adreso dalis – pavadinimas ir atsitiktinė uodega, kad atviros galerijos nebūtų atspėjamos (D-138):
+    | abėcėlėje nėra balsių, kad uodega neišeitų žodžiu.
+    |
+    */
+
+    'account' => [
+        'slug_min_length' => 3,
+        'slug_max_length' => 63,
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage'],
+    ],
+
+    'albums' => [
+        'slug_base_length' => 80,
+        'slug_suffix_length' => 6,
+        'slug_suffix_alphabet' => 'bcdfghjkmnpqrstvwxz23456789',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Įkėlimas
     |--------------------------------------------------------------------------
     |

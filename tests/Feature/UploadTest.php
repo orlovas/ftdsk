@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
 use App\Models\Album;
@@ -19,6 +20,9 @@ class UploadTest extends TestCase
     use RefreshDatabase;
 
     private const MB = 1024 * 1024;
+
+    /** Albumo adreso dalis: pavadinimas ir 6 atsitiktiniai ženklai be balsių (D-138). */
+    private const ALBUM_TAIL = '/^[a-z0-9-]+-[bcdfghjkmnpqrstvwxz2-9]{6}$/';
 
     private string $device;
 
@@ -40,7 +44,9 @@ class UploadTest extends TestCase
         $album = Album::query()->sole();
 
         $this->assertSame('Ieva ir Tomas', $album->title);
-        $this->assertSame('ieva-ir-tomas', $album->slug);
+        $this->assertMatchesRegularExpression(self::ALBUM_TAIL, $album->slug, 'ieva-ir-tomas');
+        $this->assertStringStartsWith('ieva-ir-tomas-', $album->slug);
+        $this->assertSame(AccessMode::Open, $album->access_mode);
         $this->assertNull($album->published_at);
         $this->assertSame($this->accountOf($this->device)->id, $album->account_id);
         $response->assertJson(['id' => $album->id, 'url' => route('app.albums.show', ['album' => $album->id])]);
@@ -52,7 +58,23 @@ class UploadTest extends TestCase
         $second = $this->createAlbum('Export');
         $third = $this->createAlbum('Export');
 
-        $this->assertSame(['export', 'export-2', 'export-3'], [$first->slug, $second->slug, $third->slug]);
+        $slugs = [$first->slug, $second->slug, $third->slug];
+
+        $this->assertCount(3, array_unique($slugs));
+
+        foreach ($slugs as $slug) {
+            $this->assertMatchesRegularExpression('/^export-[bcdfghjkmnpqrstvwxz2-9]{6}$/', $slug);
+        }
+    }
+
+    public function test_a_taken_tail_is_never_reused_for_the_same_title(): void
+    {
+        // Abėcėlėje dvi raidės, uodega viena: laisvų adresų tik du, todėl antras albumas privalo rasti likusį.
+        config(['ftdsk.albums.slug_suffix_alphabet' => 'bc', 'ftdsk.albums.slug_suffix_length' => 1]);
+
+        $slugs = [$this->createAlbum('Export')->slug, $this->createAlbum('Export')->slug];
+
+        $this->assertEqualsCanonicalizing(['export-b', 'export-c'], $slugs);
     }
 
     public function test_an_album_without_a_folder_name_gets_a_dated_title(): void
