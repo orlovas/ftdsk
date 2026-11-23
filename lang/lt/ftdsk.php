@@ -58,6 +58,7 @@ return [
         'untitled' => 'Albumas :date',
         'usage' => 'Užimta :used iš :limit.',
         'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
+        'published' => 'Paskelbta',
         // Juodraštis (Q-055): be daugiskaitos formų, kad nereikėtų linksniuoti.
         'problems' => 'Neapdorotų nuotraukų: :count',
         'column' => [
@@ -76,6 +77,14 @@ return [
         'reserved' => 'Šis žodis rezervuotas sistemai.',
         'taken' => 'Tokia adreso dalis jau užimta.',
         'missing' => 'Nenurodytas --slug: be adreso dalies ši paskyra negalės skelbti galerijų.',
+    ],
+
+    'email' => [
+        'label' => 'El. paštas',
+        'hint' => 'Galerijos bus paskelbtos, kai nurodysi el. paštą. Jo prireiks prisijungimui kitame įrenginyje.',
+        'save' => 'Išsaugoti',
+        'invalid' => 'Įvesk tinkamą el. pašto adresą.',
+        'taken' => 'Šis el. paštas jau naudojamas.',
     ],
 
     'upload' => [

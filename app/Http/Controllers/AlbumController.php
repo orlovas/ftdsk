@@ -28,6 +28,7 @@ class AlbumController extends Controller
         $used = Number::fileSize($account->bytes_originals, precision: 1);
 
         return view('app.albums', [
+            'account' => $account,
             'albums' => $albums,
             'usage' => $limit === null
                 ? __('ftdsk.albums.usage_unlimited', ['used' => $used])

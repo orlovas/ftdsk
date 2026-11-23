@@ -12,6 +12,8 @@
         <a class="button" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
     </div>
 
+    @include('app._email')
+
     @if ($albums->isEmpty())
         <p class="muted">{{ __('ftdsk.albums.empty') }}</p>
     @else
@@ -41,6 +43,9 @@
                             </td>
                             <td @class(['muted' => $album->state() !== \App\Enums\AlbumState::Ready])>
                                 {{ $album->state()?->label() }}
+                                @if ($album->published_at !== null)
+                                    <span class="muted small">{{ __('ftdsk.albums.published') }}</span>
+                                @endif
                                 @if ($album->photos_problem > 0)
                                     <span class="muted small">{{ __('ftdsk.albums.problems', ['count' => $album->photos_problem]) }}</span>
                                 @endif
