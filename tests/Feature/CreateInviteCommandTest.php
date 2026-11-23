@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\Invite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -81,7 +82,27 @@ class CreateInviteCommandTest extends TestCase
             'leading hyphen' => ['-jonas'],
             'double hyphen' => ['jonas--k'],
             'too long' => [str_repeat('a', 64)],
+            'empty' => [''],
+            'only a space' => [' '],
+            'trailing newline' => ["jonas\n"],
         ];
+    }
+
+    public function test_the_reserved_addresses_from_the_brief_are_all_in_the_list(): void
+    {
+        // B-02, 0.5: šie žodžiai užimti sistemos adresams ir niekada neturi tapti fotografo adresu.
+        foreach (['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets'] as $word) {
+            $this->assertContains($word, config('ftdsk.account.reserved_slugs'), $word);
+        }
+    }
+
+    public function test_an_address_that_is_taken_cannot_be_issued_even_when_the_service_is_called_directly(): void
+    {
+        $this->issueInvite(Plan::Free, 'jonas');
+
+        $this->expectException(ValidationException::class);
+
+        $this->issueInvite(Plan::Free, 'jonas');
     }
 
     public function test_it_refuses_an_address_that_is_taken(): void

@@ -3,10 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Enums\Plan;
-use App\Rules\PhotographerSlug;
 use App\Services\InviteIssuer;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class CreateInvite extends Command
 {
@@ -40,21 +39,15 @@ class CreateInvite extends Command
         if ($slug === null) {
             // Į klaidų srautą: CI ir skriptai ima nuorodą iš standartinės išvesties.
             $this->output->getErrorStyle()->warning(__('ftdsk.slug.missing'));
-        } else {
-            $validator = Validator::make(
-                ['slug' => $slug],
-                ['slug' => [new PhotographerSlug, 'unique:accounts,slug']],
-                ['slug.unique' => __('ftdsk.slug.taken')],
-            );
-
-            if ($validator->fails()) {
-                $this->error($validator->errors()->first('slug'));
-
-                return self::FAILURE;
-            }
         }
 
-        $issued = $issuer->issue($plan, $days === null ? null : (int) $days, $slug === null ? null : (string) $slug);
+        try {
+            $issued = $issuer->issue($plan, $days === null ? null : (int) $days, $slug === null ? null : (string) $slug);
+        } catch (ValidationException $e) {
+            $this->error((string) $e->validator->errors()->first('slug'));
+
+            return self::FAILURE;
+        }
 
         $this->line(route('invite.show', ['token' => $issued['token']]));
 

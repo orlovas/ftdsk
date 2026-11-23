@@ -9,6 +9,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -75,6 +76,28 @@ class UploadTest extends TestCase
         $slugs = [$this->createAlbum('Export')->slug, $this->createAlbum('Export')->slug];
 
         $this->assertEqualsCanonicalizing(['export-b', 'export-c'], $slugs);
+    }
+
+    public function test_it_gives_up_instead_of_looping_forever_when_no_free_address_exists(): void
+    {
+        // Viena raidė ir vienas simbolis: laisvas tik 'export-b'. Antras albumas turi sustoti, o ne sukti ciklą.
+        config(['ftdsk.albums.slug_suffix_alphabet' => 'b', 'ftdsk.albums.slug_suffix_length' => 1]);
+
+        $this->assertSame('export-b', $this->createAlbum('Export')->slug);
+
+        $this->expectException(RuntimeException::class);
+
+        $this->createAlbum('Export');
+    }
+
+    public function test_lithuanian_letters_in_the_title_become_plain_ones_in_the_address(): void
+    {
+        $this->assertStringStartsWith('vestuves-zalgiris-', $this->createAlbum('Vestuvės: Žalgiris!')->slug);
+    }
+
+    public function test_a_title_without_letters_or_digits_still_gets_an_address(): void
+    {
+        $this->assertMatchesRegularExpression('/^albumas-[bcdfghjkmnpqrstvwxz2-9]{6}$/', $this->createAlbum('???')->slug);
     }
 
     public function test_an_album_without_a_folder_name_gets_a_dated_title(): void

@@ -7,9 +7,12 @@ use App\Models\Account;
 use App\Models\Album;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class AlbumCreator
 {
+    private const MAX_ATTEMPTS = 20;
+
     /**
      * Sukuria albumo juodraštį. Adreso dalis (slug) žinoma nuo pat pradžių (D-074), paskyroje nesikartoja ir
      * turi atsitiktinę uodegą (D-138). Albumas atidarytas nuorodai (D-137).
@@ -37,11 +40,16 @@ final class AlbumCreator
             $base = 'albumas';
         }
 
-        do {
+        // Ribotas bandymų skaičius: sugedusi konfigūracija (pvz. viena raidė abėcėlėje) neturi kabinti užklausos amžinai.
+        for ($attempt = 0; $attempt < self::MAX_ATTEMPTS; $attempt++) {
             $slug = $base.'-'.$this->randomTail();
-        } while ($account->albums()->where('slug', $slug)->exists());
 
-        return $slug;
+            if (! $account->albums()->where('slug', $slug)->exists()) {
+                return $slug;
+            }
+        }
+
+        throw new RuntimeException('Nepavyko parinkti laisvo galerijos adreso.');
     }
 
     private function randomTail(): string

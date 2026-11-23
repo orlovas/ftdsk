@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\Invite;
+use App\Rules\PhotographerSlug;
 use App\Support\SecretToken;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 final class InviteIssuer
 {
@@ -17,9 +20,19 @@ final class InviteIssuer
      * rezervuojamas ir nereikia atskiros pakvietimo kolonos. Galiojimui pasibaigus, adresas lieka užimtas.
      *
      * @return array{invite: Invite, token: string}
+     *
+     * @throws ValidationException jei adreso dalis netinka arba jau užimta
      */
     public function issue(Plan $plan, ?int $validDays = null, ?string $slug = null): array
     {
+        if ($slug !== null) {
+            Validator::make(
+                ['slug' => $slug],
+                ['slug' => [new PhotographerSlug, 'unique:accounts,slug']],
+                ['slug.unique' => __('ftdsk.slug.taken')],
+            )->validate();
+        }
+
         $token = SecretToken::generate();
 
         $invite = DB::transaction(function () use ($plan, $validDays, $slug, $token): Invite {
