@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -19,6 +22,9 @@ class UploadTest extends TestCase
     use RefreshDatabase;
 
     private const MB = 1024 * 1024;
+
+    /** Albumo adreso dalis: pavadinimas ir 6 atsitiktiniai ženklai be balsių (D-138). */
+    private const ALBUM_TAIL = '/^[a-z0-9-]+-[bcdfghjkmnpqrstvwxz2-9]{6}$/';
 
     private string $device;
 
@@ -40,7 +46,9 @@ class UploadTest extends TestCase
         $album = Album::query()->sole();
 
         $this->assertSame('Ieva ir Tomas', $album->title);
-        $this->assertSame('ieva-ir-tomas', $album->slug);
+        $this->assertMatchesRegularExpression(self::ALBUM_TAIL, $album->slug, 'ieva-ir-tomas');
+        $this->assertStringStartsWith('ieva-ir-tomas-', $album->slug);
+        $this->assertSame(AccessMode::Open, $album->access_mode);
         $this->assertNull($album->published_at);
         $this->assertSame($this->accountOf($this->device)->id, $album->account_id);
         $response->assertJson(['id' => $album->id, 'url' => route('app.albums.show', ['album' => $album->id])]);
@@ -52,7 +60,46 @@ class UploadTest extends TestCase
         $second = $this->createAlbum('Export');
         $third = $this->createAlbum('Export');
 
-        $this->assertSame(['export', 'export-2', 'export-3'], [$first->slug, $second->slug, $third->slug]);
+        $slugs = [$first->slug, $second->slug, $third->slug];
+
+        $this->assertCount(3, array_unique($slugs));
+
+        foreach ($slugs as $slug) {
+            $this->assertMatchesRegularExpression('/^export-[bcdfghjkmnpqrstvwxz2-9]{6}$/', $slug);
+        }
+    }
+
+    public function test_a_taken_tail_is_never_reused_for_the_same_title(): void
+    {
+        // Abėcėlėje dvi raidės, uodega viena: laisvų adresų tik du, todėl antras albumas privalo rasti likusį.
+        config(['ftdsk.albums.slug_suffix_alphabet' => 'bc', 'ftdsk.albums.slug_suffix_length' => 1]);
+
+        $slugs = [$this->createAlbum('Export')->slug, $this->createAlbum('Export')->slug];
+
+        $this->assertEqualsCanonicalizing(['export-b', 'export-c'], $slugs);
+    }
+
+    public function test_it_gives_up_instead_of_looping_forever_when_no_free_address_exists(): void
+    {
+        // Viena raidė ir vienas simbolis: laisvas tik 'export-b'. Antras albumas turi sustoti, o ne sukti ciklą.
+        config(['ftdsk.albums.slug_suffix_alphabet' => 'b', 'ftdsk.albums.slug_suffix_length' => 1]);
+
+        $this->assertSame('export-b', $this->createAlbum('Export')->slug);
+
+        $this->expectException(RuntimeException::class);
+
+        // Per servisą, ne per užklausą: HTTP sluoksnis išimtį paverstų atsakymu 500.
+        app(AlbumCreator::class)->createDraft($this->accountOf($this->device), 'Export');
+    }
+
+    public function test_lithuanian_letters_in_the_title_become_plain_ones_in_the_address(): void
+    {
+        $this->assertStringStartsWith('vestuves-zalgiris-', $this->createAlbum('Vestuvės: Žalgiris!')->slug);
+    }
+
+    public function test_a_title_without_letters_or_digits_still_gets_an_address(): void
+    {
+        $this->assertMatchesRegularExpression('/^albumas-[bcdfghjkmnpqrstvwxz2-9]{6}$/', $this->createAlbum('???')->slug);
     }
 
     public function test_an_album_without_a_folder_name_gets_a_dated_title(): void

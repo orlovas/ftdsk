@@ -16,5 +16,6 @@ lint:
 fix:
 	docker compose exec app vendor/bin/pint
 
+# make invite ARGS="--slug=jonas --plan=free"
 invite:
-	docker compose exec app php artisan ftdsk:invite
+	docker compose exec app php artisan ftdsk:invite $(ARGS)

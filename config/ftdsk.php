@@ -31,6 +31,46 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Adresai
+    |--------------------------------------------------------------------------
+    |
+    | Fotografo adreso dalis ftd.sk/{fotografas}/… (B-02, 0.5): ilgis ir žodžiai, kurių negalima imti, nes jie
+    | sutampa su kitais adresais (app, invite…) arba public/ aplankais. Po pirmos paskelbtos galerijos jos keisti
+    | negalima. Albumo adreso dalis – pavadinimas ir atsitiktinė uodega, kad atviros galerijos nebūtų atspėjamos (D-138):
+    | abėcėlėje nėra balsių, kad uodega neišeitų žodžiu.
+    |
+    */
+
+    'account' => [
+        'slug_min_length' => 3,
+        'slug_max_length' => 63,
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage'],
+    ],
+
+    'albums' => [
+        'slug_base_length' => 80,
+        'slug_suffix_length' => 6,
+        'slug_suffix_alphabet' => 'bcdfghjkmnpqrstvwxz23456789',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Skelbimas
+    |--------------------------------------------------------------------------
+    |
+    | Albumas skelbiamas pats (D-074), kai nebėra keliamų ir apdorojamų nuotraukų ir tiek minučių niekas nesikeitė.
+    | Pauzė reikalinga todėl, kad serveris nežino, kada naršyklė baigė siųsti: ji prašo parašų ir kuria eilutes
+    | porcijomis (po 50), todėl tarp porcijų albumas gali atrodyti baigtas. Pauzė turi būti ilgesnė už šią spragą.
+    |
+    */
+
+    'publication' => [
+        'quiet_minutes' => 2,
+        'check_every_minutes' => 1,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Įkėlimas
     |--------------------------------------------------------------------------
     |

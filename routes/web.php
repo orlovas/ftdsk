@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\InviteController;
@@ -27,6 +28,8 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
         Route::post('/uploads', [UploadController::class, 'open'])->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
     });
+
+    Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');

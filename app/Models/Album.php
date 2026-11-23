@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AccessMode;
 use App\Enums\AlbumState;
 use App\Enums\PhotoStatus;
 use Closure;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $account_id
  * @property string $slug
  * @property string $title
+ * @property AccessMode|null $access_mode
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
  * @property Carbon|null $created_at
@@ -34,6 +36,7 @@ class Album extends Model
         'account_id',
         'slug',
         'title',
+        'access_mode',
     ];
 
     /**
@@ -43,6 +46,7 @@ class Album extends Model
     {
         return [
             'shot_on' => 'date',
+            'access_mode' => AccessMode::class,
             'published_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'trashed_at' => 'datetime',

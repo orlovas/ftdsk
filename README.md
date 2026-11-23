@@ -8,7 +8,7 @@ Sprendimai ir planas: Google Drive, aplankas `ftdsk`.
 
 ```
 make up       # paleidžia programą http://localhost:8000
-make invite   # sukuria pakvietimą ir išspausdina nuorodą
+make invite ARGS="--slug=jonas"   # pakvietimas su fotografo adresu ftd.sk/jonas/…; nuorodą išspausdina
 make test
 make lint
 ```

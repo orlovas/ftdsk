@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ProcessPending;
+use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -19,4 +20,9 @@ Schedule::command(SweepUploads::class)
 // Mutekso galiojimas 10 min.: jei komandą nutrauktų SIGKILL, užraktas nelaikytų jos užblokuotos parą.
 Schedule::command(ProcessPending::class)
     ->cron('*/'.(int) config('ftdsk.processing.pending_check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);
+
+// Baigti albumai skelbiami patys (D-074); sąlygos – AlbumPublisher.
+Schedule::command(PublishAlbums::class)
+    ->cron('*/'.(int) config('ftdsk.publication.check_every_minutes').' * * * *')
     ->withoutOverlapping(10);

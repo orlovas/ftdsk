@@ -40,12 +40,13 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 PR apraše „Где смотреть код“ nurodyk tik čia patenkančius pakeistus failus ir eilutes.
 
 - Autentifikacija ir įrenginiai: `app/Http/Middleware/*`, `app/Http/DeviceCookie.php`, `app/Http/CurrentDevice.php`, `app/Services/InviteActivator.php`, `app/Services/InviteIssuer.php`, `app/Support/SecretToken.php`.
-- Prieiga prie albumų: `routes/web.php` (kurios maršrutų grupės kokį middleware turi), `EnsureAlbumOwner`.
+- Prieiga prie albumų: `routes/web.php` (kurios maršrutų grupės kokį middleware turi), `EnsureAlbumOwner`, `app/Services/AlbumPublisher.php` (kada galerija tampa vieša), `app/Http/Controllers/AccountController.php` (el. paštas taps prisijungimo adresu).
 - Saugykla ir įkėlimas: `app/Storage/*`, `app/Services/UploadIntake.php`, `app/Http/Controllers/UploadController.php`.
 - Būsenos ir trynimas: `app/Services/PhotoTransitions.php`, `app/Console/Commands/SweepUploads.php`.
 - Pinigai ir limitai: `app/Services/Quota.php`, `app/Enums/Plan.php`, `config/ftdsk.php`.
 - Duomenų schema: `database/migrations/*`.
 - Patikrų silpninimas: `.github/workflows/*`, `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*`.
+- Adresai (po pirmos nuorodos klientui nekeičiami): `app/Rules/PhotographerSlug.php`, `app/Services/AlbumCreator.php`, `app/Services/InviteIssuer.php` ir `app/Console/Commands/CreateInvite.php` (`--slug`), `app/Enums/AccessMode.php`, `Album::access_mode`.
 
 Naujas failas, kuris patenka į vieną iš šių sričių, rašomas į šį sąrašą tame pačiame PR.
 
