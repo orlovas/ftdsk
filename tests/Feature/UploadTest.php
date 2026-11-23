@@ -7,6 +7,7 @@ use App\Enums\PhotoStatus;
 use App\Enums\Plan;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
@@ -87,7 +88,8 @@ class UploadTest extends TestCase
 
         $this->expectException(RuntimeException::class);
 
-        $this->createAlbum('Export');
+        // Per servisą, ne per užklausą: HTTP sluoksnis išimtį paverstų atsakymu 500.
+        app(AlbumCreator::class)->createDraft($this->accountOf($this->device), 'Export');
     }
 
     public function test_lithuanian_letters_in_the_title_become_plain_ones_in_the_address(): void
