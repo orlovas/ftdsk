@@ -176,6 +176,8 @@ return [
             'storage_host' => env('BUNNY_STORAGE_HOST', 'storage.bunnycdn.com'),
             'zone' => env('BUNNY_STORAGE_ZONE'),
             'access_key' => env('BUNNY_STORAGE_KEY'),
+            // Pull zonos adresas, per kurį svečiai atidaro peržiūras, pvz. https://ftdsk.b-cdn.net.
+            'public_url' => env('BUNNY_PUBLIC_URL'),
             'timeout_seconds' => 30,
         ],
     ],

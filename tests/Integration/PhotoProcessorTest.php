@@ -212,6 +212,11 @@ class PhotoProcessorTest extends TestCase
 
             public function __construct(private readonly PreviewStore $inner) {}
 
+            public function url(string $key): string
+            {
+                return $this->inner->url($key);
+            }
+
             public function put(string $key, string $contents, string $contentType): void
             {
                 if (++$this->puts === 2) {
@@ -271,6 +276,11 @@ class PhotoProcessorTest extends TestCase
         $photo = $this->accepted('IMG_0001.jpg', SyntheticImages::jpeg(SyntheticImages::upright(1200, 800)));
         $this->app->instance(PreviewStore::class, new class implements PreviewStore
         {
+            public function url(string $key): string
+            {
+                return '/'.$key;
+            }
+
             public function put(string $key, string $contents, string $contentType): void
             {
                 throw new PreviewStoreUnavailable('connection reset');

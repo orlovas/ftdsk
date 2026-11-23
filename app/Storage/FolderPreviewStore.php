@@ -9,6 +9,27 @@ final class FolderPreviewStore implements PreviewStore
 {
     public function __construct(private readonly string $root) {}
 
+    public function url(string $key): string
+    {
+        return url('_previews/'.$key);
+    }
+
+    /**
+     * Failo kelias diske arba null, jei rakto nėra ar jis išeina už aplanko ribų. Tik vietinei aplinkai:
+     * jį naudoja LocalPreviewController, kad paprasta „artisan serve“ aplinka turėtų ką rodyti vietoje Bunny.
+     */
+    public function pathOf(string $key): ?string
+    {
+        $root = realpath($this->root);
+        $path = realpath(rtrim($this->root, '/').'/'.$key);
+
+        if ($root === false || $path === false || ! str_starts_with($path, $root.DIRECTORY_SEPARATOR) || ! is_file($path)) {
+            return null;
+        }
+
+        return $path;
+    }
+
     public function put(string $key, string $contents, string $contentType): void
     {
         $path = rtrim($this->root, '/').'/'.$key;
