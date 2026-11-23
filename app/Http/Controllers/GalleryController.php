@@ -61,7 +61,7 @@ class GalleryController extends Controller
      * Viena miniatiūra: be pločio ir aukščio (D-127) naršyklė negalėtų užrezervuoti vietos, todėl nuotrauka be jų
      * ar be abiejų variantų puslapyje neberodoma.
      *
-     * @return array{thumb: string, view: string, width: int, height: int, color: string}|null
+     * @return array{thumb: string, view: string, width: int, height: int, ratio: float, color: string|null}|null
      */
     private function tile(Photo $photo, PreviewStore $previews): ?array
     {
@@ -77,7 +77,8 @@ class GalleryController extends Controller
             'view' => $previews->url($view->key),
             'width' => $photo->width,
             'height' => $photo->height,
-            'color' => $photo->avg_color ?? '#e5e5e5',
+            'ratio' => round($photo->width / $photo->height, 4),
+            'color' => $photo->avg_color,
         ];
     }
 }

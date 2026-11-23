@@ -20,6 +20,11 @@ final class FolderPreviewStore implements PreviewStore
      */
     public function pathOf(string $key): ?string
     {
+        // Nulinis baitas realpath() sukeltų išimtį (500) vietoj 404.
+        if (str_contains($key, "\0")) {
+            return null;
+        }
+
         $root = realpath($this->root);
         $path = realpath(rtrim($this->root, '/').'/'.$key);
 

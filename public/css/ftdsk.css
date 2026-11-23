@@ -37,6 +37,7 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
+    --grid-row: 240px;
 }
 
 *,
@@ -386,11 +387,17 @@ a {
 }
 
 .grid__item {
+    /* --ratio = plotis / aukštis; eilės aukštis vienas visiems, plotį ir augimą išveda iš proporcijos. */
+    width: calc(var(--grid-row) * var(--ratio));
+    flex-grow: calc(var(--grid-row) * var(--ratio));
     position: relative;
+    background-color: var(--color-ground);
 }
 
+/* Procentinis tarpas nuo pločio rezervuoja vietą kadrui, kol jis neužsikrovė (be šuolių). */
 .grid__ratio {
     display: block;
+    padding-bottom: calc(100% / var(--ratio));
 }
 
 .grid__image {

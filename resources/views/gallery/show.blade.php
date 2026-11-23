@@ -9,7 +9,7 @@
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
         </main>
     @else
-        <header class="cover" style="background-color: {{ $cover['color'] }}">
+        <header class="cover" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
         </header>
 
@@ -21,9 +21,8 @@
 
             <ul class="grid">
                 @foreach ($tiles as $tile)
-                    @php($basis = $tile['width'] * 240 / $tile['height'])
-                    <li class="grid__item" style="width: {{ round($basis) }}px; flex-grow: {{ round($basis) }}; background-color: {{ $tile['color'] }}">
-                        <i class="grid__ratio" style="padding-bottom: {{ round($tile['height'] / $tile['width'] * 100, 4) }}%"></i>
+                    <li class="grid__item" style="--ratio: {{ $tile['ratio'] }}@if ($tile['color'] !== null); background-color: {{ $tile['color'] }}@endif">
+                        <i class="grid__ratio"></i>
                         <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $loop->iteration]) }}" loading="lazy">
                     </li>
                 @endforeach

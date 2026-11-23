@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\Preview;
 use App\Processing\ProcessingResult;
 use App\Processing\StoredPreview;
 use App\Services\AlbumCreator;
@@ -36,7 +37,7 @@ class GalleryTest extends TestCase
         parent::setUp();
 
         $this->root = sys_get_temp_dir().'/ftdsk-gallery-'.bin2hex(random_bytes(4));
-        config(['ftdsk.previews.folder.path' => $this->root]);
+        config(['ftdsk.previews.driver' => 'folder', 'ftdsk.previews.folder.path' => $this->root]);
 
         $this->account = $this->accountOf($this->signIn());
         $this->account->slug = 'jonas';
@@ -93,7 +94,7 @@ class GalleryTest extends TestCase
             ->assertDontSee($store->url($this->keyOf($second, 'view')));
     }
 
-    public function test_every_tile_reserves_its_space_and_has_the_average_colour_as_background(): void
+    public function test_every_tile_reserves_its_space_and_carries_the_ratio_and_the_average_colour(): void
     {
         $this->ready('wide.jpg', 6000, 4000, '#807a4e');
         $this->ready('tall.jpg', 4000, 6000, '#112233');
@@ -101,27 +102,48 @@ class GalleryTest extends TestCase
         $this->get($this->urlOf($this->album))
             ->assertSee('width="6000" height="4000"', false)
             ->assertSee('width="4000" height="6000"', false)
-            ->assertSee('padding-bottom: 66.6667%', false)
-            ->assertSee('padding-bottom: 150%', false)
-            ->assertSee('width: 360px; flex-grow: 360; background-color: #807a4e', false)
-            ->assertSee('width: 160px; flex-grow: 160; background-color: #112233', false);
+            ->assertSee('style="--ratio: 1.5; background-color: #807a4e"', false)
+            ->assertSee('style="--ratio: 0.6667; background-color: #112233"', false);
     }
 
-    public function test_only_ready_photos_are_shown(): void
+    public function test_a_photo_without_an_average_colour_gets_no_inline_colour(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $photo->forceFill(['avg_color' => null])->save();
+
+        $this->get($this->urlOf($this->album))
+            ->assertSee('style="--ratio: 1.5"', false)
+            ->assertDontSee('background-color', false);
+    }
+
+    public function test_only_ready_photos_are_shown_even_when_they_already_have_previews(): void
     {
         $this->ready('ok.jpg');
 
-        $uploading = $this->transitions->startUpload($this->album, new DeclaredFile('keliama.jpg', 1000), now()->addHour());
-        $processing = $this->accepted('apdorojama.jpg');
-        $failed = $this->transitions->failProcessing($this->accepted('failed.jpg'), 'sugadintas failas');
+        // Kitos būsenos su peržiūromis ir matmenimis (pvz. likę po ankstesnio bandymo): rodyti jų negalima.
+        $processing = $this->withPreviews($this->accepted('apdorojama.jpg'));
+        $failed = $this->withPreviews($this->transitions->failProcessing($this->accepted('failed.jpg'), 'sugadintas failas'));
 
         $response = $this->get($this->urlOf($this->album))->assertOk()->assertSee('1 nuotrauka');
 
-        foreach ([$uploading, $processing, $failed] as $photo) {
+        $this->assertSame(1, substr_count($response->getContent(), '<li class="grid__item"'));
+
+        foreach ([$processing, $failed] as $photo) {
             $response->assertDontSee($photo->id);
         }
+    }
 
-        $this->assertSame(1, substr_count($response->getContent(), '<li class="grid__item"'));
+    public function test_a_replaced_photo_is_not_shown(): void
+    {
+        $old = $this->ready('a.jpg');
+        $this->ready('b.jpg');
+
+        // Tas pats vardas pakeičia ankstesnį (D-128): senoji eilutė pažymima deleted_at, bet peržiūros lieka.
+        $this->accepted('a.jpg');
+
+        $response = $this->get($this->urlOf($this->album))->assertOk()->assertSee('1 nuotrauka');
+
+        $response->assertDontSee($old->id);
     }
 
     public function test_a_photo_without_both_previews_is_left_out_instead_of_breaking_the_page(): void
@@ -237,6 +259,23 @@ class GalleryTest extends TestCase
         $this->originals->put($photo->original_key, 1000);
 
         return $this->transitions->verifyUpload($photo);
+    }
+
+    private function withPreviews(Photo $photo, int $width = 6000, int $height = 4000): Photo
+    {
+        // Eilutės be PhotoTransitions: čia sąmoningai gaunama būsena, kurios tikra eiga neduotų.
+        $photo->forceFill(['width' => $width, 'height' => $height, 'avg_color' => '#807a4e'])->save();
+
+        foreach (['thumb' => 'webp', 'view' => 'jpg'] as $variant => $extension) {
+            $preview = new Preview;
+            $preview->photo_id = $photo->id;
+            $preview->variant = $variant;
+            $preview->key = Photo::previewKey($this->album->id, $photo->id, $variant, substr(md5($photo->id), 0, 16), $extension);
+            $preview->bytes = 12;
+            $preview->save();
+        }
+
+        return $photo->load('previews');
     }
 
     private function ready(string $name, int $width = 6000, int $height = 4000, string $color = '#807a4e'): Photo

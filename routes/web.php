@@ -37,10 +37,8 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');
 });
 
-// Vietoje Bunny peržiūras atiduoda pati programa (tik PREVIEWS_DRIVER=folder).
-if (config('ftdsk.previews.driver') === 'folder') {
-    Route::get('/_previews/{key}', [LocalPreviewController::class, 'show'])->where('key', 'p/.+')->name('previews.local');
-}
+// Vietoje Bunny peržiūras atiduoda pati programa; su kitu tvarkytuvu nei PREVIEWS_DRIVER=folder atsakymas 404.
+Route::get('/_previews/{key}', [LocalPreviewController::class, 'show'])->where('key', 'p/.+')->name('previews.local');
 
 // Paskutinis: bet koks kitas dviejų dalių kelias gali būti galerija. Fotografo adreso dalis atitinka PhotographerSlug,
 // o rezervuoti žodžiai (app, invite ...) negali tapti adresu, todėl su ankstesniais maršrutais nesusidurs.

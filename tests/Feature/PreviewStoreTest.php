@@ -127,15 +127,19 @@ class PreviewStoreTest extends TestCase
     {
         $store = new FolderPreviewStore($this->root);
         $store->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
-        file_put_contents(dirname($this->root).'/ftdsk-outside.txt', 'secret');
+        $outside = dirname($this->root).'/'.basename($this->root).'-outside.txt';
+        file_put_contents($outside, 'secret');
 
-        $this->assertSame(url('_previews/p/album/photo/thumb-0123456789abcdef.webp'), $store->url('p/album/photo/thumb-0123456789abcdef.webp'));
-        $this->assertNotNull($store->pathOf('p/album/photo/thumb-0123456789abcdef.webp'));
-        $this->assertNull($store->pathOf('p/album/photo/nera.webp'));
-        $this->assertNull($store->pathOf('p/album'));
-        $this->assertNull($store->pathOf('p/../../ftdsk-outside.txt'));
-
-        unlink(dirname($this->root).'/ftdsk-outside.txt');
+        try {
+            $this->assertSame(url('_previews/p/album/photo/thumb-0123456789abcdef.webp'), $store->url('p/album/photo/thumb-0123456789abcdef.webp'));
+            $this->assertNotNull($store->pathOf('p/album/photo/thumb-0123456789abcdef.webp'));
+            $this->assertNull($store->pathOf('p/album/photo/nera.webp'));
+            $this->assertNull($store->pathOf('p/album'));
+            $this->assertNull($store->pathOf('p/../../'.basename($outside)));
+            $this->assertNull($store->pathOf("p/album/photo/thumb-0123456789abcdef.webp\0.jpg"));
+        } finally {
+            unlink($outside);
+        }
     }
 
     public function test_the_bunny_store_gives_a_url_on_the_pull_zone_and_refuses_to_guess_without_one(): void
