@@ -288,6 +288,10 @@ class GalleryTest extends TestCase
         $this->get($this->photoUrlOf($first))
             ->assertSee('href="'.$this->photoUrlOf($last).'" rel="next"', false)
             ->assertSee('1 / 2');
+
+        $this->get($this->photoUrlOf($last))
+            ->assertSee('href="'.$this->photoUrlOf($first).'" rel="prev"', false)
+            ->assertSee('2 / 2');
     }
 
     public function test_a_photo_the_grid_does_not_show_has_no_page(): void
@@ -310,8 +314,19 @@ class GalleryTest extends TestCase
     {
         $photo = $this->ready('a.jpg');
 
+        // Kitas atviras albumas to paties fotografo: pats atsidaro, bet svetimos nuotraukos neparodo.
         $other = $this->publishedAlbum('Krikštynos');
+        $this->get($this->urlOf($other))->assertOk();
         $this->get(route('gallery.photo', ['photographer' => 'jonas', 'gallery' => $other->slug, 'photo' => $photo->id]))->assertNotFound();
+
+        // Kitas fotografas su tokiu pat galerijos adresu: jo galerija atsidaro, o šios nuotraukos joje nėra.
+        $petras = $this->accountOf($this->signIn());
+        $petras->slug = 'petras';
+        $petras->email = 'petras@example.com';
+        $petras->save();
+        $theirs = app(AlbumCreator::class)->createDraft($petras, 'Kita');
+        $theirs->forceFill(['slug' => $this->album->slug, 'published_at' => now()])->save();
+        $this->get('/petras/'.$this->album->slug)->assertOk();
         $this->get(route('gallery.photo', ['photographer' => 'petras', 'gallery' => $this->album->slug, 'photo' => $photo->id]))->assertNotFound();
         $this->get($this->urlOf($this->album).'/'.strtoupper($photo->id))->assertNotFound();
         $this->get($this->urlOf($this->album).'/'.str_repeat('0', 26))->assertNotFound();

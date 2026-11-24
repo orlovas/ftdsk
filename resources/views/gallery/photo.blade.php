@@ -11,21 +11,21 @@
 @endif
 
 @section('content')
-    <header class="viewer__bar">
-        <a class="viewer__link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
-        <p>{{ __('ftdsk.gallery.position', ['number' => $number, 'count' => $count]) }}</p>
+    <header class="bar">
+        <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
+        <span>{{ __('ftdsk.gallery.position', ['number' => $number, 'count' => $count]) }}</span>
     </header>
 
     <main class="viewer__frame">
-        <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="--ratio: {{ $tile['ratio'] }}@if ($tile['color'] !== null); background-color: {{ $tile['color'] }}@endif" alt="{{ __('ftdsk.gallery.photo', ['number' => $number]) }}">
+        <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="{{ $tile['style'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $number]) }}">
     </main>
 
-    <nav class="viewer__bar" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
+    <nav class="bar" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
         @if ($previous !== null)
-            <a class="viewer__link" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
+            <a class="link" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
         @endif
         @if ($next !== null)
-            <a class="viewer__link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
+            <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
         @endif
     </nav>
 @endsection

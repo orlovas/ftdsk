@@ -78,7 +78,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, width: int, height: int, ratio: float, color: string|null}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
@@ -98,7 +98,7 @@ class GalleryController extends Controller
      * Viena miniatiūra: be pločio ir aukščio (D-127) naršyklė negalėtų užrezervuoti vietos, todėl nuotrauka be jų
      * ar be abiejų variantų puslapyje neberodoma.
      *
-     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, ratio: float, color: string|null}|null
+     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}|null
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): ?array
     {
@@ -116,8 +116,10 @@ class GalleryController extends Controller
             'view' => $previews->url($view->key),
             'width' => $photo->width,
             'height' => $photo->height,
-            'ratio' => round($photo->width / $photo->height, 4),
             'color' => $photo->avg_color,
+            // Ir tinklelis, ir peržiūra rezervuoja vietą iš proporcijos ir užlieja ją vidutine spalva (D-127).
+            'style' => '--ratio: '.round($photo->width / $photo->height, 4)
+                .($photo->avg_color === null ? '' : '; background-color: '.$photo->avg_color),
         ];
     }
 
