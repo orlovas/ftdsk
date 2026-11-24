@@ -40,7 +40,7 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 PR apraše „Где смотреть код“ nurodyk tik čia patenkančius pakeistus failus ir eilutes.
 
 - Autentifikacija ir įrenginiai: `app/Http/Middleware/*`, `app/Http/DeviceCookie.php`, `app/Http/CurrentDevice.php`, `app/Services/InviteActivator.php`, `app/Services/InviteIssuer.php`, `app/Support/SecretToken.php`.
-- Prieiga prie albumų: `routes/web.php` (kurios maršrutų grupės kokį middleware turi), `EnsureAlbumOwner`, `app/Services/AlbumPublisher.php` (kada galerija tampa vieša), `app/Http/Controllers/AccountController.php` (el. paštas taps prisijungimo adresu). `app/Http/Controllers/GalleryController.php` (kas matomas be prisijungimo: tik paskelbta, ne šiukšlinėje, režimas „open“), `app/Http/Controllers/LocalPreviewController.php` (vietinių peržiūrų kelias, tik su `PREVIEWS_DRIVER=folder`).
+- Prieiga prie albumų: `routes/web.php` (kurios maršrutų grupės kokį middleware turi), `EnsureAlbumOwner`, `app/Services/AlbumPublisher.php` (kada galerija tampa vieša), `app/Http/Controllers/AccountController.php` (el. paštas taps prisijungimo adresu). `app/Http/Controllers/GalleryController.php` (kas matomas be prisijungimo: tik paskelbta, ne šiukšlinėje, režimas „open“; originalo atsisiuntimas `download()` išduoda pasirašytą nuorodą tik nuotraukai, kurią mato puslapis), `app/Http/Controllers/LocalPreviewController.php` (vietinių peržiūrų kelias, tik su `PREVIEWS_DRIVER=folder`).
 - Saugykla ir įkėlimas: `app/Storage/*`, `app/Services/UploadIntake.php`, `app/Http/Controllers/UploadController.php`.
 - Būsenos ir trynimas: `app/Services/PhotoTransitions.php`, `app/Console/Commands/SweepUploads.php`.
 - Pinigai ir limitai: `app/Services/Quota.php`, `app/Enums/Plan.php`, `config/ftdsk.php`.

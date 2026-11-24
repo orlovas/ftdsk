@@ -126,6 +126,7 @@ return [
         'previous' => '← Ankstesnė',
         'next' => 'Kita →',
         'neighbours' => 'Kitos nuotraukos',
+        'save' => 'Išsaugoti nuotrauką',
     ],
 
     'devices' => [

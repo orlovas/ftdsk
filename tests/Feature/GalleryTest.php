@@ -347,6 +347,97 @@ class GalleryTest extends TestCase
         $this->asNewBrowser()->get(route('app.albums.create'))->assertUnauthorized();
     }
 
+    // ------------------------------------------------------------ originalo atsisiuntimas
+
+    public function test_the_photo_page_has_a_save_link(): void
+    {
+        $photo = $this->ready('a.jpg');
+
+        $this->get($this->photoUrlOf($photo))
+            ->assertSee('<a class="link viewer__save" href="'.$this->downloadUrlOf($photo).'" rel="nofollow">Išsaugoti nuotrauką</a>', false);
+    }
+
+    public function test_the_download_redirects_to_a_signed_url_of_that_original_with_its_name(): void
+    {
+        $this->freezeTime();
+        $this->ready('a.jpg');
+        $photo = $this->ready('Vestuvių pora.jpg');
+
+        $response = $this->get($this->downloadUrlOf($photo))->assertRedirect();
+
+        $location = (string) $response->headers->get('Location');
+        $this->assertStringStartsWith('https://originals.test/'.$photo->original_key.'?', $location);
+
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+        $this->assertSame([
+            'name' => 'Vestuvių pora.jpg',
+            // 15 minučių (D-033): per tiek turi prasidėti atsisiuntimas.
+            'expires' => (string) now()->addMinutes(15)->getTimestamp(),
+        ], $query);
+
+        $response->assertHeader('X-Robots-Tag', 'noindex');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_a_photo_the_page_does_not_show_gets_no_download_and_no_signed_url(): void
+    {
+        $shown = $this->ready('z.jpg');
+        $this->get($this->downloadUrlOf($shown))->assertRedirect();
+        $issued = $this->originals->downloadUrlsIssued;
+
+        $old = $this->ready('a.jpg');
+        $processing = $this->withPreviews($this->accepted('apdorojama.jpg'));
+        $failed = $this->withPreviews($this->transitions->failProcessing($this->accepted('failed.jpg'), 'sugadintas failas'));
+        $broken = $this->ready('broken.jpg');
+        $broken->previews()->where('variant', 'view')->delete();
+
+        // Tas pats vardas pakeičia ankstesnį (D-128): senos nuotraukos atsisiuntimas nebeveikia.
+        $this->accepted('a.jpg');
+
+        foreach ([$old, $processing, $failed, $broken] as $photo) {
+            $this->get($this->downloadUrlOf($photo))->assertNotFound();
+        }
+
+        $this->assertSame($issued, $this->originals->downloadUrlsIssued);
+    }
+
+    public function test_the_download_needs_its_own_open_published_album_and_issues_no_url_otherwise(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $this->get($this->downloadUrlOf($photo))->assertRedirect();
+        $issued = $this->originals->downloadUrlsIssued;
+
+        // Kitas atviras albumas to paties fotografo (pats atsidaro) svetimos nuotraukos neatiduoda.
+        $other = $this->publishedAlbum('Krikštynos');
+        $this->get($this->urlOf($other))->assertOk();
+        $this->get(route('gallery.photo.download', ['photographer' => 'jonas', 'gallery' => $other->slug, 'photo' => $photo->id]))->assertNotFound();
+
+        // Kitas fotografas su tokiu pat galerijos adresu: jo galerija atsidaro, o šios nuotraukos joje nėra.
+        $petras = $this->accountOf($this->signIn());
+        $petras->slug = 'petras';
+        $petras->email = 'petras@example.com';
+        $petras->save();
+        $theirs = app(AlbumCreator::class)->createDraft($petras, 'Kita');
+        $theirs->forceFill(['slug' => $this->album->slug, 'published_at' => now()])->save();
+        $this->get('/petras/'.$this->album->slug)->assertOk();
+        $this->get(route('gallery.photo.download', ['photographer' => 'petras', 'gallery' => $this->album->slug, 'photo' => $photo->id]))->assertNotFound();
+
+        $this->album->forceFill(['access_mode' => null])->save();
+        $this->get($this->downloadUrlOf($photo))->assertNotFound();
+
+        $this->album->forceFill(['access_mode' => AccessMode::Open, 'trashed_at' => now()])->save();
+        $this->get($this->downloadUrlOf($photo))->assertNotFound();
+
+        $this->album->forceFill(['trashed_at' => null, 'published_at' => null])->save();
+        $this->get($this->downloadUrlOf($photo))->assertNotFound();
+
+        $this->assertSame($issued, $this->originals->downloadUrlsIssued);
+
+        // Grąžinus albumą, nuoroda vėl išduodama: ankstesni 404 buvo dėl albumo, ne dėl nuotraukos.
+        $this->album->forceFill(['published_at' => now()])->save();
+        $this->get($this->downloadUrlOf($photo))->assertRedirect();
+    }
+
     // ------------------------------------------------------------ vietinės peržiūros
 
     public function test_the_local_preview_route_serves_a_stored_variant_for_a_long_time(): void
@@ -384,6 +475,11 @@ class GalleryTest extends TestCase
     private function photoUrlOf(Photo $photo): string
     {
         return route('gallery.photo', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
+    }
+
+    private function downloadUrlOf(Photo $photo): string
+    {
+        return route('gallery.photo.download', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
     }
 
     private function keyOf(Photo $photo, string $variant): string

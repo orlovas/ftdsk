@@ -6,8 +6,10 @@ use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use DateTimeInterface;
 use GuzzleHttp\Psr7\StreamWrapper;
+use Illuminate\Support\Str;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * Originalai S3 suderinamoje saugykloje: OVH Object Storage (D-024), vietoje – RustFS konteineris.
@@ -33,6 +35,19 @@ final class S3OriginalStore implements OriginalStore
         $command = $client->getCommand('PutObject', [
             'Bucket' => $this->config['bucket'],
             'Key' => $key,
+        ]);
+
+        return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
+    }
+
+    public function downloadUrl(string $key, string $filename, DateTimeInterface $expiresAt): string
+    {
+        $client = $this->publicClient();
+
+        $command = $client->getCommand('GetObject', [
+            'Bucket' => $this->config['bucket'],
+            'Key' => $key,
+            'ResponseContentDisposition' => $this->attachment($filename),
         ]);
 
         return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
@@ -91,6 +106,24 @@ final class S3OriginalStore implements OriginalStore
         if (! $client->doesBucketExistV2($this->config['bucket'])) {
             $client->createBucket(['Bucket' => $this->config['bucket']]);
         }
+    }
+
+    /**
+     * „attachment“ su originaliu vardu: filename* (RFC 5987) išsaugo lietuviškas raides, filename – ASCII atsarginis
+     * variantas senoms naršyklėms (jame „%“ ir ne ASCII ženklai pakeičiami; vardui be ASCII raidžių – „photo“).
+     * Kelio skyrikliai pakeičiami vardo viduje: antraštėje jų būti negali.
+     */
+    private function attachment(string $filename): string
+    {
+        $name = str_replace(['/', '\\'], '_', $filename);
+        $fallback = Str::of(Str::ascii($name))->replaceMatches('/[^\x20-\x7e]|%/', '_')->toString();
+
+        // Tuščias atsarginis vardas makeDisposition'ui reiškia „imk tikrąjį“, o jis ne ASCII ir iššauktų išimtį.
+        if ($fallback === '') {
+            $fallback = 'photo';
+        }
+
+        return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name, $fallback);
     }
 
     private function internalClient(): S3Client

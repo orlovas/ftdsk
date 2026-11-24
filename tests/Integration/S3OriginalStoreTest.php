@@ -111,6 +111,62 @@ class S3OriginalStoreTest extends TestCase
         $this->assertNull($this->store->size($key));
     }
 
+    public function test_a_download_url_returns_the_exact_bytes_straight_from_the_bucket(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $body = random_bytes(1_500_000);
+
+        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
+
+        $response = Http::get($this->store->downloadUrl($key, 'Vestuvių nuotrauka.jpg', now()->addMinutes(5)));
+
+        $this->assertSame(200, $response->status(), $response->body());
+        $this->assertSame(hash('sha256', $body), hash('sha256', $response->body()));
+    }
+
+    public function test_a_download_url_is_signed_for_one_object_and_expires(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $other = 'o/test/'.Str::ulid();
+
+        $this->assertSame(200, Http::withBody('x', 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
+        $this->assertSame(200, Http::withBody('y', 'image/jpeg')->put($this->store->uploadUrl($other, now()->addMinutes(5)))->status());
+
+        $url = $this->store->downloadUrl($key, 'a.jpg', now()->addSeconds(1));
+
+        $this->assertSame(403, Http::get(str_replace($key, $other, $url))->status());
+
+        sleep(2);
+
+        $this->assertSame(403, Http::get($url)->status());
+    }
+
+    public function test_the_download_url_asks_for_the_original_name(): void
+    {
+        // Pasirašymas vyksta be tinklo, todėl tikrinama, ką nuoroda prašo saugyklos atsakyti. Ar saugykla tai
+        // padaro, tikrina žmogus su tikru kibiru (OVH), ne vietinis konteineris.
+        $names = [
+            'Vestuvių nuotrauka.jpg' => 'attachment; filename="Vestuviu nuotrauka.jpg"; filename*=utf-8\'\'Vestuvi%C5%B3%20nuotrauka.jpg',
+            'IMG_0001.HEIC' => 'attachment; filename=IMG_0001.HEIC',
+            '50% "Jonas"/Ona.png' => 'attachment; filename="50_ \\"Jonas\\"_Ona.png"; filename*=utf-8\'\'50%25%20%22Jonas%22_Ona.png',
+        ];
+
+        foreach ($names as $name => $disposition) {
+            $url = $this->store->downloadUrl('o/a/b/c', $name, now()->addMinutes(15));
+
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+            $this->assertSame($disposition, $query['response-content-disposition'], $name);
+        }
+
+        // Vardas be ASCII raidžių nemeta išimties: tikrasis vardas keliauja filename*.
+        $url = $this->store->downloadUrl('o/a/b/c', '照片', now()->addMinutes(15));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertStringStartsWith('attachment; filename=', $query['response-content-disposition']);
+        $this->assertStringEndsWith("filename*=utf-8''%E7%85%A7%E7%89%87", $query['response-content-disposition']);
+    }
+
     public function test_the_url_carries_the_public_address_when_one_is_set(): void
     {
         $store = new S3OriginalStore(['public_endpoint' => 'http://localhost:9000'] + config('ftdsk.originals'));

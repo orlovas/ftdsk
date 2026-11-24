@@ -20,10 +20,11 @@
         <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="{{ $tile['style'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $number]) }}">
     </main>
 
-    <nav class="bar" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
+    <nav class="bar viewer__nav" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
         @if ($previous !== null)
-            <a class="link" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
+            <a class="link viewer__prev" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
         @endif
+        <a class="link viewer__save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
         @if ($next !== null)
             <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
         @endif

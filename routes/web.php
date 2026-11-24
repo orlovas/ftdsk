@@ -54,3 +54,8 @@ Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
 Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
     ->name('gallery.photo');
+
+// Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
+Route::get('/{photographer}/{gallery}/{photo}/download', [GalleryController::class, 'download'])
+    ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+    ->name('gallery.photo.download');
