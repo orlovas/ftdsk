@@ -3,7 +3,9 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
+use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
@@ -34,3 +36,12 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');
 });
+
+// Vietoje Bunny peržiūras atiduoda pati programa; su kitu tvarkytuvu nei PREVIEWS_DRIVER=folder atsakymas 404.
+Route::get('/_previews/{key}', [LocalPreviewController::class, 'show'])->where('key', 'p/.+')->name('previews.local');
+
+// Paskutinis: bet koks kitas dviejų dalių kelias gali būti galerija. Fotografo adreso dalis atitinka PhotographerSlug,
+// o rezervuoti žodžiai (app, invite ...) negali tapti adresu, todėl su ankstesniais maršrutais nesusidurs.
+Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
+    ->where(['photographer' => '[a-z0-9]+(?:-[a-z0-9]+)*', 'gallery' => '[a-z0-9]+(?:-[a-z0-9]+)*'])
+    ->name('gallery.show');

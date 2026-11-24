@@ -13,9 +13,21 @@ use RuntimeException;
 final class BunnyPreviewStore implements PreviewStore
 {
     /**
-     * @param  array{storage_host: string, zone: string, access_key: string, timeout_seconds: int}  $config
+     * @param  array{storage_host: string, zone: string, access_key: string, public_url: string|null, timeout_seconds: int}  $config
      */
     public function __construct(private readonly array $config) {}
+
+    public function url(string $key): string
+    {
+        $base = (string) $this->config['public_url'];
+
+        if ($base === '') {
+            // Tai konfigūracijos klaida, o ne laikinas gedimas: pakartojimas nepadės.
+            throw new RuntimeException('BUNNY_PUBLIC_URL is not set');
+        }
+
+        return rtrim($base, '/').'/'.$key;
+    }
 
     public function put(string $key, string $contents, string $contentType): void
     {

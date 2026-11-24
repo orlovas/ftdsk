@@ -15,4 +15,10 @@ interface PreviewStore
      * @throws PreviewStoreUnavailable kai saugykla neatsako arba atmeta įrašą
      */
     public function put(string $key, string $contents, string $contentType): void;
+
+    /**
+     * Viešas varianto adresas, kurį naršyklė atidaro tiesiogiai (D-140: peržiūros viešos, svečias per Bunny).
+     * Kol nėra pasirašytų nuorodų (Q-067), kelią saugo tik neatspėjamas raktas.
+     */
+    public function url(string $key): string;
 }

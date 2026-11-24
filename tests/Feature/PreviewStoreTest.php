@@ -123,6 +123,38 @@ class PreviewStoreTest extends TestCase
         $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
     }
 
+    public function test_the_folder_store_gives_a_url_on_the_apps_own_host_and_finds_only_files_inside_the_folder(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+        $store->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
+        $outside = dirname($this->root).'/'.basename($this->root).'-outside.txt';
+        file_put_contents($outside, 'secret');
+
+        try {
+            $this->assertSame(url('_previews/p/album/photo/thumb-0123456789abcdef.webp'), $store->url('p/album/photo/thumb-0123456789abcdef.webp'));
+            $this->assertNotNull($store->pathOf('p/album/photo/thumb-0123456789abcdef.webp'));
+            $this->assertNull($store->pathOf('p/album/photo/nera.webp'));
+            $this->assertNull($store->pathOf('p/album'));
+            $this->assertNull($store->pathOf('p/../../'.basename($outside)));
+            $this->assertNull($store->pathOf("p/album/photo/thumb-0123456789abcdef.webp\0.jpg"));
+        } finally {
+            unlink($outside);
+        }
+    }
+
+    public function test_the_bunny_store_gives_a_url_on_the_pull_zone_and_refuses_to_guess_without_one(): void
+    {
+        $this->assertSame(
+            'https://ftdsk.b-cdn.net/p/album/photo/view-aaaaaaaaaaaaaaaa.jpg',
+            $this->bunny('https://ftdsk.b-cdn.net/')->url('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg'),
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('BUNNY_PUBLIC_URL');
+
+        $this->bunny(null)->url('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg');
+    }
+
     public function test_the_configured_driver_decides_which_store_is_used(): void
     {
         config(['ftdsk.previews.driver' => 'folder']);
@@ -136,12 +168,13 @@ class PreviewStoreTest extends TestCase
         app(PreviewStore::class);
     }
 
-    private function bunny(): BunnyPreviewStore
+    private function bunny(?string $publicUrl = null): BunnyPreviewStore
     {
         return new BunnyPreviewStore([
             'storage_host' => 'storage.bunnycdn.com',
             'zone' => 'ftdsk-previews',
             'access_key' => 'secret-key',
+            'public_url' => $publicUrl,
             'timeout_seconds' => 5,
         ]);
     }

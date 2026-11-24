@@ -116,6 +116,13 @@ return [
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 
+    'gallery' => [
+        'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
+        'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
+        'photo' => 'Nuotrauka :number',
+        'by' => 'Fotografas: :name',
+    ],
+
     'devices' => [
         'title' => 'Įrenginiai',
         'lead' => 'Įrenginiai, prijungti prie tavo paskyros.',
