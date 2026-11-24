@@ -21,9 +21,11 @@
 
             <ul class="grid">
                 @foreach ($tiles as $tile)
-                    <li class="grid__item" style="--ratio: {{ $tile['ratio'] }}@if ($tile['color'] !== null); background-color: {{ $tile['color'] }}@endif">
-                        <i class="grid__ratio"></i>
-                        <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $loop->iteration]) }}" loading="lazy">
+                    <li class="grid__item" id="{{ $tile['id'] }}" style="{{ $tile['style'] }}">
+                        <a class="grid__link" href="{{ $tile['url'] }}">
+                            <i class="grid__ratio"></i>
+                            <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $loop->iteration]) }}" loading="lazy">
+                        </a>
                     </li>
                 @endforeach
             </ul>

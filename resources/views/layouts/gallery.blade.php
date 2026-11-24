@@ -6,8 +6,9 @@
     <meta name="robots" content="noindex">
     <title>@yield('title')</title>
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
+    @yield('head')
 </head>
-<body class="gallery">
+<body class="@yield('body_class', 'gallery')">
 @yield('content')
 </body>
 </html>

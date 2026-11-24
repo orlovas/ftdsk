@@ -400,6 +400,10 @@ a {
     padding-bottom: calc(100% / var(--ratio));
 }
 
+.grid__link {
+    display: block;
+}
+
 .grid__image {
     position: absolute;
     inset: 0;
@@ -411,4 +415,40 @@ a {
 .gallery__footer {
     padding: var(--space-5) var(--space-4);
     text-align: center;
+}
+
+/* Vienos nuotraukos peržiūra (D-121): juodas fonas, kadras telpa į ekraną tarp dviejų juostų (.bar), be JS. */
+
+.viewer {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-viewer);
+    color: var(--color-bg);
+}
+
+.viewer__next {
+    margin-left: auto;
+}
+
+/* Rėmas – užklausų konteineris: kadro dydis skaičiuojamas nuo tikro likusio ploto, kad ir kokio aukščio
+   būtų juostos (pvz. padidintas sistemos šriftas). */
+.viewer__frame {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+}
+
+/* Vieta rezervuojama iš proporcijos (--ratio), kol kadras neužsikrovė. Pirmoji eilutė – naršyklėms
+   be konteinerio vienetų: tada juostų aukštis laikomas lygiu .bar min-height. */
+.viewer__image {
+    display: block;
+    aspect-ratio: var(--ratio);
+    width: min(100%, calc((100vh - 2 * var(--space-6)) * var(--ratio)));
+    width: min(100cqw, 100cqh * var(--ratio));
+    height: auto;
 }

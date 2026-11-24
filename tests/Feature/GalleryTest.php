@@ -214,6 +214,139 @@ class GalleryTest extends TestCase
         $this->asNewBrowser()->get(route('app.devices'))->assertUnauthorized();
     }
 
+    // ------------------------------------------------------------ viena nuotrauka
+
+    public function test_every_tile_links_to_its_photo_page_and_is_the_anchor_to_come_back_to(): void
+    {
+        $photo = $this->ready('a.jpg');
+
+        $this->get($this->urlOf($this->album))
+            ->assertSee('<li class="grid__item" id="'.$photo->id.'"', false)
+            ->assertSee('<a class="grid__link" href="'.$this->photoUrlOf($photo).'">', false);
+    }
+
+    public function test_the_photo_page_shows_the_view_variant_on_its_own_with_the_counter_and_a_noindex_marker(): void
+    {
+        $this->ready('a.jpg');
+        $photo = $this->ready('b.jpg', 4000, 6000, '#112233');
+        $this->ready('c.jpg');
+
+        $store = app(PreviewStore::class);
+
+        $this->get($this->photoUrlOf($photo))
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertSee('<meta name="robots" content="noindex">', false)
+            ->assertSee('<body class="viewer">', false)
+            ->assertSee('src="'.$store->url($this->keyOf($photo, 'view')).'" width="4000" height="6000"', false)
+            ->assertSee('style="--ratio: 0.6667; background-color: #112233"', false)
+            ->assertSee('2 / 3')
+            ->assertDontSee($store->url($this->keyOf($photo, 'thumb')));
+    }
+
+    public function test_the_photo_page_links_to_its_neighbours_and_back_to_its_place_in_the_grid(): void
+    {
+        $first = $this->ready('a.jpg');
+        $second = $this->ready('b.jpg');
+        $third = $this->ready('c.jpg');
+
+        $store = app(PreviewStore::class);
+
+        $this->get($this->photoUrlOf($second))
+            ->assertSee('href="'.$this->photoUrlOf($first).'" rel="prev"', false)
+            ->assertSee('href="'.$this->photoUrlOf($third).'" rel="next"', false)
+            ->assertSee('href="'.$this->urlOf($this->album).'#'.$second->id.'"', false)
+            // Kitas kadras parsiunčiamas iš anksto, kad „Kita“ atsidarytų be laukimo.
+            ->assertSee('<link rel="prefetch" href="'.$store->url($this->keyOf($third, 'view')).'">', false);
+    }
+
+    public function test_the_first_photo_has_no_previous_and_the_last_has_no_next(): void
+    {
+        $first = $this->ready('a.jpg');
+        $last = $this->ready('b.jpg');
+
+        $this->get($this->photoUrlOf($first))
+            ->assertSee('rel="next"', false)
+            ->assertDontSee('rel="prev"', false)
+            ->assertSee('1 / 2');
+
+        $this->get($this->photoUrlOf($last))
+            ->assertSee('rel="prev"', false)
+            ->assertDontSee('rel="next"', false)
+            ->assertDontSee('rel="prefetch"', false)
+            ->assertSee('2 / 2');
+    }
+
+    public function test_neighbours_and_the_counter_skip_photos_the_grid_does_not_show(): void
+    {
+        $first = $this->ready('a.jpg');
+        $this->withPreviews($this->accepted('apdorojama.jpg'));
+        $broken = $this->ready('broken.jpg');
+        $broken->previews()->where('variant', 'view')->delete();
+        $last = $this->ready('c.jpg');
+
+        $this->get($this->photoUrlOf($first))
+            ->assertSee('href="'.$this->photoUrlOf($last).'" rel="next"', false)
+            ->assertSee('1 / 2');
+
+        $this->get($this->photoUrlOf($last))
+            ->assertSee('href="'.$this->photoUrlOf($first).'" rel="prev"', false)
+            ->assertSee('2 / 2');
+    }
+
+    public function test_a_photo_the_grid_does_not_show_has_no_page(): void
+    {
+        $old = $this->ready('a.jpg');
+        $processing = $this->withPreviews($this->accepted('apdorojama.jpg'));
+        $failed = $this->withPreviews($this->transitions->failProcessing($this->accepted('failed.jpg'), 'sugadintas failas'));
+        $broken = $this->ready('broken.jpg');
+        $broken->previews()->where('variant', 'view')->delete();
+
+        // Tas pats vardas pakeičia ankstesnį (D-128): senos nuotraukos adresas nebeveikia.
+        $this->accepted('a.jpg');
+
+        foreach ([$old, $processing, $failed, $broken] as $photo) {
+            $this->get($this->photoUrlOf($photo))->assertNotFound();
+        }
+    }
+
+    public function test_the_photo_address_needs_its_own_open_published_album(): void
+    {
+        $photo = $this->ready('a.jpg');
+
+        // Kitas atviras albumas to paties fotografo: pats atsidaro, bet svetimos nuotraukos neparodo.
+        $other = $this->publishedAlbum('Krikštynos');
+        $this->get($this->urlOf($other))->assertOk();
+        $this->get(route('gallery.photo', ['photographer' => 'jonas', 'gallery' => $other->slug, 'photo' => $photo->id]))->assertNotFound();
+
+        // Kitas fotografas su tokiu pat galerijos adresu: jo galerija atsidaro, o šios nuotraukos joje nėra.
+        $petras = $this->accountOf($this->signIn());
+        $petras->slug = 'petras';
+        $petras->email = 'petras@example.com';
+        $petras->save();
+        $theirs = app(AlbumCreator::class)->createDraft($petras, 'Kita');
+        $theirs->forceFill(['slug' => $this->album->slug, 'published_at' => now()])->save();
+        $this->get('/petras/'.$this->album->slug)->assertOk();
+        $this->get(route('gallery.photo', ['photographer' => 'petras', 'gallery' => $this->album->slug, 'photo' => $photo->id]))->assertNotFound();
+        $this->get($this->urlOf($this->album).'/'.strtoupper($photo->id))->assertNotFound();
+        $this->get($this->urlOf($this->album).'/'.str_repeat('0', 26))->assertNotFound();
+
+        $this->album->forceFill(['access_mode' => null])->save();
+        $this->get($this->photoUrlOf($photo))->assertNotFound();
+
+        $this->album->forceFill(['access_mode' => AccessMode::Open, 'trashed_at' => now()])->save();
+        $this->get($this->photoUrlOf($photo))->assertNotFound();
+
+        $this->album->forceFill(['trashed_at' => null, 'published_at' => null])->save();
+        $this->get($this->photoUrlOf($photo))->assertNotFound();
+    }
+
+    public function test_the_photo_route_does_not_swallow_the_apps_three_part_addresses(): void
+    {
+        $this->asNewBrowser()->get(route('app.albums.show', ['album' => $this->album->id]))->assertUnauthorized();
+        $this->asNewBrowser()->get(route('app.albums.create'))->assertUnauthorized();
+    }
+
     // ------------------------------------------------------------ vietinės peržiūros
 
     public function test_the_local_preview_route_serves_a_stored_variant_for_a_long_time(): void
@@ -246,6 +379,11 @@ class GalleryTest extends TestCase
     private function urlOf(Album $album): string
     {
         return route('gallery.show', ['photographer' => 'jonas', 'gallery' => $album->slug]);
+    }
+
+    private function photoUrlOf(Photo $photo): string
+    {
+        return route('gallery.photo', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
     }
 
     private function keyOf(Photo $photo, string $variant): string

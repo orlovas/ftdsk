@@ -40,8 +40,17 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
 // Vietoje Bunny peržiūras atiduoda pati programa; su kitu tvarkytuvu nei PREVIEWS_DRIVER=folder atsakymas 404.
 Route::get('/_previews/{key}', [LocalPreviewController::class, 'show'])->where('key', 'p/.+')->name('previews.local');
 
-// Paskutinis: bet koks kitas dviejų dalių kelias gali būti galerija. Fotografo adreso dalis atitinka PhotographerSlug,
-// o rezervuoti žodžiai (app, invite ...) negali tapti adresu, todėl su ankstesniais maršrutais nesusidurs.
+// Galerijos maršrutai – paskutiniai: bet koks kitas dviejų ar trijų dalių kelias gali būti galerija ar nuotrauka.
+// Fotografo adreso dalis atitinka PhotographerSlug, o rezervuoti žodžiai (app, invite ...) negali tapti adresu.
+// Tačiau šablonas /app/albums/{ulid} irgi tinka nuotraukai: nuo jo saugo tik tai, kad grupė /app aprašyta anksčiau
+// (GalleryTest: test_the_photo_route_does_not_swallow_the_apps_three_part_addresses).
+$slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
+
 Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
-    ->where(['photographer' => '[a-z0-9]+(?:-[a-z0-9]+)*', 'gallery' => '[a-z0-9]+(?:-[a-z0-9]+)*'])
+    ->where(['photographer' => $slug, 'gallery' => $slug])
     ->name('gallery.show');
+
+// Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
+Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
+    ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+    ->name('gallery.photo');
