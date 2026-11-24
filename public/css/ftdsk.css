@@ -38,6 +38,7 @@
     --line-strong: 2px;
     --cover-small: 48px;
     --grid-row: 240px;
+    --viewer-bar: 52px;
 }
 
 *,
@@ -400,6 +401,15 @@ a {
     padding-bottom: calc(100% / var(--ratio));
 }
 
+.grid__link {
+    display: block;
+}
+
+.grid__link:focus-visible {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: 2px;
+}
+
 .grid__image {
     position: absolute;
     inset: 0;
@@ -411,4 +421,60 @@ a {
 .gallery__footer {
     padding: var(--space-5) var(--space-4);
     text-align: center;
+}
+
+/* Vienos nuotraukos peržiūra (D-121): juodas fonas, kadras telpa į ekraną tarp dviejų juostų, be JS. */
+
+.viewer {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-viewer);
+    color: var(--color-bg);
+}
+
+.viewer__bar {
+    min-height: var(--viewer-bar);
+    padding: 0 var(--space-3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.viewer__bar > * {
+    margin: 0;
+}
+
+.viewer__link {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+}
+
+.viewer__link:focus-visible {
+    outline: var(--line) solid currentColor;
+    outline-offset: 2px;
+}
+
+.viewer__next {
+    margin-left: auto;
+}
+
+.viewer__frame {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Vieta rezervuojama iš proporcijos (--ratio), kol kadras neužsikrovė: plotis – mažesnis iš ekrano pločio
+   ir tokio, kuriam esant aukštis telpa tarp juostų. */
+.viewer__image {
+    display: block;
+    aspect-ratio: var(--ratio);
+    width: min(100%, calc((100vh - 2 * var(--viewer-bar)) * var(--ratio)));
+    width: min(100%, calc((100dvh - 2 * var(--viewer-bar)) * var(--ratio)));
+    height: auto;
 }

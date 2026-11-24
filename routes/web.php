@@ -42,6 +42,13 @@ Route::get('/_previews/{key}', [LocalPreviewController::class, 'show'])->where('
 
 // Paskutinis: bet koks kitas dviejų dalių kelias gali būti galerija. Fotografo adreso dalis atitinka PhotographerSlug,
 // o rezervuoti žodžiai (app, invite ...) negali tapti adresu, todėl su ankstesniais maršrutais nesusidurs.
+$slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
+
 Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
-    ->where(['photographer' => '[a-z0-9]+(?:-[a-z0-9]+)*', 'gallery' => '[a-z0-9]+(?:-[a-z0-9]+)*'])
+    ->where(['photographer' => $slug, 'gallery' => $slug])
     ->name('gallery.show');
+
+// Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
+Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
+    ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+    ->name('gallery.photo');
