@@ -43,6 +43,21 @@ return [
         ],
     ],
 
+    // Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073).
+    'login' => [
+        'confirm' => [
+            'title' => 'Prisijungti šiame įrenginyje?',
+            'lead' => 'Paspausk mygtuką, ir šis įrenginys bus prijungtas prie paskyros :email.',
+            'button' => 'Prisijungti',
+            'replaces' => 'Paskyroje gali būti ne daugiau kaip :max įrenginiai, todėl bus atjungtas seniausiai naudotas: :device (paskutinį kartą :when).',
+        ],
+        'unusable' => [
+            'title' => 'Nuoroda negalioja',
+            'not_found' => 'Tokios nuorodos nėra. Patikrink, ar ji nukopijuota visa.',
+            'expired' => 'Nuoroda jau panaudota arba baigėsi jos galiojimas.',
+        ],
+    ],
+
     // Albumo būsenos: tie patys žodžiai visur (D-123).
     'status' => [
         'uploading' => 'Keliama',

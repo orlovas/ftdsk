@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\InviteStatus;
 use App\Exceptions\InviteNotUsable;
 use App\Http\DeviceCookie;
-use App\Models\DeviceSession;
 use App\Models\Invite;
 use App\Services\InviteActivator;
 use App\Support\InAppBrowser;
@@ -75,15 +74,7 @@ class InviteController extends Controller
 
     private function activatedOnThisDevice(Request $request, Invite $invite): bool
     {
-        $token = $request->cookie(DeviceCookie::name());
-
-        if (! is_string($token) || $token === '') {
-            return false;
-        }
-
-        $device = DeviceSession::findActiveByToken($token);
-
-        return $device !== null && $device->invite_id === $invite->id;
+        return DeviceCookie::device($request)?->invite_id === $invite->id;
     }
 
     private function unusable(string $reason, int $status): Response

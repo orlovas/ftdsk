@@ -7,6 +7,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LocalPreviewController;
+use App\Http\Controllers\LoginController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
@@ -18,6 +19,12 @@ Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.s
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('invite.activate');
+
+// Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073).
+Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show');
+Route::post('/login/{token}', [LoginController::class, 'activate'])
+    ->middleware('throttle:10,1')
+    ->name('login.activate');
 
 Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
     Route::get('/', [AlbumController::class, 'index'])->name('app.albums');

@@ -14,13 +14,7 @@ class AuthenticateDevice
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $token = $request->cookie(DeviceCookie::name());
-
-        if (! is_string($token) || $token === '') {
-            return $this->deny();
-        }
-
-        $device = DeviceSession::findActiveByToken($token);
+        $device = DeviceCookie::device($request);
 
         if ($device === null) {
             return $this->deny();
@@ -35,7 +29,7 @@ class AuthenticateDevice
 
         // Slapukas pratęsiamas kiekvieno apsilankymo metu, nebent įrenginys ką tik atšauktas.
         if ($device->revoked_at === null) {
-            $response->headers->setCookie(DeviceCookie::make($token));
+            $response->headers->setCookie(DeviceCookie::make((string) $request->cookie(DeviceCookie::name())));
         }
 
         return $response;

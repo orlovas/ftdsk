@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AccessMode;
 use App\Models\Album;
 use App\Services\GalleryAccess;
+use App\Support\DisplayTime;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -103,8 +104,7 @@ class AlbumAccessController extends Controller
         return match ($album->access_mode) {
             AccessMode::Password => $opens ? null : __('ftdsk.access.state.no_password'),
             AccessMode::Temporary => $opens && $album->temp_password_expires_at !== null
-                ? __('ftdsk.access.state.valid_until', ['date' => $album->temp_password_expires_at->copy()
-                    ->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d H:i')])
+                ? __('ftdsk.access.state.valid_until', ['date' => DisplayTime::format($album->temp_password_expires_at)])
                 : __('ftdsk.access.state.expired'),
             default => null,
         };
