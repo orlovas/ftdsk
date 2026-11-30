@@ -19,6 +19,9 @@ return [
         'cookie' => 'ftdsk_device',
         'lifetime_minutes' => 60 * 24 * 365,
         'touch_after_minutes' => 5,
+
+        // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-072); tiek pat ir pakvietimo max_devices.
+        'max_per_account' => 3,
     ],
 
     /*

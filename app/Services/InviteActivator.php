@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Enums\InviteStatus;
 use App\Exceptions\InviteNotUsable;
 use App\Models\Account;
+use App\Models\DeviceSession;
 use App\Models\Invite;
-use App\Support\SecretToken;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,16 +39,7 @@ final class InviteActivator
                 $locked->save();
             }
 
-            $token = SecretToken::generate();
-
-            $locked->deviceSessions()->create([
-                'account_id' => $account->id,
-                'token_hash' => SecretToken::hash($token),
-                'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 512),
-                'last_seen_at' => Carbon::now(),
-            ]);
-
-            return $token;
+            return DeviceSession::open($account, $locked, $userAgent);
         });
     }
 }

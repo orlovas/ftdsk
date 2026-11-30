@@ -42,6 +42,24 @@ class DeviceSession extends Model
         ];
     }
 
+    /**
+     * Naujas paskyros įrenginys (iš pakvietimo arba iš laiško nuorodos). Grąžina žetoną slapukui.
+     */
+    public static function open(Account $account, ?Invite $invite, ?string $userAgent): string
+    {
+        $token = SecretToken::generate();
+
+        self::query()->create([
+            'account_id' => $account->id,
+            'invite_id' => $invite?->id,
+            'token_hash' => SecretToken::hash($token),
+            'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 512),
+            'last_seen_at' => Carbon::now(),
+        ]);
+
+        return $token;
+    }
+
     public static function findActiveByToken(string $token): ?self
     {
         return self::query()
