@@ -1,5 +1,10 @@
 {{-- Galerijos adresas ir tekstas klientui (D-074, D-122). Turinį užpildo public/js/share.js iš GalleryShare duomenų. --}}
 <div class="stack" id="share" hidden>
+    {{-- Būsena pirma: ar nuorodą jau galima siųsti, matyti prieš ją kopijuojant. --}}
+    <p id="share-state" role="status"></p>
+    {{-- Naujame skirtuke: išėjus iš šio puslapio įkėlimas nutrūktų. --}}
+    <a class="link" id="share-email" href="{{ route('app.albums') }}" target="_blank" rel="noopener" hidden>{{ __('ftdsk.share.add_email') }}</a>
+
     <div class="stack stack--tight" id="share-link">
         <label class="label" for="share-url">{{ __('ftdsk.share.link') }}</label>
         <input class="field stack__field" id="share-url" type="text" readonly>
@@ -8,10 +13,6 @@
             <span class="muted" role="status" data-copied="share-url"></span>
         </div>
     </div>
-
-    <p id="share-state" role="status"></p>
-    {{-- Naujame skirtuke: išėjus iš šio puslapio įkėlimas nutrūktų. --}}
-    <a class="link" id="share-email" href="{{ route('app.albums') }}" target="_blank" rel="noopener" hidden>{{ __('ftdsk.share.add_email') }}</a>
 
     <div class="stack stack--tight" id="share-client" hidden>
         <label class="label" for="share-message">{{ __('ftdsk.share.client_text') }}</label>

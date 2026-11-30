@@ -50,10 +50,11 @@ window.ftdskShare = (function () {
         }
     }
 
-    function schedule() {
+    // retry – ankstesnė užklausa nepavyko: bandoma vėl, net jei sena būsena nesitikėjo keistis.
+    function schedule(retry) {
         clearTimeout(timer);
 
-        if (!working && !document.hidden && share && share.waiting) {
+        if (!working && !document.hidden && share && (retry || share.waiting)) {
             timer = setTimeout(refresh, config.shareCheckSeconds * 1000);
         }
     }
@@ -65,8 +66,13 @@ window.ftdskShare = (function () {
 
         fetch(share.status_url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
             .then(function (response) {
-                // 4xx: įrenginys atšauktas ar albumo nebėra – klausti toliau nėra prasmės.
+                // 4xx: įrenginys atšauktas ar albumo nebėra – sena būsena nebegalioja, klausti toliau nėra prasmės.
                 if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+                    if (number === asked) {
+                        share = null;
+                        render();
+                    }
+
                     return null;
                 }
 
@@ -87,7 +93,7 @@ window.ftdskShare = (function () {
 
                 // Nėra ryšio arba serveris laikinai neatsako: bandoma vėliau.
                 if (number === asked) {
-                    schedule();
+                    schedule(true);
                 }
             });
     }
