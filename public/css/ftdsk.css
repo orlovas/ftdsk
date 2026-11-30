@@ -37,6 +37,7 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
+    --choice-size: 20px;
     --grid-row: 240px;
 }
 
@@ -336,6 +337,72 @@ a {
 .field:focus-visible {
     outline: var(--line) solid var(--color-text);
     outline-offset: 2px;
+}
+
+/* Galerijos prieiga kabinete: režimai – .rows eilutės, laukeliai tik pažymėtam režimui. */
+
+.form-contents {
+    display: contents;
+}
+
+.form-contents > *,
+.choices .rows {
+    margin: 0;
+}
+
+.page--narrow > .link,
+.page--upload > .link {
+    align-self: flex-start;
+}
+
+.choices {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.choices .rows__main {
+    flex: 1;
+}
+
+.choice__label {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.choice__label input {
+    width: var(--choice-size);
+    height: var(--choice-size);
+    margin: 0;
+    accent-color: var(--color-text);
+}
+
+.choice__hint,
+.choice__extra {
+    margin: 0;
+    padding-left: calc(var(--choice-size) + var(--space-3));
+}
+
+.choice__extra {
+    padding-top: var(--space-3);
+    display: grid;
+    gap: var(--space-2);
+}
+
+.choice__extra > * {
+    margin: 0;
+}
+
+.rows__item:not(:has(:checked)) .choice__extra {
+    display: none;
+}
+
+.field--days {
+    width: 120px;
 }
 
 /* Viešoji galerija (D-121, D-127): be JS, eilės išlygina flex-grow pagal kadro proporciją. */

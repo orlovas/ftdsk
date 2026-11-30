@@ -9,6 +9,9 @@
 
 @section('content')
     <p class="muted" id="upload-album">{{ $title }}</p>
+    @if ($access !== null)
+        <a class="link" href="{{ $access['url'] }}">{{ $access['label'] }}</a>
+    @endif
 
     <div class="progress" id="upload-progress" hidden>
         <h1 class="figure" id="upload-count" aria-live="polite"></h1>

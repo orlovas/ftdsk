@@ -44,6 +44,17 @@ class GalleryAccess
     }
 
     /**
+     * Ar dabar yra slaptažodis, kuris atidaro galeriją. Ne – režimas be slaptažodžio arba su slaptažodžiu, bet maišos
+     * nėra ar laikinas baigė galioti (tada svečiui galerija uždaryta). Tai rodo fotografo ekranas.
+     */
+    public function acceptsPassword(Album $album): bool
+    {
+        $hash = $this->currentHash($album);
+
+        return $hash !== null && $hash !== '';
+    }
+
+    /**
      * Kieno vardu skaičiuojami slaptažodžio bandymai. IPv4 – adresas (ir tada, kai jis ateina kaip ::ffff:a.b.c.d).
      * IPv6 – /64 tinklas: vienas ryšys gauna visą tinklą ir galėtų keisti adresą kiekvienam bandymui.
      */
