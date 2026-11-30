@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).
+        $exceptions->dontFlash(['temporary_password']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

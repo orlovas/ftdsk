@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
@@ -103,6 +104,10 @@ class UploadController extends Controller
         return view('app.upload', [
             'title' => $album === null ? __('ftdsk.upload.title') : $album->title,
             'maxMegabytes' => intdiv((int) $limits['max_file_bytes'], 1024 * 1024),
+            'access' => $album === null ? null : [
+                'url' => route('app.albums.access', ['album' => $album->id]),
+                'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
+            ],
             // Viskas, ko reikia public/js/upload.js: jokių tekstų ar skaičių pačiame scenarijuje.
             'config' => [
                 'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],

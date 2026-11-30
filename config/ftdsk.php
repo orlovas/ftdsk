@@ -2,6 +2,9 @@
 
 return [
 
+    // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
+    'display_timezone' => 'Europe/Vilnius',
+
     /*
     |--------------------------------------------------------------------------
     | Įrenginio sesija
@@ -201,11 +204,18 @@ return [
     | nepriimamas joks slaptažodis, net teisingas. Riba neskaičiuoja visų IP kartu, kad svetimas spėliotojas
     | neužrakintų galerijos tikriems svečiams.
     |
+    | Slaptažodžio ilgis – ženklais (abiem slaptažodžiams; D-131, D-132). Ilgiausias dar ribojamas 72 baitais:
+    | bcrypt likusius tyliai nukirstų. Laikino slaptažodžio galiojimas – dienomis nuo išsaugojimo (D-139).
+    |
     */
 
     'gallery_access' => [
         'max_attempts' => 10,
         'decay_seconds' => 15 * 60,
+        'password_min_length' => 6,
+        'password_max_length' => 32,
+        'temporary_default_days' => 7,
+        'temporary_max_days' => 90,
     ],
 
     /*

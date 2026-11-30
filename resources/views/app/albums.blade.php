@@ -26,6 +26,7 @@
                         <th scope="col">{{ __('ftdsk.albums.column.date') }}</th>
                         <th scope="col">{{ __('ftdsk.albums.column.photos') }}</th>
                         <th scope="col">{{ __('ftdsk.albums.column.status') }}</th>
+                        <th scope="col">{{ __('ftdsk.albums.column.access') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,6 +51,7 @@
                                     <span class="muted small">{{ __('ftdsk.albums.problems', ['count' => $album->photos_problem]) }}</span>
                                 @endif
                             </td>
+                            <td><a class="link" href="{{ route('app.albums.access', ['album' => $album->id]) }}">{{ ($album->access_mode ?? \App\Enums\AccessMode::Closed)->label() }}</a></td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -19,4 +19,12 @@ enum AccessMode: string
 
     // Tik peržiūra su albums.temp_password_hash iki temp_password_expires_at, paskui uždaryta (D-139).
     case Temporary = 'temporary';
+
+    /**
+     * Pavadinimas fotografui kabinete (lang/lt/ftdsk.php, „access.mode“).
+     */
+    public function label(): string
+    {
+        return __('ftdsk.access.mode.'.$this->value);
+    }
 }

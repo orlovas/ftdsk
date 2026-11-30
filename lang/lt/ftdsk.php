@@ -67,7 +67,44 @@ return [
             'date' => 'Data',
             'photos' => 'Nuotraukos',
             'status' => 'Būsena',
+            'access' => 'Prieiga',
         ],
+    ],
+
+    // Fotografo ekranas: kaip svečiai atidaro galeriją (D-131, D-132, D-139).
+    'access' => [
+        'title' => 'Prieiga prie galerijos',
+        'link' => 'Prieiga: :mode',
+        'back' => '← Į albumą',
+        'current' => 'Dabar: :mode.',
+        'mode' => [
+            'open' => 'Atvira',
+            'password' => 'Su slaptažodžiu',
+            'closed' => 'Uždaryta',
+            'temporary' => 'Laikinas slaptažodis',
+        ],
+        'hint' => [
+            'open' => 'Galeriją mato kiekvienas, kas turi nuorodą.',
+            'password' => 'Galerija atsidaro įvedus slaptažodį. Svečiai gali atsisiųsti nuotraukas.',
+            'closed' => 'Svečiai mato pranešimą, kad galerija uždaryta.',
+            'temporary' => 'Pavyzdžiui, parodyti darbus būsimiems klientams: tik peržiūra, be atsisiuntimo. Pasibaigus terminui galerija užsidaro.',
+        ],
+        'state' => [
+            'no_password' => 'Slaptažodis nenustatytas, todėl svečiams galerija uždaryta.',
+            'valid_until' => 'Laikinas slaptažodis galioja iki :date.',
+            'expired' => 'Laikinas slaptažodis nebegalioja, todėl svečiams galerija uždaryta.',
+        ],
+        'password' => 'Slaptažodis',
+        'temporary_password' => 'Laikinas slaptažodis',
+        'days' => 'Kiek dienų galioja nuo išsaugojimo',
+        'kept' => 'Slaptažodis nustatytas. Palik laukelį tuščią, kad liktų tas pats. Įvedus naują, svečiams reikės įvesti naująjį.',
+        'save' => 'Išsaugoti',
+        'saved' => 'Išsaugota.',
+        'mode_invalid' => 'Pasirink, kaip svečiai atidaro galeriją.',
+        'password_required' => 'Įvesk slaptažodį.',
+        'password_length' => 'Slaptažodis turi būti nuo :min iki :max ženklų.',
+        'password_bytes' => 'Slaptažodis per ilgas: jaustukai ir kiti ypatingi ženklai užima daugiau vietos.',
+        'days_invalid' => 'Įvesk dienų skaičių nuo 1 iki :max.',
     ],
 
     // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
