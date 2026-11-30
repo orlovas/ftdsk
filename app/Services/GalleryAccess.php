@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AccessMode;
+use App\Enums\GuestAccess;
+use App\Models\Album;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * Viena vieta, kuri sprendžia, ką svečias gali su paskelbta galerija (D-131, D-132, D-139). Įvestas teisingas
+ * slaptažodis įsimenamas sesijoje kaip slaptažodžio maišos atspaudas: fotografui pakeitus slaptažodį ar režimą,
+ * atspaudas nebesutampa ir svečias vėl turi įvesti naują slaptažodį.
+ */
+class GalleryAccess
+{
+    public function of(Album $album, Session $session): GuestAccess
+    {
+        return match ($album->access_mode) {
+            AccessMode::Open => GuestAccess::Download,
+            AccessMode::Password => $this->guarded($album, $session, $album->password_hash, GuestAccess::Download),
+            AccessMode::Temporary => $this->temporaryExpired($album)
+                ? GuestAccess::Closed
+                : $this->guarded($album, $session, $album->temp_password_hash, GuestAccess::View),
+            AccessMode::Closed, null => GuestAccess::Closed,
+        };
+    }
+
+    /**
+     * Tikrina svečio įvestą slaptažodį ir, jei jis teisingas, įsimena jį sesijoje. Bandymų ribą laiko kviečiantysis.
+     */
+    public function unlock(Album $album, Session $session, string $password): bool
+    {
+        $hash = $this->currentHash($album);
+
+        if ($hash === null || ! Hash::check($password, $hash)) {
+            return false;
+        }
+
+        $session->put($this->sessionKey($album), $this->fingerprint($hash));
+
+        return true;
+    }
+
+    /**
+     * Kieno vardu skaičiuojami slaptažodžio bandymai. IPv4 – adresas (ir tada, kai jis ateina kaip ::ffff:a.b.c.d).
+     * IPv6 – /64 tinklas: vienas ryšys gauna visą tinklą ir galėtų keisti adresą kiekvienam bandymui.
+     */
+    public function network(string $ip): string
+    {
+        $packed = filter_var($ip, FILTER_VALIDATE_IP) === false ? false : inet_pton($ip);
+
+        if ($packed === false || strlen($packed) === 4) {
+            return $ip;
+        }
+
+        if (str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")) {
+            return (string) inet_ntop(substr($packed, 12));
+        }
+
+        return bin2hex(substr($packed, 0, 8)).'::/64';
+    }
+
+    /**
+     * Kurią maišą dabar priima galerija: nuolatinio slaptažodžio, laikino (kol galioja) arba jokios.
+     */
+    private function currentHash(Album $album): ?string
+    {
+        return match ($album->access_mode) {
+            AccessMode::Password => $album->password_hash,
+            AccessMode::Temporary => $this->temporaryExpired($album) ? null : $album->temp_password_hash,
+            default => null,
+        };
+    }
+
+    /**
+     * Be nustatytos maišos (fotografas režimą pasirinko, slaptažodžio ne) galerija laikoma uždaryta, ne atvira.
+     */
+    private function guarded(Album $album, Session $session, ?string $hash, GuestAccess $granted): GuestAccess
+    {
+        if ($hash === null || $hash === '') {
+            return GuestAccess::Closed;
+        }
+
+        $remembered = $session->get($this->sessionKey($album));
+
+        return is_string($remembered) && hash_equals($this->fingerprint($hash), $remembered)
+            ? $granted
+            : GuestAccess::Locked;
+    }
+
+    private function temporaryExpired(Album $album): bool
+    {
+        return $album->temp_password_expires_at === null || $album->temp_password_expires_at->isPast();
+    }
+
+    private function sessionKey(Album $album): string
+    {
+        return 'gallery_access.'.$album->id;
+    }
+
+    private function fingerprint(string $hash): string
+    {
+        return hash('sha256', $hash);
+    }
+}

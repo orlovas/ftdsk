@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string $title
  * @property AccessMode|null $access_mode
+ * @property string|null $password_hash
+ * @property string|null $temp_password_hash
+ * @property Carbon|null $temp_password_expires_at
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
  * @property Carbon|null $created_at
@@ -37,6 +40,16 @@ class Album extends Model
         'slug',
         'title',
         'access_mode',
+    ];
+
+    /**
+     * Slaptažodžių maišos niekur neturi patekti į JSON ar žurnalus.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password_hash',
+        'temp_password_hash',
     ];
 
     /**

@@ -2,30 +2,43 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AccessMode;
+use App\Enums\GuestAccess;
 use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 /**
  * Viešas galerijos puslapis ftd.sk/{fotografas}/{galerija} ir vienos nuotraukos peržiūra
- * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo atsisiuntimas. Atidaromas tik
- * paskelbtas, ne šiukšlinėje esantis albumas su režimu „open“. Kiti režimai (slaptažodis, uždarytas, laikinas
- * slaptažodis be atsisiuntimo, D-139) ateina PR 4c; iki tol albumas be režimo (senas juodraštis, NULL)
- * traktuojamas kaip uždarytas.
+ * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo atsisiuntimas. Randamas tik
+ * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404.
+ * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
+ * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
  */
 class GalleryController extends Controller
 {
-    public function show(string $photographer, string $gallery, PreviewStore $previews): Response
+    public function show(Request $request, string $photographer, string $gallery, PreviewStore $previews, GalleryAccess $guests): BaseResponse
     {
-        $album = $this->openAlbum($photographer, $gallery);
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if ($access === GuestAccess::Locked) {
+            return $this->noindex(response()->view('gallery.locked', ['album' => $album, 'photographer' => $photographer]));
+        }
+
+        if (! $access->canView()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
         $tiles = $this->tiles($album, $photographer, $previews);
 
         return $this->noindex(response()->view('gallery.show', [
@@ -40,9 +53,15 @@ class GalleryController extends Controller
      * Viena nuotrauka ant juodo fono (D-121), be JS: kaimynai – paprastos nuorodos. Kaimynus duoda tas pats sąrašas
      * kaip tinkleliui, todėl tvarka ir tai, kurios nuotraukos matomos, abiejuose puslapiuose niekada neišsiskiria.
      */
-    public function photo(string $photographer, string $gallery, string $photo, PreviewStore $previews): Response
+    public function photo(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests): BaseResponse
     {
-        $album = $this->openAlbum($photographer, $gallery);
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canView()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
         $tiles = $this->tiles($album, $photographer, $previews);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
 
@@ -59,7 +78,10 @@ class GalleryController extends Controller
             'next' => $tiles->get($index + 1),
             // Grįžtant į tinklelį naršyklė nušoka prie tos pačios miniatiūros (jos id – nuotraukos ULID).
             'back' => route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
-            'download' => route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo]),
+            // Tik peržiūros leidimas (laikinas slaptažodis, D-139): mygtuko „Išsaugoti nuotrauką“ nėra.
+            'download' => $access->canDownload()
+                ? route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
+                : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),
@@ -71,14 +93,22 @@ class GalleryController extends Controller
     }
 
     /**
-     * Originalas: tikrinama ta pati prieiga kaip peržiūrai (albumas atviras, nuotrauka matoma puslapyje), paskui
-     * išduodama pasirašyta saugyklos nuoroda (D-033, D-141). Be JS tai paprastas nukreipimas: naršyklė pati
-     * atsisiunčia failą, o programa baitų nemato (4 invariantas). Su „Accept: application/json“ ta pati nuoroda
+     * Originalas: atskirai tikrinama, ar svečias gali atsisiųsti (ne tik matyti: laikinas slaptažodis duoda tik
+     * peržiūrą, D-139) ir ar nuotrauka matoma puslapyje; tik tada išduodama pasirašyta saugyklos nuoroda
+     * (D-033, D-141). Be JS tai paprastas nukreipimas: naršyklė pati atsisiunčia failą, o programa baitų nemato
+     * (4 invariantas). Su „Accept: application/json“ ta pati nuoroda
      * grąžinama JSON: ją naudoja telefono meniu „Pasidalinti“ (D-077), kuriam failą reikia turėti rankose.
      */
-    public function download(Request $request, string $photographer, string $gallery, string $photo, OriginalStore $originals): BaseResponse
+    public function download(Request $request, string $photographer, string $gallery, string $photo, OriginalStore $originals, GalleryAccess $guests): BaseResponse
     {
-        $album = $this->openAlbum($photographer, $gallery);
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        // Prieš bet kokią nuotraukos paiešką ir abiem atsakymo pavidalams (nukreipimui ir JSON) vienodai.
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
         $found = $this->visiblePhotos($album)->first(fn (Photo $candidate) => $candidate->id === $photo);
 
         if ($found === null) {
@@ -106,7 +136,63 @@ class GalleryController extends Controller
         return $this->noindex($response);
     }
 
-    private function openAlbum(string $photographer, string $gallery): Album
+    /**
+     * Svečio įvestas slaptažodis (nuolatinis arba laikinas). Bandymų riba – vienam albumui iš vieno tinklo
+     * (GalleryAccess::network()); kol ji pasiekta, atmetamas ir teisingas slaptažodis, kad spėliojimas nesitęstų.
+     * Bandymas skaičiuojamas prieš tikrinimą: lygiagrečios užklausos negauna daugiau bandymų nei riba.
+     */
+    public function unlock(Request $request, string $photographer, string $gallery, GalleryAccess $guests): RedirectResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $back = route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
+        $limit = 'gallery-password:'.$album->id.'|'.$guests->network((string) $request->ip());
+        $attempts = RateLimiter::hit($limit, (int) config('ftdsk.gallery_access.decay_seconds'));
+
+        if ($attempts > (int) config('ftdsk.gallery_access.max_attempts')) {
+            throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.too_many', [
+                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($limit) / 60)),
+            ])])->redirectTo($back);
+        }
+
+        // Tik iš formos turinio: slaptažodis adrese patektų į serverių žurnalus.
+        $password = $request->post('password');
+
+        if (! is_string($password) || ! $guests->unlock($album, $request->session(), $password)) {
+            throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.wrong')])->redirectTo($back);
+        }
+
+        RateLimiter::clear($limit);
+        // Naujas sesijos identifikatorius: iš anksto pakištas slapukas negauna įvesto slaptažodžio teisių.
+        $request->session()->regenerate();
+
+        // Atėjęs iš nuorodos į vieną nuotrauką grįžta į ją, bet tik jei ji šios galerijos.
+        $intended = $request->session()->pull('url.intended');
+
+        return redirect()->to(is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back);
+    }
+
+    /**
+     * Svečias negali to, ko prašo (nuotraukos puslapis ar originalas). Scenarijui (JSON) – tik 403, be jokios
+     * nuorodos. Naršyklei: be slaptažodžio – į galerijos puslapį su slaptažodžio laukeliu, įsimenant nuotraukos
+     * puslapį (ne atsisiuntimą), kad po slaptažodžio svečias grįžtų į jį; uždaryta – puslapis „galerija uždaryta“;
+     * turintis tik peržiūrą, bet prašantis originalo – 403.
+     */
+    private function refuse(Request $request, Album $album, GuestAccess $access, string $photographer): BaseResponse
+    {
+        if ($request->wantsJson()) {
+            abort(403);
+        }
+
+        return match ($access) {
+            GuestAccess::Locked => $request->routeIs('gallery.photo')
+                ? redirect()->guest(route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
+                : redirect()->route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]),
+            GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
+            default => abort(403),
+        };
+    }
+
+    private function publishedAlbum(string $photographer, string $gallery): Album
     {
         $account = Account::query()->where('slug', $photographer)->first();
 
@@ -115,7 +201,7 @@ class GalleryController extends Controller
             ->where('slug', $gallery)
             ->whereNotNull('published_at')
             ->whereNull('trashed_at')
-            ->where('access_mode', AccessMode::Open)
+            ->whereNotNull('access_mode')
             ->first();
 
         if ($album === null) {

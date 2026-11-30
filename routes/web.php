@@ -50,6 +50,11 @@ Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
     ->where(['photographer' => $slug, 'gallery' => $slug])
     ->name('gallery.show');
 
+// Svečio slaptažodis (nuolatinis ar laikinas) tam pačiam adresui; bandymų riba – GalleryController::unlock().
+Route::post('/{photographer}/{gallery}', [GalleryController::class, 'unlock'])
+    ->where(['photographer' => $slug, 'gallery' => $slug])
+    ->name('gallery.unlock');
+
 // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
 Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
