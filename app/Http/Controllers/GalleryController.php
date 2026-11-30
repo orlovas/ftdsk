@@ -9,7 +9,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
@@ -60,15 +60,23 @@ class GalleryController extends Controller
             // Grįžtant į tinklelį naršyklė nušoka prie tos pačios miniatiūros (jos id – nuotraukos ULID).
             'back' => route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
             'download' => route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo]),
+            // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
+            'script' => [
+                'saving' => __('ftdsk.gallery.saving'),
+                'ready' => __('ftdsk.gallery.save_ready'),
+                'retryAfterMs' => (int) config('ftdsk.download.share_retry_after_ms'),
+                'lockMs' => (int) config('ftdsk.download.share_lock_ms'),
+            ],
         ]));
     }
 
     /**
      * Originalas: tikrinama ta pati prieiga kaip peržiūrai (albumas atviras, nuotrauka matoma puslapyje), paskui
-     * išduodama pasirašyta saugyklos nuoroda (D-033, D-141): tai paprastas nukreipimas, naršyklė pati atsisiunčia
-     * failą, o programa baitų nemato (4 invariantas).
+     * išduodama pasirašyta saugyklos nuoroda (D-033, D-141). Be JS tai paprastas nukreipimas: naršyklė pati
+     * atsisiunčia failą, o programa baitų nemato (4 invariantas). Su „Accept: application/json“ ta pati nuoroda
+     * grąžinama JSON: ją naudoja telefono meniu „Pasidalinti“ (D-077), kuriam failą reikia turėti rankose.
      */
-    public function download(string $photographer, string $gallery, string $photo, OriginalStore $originals): RedirectResponse
+    public function download(Request $request, string $photographer, string $gallery, string $photo, OriginalStore $originals): BaseResponse
     {
         $album = $this->openAlbum($photographer, $gallery);
         $found = $this->visiblePhotos($album)->first(fn (Photo $candidate) => $candidate->id === $photo);
@@ -77,15 +85,23 @@ class GalleryController extends Controller
             abort(404);
         }
 
+        $name = $found->downloadName();
+        $type = $found->downloadContentType();
         $url = $originals->downloadUrl(
             $found->original_key,
-            $found->original_name,
+            $name,
+            $type,
             now()->addMinutes((int) config('ftdsk.download.url_ttl_minutes')),
         );
 
+        $response = $request->wantsJson()
+            ? response()->json(['url' => $url, 'name' => $name, 'type' => $type])
+            : redirect()->away($url);
+
         // Nuoroda trumpalaikė ir vienam žmogui: nei naršyklės, nei tarpinės talpyklos jos laikyti neturi.
-        $response = redirect()->away($url);
+        // Tas pats adresas atsako dviem pavidalais, todėl ir Vary.
         $response->headers->set('Cache-Control', 'no-store');
+        $response->headers->set('Vary', 'Accept');
 
         return $this->noindex($response);
     }

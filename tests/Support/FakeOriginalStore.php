@@ -27,12 +27,13 @@ final class FakeOriginalStore implements OriginalStore
         return 'https://originals.test/'.$key.'?expires='.$expiresAt->getTimestamp();
     }
 
-    public function downloadUrl(string $key, string $filename, DateTimeInterface $expiresAt): string
+    public function downloadUrl(string $key, string $filename, string $contentType, DateTimeInterface $expiresAt): string
     {
         $this->downloadUrlsIssued++;
 
         return 'https://originals.test/'.$key.'?'.http_build_query([
             'name' => $filename,
+            'type' => $contentType,
             'expires' => $expiresAt->getTimestamp(),
         ]);
     }

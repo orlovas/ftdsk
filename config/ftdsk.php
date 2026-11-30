@@ -164,10 +164,32 @@ return [
     | Originalą svečias atsisiunčia pasirašyta nuoroda tiesiai iš saugyklos (D-033). Nuoroda išduodama paspaudus
     | ir galioja tik tiek, kad atsisiuntimas prasidėtų.
     |
+    | Content-Type nustatomas pagal originalo vardo plėtinį: telefonas pagal jį sprendžia, ar failą galima įrašyti
+    | į „Nuotraukas“. Raktai – tie patys, kuriuos priima įkėlimas (upload.extensions; tai tikrina testas).
+    |
     */
 
     'download' => [
         'url_ttl_minutes' => 15,
+        'default_content_type' => 'application/octet-stream',
+
+        // Telefono naršyklė meniu „Pasidalinti“ atidaro tik ~5 s po paspaudimo (Chrome, Safari). Jei failas
+        // parsiųstas ilgiau nei tiek ir naršyklė atsisako, svečias prašomas bakstelėti dar kartą; jei greičiau –
+        // atsisakymas tikras (pvz., Chrome Android nepriima HEIC), ir iškart pradedamas įprastas atsisiuntimas.
+        'share_retry_after_ms' => 4000,
+
+        // Kiek ilgiausiai mygtukas nereaguoja į antrą paspaudimą: kol meniu „Pasidalinti“ atsidaro (Chrome Android ne
+        // visada praneša, kad jis užsidarė) ir ką tik pradėjus siųsti failą (atsitiktinis dvigubas bakstelėjimas).
+        // Vėlesnis paspaudimas siuntimo metu jį nutraukia ir pradeda įprastą atsisiuntimą.
+        'share_lock_ms' => 1500,
+        'content_types' => [
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'heic' => 'image/heic',
+            'png' => 'image/png',
+            'tif' => 'image/tiff',
+            'tiff' => 'image/tiff',
+        ],
     ],
 
     /*

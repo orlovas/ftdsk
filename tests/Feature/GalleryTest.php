@@ -349,15 +349,17 @@ class GalleryTest extends TestCase
 
     // ------------------------------------------------------------ originalo atsisiuntimas
 
-    public function test_the_photo_page_has_a_save_link(): void
+    public function test_the_photo_page_has_a_save_link_and_the_texts_for_the_script(): void
     {
         $photo = $this->ready('a.jpg');
 
         $this->get($this->photoUrlOf($photo))
-            ->assertSee('<a class="link viewer__save" href="'.$this->downloadUrlOf($photo).'" rel="nofollow">Išsaugoti nuotrauką</a>', false);
+            ->assertSee('<a class="link viewer__save" id="photo-save" href="'.$this->downloadUrlOf($photo).'" rel="nofollow">Išsaugoti nuotrauką</a>', false)
+            ->assertSee('<script type="application/json" id="photo-config">{"saving":"Ruo\u0161iama\u2026","ready":"Paruo\u0161ta. Bakstel\u0117k dar kart\u0105","retryAfterMs":4000,"lockMs":1500}</script>', false)
+            ->assertSee('js/photo.js', false);
     }
 
-    public function test_the_download_redirects_to_a_signed_url_of_that_original_with_its_name(): void
+    public function test_the_download_redirects_to_a_signed_url_of_that_original_with_its_name_and_type(): void
     {
         $this->freezeTime();
         $this->ready('a.jpg');
@@ -371,12 +373,66 @@ class GalleryTest extends TestCase
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
         $this->assertSame([
             'name' => 'Vestuvių pora.jpg',
+            'type' => 'image/jpeg',
             // 15 minučių (D-033): per tiek turi prasidėti atsisiuntimas.
             'expires' => (string) now()->addMinutes(15)->getTimestamp(),
         ], $query);
 
         $response->assertHeader('X-Robots-Tag', 'noindex');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('Accept', (string) $response->headers->get('Vary'));
+    }
+
+    public function test_the_same_address_gives_the_script_json_with_the_url_the_name_and_the_type(): void
+    {
+        $this->freezeTime();
+        $photo = $this->ready('Vestuvių pora.heic');
+
+        $response = $this->getJson($this->downloadUrlOf($photo))
+            ->assertOk()
+            ->assertExactJson([
+                'url' => 'https://originals.test/'.$photo->original_key.'?'.http_build_query([
+                    'name' => 'Vestuvių pora.heic',
+                    'type' => 'image/heic',
+                    'expires' => now()->addMinutes(15)->getTimestamp(),
+                ]),
+                'name' => 'Vestuvių pora.heic',
+                'type' => 'image/heic',
+            ]);
+
+        $response->assertHeader('X-Robots-Tag', 'noindex');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('Accept', (string) $response->headers->get('Vary'));
+    }
+
+    public function test_a_name_with_the_folder_path_gets_the_same_safe_name_in_the_link_and_in_the_json(): void
+    {
+        // original_name – kelias nutemptame aplanke; „/“ vardo antraštėje negali būti.
+        $photo = $this->ready('Ceremonija/IMG_0001.jpg');
+
+        $location = (string) $this->get($this->downloadUrlOf($photo))->assertRedirect()->headers->get('Location');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        $this->assertSame('Ceremonija_IMG_0001.jpg', $query['name']);
+        $this->assertSame('Ceremonija_IMG_0001.jpg', $this->getJson($this->downloadUrlOf($photo))->json('name'));
+    }
+
+    public function test_the_content_type_follows_the_extension_whatever_the_case_and_has_a_fallback(): void
+    {
+        $types = [
+            'a.JPG' => 'image/jpeg', 'b.jpeg' => 'image/jpeg', 'c.Heic' => 'image/heic', 'd.png' => 'image/png',
+            'e.TIF' => 'image/tiff', 'f.tiff' => 'image/tiff', 'g.raw' => 'application/octet-stream', 'h' => 'application/octet-stream',
+        ];
+
+        foreach ($types as $name => $type) {
+            $this->assertSame($type, $this->getJson($this->downloadUrlOf($this->ready($name)))->json('type'), $name);
+        }
+    }
+
+    public function test_the_download_types_cover_exactly_the_extensions_the_upload_accepts(): void
+    {
+        // Naujas įkeliamas formatas be tipo čia gautų atsarginį, ir telefonas jo neįrašytų į „Nuotraukas“.
+        $this->assertEqualsCanonicalizing(config('ftdsk.upload.extensions'), array_keys(config('ftdsk.download.content_types')));
     }
 
     public function test_a_photo_the_page_does_not_show_gets_no_download_and_no_signed_url(): void
@@ -396,6 +452,7 @@ class GalleryTest extends TestCase
 
         foreach ([$old, $processing, $failed, $broken] as $photo) {
             $this->get($this->downloadUrlOf($photo))->assertNotFound();
+            $this->getJson($this->downloadUrlOf($photo))->assertNotFound();
         }
 
         $this->assertSame($issued, $this->originals->downloadUrlsIssued);

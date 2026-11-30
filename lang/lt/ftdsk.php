@@ -128,6 +128,8 @@ return [
         'next' => 'Kita →',
         'neighbours' => 'Kitos nuotraukos',
         'save' => 'Išsaugoti nuotrauką',
+        'saving' => 'Ruošiama…',
+        'save_ready' => 'Paruošta. Bakstelėk dar kartą',
     ],
 
     'devices' => [
