@@ -11,7 +11,7 @@
         <p class="muted">{{ __('ftdsk.login.confirm.replaces', [
             'max' => config('ftdsk.device.max_per_account'),
             'device' => $device->user_agent ?? __('ftdsk.devices.unknown'),
-            'when' => $device->lastSeenForDisplay() ?? '—',
+            'when' => \App\Support\DisplayTime::format($device->last_seen_at) ?? '—',
         ]) }}</p>
     @endforeach
 

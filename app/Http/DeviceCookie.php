@@ -24,7 +24,7 @@ final class DeviceCookie
     }
 
     /**
-     * Neatšauktas įrenginys, kurio slapukas atėjo su užklausa, puslapiuose be AuthenticateDevice.
+     * Neatšauktas įrenginys, kurio slapukas atėjo su užklausa (null – slapuko nėra arba įrenginys atšauktas).
      */
     public static function device(Request $request): ?DeviceSession
     {
