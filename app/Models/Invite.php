@@ -79,6 +79,12 @@ class Invite extends Model
             return InviteStatus::Expired;
         }
 
+        // Pakvietimas galioja iki el. pašto susiejimo (D-072). Susietu laikomas paštas, per kurį bent kartą prisijungta
+        // (įrenginys be pakvietimo): su klaida įvestame adrese pakvietimas lieka vienintelis kelias atgal.
+        if ($this->account !== null && $this->account->deviceSessions()->whereNull('invite_id')->exists()) {
+            return InviteStatus::EmailLogin;
+        }
+
         if ($this->devicesInUse() >= $this->max_devices) {
             return InviteStatus::Exhausted;
         }

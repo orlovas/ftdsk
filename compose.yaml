@@ -33,9 +33,10 @@ services:
 
     # Apdorojimo darbuotojai (D-028): du, po vieną libvips giją ir atminties riba. Skaito originalą iš „s3“,
     # peržiūras rašo į aplanką storage/app/previews. PHP riba mažesnė už konteinerio, kad PHP nutrūktų pirmas.
+    # Pirmiau ima laiškus iš eilės „mail“ (prisijungimo nuorodos, D-073), kad jų nelaikytų ilga apdorojimo eilė.
     worker:
         build: .
-        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=previews', '--sleep=3', '--max-time=3600', '--memory=200']
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews', '--sleep=3', '--max-time=3600', '--memory=200']
         environment:
             VIPS_CONCURRENCY: 1
         deploy:
@@ -82,7 +83,14 @@ services:
             timeout: 5s
             retries: 10
 
-# SFTP (PR 6) ir laiškų gaudyklė (PR 4) pridedami tuose PR, kuriems jų reikia.
+    # Laiškų gaudyklė: vietoje laiškai neišeina į internetą, juos rodo http://localhost:8025.
+    # Mailpit (MIT), oficialus atvaizdas: https://hub.docker.com/r/axllent/mailpit.
+    mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports:
+            - '8025:8025'
+
+# SFTP (PR 6) pridedamas tame PR, kuriam jo reikia.
 
 volumes:
     postgres:

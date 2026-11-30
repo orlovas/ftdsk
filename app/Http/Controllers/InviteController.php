@@ -61,11 +61,16 @@ class InviteController extends Controller
             return response()->view('invite.in_app_browser', [], 403);
         }
 
+        // Kitos paskyros įrenginys šioje naršyklėje atšaukiamas, kaip ir prisijungiant nuoroda iš laiško.
+        $previous = DeviceCookie::device($request);
+
         try {
             $deviceToken = $activator->activate($invite, $request->userAgent());
         } catch (InviteNotUsable $e) {
             return $this->unusable($e->status->value, 410);
         }
+
+        $previous?->revoke();
 
         return redirect()
             ->route('app.albums')
@@ -74,7 +79,10 @@ class InviteController extends Controller
 
     private function activatedOnThisDevice(Request $request, Invite $invite): bool
     {
-        return DeviceCookie::device($request)?->invite_id === $invite->id;
+        // Bet kuris tos pačios paskyros įrenginys, ir prijungtas nuoroda iš laiško.
+        $device = DeviceCookie::device($request);
+
+        return $device !== null && $invite->account_id !== null && $device->account_id === $invite->account_id;
     }
 
     private function unusable(string $reason, int $status): Response

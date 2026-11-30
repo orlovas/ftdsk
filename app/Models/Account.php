@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * @property string $id
@@ -31,6 +32,14 @@ class Account extends Model
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
         ];
+    }
+
+    /**
+     * Kaip el. paštas saugomas ir ieškomas: be tarpų kraštuose, mažosiomis raidėmis.
+     */
+    public static function normalizeEmail(mixed $input): string
+    {
+        return is_string($input) ? Str::lower(trim($input)) : '';
     }
 
     /**

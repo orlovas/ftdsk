@@ -56,9 +56,10 @@ class GalleryAccess
 
     /**
      * Kieno vardu skaičiuojami slaptažodžio bandymai. IPv4 – adresas (ir tada, kai jis ateina kaip ::ffff:a.b.c.d).
-     * IPv6 – /64 tinklas: vienas ryšys gauna visą tinklą ir galėtų keisti adresą kiekvienam bandymui.
+     * IPv6 – /64 tinklas: vienas ryšys gauna visą tinklą ir galėtų keisti adresą kiekvienam bandymui. Kitas prefiksas
+     * (kartotinis 8) – kai kainuoja ir tinklų keitimas: namų ryšys dažnai gauna /56, tunelis – /48.
      */
-    public function network(string $ip): string
+    public function network(string $ip, int $ipv6Prefix = 64): string
     {
         $packed = filter_var($ip, FILTER_VALIDATE_IP) === false ? false : inet_pton($ip);
 
@@ -70,7 +71,7 @@ class GalleryAccess
             return (string) inet_ntop(substr($packed, 12));
         }
 
-        return bin2hex(substr($packed, 0, 8)).'::/64';
+        return bin2hex(substr($packed, 0, intdiv($ipv6Prefix, 8))).'::/'.$ipv6Prefix;
     }
 
     /**
