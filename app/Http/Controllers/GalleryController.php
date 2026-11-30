@@ -7,15 +7,19 @@ use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 /**
  * Viešas galerijos puslapis ftd.sk/{fotografas}/{galerija} ir vienos nuotraukos peržiūra
- * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121). Atidaromas tik paskelbtas, ne šiukšlinėje
- * esantis albumas su režimu „open“. Kiti režimai (slaptažodis, uždarytas) ateina PR 4c; iki tol albumas be režimo
- * (senas juodraštis, NULL) traktuojamas kaip uždarytas.
+ * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo atsisiuntimas. Atidaromas tik
+ * paskelbtas, ne šiukšlinėje esantis albumas su režimu „open“. Kiti režimai (slaptažodis, uždarytas, laikinas
+ * slaptažodis be atsisiuntimo, D-139) ateina PR 4c; iki tol albumas be režimo (senas juodraštis, NULL)
+ * traktuojamas kaip uždarytas.
  */
 class GalleryController extends Controller
 {
@@ -55,7 +59,35 @@ class GalleryController extends Controller
             'next' => $tiles->get($index + 1),
             // Grįžtant į tinklelį naršyklė nušoka prie tos pačios miniatiūros (jos id – nuotraukos ULID).
             'back' => route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
+            'download' => route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo]),
         ]));
+    }
+
+    /**
+     * Originalas: tikrinama ta pati prieiga kaip peržiūrai (albumas atviras, nuotrauka matoma puslapyje), paskui
+     * išduodama pasirašyta saugyklos nuoroda (D-033, D-141): tai paprastas nukreipimas, naršyklė pati atsisiunčia
+     * failą, o programa baitų nemato (4 invariantas).
+     */
+    public function download(string $photographer, string $gallery, string $photo, OriginalStore $originals): RedirectResponse
+    {
+        $album = $this->openAlbum($photographer, $gallery);
+        $found = $this->visiblePhotos($album)->first(fn (Photo $candidate) => $candidate->id === $photo);
+
+        if ($found === null) {
+            abort(404);
+        }
+
+        $url = $originals->downloadUrl(
+            $found->original_key,
+            $found->original_name,
+            now()->addMinutes((int) config('ftdsk.download.url_ttl_minutes')),
+        );
+
+        // Nuoroda trumpalaikė ir vienam žmogui: nei naršyklės, nei tarpinės talpyklos jos laikyti neturi.
+        $response = redirect()->away($url);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $this->noindex($response);
     }
 
     private function openAlbum(string $photographer, string $gallery): Album
@@ -82,6 +114,20 @@ class GalleryController extends Controller
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
+        return $this->visiblePhotos($album)
+            ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
+            ->values();
+    }
+
+    /**
+     * Nuotraukos, kurias svečias mato, albumo tvarka: tinklelis, peržiūra ir atsisiuntimas imasi tik iš čia, todėl
+     * to, ko puslapyje nėra, negalima nei atidaryti, nei atsisiųsti. Be pločio, aukščio (D-127) ar be abiejų
+     * variantų nuotrauka neberodoma: naršyklė negalėtų užrezervuoti vietos.
+     *
+     * @return Collection<int, Photo>
+     */
+    private function visiblePhotos(Album $album): Collection
+    {
         return $album->photos()
             ->whereNull('deleted_at')
             ->where('status', PhotoStatus::Ready)
@@ -89,43 +135,51 @@ class GalleryController extends Controller
             ->orderBy('uploaded_seq')
             ->orderBy('id')
             ->get()
-            ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
-            ->filter()
+            ->filter(fn (Photo $photo) => $photo->previews->contains('variant', 'thumb')
+                && $photo->previews->contains('variant', 'view')
+                && $photo->width
+                && $photo->height)
             ->values();
     }
 
     /**
-     * Viena miniatiūra: be pločio ir aukščio (D-127) naršyklė negalėtų užrezervuoti vietos, todėl nuotrauka be jų
-     * ar be abiejų variantų puslapyje neberodoma.
+     * Viena miniatiūra (nuotrauka jau praėjo visiblePhotos patikrą).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}|null
+     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}
      */
-    private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): ?array
+    private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
-        $thumb = $photo->previews->firstWhere('variant', 'thumb');
-        $view = $photo->previews->firstWhere('variant', 'view');
-
-        if ($thumb === null || $view === null || ! $photo->width || ! $photo->height) {
-            return null;
-        }
-
         return [
             'id' => $photo->id,
             'url' => route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
-            'thumb' => $previews->url($thumb->key),
-            'view' => $previews->url($view->key),
-            'width' => $photo->width,
-            'height' => $photo->height,
+            'thumb' => $previews->url($this->variantKey($photo, 'thumb')),
+            'view' => $previews->url($this->variantKey($photo, 'view')),
+            'width' => (int) $photo->width,
+            'height' => (int) $photo->height,
             'color' => $photo->avg_color,
             // Ir tinklelis, ir peržiūra rezervuoja vietą iš proporcijos ir užlieja ją vidutine spalva (D-127).
-            'style' => '--ratio: '.round($photo->width / $photo->height, 4)
+            'style' => '--ratio: '.round((int) $photo->width / (int) $photo->height, 4)
                 .($photo->avg_color === null ? '' : '; background-color: '.$photo->avg_color),
         ];
     }
 
-    private function noindex(Response $response): Response
+    private function variantKey(Photo $photo, string $variant): string
+    {
+        // Čia patenka tik tos nuotraukos, kurias praleido visiblePhotos: be abiejų variantų jos nepatektų.
+        return $photo->previews->firstWhere('variant', $variant)->key;
+    }
+
+    /**
+     * @template T of BaseResponse
+     *
+     * @param  T  $response
+     * @return T
+     */
+    private function noindex(BaseResponse $response): BaseResponse
     {
         // Galerijų paieškos sistemoms nerodome (B-02, 0.5): ir antraštė, ir <meta> pačiame puslapyje.
-        return $response->header('X-Robots-Tag', 'noindex');
+        $response->headers->set('X-Robots-Tag', 'noindex');
+
+        return $response;
     }
 }

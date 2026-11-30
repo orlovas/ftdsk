@@ -428,8 +428,25 @@ a {
     color: var(--color-bg);
 }
 
+/* Apatinė juosta: „Ankstesnė“ kairėje, „Išsaugoti“ per vidurį, „Kita“ dešinėje. Trys stulpeliai, todėl vidurinė nuoroda
+   lieka vietoje ir tada, kai pirmos ar paskutinės nuotraukos viename gale kaimyno nėra. */
+.viewer__nav {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+}
+
+.viewer__prev {
+    grid-column: 1;
+    justify-self: start;
+}
+
+.viewer__save {
+    grid-column: 2;
+}
+
 .viewer__next {
-    margin-left: auto;
+    grid-column: 3;
+    justify-self: end;
 }
 
 /* Rėmas – užklausų konteineris: kadro dydis skaičiuojamas nuo tikro likusio ploto, kad ir kokio aukščio

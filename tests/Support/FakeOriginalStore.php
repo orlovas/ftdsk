@@ -19,9 +19,22 @@ final class FakeOriginalStore implements OriginalStore
 
     public bool $down = false;
 
+    /** Kiek kartų prašyta atsisiuntimo nuorodos: uždrausta prieiga jos neturi išduoti. */
+    public int $downloadUrlsIssued = 0;
+
     public function uploadUrl(string $key, DateTimeInterface $expiresAt): string
     {
         return 'https://originals.test/'.$key.'?expires='.$expiresAt->getTimestamp();
+    }
+
+    public function downloadUrl(string $key, string $filename, DateTimeInterface $expiresAt): string
+    {
+        $this->downloadUrlsIssued++;
+
+        return 'https://originals.test/'.$key.'?'.http_build_query([
+            'name' => $filename,
+            'expires' => $expiresAt->getTimestamp(),
+        ]);
     }
 
     public function size(string $key): ?int

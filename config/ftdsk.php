@@ -158,6 +158,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Atsisiuntimas
+    |--------------------------------------------------------------------------
+    |
+    | Originalą svečias atsisiunčia pasirašyta nuoroda tiesiai iš saugyklos (D-033). Nuoroda išduodama paspaudus
+    | ir galioja tik tiek, kad atsisiuntimas prasidėtų.
+    |
+    */
+
+    'download' => [
+        'url_ttl_minutes' => 15,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Peržiūrų saugykla
     |--------------------------------------------------------------------------
     |
