@@ -486,6 +486,17 @@ class UploadTest extends TestCase
         $this->assertSame(0, Album::query()->count());
     }
 
+    public function test_the_upload_screen_offers_both_a_folder_and_single_files(): void
+    {
+        $this->asDevice($this->device)
+            ->get(route('app.albums.create'))
+            ->assertOk()
+            ->assertSee(__('ftdsk.upload.pick'))
+            ->assertSee(__('ftdsk.upload.pick_files'))
+            ->assertSee('<input class="visually-hidden" id="upload-pick" type="file" webkitdirectory multiple>', false)
+            ->assertSee('<input class="visually-hidden" id="upload-pick-files" type="file" multiple>', false);
+    }
+
     public function test_the_album_list_shows_progress_with_the_shared_status_words(): void
     {
         $uploading = $this->createAlbum('Keliamas');

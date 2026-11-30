@@ -19,7 +19,8 @@
         album: document.getElementById('upload-album'),
         drop: document.getElementById('upload-drop'),
         lead: document.getElementById('upload-lead'),
-        pick: document.getElementById('upload-pick'),
+        pickFolder: document.getElementById('upload-pick'),
+        pickFiles: document.getElementById('upload-pick-files'),
         progress: document.getElementById('upload-progress'),
         count: document.getElementById('upload-count'),
         meter: document.getElementById('upload-meter'),
@@ -886,13 +887,16 @@
         droppedFiles(event.dataTransfer).then(accept).catch(fail);
     });
 
-    el.pick.addEventListener('change', function () {
-        var found = Array.prototype.slice.call(el.pick.files).map(function (file) {
-            return { file: file, path: file.webkitRelativePath || file.name };
-        });
+    // Aplanko ir failų pasirinkimas eina tuo pačiu keliu: aplanko failai turi webkitRelativePath, pavieniai – tik vardą.
+    [el.pickFolder, el.pickFiles].forEach(function (input) {
+        input.addEventListener('change', function () {
+            var found = Array.prototype.slice.call(input.files).map(function (file) {
+                return { file: file, path: file.webkitRelativePath || file.name };
+            });
 
-        el.pick.value = '';
-        accept(found).catch(fail);
+            input.value = '';
+            accept(found).catch(fail);
+        });
     });
 
     window.addEventListener('online', function () {
