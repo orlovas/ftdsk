@@ -71,6 +71,29 @@ class Photo extends Model
     }
 
     /**
+     * Vardas, kuriuo svečias gauna originalą. original_name – kelias nutemptame aplanke („Ceremonija/IMG_1.jpg“),
+     * todėl skyrikliai pakeičiami: vienas vardas ir nuorodai be JS, ir meniu „Pasidalinti“.
+     */
+    public function downloadName(): string
+    {
+        return str_replace(['/', '\\'], '_', $this->original_name);
+    }
+
+    /**
+     * Content-Type, su kuriuo atiduodamas originalas: pagal vardo plėtinį, nepaisant raidžių dydžio
+     * (config ftdsk.download.content_types). Nežinomas plėtinys ar vardas be jo – atsarginis tipas.
+     */
+    public function downloadContentType(): string
+    {
+        $extension = strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION));
+
+        /** @var array<string, string> $types */
+        $types = config('ftdsk.download.content_types');
+
+        return $types[$extension] ?? (string) config('ftdsk.download.default_content_type');
+    }
+
+    /**
      * @return HasMany<Preview, $this>
      */
     public function previews(): HasMany

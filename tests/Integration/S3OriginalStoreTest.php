@@ -118,7 +118,7 @@ class S3OriginalStoreTest extends TestCase
 
         $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
 
-        $response = Http::get($this->store->downloadUrl($key, 'Vestuvių nuotrauka.jpg', now()->addMinutes(5)));
+        $response = Http::get($this->store->downloadUrl($key, 'Vestuvių nuotrauka.jpg', 'image/jpeg', now()->addMinutes(5)));
 
         $this->assertSame(200, $response->status(), $response->body());
         $this->assertSame(hash('sha256', $body), hash('sha256', $response->body()));
@@ -132,7 +132,7 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame(200, Http::withBody('x', 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
         $this->assertSame(200, Http::withBody('y', 'image/jpeg')->put($this->store->uploadUrl($other, now()->addMinutes(5)))->status());
 
-        $url = $this->store->downloadUrl($key, 'a.jpg', now()->addSeconds(1));
+        $url = $this->store->downloadUrl($key, 'a.jpg', 'image/jpeg', now()->addSeconds(1));
 
         $this->assertSame(403, Http::get(str_replace($key, $other, $url))->status());
 
@@ -152,7 +152,7 @@ class S3OriginalStoreTest extends TestCase
         ];
 
         foreach ($names as $name => $disposition) {
-            $url = $this->store->downloadUrl('o/a/b/c', $name, now()->addMinutes(15));
+            $url = $this->store->downloadUrl('o/a/b/c', $name, 'image/jpeg', now()->addMinutes(15));
 
             parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
@@ -160,11 +160,20 @@ class S3OriginalStoreTest extends TestCase
         }
 
         // Vardas be ASCII raidžių nemeta išimties: tikrasis vardas keliauja filename*.
-        $url = $this->store->downloadUrl('o/a/b/c', '照片', now()->addMinutes(15));
+        $url = $this->store->downloadUrl('o/a/b/c', '照片', 'application/octet-stream', now()->addMinutes(15));
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
         $this->assertStringStartsWith('attachment; filename=', $query['response-content-disposition']);
         $this->assertStringEndsWith("filename*=utf-8''%E7%85%A7%E7%89%87", $query['response-content-disposition']);
+    }
+
+    public function test_the_download_url_asks_for_the_content_type_it_is_given(): void
+    {
+        // Kaip ir vardą, tipą tikrina žmogus su tikru kibiru (OVH): čia tik tai, ko nuoroda prašo.
+        $url = $this->store->downloadUrl('o/a/b/c', 'IMG_0001.HEIC', 'image/heic', now()->addMinutes(15));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertSame('image/heic', $query['response-content-type']);
     }
 
     public function test_the_url_carries_the_public_address_when_one_is_set(): void

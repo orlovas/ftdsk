@@ -40,7 +40,7 @@ final class S3OriginalStore implements OriginalStore
         return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
     }
 
-    public function downloadUrl(string $key, string $filename, DateTimeInterface $expiresAt): string
+    public function downloadUrl(string $key, string $filename, string $contentType, DateTimeInterface $expiresAt): string
     {
         $client = $this->publicClient();
 
@@ -48,6 +48,7 @@ final class S3OriginalStore implements OriginalStore
             'Bucket' => $this->config['bucket'],
             'Key' => $key,
             'ResponseContentDisposition' => $this->attachment($filename),
+            'ResponseContentType' => $contentType,
         ]);
 
         return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
