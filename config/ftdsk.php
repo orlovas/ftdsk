@@ -1,5 +1,8 @@
 <?php
 
+// Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
+$maxDevices = 3;
+
 return [
 
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
@@ -20,8 +23,7 @@ return [
         'lifetime_minutes' => 60 * 24 * 365,
         'touch_after_minutes' => 5,
 
-        // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-072); tiek pat ir pakvietimo max_devices.
-        'max_per_account' => 3,
+        'max_per_account' => $maxDevices,
     ],
 
     /*
@@ -32,7 +34,7 @@ return [
 
     'invite' => [
         'valid_days' => 7,
-        'max_devices' => 3,
+        'max_devices' => $maxDevices,
     ],
 
     /*

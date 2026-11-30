@@ -60,11 +60,17 @@ class LoginController extends Controller
             return response()->view('invite.in_app_browser', [], 403);
         }
 
+        // Šioje naršyklėje buvęs kitos paskyros įrenginys: jo slapukas bus perrašytas, todėl sesija atšaukiama,
+        // kad neliktų neprieinama ir neužimtų vietos anos paskyros įrenginių riboje.
+        $previous = DeviceCookie::device($request);
+
         $deviceToken = $activator->activate($link, $request->userAgent());
 
         if ($deviceToken === null) {
             return $this->unusable('expired', 410);
         }
+
+        $previous?->revoke();
 
         return redirect()
             ->route('app.albums')

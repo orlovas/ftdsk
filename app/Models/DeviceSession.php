@@ -76,6 +76,14 @@ class DeviceSession extends Model
         return $this->belongsTo(Account::class);
     }
 
+    /**
+     * Kada įrenginys matytas paskutinį kartą, fotografo laiku (ftdsk.display_timezone).
+     */
+    public function lastSeenForDisplay(): ?string
+    {
+        return $this->last_seen_at?->copy()->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d H:i');
+    }
+
     public function revoke(): void
     {
         $this->revoked_at = Carbon::now();

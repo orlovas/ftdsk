@@ -19,7 +19,7 @@
                         <span class="muted">({{ __('ftdsk.devices.current') }})</span>
                     @endif
                     @if ($device->last_seen_at !== null)
-                        <span class="muted small">{{ __('ftdsk.devices.last_seen', ['when' => $device->last_seen_at->format('Y-m-d H:i')]) }}</span>
+                        <span class="muted small">{{ __('ftdsk.devices.last_seen', ['when' => $device->lastSeenForDisplay()]) }}</span>
                     @endif
                 </div>
                 <form method="post" action="{{ route('app.devices.revoke', ['device' => $device->id]) }}">

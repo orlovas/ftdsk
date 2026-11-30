@@ -127,6 +127,42 @@ class LoginLinkTest extends TestCase
         $this->assertNull(LoginToken::query()->sole()->used_at);
     }
 
+    public function test_a_browser_of_another_account_switches_and_its_old_session_is_revoked(): void
+    {
+        $other = $this->signIn();
+        $link = $this->link($this->accountWithEmail());
+
+        $response = $this->asDevice($other)->post(route('login.activate', ['token' => $link]));
+
+        $response->assertRedirect(route('app.albums'));
+        $this->assertNull(DeviceSession::findActiveByToken($other));
+        $this->asDevice($this->deviceTokenFrom($response))->get(route('app.albums'))->assertOk();
+    }
+
+    public function test_a_device_connected_by_letter_is_listed_with_local_time_and_can_be_revoked(): void
+    {
+        Carbon::setTestNow('2026-12-01 10:00:00');
+        $first = $this->signIn();
+        $account = $this->accountOf($first);
+        $account->forceFill(['email' => 'jonas@example.com'])->save();
+
+        $response = $this->asNewBrowser()
+            ->withHeader('User-Agent', 'Laptopas')
+            ->post(route('login.activate', ['token' => $this->link($account)]));
+        $laptop = DeviceSession::findActiveByToken($this->deviceTokenFrom($response));
+        $this->assertNotNull($laptop);
+
+        $this->asDevice($first)
+            ->get(route('app.devices'))
+            ->assertSee('Laptopas')
+            ->assertSee(__('ftdsk.devices.last_seen', ['when' => '2026-12-01 12:00']));
+
+        $this->asDevice($first)->post(route('app.devices.revoke', ['device' => $laptop->id]));
+
+        $this->asDevice($this->deviceTokenFrom($response))->get(route('app.albums'))->assertUnauthorized();
+        Carbon::setTestNow();
+    }
+
     public function test_an_in_app_browser_gets_a_hint_and_cannot_connect(): void
     {
         $link = $this->link($this->accountWithEmail());

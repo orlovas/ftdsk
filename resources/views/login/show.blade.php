@@ -11,7 +11,7 @@
         <p class="muted">{{ __('ftdsk.login.confirm.replaces', [
             'max' => config('ftdsk.device.max_per_account'),
             'device' => $device->user_agent ?? __('ftdsk.devices.unknown'),
-            'when' => $device->last_seen_at?->copy()->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d H:i') ?? '—',
+            'when' => $device->lastSeenForDisplay() ?? '—',
         ]) }}</p>
     @endforeach
 

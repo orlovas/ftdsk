@@ -20,14 +20,14 @@ final class LoginLinkActivator
     public function activate(LoginToken $link, ?string $userAgent): ?string
     {
         return DB::transaction(function () use ($link, $userAgent): ?string {
+            // Pirma paskyra, paskui nuoroda – visada ta pačia tvarka: du vienalaikiai prisijungimai skirtingomis tos
+            // pačios paskyros nuorodomis eina vienas po kito ir neviršija įrenginių ribos, o ne užsirakina tarpusavyje.
+            $account = Account::query()->lockForUpdate()->findOrFail($link->account_id);
             $locked = LoginToken::query()->lockForUpdate()->findOrFail($link->id);
 
             if (! $locked->isUsable()) {
                 return null;
             }
-
-            // Paskyros eilutė užrakinama, kad du vienalaikiai prisijungimai neviršytų įrenginių ribos.
-            $account = Account::query()->lockForUpdate()->findOrFail($locked->account_id);
 
             // Panaudota ši nuoroda ir kartu visos ankstesnės: laiškai pašto dėžutėje nebetinka.
             LoginToken::query()
