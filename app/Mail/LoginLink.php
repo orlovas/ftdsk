@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -12,8 +11,6 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 final class LoginLink extends Mailable
 {
-    use Queueable;
-
     public function __construct(
         public readonly string $url,
         public readonly int $minutes,

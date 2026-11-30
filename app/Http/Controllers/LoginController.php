@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\DeviceCookie;
+use App\Jobs\SendLoginLink;
 use App\Models\Account;
 use App\Models\LoginToken;
 use App\Services\GalleryAccess;
 use App\Services\LoginLinkActivator;
-use App\Services\LoginLinkIssuer;
 use App\Support\InAppBrowser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,13 +41,14 @@ class LoginController extends Controller
     /**
      * Atsakymas tas pats, ar paskyra su tokiu adresu yra, ar ne, ir ar adreso laiškų riba pasiekta.
      */
-    public function send(Request $request, LoginLinkIssuer $issuer, GalleryAccess $networks): RedirectResponse
+    public function send(Request $request, GalleryAccess $networks): RedirectResponse
     {
         $decay = 60 * (int) config('ftdsk.login.decay_minutes');
-        $ipLimit = 'login-ip:'.$networks->network((string) $request->ip());
+        $network = $networks->network((string) $request->ip());
+        $ipLimit = 'login-ip:'.$network;
 
         if (RateLimiter::tooManyAttempts($ipLimit, (int) config('ftdsk.login.max_requests_per_ip'))) {
-            throw ValidationException::withMessages(['email' => __('ftdsk.login.too_many', [
+            throw ValidationException::withMessages(['email' => __('ftdsk.gallery.locked.too_many', [
                 'minutes' => max(1, (int) ceil(RateLimiter::availableIn($ipLimit) / 60)),
             ])]);
         }
@@ -61,11 +62,16 @@ class LoginController extends Controller
             ['email.required' => $message, 'email.email' => $message, 'email.max' => $message],
         )['email'];
 
-        $emailLimit = 'login-email:'.hash('sha256', $email);
+        // Laiškų riba – adresui iš to paties tinklo ir adresui per parą. Pirmoji neleidžia vienam tinklui užversti
+        // pašto ir kartu neužrakina savininko, kuris prašo iš savo tinklo; antroji – lubos, kurių neperžengia ir daug tinklų.
+        $perNetwork = 'login-email:'.hash('sha256', $email.'|'.$network);
+        $perDay = 'login-email-day:'.hash('sha256', $email);
 
-        if (! RateLimiter::tooManyAttempts($emailLimit, (int) config('ftdsk.login.max_letters_per_email'))) {
-            RateLimiter::hit($emailLimit, $decay);
-            $issuer->send($email);
+        if (! RateLimiter::tooManyAttempts($perNetwork, (int) config('ftdsk.login.max_letters_per_email_and_network'))
+            && ! RateLimiter::tooManyAttempts($perDay, (int) config('ftdsk.login.max_letters_per_email_per_day'))) {
+            RateLimiter::hit($perNetwork, $decay);
+            RateLimiter::hit($perDay, 24 * 60 * 60);
+            SendLoginLink::dispatch($email);
         }
 
         return redirect()->route('login')->with('login_sent', $email);

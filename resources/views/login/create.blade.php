@@ -9,16 +9,14 @@
 
     <form class="form-contents" method="post" action="{{ route('login.send') }}">
         @csrf
-        <div class="field-group">
-            <label class="label" for="login-email">{{ __('ftdsk.email.label') }}</label>
+        <label class="label" for="login-email">{{ __('ftdsk.email.label') }}</label>
+        <div class="split">
             <input class="field" id="login-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email">
-            @error('email')
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
-        </div>
-        <div>
             <button class="button" type="submit">{{ __('ftdsk.login.send') }}</button>
         </div>
+        @error('email')
+            <p class="error" role="alert">{{ $message }}</p>
+        @enderror
     </form>
 
     <p class="muted">{{ __('ftdsk.home.text') }}</p>

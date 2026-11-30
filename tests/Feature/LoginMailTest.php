@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendLoginLink;
 use App\Mail\LoginLink;
 use App\Models\LoginToken;
+use App\Services\LoginLinkIssuer;
 use App\Support\SecretToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -33,7 +36,7 @@ class LoginMailTest extends TestCase
             ->assertSee(__('ftdsk.login.sent.title'))
             ->assertSee('jonas@example.com');
 
-        $url = $this->sentLink('jonas@example.com');
+        $url = $this->deliverAndGetLink('jonas@example.com');
         $token = Str::afterLast($url, '/');
 
         $this->assertSame(SecretToken::hash($token), LoginToken::query()->sole()->token_hash);
@@ -42,29 +45,45 @@ class LoginMailTest extends TestCase
         $this->asNewBrowser()->get($url)->assertOk()->assertSee(__('ftdsk.login.confirm.button'));
     }
 
-    public function test_an_unknown_address_gets_the_same_answer_and_no_letter(): void
+    public function test_the_queue_holds_only_the_address_and_the_token_is_made_by_the_job(): void
     {
+        $this->asNewBrowser()->post(route('login.send'), ['email' => 'jonas@example.com']);
+
+        Queue::assertPushedOn((string) config('ftdsk.login.mail_queue'), SendLoginLink::class, fn (SendLoginLink $job): bool => $job->email === 'jonas@example.com');
+        $this->assertSame(0, LoginToken::query()->count());
+        Mail::assertNothingSent();
+    }
+
+    public function test_an_unknown_address_gets_the_same_page_and_no_letter(): void
+    {
+        $this->asNewBrowser()->post(route('login.send'), ['email' => 'jonas@example.com']);
+        $known = str_replace('jonas@example.com', 'ADRESAS', $this->get(route('login'))->getContent() ?: '');
+
         $this->asNewBrowser()
             ->post(route('login.send'), ['email' => 'nera@example.com'])
-            ->assertRedirect(route('login'))
-            ->assertSessionHas('login_sent', 'nera@example.com');
+            ->assertRedirect(route('login'));
+        $unknown = str_replace('nera@example.com', 'ADRESAS', $this->get(route('login'))->getContent() ?: '');
 
-        $this->get(route('login'))->assertOk()->assertSee(__('ftdsk.login.sent.title'));
+        $this->assertSame($known, $unknown);
+        Queue::assertPushed(SendLoginLink::class, 2);
 
-        Mail::assertNothingQueued();
-        $this->assertSame(0, LoginToken::query()->count());
+        $this->runLetterJobs();
+
+        Mail::assertSentCount(1);
+        Mail::assertNotSent(LoginLink::class, fn (LoginLink $letter): bool => $letter->hasTo('nera@example.com'));
+        $this->assertSame(1, LoginToken::query()->count());
     }
 
     public function test_the_link_points_to_app_url_whatever_host_the_request_names(): void
     {
         $this->asNewBrowser()->post('http://evil.example/login', ['email' => 'jonas@example.com']);
 
-        $this->assertStringStartsWith(config('app.url').'/login/', $this->sentLink('jonas@example.com'));
+        $this->assertStringStartsWith(config('app.url').'/login/', $this->deliverAndGetLink('jonas@example.com'));
     }
 
-    public function test_letters_to_one_address_are_limited_without_telling_so(): void
+    public function test_letters_from_one_network_are_limited_without_telling_so_but_another_network_still_gets_one(): void
     {
-        $max = (int) config('ftdsk.login.max_letters_per_email');
+        $max = (int) config('ftdsk.login.max_letters_per_email_and_network');
 
         for ($i = 0; $i <= $max; $i++) {
             $this->asNewBrowser()
@@ -73,7 +92,27 @@ class LoginMailTest extends TestCase
                 ->assertSessionHas('login_sent', 'jonas@example.com');
         }
 
-        Mail::assertQueuedCount($max);
+        Queue::assertPushed(SendLoginLink::class, $max);
+
+        $this->asNewBrowser()
+            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+            ->post(route('login.send'), ['email' => 'jonas@example.com']);
+
+        Queue::assertPushed(SendLoginLink::class, $max + 1);
+    }
+
+    public function test_letters_to_one_address_have_a_daily_ceiling_across_networks(): void
+    {
+        config(['ftdsk.login.max_letters_per_email_per_day' => 4]);
+
+        for ($i = 1; $i <= 6; $i++) {
+            $this->asNewBrowser()
+                ->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$i}"])
+                ->post(route('login.send'), ['email' => 'jonas@example.com'])
+                ->assertSessionHas('login_sent', 'jonas@example.com');
+        }
+
+        Queue::assertPushed(SendLoginLink::class, 4);
     }
 
     public function test_requests_from_one_network_are_limited(): void
@@ -88,10 +127,11 @@ class LoginMailTest extends TestCase
             ->post(route('login.send'), ['email' => 'jonas@example.com'])
             ->assertSessionHasErrors('email');
 
-        Mail::assertNothingQueued();
+        Queue::assertPushed(SendLoginLink::class, $max);
+        Queue::assertNotPushed(SendLoginLink::class, fn (SendLoginLink $job): bool => $job->email === 'jonas@example.com');
     }
 
-    public function test_a_bad_address_is_refused_and_nothing_is_sent(): void
+    public function test_a_bad_address_is_refused_and_nothing_is_queued(): void
     {
         foreach (['', 'ne-pastas', ['jonas@example.com']] as $email) {
             $this->asNewBrowser()
@@ -99,7 +139,7 @@ class LoginMailTest extends TestCase
                 ->assertSessionHasErrors(['email' => __('ftdsk.email.invalid')]);
         }
 
-        Mail::assertNothingQueued();
+        Queue::assertNotPushed(SendLoginLink::class);
     }
 
     public function test_the_letter_names_the_link_and_its_lifetime(): void
@@ -117,14 +157,23 @@ class LoginMailTest extends TestCase
         $this->asDevice($this->signIn())->get(route('login'))->assertRedirect(route('app.albums'));
     }
 
-    private function sentLink(string $email): string
+    private function runLetterJobs(): void
     {
+        foreach (Queue::pushed(SendLoginLink::class) as $job) {
+            $job->handle(app(LoginLinkIssuer::class));
+        }
+    }
+
+    private function deliverAndGetLink(string $email): string
+    {
+        $this->runLetterJobs();
+
         $url = null;
 
-        Mail::assertQueued(LoginLink::class, function (LoginLink $letter) use ($email, &$url): bool {
+        Mail::assertSent(LoginLink::class, function (LoginLink $letter) use ($email, &$url): bool {
             $url = $letter->url;
 
-            return $letter->hasTo($email) && $letter->queue === config('ftdsk.login.mail_queue');
+            return $letter->hasTo($email);
         });
 
         $this->assertIsString($url);

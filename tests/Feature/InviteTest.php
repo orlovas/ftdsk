@@ -104,22 +104,38 @@ class InviteTest extends TestCase
         $this->assertSame(0, DeviceSession::query()->count());
     }
 
-    public function test_the_link_stops_working_once_the_account_has_an_email(): void
+    public function test_an_email_alone_does_not_stop_the_link(): void
     {
         $issued = $this->issueInvite();
         $this->accountOf($this->activateInvite($issued['token']))->forceFill(['email' => 'jonas@example.com'])->save();
 
+        $this->activateInvite($issued['token']);
+
+        $this->assertSame(2, $issued['invite']->devicesInUse());
+    }
+
+    public function test_the_link_stops_working_after_the_first_sign_in_by_email(): void
+    {
+        $issued = $this->issueInvite();
+        $account = $this->accountOf($this->activateInvite($issued['token']));
+        $account->forceFill(['email' => 'jonas@example.com'])->save();
+        $byLetter = DeviceSession::open($account, null, 'Laptopas');
+
         $this->asNewBrowser()
             ->get(route('invite.show', ['token' => $issued['token']]))
             ->assertStatus(410)
-            ->assertSee(__('ftdsk.invite.unusable.email_set'))
+            ->assertSee(__('ftdsk.invite.unusable.email_login'))
             ->assertSee(route('login'));
 
         $this->asNewBrowser()
             ->post(route('invite.activate', ['token' => $issued['token']]))
             ->assertStatus(410);
 
-        $this->assertSame(1, DeviceSession::query()->count());
+        $this->asDevice($byLetter)
+            ->get(route('invite.show', ['token' => $issued['token']]))
+            ->assertRedirect(route('app.albums'));
+
+        $this->assertSame(2, DeviceSession::query()->count());
     }
 
     public function test_an_unknown_link_is_not_found(): void

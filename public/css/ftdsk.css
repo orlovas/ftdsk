@@ -339,17 +339,6 @@ a {
     outline-offset: 2px;
 }
 
-/* Laukelis su užrašu virš jo ir klaida po juo (prisijungimo forma). */
-
-.field-group {
-    display: grid;
-    gap: var(--space-2);
-}
-
-.field-group > * {
-    margin: 0;
-}
-
 /* Galerijos prieiga kabinete: režimai – .rows eilutės, laukeliai tik pažymėtam režimui. */
 
 .form-contents {

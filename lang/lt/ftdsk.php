@@ -28,7 +28,7 @@ return [
             'not_found' => 'Tokio pakvietimo nėra. Patikrink, ar nuoroda nukopijuota visa.',
             'expired' => 'Pakvietimo galiojimas baigėsi. Paprašyk naujos nuorodos.',
             'exhausted' => 'Ši nuoroda jau panaudota visuose leidžiamuose įrenginiuose. Atšauk vieną iš jų skiltyje „Įrenginiai“ arba paprašyk naujos nuorodos.',
-            'email_set' => 'Paskyrai jau nurodytas el. paštas, todėl pakvietimo nuoroda nebegalioja. Naują įrenginį prijunk el. paštu.',
+            'email_login' => 'Į šią paskyrą jau prisijungta el. paštu, todėl pakvietimo nuoroda nebegalioja. Naują įrenginį prijunk el. paštu.',
         ],
 
         'in_app' => [
@@ -50,7 +50,6 @@ return [
         'link' => 'Prisijungti el. paštu',
         'lead' => 'Įvesk el. paštą, kurį nurodei ftdsk. Atsiųsime nuorodą, kuri prijungs šį įrenginį prie paskyros.',
         'send' => 'Siųsti nuorodą',
-        'too_many' => 'Per daug bandymų. Pabandyk po :minutes min.',
         'sent' => [
             'title' => 'Patikrink paštą',
             'text' => 'Jei :email – ftdsk paskyros adresas, ten išsiuntėme prisijungimo nuorodą. Atidaryk ją šiame įrenginyje per :minutes min.',

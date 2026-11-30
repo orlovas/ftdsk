@@ -42,18 +42,20 @@ return [
     | Prisijungimas el. paštu
     |--------------------------------------------------------------------------
     |
-    | Naujame įrenginyje fotografas įveda paskyros el. paštą ir gauna vienkartinę nuorodą (D-073). Puslapis atsako
-    | vienodai, ar toks adresas yra, ar ne. Ribos per „decay_minutes“: užklausų iš vieno IP (IPv6 – iš /64 tinklo) ir
-    | laiškų vienam adresui; pasiekus adreso ribą laiškas tyliai nesiunčiamas, kad nebūtų galima užversti pašto.
-    | Laiškas siunčiamas per eilę, kad atsakymo laikas nepriklausytų nuo to, ar adresas yra.
+    | Naujame įrenginyje fotografas įveda paskyros el. paštą ir gauna vienkartinę nuorodą (D-073). Forma visada tik
+    | pastato užduotį su adresu į eilę „mail“, o paskyrą ieško ir laišką siunčia užduotis: atsakymas ir jo laikas
+    | nepriklauso nuo to, ar adresas yra. Per „decay_minutes“: užklausų iš vieno IP (IPv6 – iš /64 tinklo) ir laiškų
+    | adresui iš to paties tinklo; dar lubos laiškams adresui per parą. Pasiekus laiškų ribą laiškas tyliai nesiunčiamas.
+    | Kaina: kas žino adresą ir turi daug tinklų, gali parai išnaudoti lubas, ir savininkas tą parą laiško negaus.
     |
     */
 
     'login' => [
         'link_ttl_minutes' => 30,
-        'max_requests_per_ip' => 10,
-        'max_letters_per_email' => 3,
         'decay_minutes' => 60,
+        'max_requests_per_ip' => 10,
+        'max_letters_per_email_and_network' => 3,
+        'max_letters_per_email_per_day' => 20,
         'mail_queue' => 'mail',
     ],
 

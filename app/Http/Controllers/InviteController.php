@@ -74,7 +74,10 @@ class InviteController extends Controller
 
     private function activatedOnThisDevice(Request $request, Invite $invite): bool
     {
-        return DeviceCookie::device($request)?->invite_id === $invite->id;
+        // Bet kuris tos pačios paskyros įrenginys, ir prijungtas nuoroda iš laiško.
+        $device = DeviceCookie::device($request);
+
+        return $device !== null && $invite->account_id !== null && $device->account_id === $invite->account_id;
     }
 
     private function unusable(string $reason, int $status): Response

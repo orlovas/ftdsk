@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Prisijungimo nuorodos išdavimas (D-073). Kviečiantysis atsako vienodai, ar paskyra su tokiu adresu yra, ar ne.
+ * Prisijungimo nuorodos išdavimas (D-073), kviečiamas iš eilės (SendLoginLink). Adresui be paskyros – nieko.
  */
 final class LoginLinkIssuer
 {
@@ -35,8 +35,6 @@ final class LoginLinkIssuer
         // į laišką ir gauti žetoną, kai savininkas paspaus nuorodą.
         $url = rtrim((string) config('app.url'), '/').route('login.show', ['token' => $token], false);
 
-        Mail::to($account->email)->queue(
-            (new LoginLink($url, $minutes))->onQueue((string) config('ftdsk.login.mail_queue')),
-        );
+        Mail::to($account->email)->send(new LoginLink($url, $minutes));
     }
 }
