@@ -28,6 +28,7 @@ return [
             'not_found' => 'Tokio pakvietimo nėra. Patikrink, ar nuoroda nukopijuota visa.',
             'expired' => 'Pakvietimo galiojimas baigėsi. Paprašyk naujos nuorodos.',
             'exhausted' => 'Ši nuoroda jau panaudota visuose leidžiamuose įrenginiuose. Atšauk vieną iš jų skiltyje „Įrenginiai“ arba paprašyk naujos nuorodos.',
+            'email_set' => 'Paskyrai jau nurodytas el. paštas, todėl pakvietimo nuoroda nebegalioja. Naują įrenginį prijunk el. paštu.',
         ],
 
         'in_app' => [
@@ -39,12 +40,23 @@ return [
     'auth' => [
         'required' => [
             'title' => 'Reikia prisijungti',
-            'text' => 'Šis įrenginys neprijungtas prie paskyros. Atidaryk savo pakvietimo nuorodą.',
+            'text' => 'Šis įrenginys neprijungtas prie paskyros. Atidaryk savo pakvietimo nuorodą arba prisijunk el. paštu.',
         ],
     ],
 
     // Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073).
     'login' => [
+        'title' => 'Prisijungimas',
+        'link' => 'Prisijungti el. paštu',
+        'lead' => 'Įvesk el. paštą, kurį nurodei ftdsk. Atsiųsime nuorodą, kuri prijungs šį įrenginį prie paskyros.',
+        'send' => 'Siųsti nuorodą',
+        'too_many' => 'Per daug bandymų. Pabandyk po :minutes min.',
+        'sent' => [
+            'title' => 'Patikrink paštą',
+            'text' => 'Jei :email – ftdsk paskyros adresas, ten išsiuntėme prisijungimo nuorodą. Atidaryk ją šiame įrenginyje per :minutes min.',
+            'missing' => 'Laiško nėra? Palauk kelias minutes ir patikrink šlamšto aplanką.',
+            'again' => 'Įvesti kitą adresą',
+        ],
         'confirm' => [
             'title' => 'Prisijungti šiame įrenginyje?',
             'lead' => 'Paspausk mygtuką, ir šis įrenginys bus prijungtas prie paskyros :email.',
@@ -55,6 +67,13 @@ return [
             'title' => 'Nuoroda negalioja',
             'not_found' => 'Tokios nuorodos nėra. Patikrink, ar ji nukopijuota visa.',
             'expired' => 'Nuoroda jau panaudota arba baigėsi jos galiojimas.',
+            'again' => 'Gauti naują nuorodą',
+        ],
+        'mail' => [
+            'subject' => 'Prisijungimas prie ftdsk',
+            'lead' => 'Kad prisijungtum prie ftdsk, atidaryk šią nuorodą tame įrenginyje, kurį nori prijungti:',
+            'expires' => 'Nuoroda galioja :minutes min. ir tinka vieną kartą.',
+            'ignore' => 'Jei prisijungti neprašei, nieko daryti nereikia: be šios nuorodos niekas neprisijungs.',
         ],
     ],
 

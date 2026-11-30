@@ -8,15 +8,14 @@ use App\Services\AlbumPublisher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
 {
     /**
-     * Pirmas el. pašto nurodymas (D-073): be jo galerijos neskelbiamos. Laiškas dar nesiunčiamas (PR 4d).
-     * Jau nurodyto pašto keitimas – ne šio PR: vėliau jis taps prisijungimo adresu.
+     * Pirmas el. pašto nurodymas (D-073): be jo galerijos neskelbiamos. Tai ir prisijungimo adresas
+     * naujame įrenginyje (LoginController). Jau nurodyto pašto keisti negalima.
      */
     public function email(Request $request, AlbumPublisher $publisher): RedirectResponse
     {
@@ -24,8 +23,7 @@ class AccountController extends Controller
 
         abort_if($account->email !== null, 409);
 
-        $input = $request->input('email');
-        $request->merge(['email' => is_string($input) ? Str::lower(trim($input)) : '']);
+        $request->merge(['email' => Account::normalizeEmail($request->input('email'))]);
 
         $validated = $request->validate(
             ['email' => ['required', 'email:rfc', 'max:255', Rule::unique('accounts', 'email')]],

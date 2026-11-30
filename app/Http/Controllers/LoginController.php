@@ -3,10 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\DeviceCookie;
+use App\Models\Account;
 use App\Models\LoginToken;
+use App\Services\GalleryAccess;
 use App\Services\LoginLinkActivator;
+use App\Services\LoginLinkIssuer;
 use App\Support\InAppBrowser;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -14,6 +20,57 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class LoginController extends Controller
 {
+    public function create(Request $request): Response
+    {
+        if (DeviceCookie::device($request) !== null) {
+            return redirect()->route('app.albums');
+        }
+
+        $sent = $request->session()->get('login_sent');
+
+        if (is_string($sent)) {
+            return response()->view('login.sent', [
+                'email' => $sent,
+                'minutes' => (int) config('ftdsk.login.link_ttl_minutes'),
+            ]);
+        }
+
+        return response()->view('login.create');
+    }
+
+    /**
+     * Atsakymas tas pats, ar paskyra su tokiu adresu yra, ar ne, ir ar adreso laiškų riba pasiekta.
+     */
+    public function send(Request $request, LoginLinkIssuer $issuer, GalleryAccess $networks): RedirectResponse
+    {
+        $decay = 60 * (int) config('ftdsk.login.decay_minutes');
+        $ipLimit = 'login-ip:'.$networks->network((string) $request->ip());
+
+        if (RateLimiter::tooManyAttempts($ipLimit, (int) config('ftdsk.login.max_requests_per_ip'))) {
+            throw ValidationException::withMessages(['email' => __('ftdsk.login.too_many', [
+                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($ipLimit) / 60)),
+            ])]);
+        }
+
+        RateLimiter::hit($ipLimit, $decay);
+
+        $request->merge(['email' => Account::normalizeEmail($request->input('email'))]);
+        $message = __('ftdsk.email.invalid');
+        $email = (string) $request->validate(
+            ['email' => ['required', 'email:rfc', 'max:255']],
+            ['email.required' => $message, 'email.email' => $message, 'email.max' => $message],
+        )['email'];
+
+        $emailLimit = 'login-email:'.hash('sha256', $email);
+
+        if (! RateLimiter::tooManyAttempts($emailLimit, (int) config('ftdsk.login.max_letters_per_email'))) {
+            RateLimiter::hit($emailLimit, $decay);
+            $issuer->send($email);
+        }
+
+        return redirect()->route('login')->with('login_sent', $email);
+    }
+
     /**
      * Vien atidarius nuorodą įrenginys neprijungiamas: nuorodas patys atidaro pašto skeneriai (kaip D-072).
      */

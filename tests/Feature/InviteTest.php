@@ -104,6 +104,24 @@ class InviteTest extends TestCase
         $this->assertSame(0, DeviceSession::query()->count());
     }
 
+    public function test_the_link_stops_working_once_the_account_has_an_email(): void
+    {
+        $issued = $this->issueInvite();
+        $this->accountOf($this->activateInvite($issued['token']))->forceFill(['email' => 'jonas@example.com'])->save();
+
+        $this->asNewBrowser()
+            ->get(route('invite.show', ['token' => $issued['token']]))
+            ->assertStatus(410)
+            ->assertSee(__('ftdsk.invite.unusable.email_set'))
+            ->assertSee(route('login'));
+
+        $this->asNewBrowser()
+            ->post(route('invite.activate', ['token' => $issued['token']]))
+            ->assertStatus(410);
+
+        $this->assertSame(1, DeviceSession::query()->count());
+    }
+
     public function test_an_unknown_link_is_not_found(): void
     {
         $this->get(route('invite.show', ['token' => 'no-such-token']))

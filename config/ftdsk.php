@@ -39,6 +39,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prisijungimas el. paštu
+    |--------------------------------------------------------------------------
+    |
+    | Naujame įrenginyje fotografas įveda paskyros el. paštą ir gauna vienkartinę nuorodą (D-073). Puslapis atsako
+    | vienodai, ar toks adresas yra, ar ne. Ribos per „decay_minutes“: užklausų iš vieno IP (IPv6 – iš /64 tinklo) ir
+    | laiškų vienam adresui; pasiekus adreso ribą laiškas tyliai nesiunčiamas, kad nebūtų galima užversti pašto.
+    | Laiškas siunčiamas per eilę, kad atsakymo laikas nepriklausytų nuo to, ar adresas yra.
+    |
+    */
+
+    'login' => [
+        'link_ttl_minutes' => 30,
+        'max_requests_per_ip' => 10,
+        'max_letters_per_email' => 3,
+        'decay_minutes' => 60,
+        'mail_queue' => 'mail',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Adresai
     |--------------------------------------------------------------------------
     |

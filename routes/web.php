@@ -20,7 +20,9 @@ Route::post('/invite/{token}', [InviteController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('invite.activate');
 
-// Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073).
+// Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073); užklausų ir laiškų ribos – LoginController::send().
+Route::get('/login', [LoginController::class, 'create'])->name('login');
+Route::post('/login', [LoginController::class, 'send'])->name('login.send');
 Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show');
 Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->middleware('throttle:10,1')
