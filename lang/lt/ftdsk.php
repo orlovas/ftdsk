@@ -169,6 +169,7 @@ return [
         'checking' => 'Tikrinama, ką reikia įkelti…',
         'keep_open' => 'Neuždaryk šio lango, kol įkėlimas baigsis. Nutrūkus ryšiui, įkėlimas tęsis nuo tos pačios vietos.',
         'done' => 'Visos nuotraukos įkeltos.',
+        'done_with_problems' => 'Įkėlimas baigtas, bet ne visi failai įkelti. Sąrašas žemiau.',
         'nothing_new' => 'Naujų ar pakeistų failų nėra – viskas jau įkelta.',
         'offline' => 'Nėra interneto ryšio. Įkėlimas tęsis pats, kai ryšys atsiras.',
         'resume' => 'Įkėlimas nebaigtas. Nutempk tą patį aplanką dar kartą – bus įkelti tik trūkstami failai.',
@@ -187,8 +188,17 @@ return [
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 
-    // Galerijos būsena ir tekstas klientui fotografui (D-074, D-122).
+    // Įkėlimo ekranas: galerijos adresas ir tekstas klientui (D-074, D-122).
     'share' => [
+        'link' => 'Galerijos adresas',
+        'copy_link' => 'Kopijuoti nuorodą',
+        'client_text' => 'Tekstas klientui',
+        'copy_text' => 'Kopijuoti tekstą',
+        'add_email' => 'Nurodyti el. paštą',
+        'copying' => [
+            'copied' => 'Nukopijuota.',
+            'copy_manually' => 'Nepavyko nukopijuoti. Tekstas pažymėtas, nukopijuok pats.',
+        ],
         'state' => [
             'preparing' => 'Galerija dar nepaskelbta, nuoroda kol kas neveikia. Siųsk ją, kai čia pamatysi „Galerija paskelbta“.',
             'preparing_closed' => 'Galerija dar nepaskelbta, o svečiams ji uždaryta. Pakeisk prieigą, jei nori ją parodyti.',

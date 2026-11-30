@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
- * B-02, PR 4 (4e-1): galerijos adresas nuo albumo sukūrimo, būsena ir tekstas klientui (D-074, D-122).
+ * B-02, PR 4 (4e-1): „Įkėlimas: baigta“ – galerijos adresas nuo albumo sukūrimo, būsena ir tekstas klientui
+ * (D-074, D-122). Naršyklės dalis (public/js/share.js) tikrinama tik ranka.
  */
 class GalleryShareTest extends TestCase
 {
@@ -188,6 +189,17 @@ class GalleryShareTest extends TestCase
                 ->assertJsonPath('state', __('ftdsk.share.state.closed'))
                 ->assertJsonPath('message', null);
         }
+    }
+
+    public function test_the_album_screen_carries_the_share_block(): void
+    {
+        $album = $this->album();
+
+        $this->asDevice($this->device)->get(route('app.albums.show', ['album' => $album->id]))->assertOk()
+            ->assertSee('id="share-url"', false)
+            ->assertSee(__('ftdsk.share.copy_link'))
+            ->assertSee(__('ftdsk.share.copy_text'))
+            ->assertSee('js/share.js', false);
     }
 
     public function test_another_account_cannot_ask_about_the_album(): void
