@@ -187,6 +187,29 @@ return [
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 
+    // Galerijos būsena ir tekstas klientui fotografui (D-074, D-122).
+    'share' => [
+        'state' => [
+            'preparing' => 'Galerija dar nepaskelbta, nuoroda kol kas neveikia. Siųsk ją, kai čia pamatysi „Galerija paskelbta“.',
+            'preparing_closed' => 'Galerija dar nepaskelbta, o svečiams ji uždaryta. Pakeisk prieigą, jei nori ją parodyti.',
+            'published' => 'Galerija paskelbta, nuoroda veikia.',
+            'empty' => 'Nuoroda dar neveikia: galerija bus paskelbta, kai joje bus nuotraukų.',
+            'empty_needs_email' => 'Nuoroda dar neveikia: galerija bus paskelbta, kai joje bus nuotraukų ir nurodysi el. paštą.',
+            'incomplete' => 'Galerija paskelbta, bet ne visos nuotraukos paruoštos: dalies jų svečiai nemato.',
+            'updating' => 'Galerija paskelbta, bet naujos ar pakeistos nuotraukos dar ruošiamos: svečiai jas pamatys po apdorojimo.',
+            'needs_email' => 'Nuoroda dar neveikia: galerija bus paskelbta, kai nurodysi el. paštą.',
+            'closed' => 'Galerija paskelbta, bet svečiams dabar uždaryta. Pakeisk prieigą, jei nori ją parodyti.',
+            'nothing_to_show' => 'Galerija neskelbiama: nė vienos nuotraukos nepavyko įkelti ar apdoroti.',
+            'no_address' => 'Šiai paskyrai dar nepriskirtas galerijos adresas, todėl galerija neskelbiama.',
+        ],
+        // Fotografas siunčia klientui; raktas – prieigos režimas (AccessMode).
+        'message' => [
+            'open' => "Sveiki! Nuotraukų galerija:\n:url\n\nAtidarę nuotrauką, galite ją išsaugoti.",
+            'password' => "Sveiki! Nuotraukų galerija:\n:url\n\nGalerija apsaugota slaptažodžiu, jį atsiųsiu atskirai. Atidarę nuotrauką, galite ją išsaugoti.",
+            'temporary' => "Sveiki! Nuotraukų galerija peržiūrai:\n:url\n\nSlaptažodį atsiųsiu atskirai. Galerija atidaryta iki :date.",
+        ],
+    ],
+
     'gallery' => [
         'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',

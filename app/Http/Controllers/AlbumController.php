@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\CurrentDevice;
 use App\Models\Album;
 use App\Services\AlbumCreator;
+use App\Services\GalleryShare;
 use App\Services\Quota;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,7 @@ class AlbumController extends Controller
      * Albumo juodraštis sukuriamas, kai fotografas nutempia aplanką (B-02, PR 2).
      * Pavadinimas – aplanko vardas; jei nutempti pavieniai failai, pavadinimas su data.
      */
-    public function store(Request $request, AlbumCreator $creator): JsonResponse
+    public function store(Request $request, AlbumCreator $creator, GalleryShare $shares): JsonResponse
     {
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:200'],
@@ -58,6 +59,8 @@ class AlbumController extends Controller
             'id' => $album->id,
             'title' => $album->title,
             'url' => route('app.albums.show', ['album' => $album->id]),
+            // Galerijos adresas žinomas nuo šios akimirkos (D-074).
+            'share' => $shares->of($album),
         ], 201);
     }
 }

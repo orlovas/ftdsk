@@ -36,6 +36,7 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
 
     Route::middleware(EnsureAlbumOwner::class)->prefix('albums/{album}')->group(function () {
         Route::get('/', [UploadController::class, 'show'])->name('app.albums.show');
+        Route::get('/share', [UploadController::class, 'share'])->name('app.albums.share');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
