@@ -36,6 +36,10 @@
             {{ __('ftdsk.upload.pick') }}
             <input class="visually-hidden" id="upload-pick" type="file" webkitdirectory multiple>
         </label>
+        <label class="link">
+            {{ __('ftdsk.upload.pick_files') }}
+            <input class="visually-hidden" id="upload-pick-files" type="file" multiple>
+        </label>
     </div>
 
     <script type="application/json" id="upload-config">@json($config)</script>

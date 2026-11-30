@@ -93,6 +93,7 @@ return [
         'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
         'hint' => 'Tinka JPG, HEIC, PNG ir TIFF failai iki :mb MB.',
         'pick' => 'Pasirinkti aplanką',
+        'pick_files' => 'Pasirinkti failus',
         'meter' => 'Įkėlimo eiga',
         'count' => ':done iš :total',
         'checking' => 'Tikrinama, ką reikia įkelti…',
