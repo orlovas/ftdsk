@@ -130,6 +130,14 @@ return [
         'save' => 'Išsaugoti nuotrauką',
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
+        'locked' => [
+            'lead' => 'Galerija apsaugota slaptažodžiu. Jį žino fotografas.',
+            'label' => 'Slaptažodis',
+            'submit' => 'Atidaryti',
+            'wrong' => 'Slaptažodis neteisingas.',
+            'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.',
+        ],
+        'closed' => 'Galerija uždaryta: fotografas jos dabar nerodo.',
     ],
 
     'devices' => [

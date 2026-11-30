@@ -3,18 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
-use App\Models\Account;
-use App\Models\Album;
-use App\Models\Photo;
-use App\Models\Preview;
-use App\Processing\ProcessingResult;
-use App\Processing\StoredPreview;
 use App\Services\AlbumCreator;
-use App\Services\PhotoTransitions;
 use App\Storage\PreviewStore;
-use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\File;
+use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
@@ -22,35 +14,19 @@ use Tests\TestCase;
  */
 class GalleryTest extends TestCase
 {
+    use GalleryFixtures;
     use RefreshDatabase;
-
-    private string $root;
-
-    private Account $account;
-
-    private Album $album;
-
-    private PhotoTransitions $transitions;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->root = sys_get_temp_dir().'/ftdsk-gallery-'.bin2hex(random_bytes(4));
-        config(['ftdsk.previews.driver' => 'folder', 'ftdsk.previews.folder.path' => $this->root]);
-
-        $this->account = $this->accountOf($this->signIn());
-        $this->account->slug = 'jonas';
-        $this->account->email = 'jonas@example.com';
-        $this->account->save();
-
-        $this->transitions = app(PhotoTransitions::class);
-        $this->album = $this->publishedAlbum('Vestuvės');
+        $this->setUpGallery();
     }
 
     protected function tearDown(): void
     {
-        File::deleteDirectory($this->root);
+        $this->tearDownGallery();
 
         parent::tearDown();
     }
@@ -512,77 +488,5 @@ class GalleryTest extends TestCase
     {
         $this->get('/_previews/p/nera/nera/thumb-0000000000000000.webp')->assertNotFound();
         $this->get('/_previews/composer.json')->assertNotFound();
-    }
-
-    // ------------------------------------------------------------ pagalbinės
-
-    private function publishedAlbum(string $title): Album
-    {
-        $album = app(AlbumCreator::class)->createDraft($this->account, $title);
-        $album->forceFill(['published_at' => now()])->save();
-
-        return $album;
-    }
-
-    private function urlOf(Album $album): string
-    {
-        return route('gallery.show', ['photographer' => 'jonas', 'gallery' => $album->slug]);
-    }
-
-    private function photoUrlOf(Photo $photo): string
-    {
-        return route('gallery.photo', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
-    }
-
-    private function downloadUrlOf(Photo $photo): string
-    {
-        return route('gallery.photo.download', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
-    }
-
-    private function keyOf(Photo $photo, string $variant): string
-    {
-        return $photo->previews->firstWhere('variant', $variant)->key;
-    }
-
-    private function accepted(string $name): Photo
-    {
-        $photo = $this->transitions->startUpload($this->album, new DeclaredFile($name, 1000), now()->addHour());
-        $this->originals->put($photo->original_key, 1000);
-
-        return $this->transitions->verifyUpload($photo);
-    }
-
-    private function withPreviews(Photo $photo, int $width = 6000, int $height = 4000): Photo
-    {
-        // Eilutės be PhotoTransitions: čia sąmoningai gaunama būsena, kurios tikra eiga neduotų.
-        $photo->forceFill(['width' => $width, 'height' => $height, 'avg_color' => '#807a4e'])->save();
-
-        foreach (['thumb' => 'webp', 'view' => 'jpg'] as $variant => $extension) {
-            $preview = new Preview;
-            $preview->photo_id = $photo->id;
-            $preview->variant = $variant;
-            $preview->key = Photo::previewKey($this->album->id, $photo->id, $variant, substr(md5($photo->id), 0, 16), $extension);
-            $preview->bytes = 12;
-            $preview->save();
-        }
-
-        return $photo->load('previews');
-    }
-
-    private function ready(string $name, int $width = 6000, int $height = 4000, string $color = '#807a4e'): Photo
-    {
-        $photo = $this->accepted($name);
-        $store = app(PreviewStore::class);
-        $hash = substr(md5($photo->id), 0, 16);
-        $stored = [];
-
-        foreach (['thumb' => ['webp', 'image/webp'], 'view' => ['jpg', 'image/jpeg']] as $variant => [$extension, $type]) {
-            $key = Photo::previewKey($this->album->id, $photo->id, $variant, $hash, $extension);
-            $store->put($key, $variant.'-bytes', $type);
-            $stored[] = new StoredPreview($variant, $key, 12);
-        }
-
-        return $this->transitions->markReady($photo, new ProcessingResult('1c291ca3', str_repeat('ab', 32), $width, $height, $color, $stored))
-            ->load('previews');
     }
 }

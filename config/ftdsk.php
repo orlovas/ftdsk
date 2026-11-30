@@ -194,6 +194,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prieiga prie galerijos
+    |--------------------------------------------------------------------------
+    |
+    | Svečio slaptažodžio bandymai: tiek vienam albumui iš vieno IP (IPv6 – iš /64 tinklo), paskui iki tiek sekundžių
+    | nepriimamas joks slaptažodis, net teisingas. Riba neskaičiuoja visų IP kartu, kad svetimas spėliotojas
+    | neužrakintų galerijos tikriems svečiams.
+    |
+    */
+
+    'gallery_access' => [
+        'max_attempts' => 10,
+        'decay_seconds' => 15 * 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Peržiūrų saugykla
     |--------------------------------------------------------------------------
     |

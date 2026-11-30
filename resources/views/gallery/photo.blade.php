@@ -24,12 +24,16 @@
         @if ($previous !== null)
             <a class="link viewer__prev" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
         @endif
-        <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
+        @if ($download !== null)
+            <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
+        @endif
         @if ($next !== null)
             <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
         @endif
     </nav>
 
-    <script type="application/json" id="photo-config">@json($script)</script>
-    <script src="{{ asset('js/photo.js') }}" defer></script>
+    @if ($download !== null)
+        <script type="application/json" id="photo-config">@json($script)</script>
+        <script src="{{ asset('js/photo.js') }}" defer></script>
+    @endif
 @endsection
