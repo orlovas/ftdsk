@@ -7,6 +7,7 @@ use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\GalleryShare;
 use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
 use App\Storage\OriginalStoreUnavailable;
@@ -23,6 +24,8 @@ use Illuminate\Support\Number;
  */
 class UploadController extends Controller
 {
+    public function __construct(private readonly GalleryShare $shares) {}
+
     /**
      * Tuščias ekranas: albumo dar nėra, jis atsiras nutempus aplanką.
      */
@@ -34,6 +37,14 @@ class UploadController extends Controller
     public function show(Album $album): View
     {
         return $this->screen($album);
+    }
+
+    /**
+     * Galerijos adresas, ar nuoroda jau veikia, ir tekstas klientui (D-074); ekranas, kuris to klaus, – PR 4e-1b.
+     */
+    public function share(Album $album): JsonResponse
+    {
+        return response()->json($this->shares->of($album));
     }
 
     /**
