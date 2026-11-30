@@ -44,9 +44,11 @@ return [
     |
     | Naujame įrenginyje fotografas įveda paskyros el. paštą ir gauna vienkartinę nuorodą (D-073). Forma visada tik
     | pastato užduotį su adresu į eilę „mail“, o paskyrą ieško ir laišką siunčia užduotis: atsakymas ir jo laikas
-    | nepriklauso nuo to, ar adresas yra. Per „decay_minutes“: užklausų iš vieno IP (IPv6 – iš /64 tinklo) ir laiškų
-    | adresui iš to paties tinklo; dar lubos laiškams adresui per parą. Pasiekus laiškų ribą laiškas tyliai nesiunčiamas.
-    | Kaina: kas žino adresą ir turi daug tinklų, gali parai išnaudoti lubas, ir savininkas tą parą laiško negaus.
+    | nepriklauso nuo to, ar adresas yra. Per „decay_minutes“: užklausų iš vieno IP (IPv6 – iš „ipv6_prefix“ tinklo) ir
+    | laiškų adresui iš to paties tinklo; dar lubos laiškams adresui per parą. Pasiekus laiškų ribą laiškas tyliai
+    | nesiunčiamas. Kaina: kas žino adresą ir turi ceil(20 / 3) = 7 skirtingus IPv4 adresus ar IPv6 /48 tinklus, gali
+    | parai išnaudoti lubas, ir savininkas tą parą laiško negaus. Ribos teisingos tik su tikru kliento IP (už tarpinio
+    | serverio – trusted proxies, PR 7).
     |
     */
 
@@ -56,6 +58,7 @@ return [
         'max_requests_per_ip' => 10,
         'max_letters_per_email_and_network' => 3,
         'max_letters_per_email_per_day' => 20,
+        'ipv6_prefix' => 48,
         'mail_queue' => 'mail',
     ],
 

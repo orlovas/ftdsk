@@ -8,6 +8,7 @@ use App\Models\LoginToken;
 use App\Services\LoginLinkIssuer;
 use App\Support\SecretToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -27,6 +28,8 @@ class LoginMailTest extends TestCase
 
     public function test_a_known_address_gets_a_letter_with_a_one_time_link(): void
     {
+        Carbon::setTestNow('2026-12-01 10:00:00');
+
         $this->asNewBrowser()
             ->post(route('login.send'), ['email' => '  Jonas@Example.COM '])
             ->assertRedirect(route('login'));
@@ -39,7 +42,9 @@ class LoginMailTest extends TestCase
         $url = $this->deliverAndGetLink('jonas@example.com');
         $token = Str::afterLast($url, '/');
 
-        $this->assertSame(SecretToken::hash($token), LoginToken::query()->sole()->token_hash);
+        $link = LoginToken::query()->sole();
+        $this->assertSame(SecretToken::hash($token), $link->token_hash);
+        $this->assertTrue($link->expires_at->eq(Carbon::now()->addMinutes((int) config('ftdsk.login.link_ttl_minutes'))));
         $this->assertDatabaseMissing('login_tokens', ['token_hash' => $token]);
 
         $this->asNewBrowser()->get($url)->assertOk()->assertSee(__('ftdsk.login.confirm.button'));
@@ -113,6 +118,19 @@ class LoginMailTest extends TestCase
         }
 
         Queue::assertPushed(SendLoginLink::class, 4);
+    }
+
+    public function test_ipv6_addresses_of_one_48_network_share_the_limits(): void
+    {
+        $max = (int) config('ftdsk.login.max_letters_per_email_and_network');
+
+        for ($i = 0; $i <= $max; $i++) {
+            $this->asNewBrowser()
+                ->withServerVariables(['REMOTE_ADDR' => "2001:db8:1:{$i}::1"])
+                ->post(route('login.send'), ['email' => 'jonas@example.com']);
+        }
+
+        Queue::assertPushed(SendLoginLink::class, $max);
     }
 
     public function test_requests_from_one_network_are_limited(): void

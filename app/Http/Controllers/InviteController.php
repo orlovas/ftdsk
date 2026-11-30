@@ -61,11 +61,16 @@ class InviteController extends Controller
             return response()->view('invite.in_app_browser', [], 403);
         }
 
+        // Kitos paskyros įrenginys šioje naršyklėje atšaukiamas, kaip ir prisijungiant nuoroda iš laiško.
+        $previous = DeviceCookie::device($request);
+
         try {
             $deviceToken = $activator->activate($invite, $request->userAgent());
         } catch (InviteNotUsable $e) {
             return $this->unusable($e->status->value, 410);
         }
+
+        $previous?->revoke();
 
         return redirect()
             ->route('app.albums')

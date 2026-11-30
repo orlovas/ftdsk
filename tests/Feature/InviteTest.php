@@ -138,6 +138,17 @@ class InviteTest extends TestCase
         $this->assertSame(2, DeviceSession::query()->count());
     }
 
+    public function test_a_browser_of_another_account_switches_and_its_old_session_is_revoked(): void
+    {
+        $other = $this->signIn();
+
+        $response = $this->asDevice($other)->post(route('invite.activate', ['token' => $this->issueInvite()['token']]));
+
+        $response->assertRedirect(route('app.albums'));
+        $this->assertNull(DeviceSession::findActiveByToken($other));
+        $this->asDevice($this->deviceTokenFrom($response))->get(route('app.albums'))->assertOk();
+    }
+
     public function test_an_unknown_link_is_not_found(): void
     {
         $this->get(route('invite.show', ['token' => 'no-such-token']))

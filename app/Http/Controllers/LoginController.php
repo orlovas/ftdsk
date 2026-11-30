@@ -44,7 +44,7 @@ class LoginController extends Controller
     public function send(Request $request, GalleryAccess $networks): RedirectResponse
     {
         $decay = 60 * (int) config('ftdsk.login.decay_minutes');
-        $network = $networks->network((string) $request->ip());
+        $network = $networks->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'));
         $ipLimit = 'login-ip:'.$network;
 
         if (RateLimiter::tooManyAttempts($ipLimit, (int) config('ftdsk.login.max_requests_per_ip'))) {
