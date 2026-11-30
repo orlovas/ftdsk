@@ -350,6 +350,7 @@
 
             state.album = { id: created.data.id, title: created.data.title };
             window.history.replaceState(null, '', created.data.url);
+            window.ftdskShare.album(created.data.share);
         }
 
         startUppy();
@@ -801,6 +802,9 @@
         var waiting = files.length > 0 ? files.length : state.serverUploading;
         var total = state.stored + waiting;
         var working = isWorking();
+        // „Įkėlimas: baigta“ (D-122): niekas nebedirba, nieko nebelaukiama ir nėra klaidos pranešimo.
+        var finished = !working && !state.fatal && state.stored > 0 && waiting === 0
+            && !(state.message && state.messageIsError);
 
         var bytesTotal = state.storedBytes;
         var bytesDone = state.storedBytes;
@@ -822,7 +826,8 @@
             el.meter.setAttribute('aria-valuenow', String(state.stored));
             el.meterFill.style.width = (100 * state.stored / total) + '%';
             el.bytes.textContent = text(texts.count, { done: formatBytes(bytesDone), total: formatBytes(bytesTotal) });
-            el.status.textContent = state.checking ? texts.checking : working ? texts.uploading : waiting === 0 ? texts.done : '';
+            el.status.textContent = state.checking ? texts.checking : working ? texts.uploading
+                : !finished ? '' : state.problems.size > 0 ? texts.done_with_problems : texts.done;
             el.note.textContent = !navigator.onLine && working ? texts.offline : working ? texts.keep_open : '';
             el.note.hidden = el.note.textContent === '';
         }
@@ -852,6 +857,7 @@
             el.problemList.appendChild(row);
         });
         el.problems.hidden = state.problems.size === 0;
+        window.ftdskShare.update(working, finished);
 
         document.documentElement.dataset.uploadState = state.fatal ? 'error' : working ? 'working' : 'idle';
     }

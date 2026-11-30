@@ -40,7 +40,7 @@ class UploadController extends Controller
     }
 
     /**
-     * Galerijos adresas, ar nuoroda jau veikia, ir tekstas klientui (D-074); ekranas, kuris to klaus, – PR 4e-1b.
+     * Ar nuoroda jau veikia: to klausia įkėlimo ekranas, kol galerija nepaskelbta.
      */
     public function share(Album $album): JsonResponse
     {
@@ -119,7 +119,7 @@ class UploadController extends Controller
                 'url' => route('app.albums.access', ['album' => $album->id]),
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
-            // Viskas, ko reikia public/js/upload.js: jokių tekstų ar skaičių pačiame scenarijuje.
+            // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [
                 'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],
                 'progress' => $album === null ? null : $this->progress($album),
@@ -143,6 +143,9 @@ class UploadController extends Controller
                     'restoreMaxTotalBytes' => (int) $limits['restore_max_total_bytes'],
                 ],
                 'texts' => __('ftdsk.upload') + ['uploading' => __('ftdsk.status.uploading')],
+                'share' => $album === null ? null : $this->shares->of($album),
+                'shareTexts' => __('ftdsk.share.copying'),
+                'shareCheckSeconds' => (int) config('ftdsk.share.check_every_seconds'),
             ],
         ]);
     }

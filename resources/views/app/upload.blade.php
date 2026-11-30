@@ -27,6 +27,8 @@
 
     <p id="upload-message" role="status" hidden></p>
 
+    @include('app._share')
+
     <div id="upload-problems" hidden>
         <h2 class="label">{{ __('ftdsk.upload.problems') }}</h2>
         <ul class="rows" id="upload-problem-list"></ul>
@@ -47,5 +49,6 @@
 
     <script type="application/json" id="upload-config">@json($config)</script>
     <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
+    <script src="{{ asset('js/share.js') }}"></script>
     <script src="{{ asset('js/upload.js') }}"></script>
 @endsection

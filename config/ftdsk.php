@@ -80,6 +80,11 @@ return [
         'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage'],
     ],
 
+    // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
+    'share' => [
+        'check_every_seconds' => 15,
+    ],
+
     'albums' => [
         'slug_base_length' => 80,
         'slug_suffix_length' => 6,
