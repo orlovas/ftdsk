@@ -3,6 +3,10 @@
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
 
+// Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
+// config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
+$archiveCopyTimeout = 10 * 60;
+
 return [
 
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
@@ -381,6 +385,21 @@ return [
         // timeout_seconds). Mažas skaičius: kitaip nepasiekiama saugykla užblokuoja darbininką minutėms; kartoja pati užduotis.
         // Storage Box leidžia ne daugiau 10 ryšių (D-153).
         'max_tries' => 1,
+
+        // Ryšių biudžetas (D-153): kiekvienas kopijavimo darbuotojas laiko vieną SFTP ryšį. Likusieji skirti kitam
+        // darbui toje pačioje dėžėje: duomenų bazės iškrovoms (D-147), atkūrimo komandai (PR 6d) ir žmogui per SSH.
+        'connections' => [
+            'limit' => 10,
+            'copy_workers_max' => 4,
+            'reserved_for_other' => 3,
+        ],
+
+        // Kopijavimo užduotis (D-110, D-167): OVH → Storage Box. Eilės jungtis „archive“ – config/queue.php.
+        'copy' => [
+            'connection' => 'archive',
+            'timeout_seconds' => $archiveCopyTimeout,
+            'queue_retry_after_seconds' => $archiveCopyTimeout + 5 * 60,
+        ],
     ],
 
 ];
