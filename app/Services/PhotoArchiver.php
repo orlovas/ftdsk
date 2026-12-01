@@ -32,7 +32,7 @@ final class PhotoArchiver
     ) {}
 
     /**
-     * @throws OriginalStoreUnavailable kai originalų saugykla neatsako: bandyti vėliau
+     * @throws OriginalStoreUnavailable kai originalų saugykla neatsako ar skaitymas nutrūko (gauta mažiau baitų): bandyti vėliau
      * @throws ArchiveStoreUnavailable kai antra saugykla neatsako: bandyti vėliau
      * @throws OriginalMismatch kai originalas nebesutampa su duomenų baze
      * @throws ArchiveMismatch kai kopijos SHA-256 nesutampa
@@ -59,6 +59,12 @@ final class PhotoArchiver
 
         try {
             [, $actualSha256, $actualBytes] = $this->originals->copy($photo->original_key, $temporary);
+
+            if ($actualBytes < $bytes) {
+                // Trumpiau, nei priimta: greičiausiai nutrūko skaitymas (kaip ZIP sudarymas, ArchiveWriter). Tai
+                // saugyklos sutrikimas, o ne sugadintas originalas: bandoma vėliau.
+                throw new OriginalStoreUnavailable('Reading '.$photo->original_key.' ended after '.$actualBytes.' bytes.');
+            }
 
             if ($actualBytes !== $bytes || ! hash_equals($sha256, $actualSha256)) {
                 throw OriginalMismatch::of($photo->original_key, $bytes, $sha256, $actualBytes, $actualSha256);

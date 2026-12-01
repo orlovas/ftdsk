@@ -154,7 +154,7 @@ final class PhotoTransitions
      * Antra kopija patikrinta: įrašomas archived_at (3 invariantas) – vienintelė vieta, kur jis rašomas. Būsena nesikeičia.
      * $sha256 – ta suma, su kuria kopija sutapo; jei nuotraukos suma duomenų bazėje per tą laiką pasikeitė, žyma
      * nededama. Dedama ir pažymėtai deleted_at nuotraukai: kopija tikrai yra, o deleted_at objekto neliečia (2 invariantas).
-     * Jau pažymėtos nuotraukos žyma nekeičiama, todėl kviesti galima kelis kartus.
+     * Jau pažymėtos nuotraukos žyma nekeičiama, todėl kviesti galima kelis kartus. updated_at nekeičiamas.
      */
     public function markArchived(Photo $photo, string $sha256): Photo
     {
@@ -165,7 +165,10 @@ final class PhotoTransitions
                 return $locked;
             }
 
+            // updated_at nekeičiamas: nuo jo priklauso Album::settled() (albumo „nurimimas“, skelbimas ir ZIP). Kopijavimas
+            // fone neturi atidėti nei skelbimo, nei ZIP sudarymo.
             $locked->archived_at = Carbon::now();
+            $locked->timestamps = false;
             $locked->save();
 
             return $locked;

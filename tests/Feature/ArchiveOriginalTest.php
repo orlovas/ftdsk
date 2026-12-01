@@ -11,8 +11,10 @@ use App\Services\PhotoTransitions;
 use App\Storage\ArchiveMismatch;
 use App\Storage\ArchiveStore;
 use App\Storage\OriginalMismatch;
+use App\Storage\OriginalStoreUnavailable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\MaxAttemptsExceededException;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -51,8 +53,8 @@ class ArchiveOriginalTest extends TestCase
         $job = new ArchiveOriginal('photo');
 
         $this->assertSame(
-            ['archive', 6, 1, 600, 3600, true, 'photo'],
-            [$job->connection, $job->tries, $job->maxExceptions, $job->timeout, $job->uniqueFor, $job->failOnTimeout, $job->uniqueId()],
+            ['archive', 6, 1, 600, 3600, true, true, 'photo'],
+            [$job->connection, $job->tries, $job->maxExceptions, $job->timeout, $job->uniqueFor, $job->failOnTimeout, $job->countCrashesAsExceptions, $job->uniqueId()],
         );
 
         config(['ftdsk.archive.copy.tries' => 2, 'ftdsk.archive.copy.timeout_seconds' => 30, 'ftdsk.archive.copy.connection' => 'other']);
@@ -118,14 +120,28 @@ class ArchiveOriginalTest extends TestCase
         }
     }
 
-    public function test_an_original_of_another_size_is_not_copied(): void
+    public function test_a_longer_original_is_a_mismatch_but_a_shorter_one_is_a_store_problem(): void
     {
         $photo = $this->uploaded('a.jpg', 100);
+
+        // Daugiau, nei priimta: tai jau kitas failas.
+        $this->originals->putContents($photo->original_key, random_bytes(101));
+        try {
+            $this->archiver()->archive($photo);
+            $this->fail('OriginalMismatch expected.');
+        } catch (OriginalMismatch) {
+            $this->assertSame(0, $this->archive->puts);
+        }
+
+        // Mažiau: greičiausiai nutrūko skaitymas, bandoma vėliau (kaip ZIP sudarymas).
         $this->originals->putContents($photo->original_key, random_bytes(99));
-
-        $this->expectException(OriginalMismatch::class);
-
-        $this->archiver()->archive($photo);
+        try {
+            $this->archiver()->archive($photo);
+            $this->fail('OriginalStoreUnavailable expected.');
+        } catch (OriginalStoreUnavailable) {
+            $this->assertSame(0, $this->archive->puts);
+            $this->assertNull($photo->refresh()->archived_at);
+        }
     }
 
     public function test_a_copy_that_reads_back_differently_is_not_marked_archived(): void
@@ -261,10 +277,32 @@ class ArchiveOriginalTest extends TestCase
     public function test_postponing_too_often_is_not_a_problem_with_the_photo(): void
     {
         $photo = $this->uploaded('a.jpg');
+        $this->archive->down = true;
+        $job = (new ArchiveOriginal($photo->id))->withFakeQueueInteractions();
+        $job->handle($this->archiver(), app(ArchiveProblems::class));
 
-        (new ArchiveOriginal($photo->id))->failed(new MaxAttemptsExceededException('too many'));
+        // Visi bandymai išeikvoti atidėjimams: eilė meta MaxAttemptsExceededException.
+        $job->failed(new MaxAttemptsExceededException('too many'));
 
         $this->assertFalse(app(ArchiveProblems::class)->paused($photo->id));
+    }
+
+    public function test_a_crash_or_a_timeout_is_a_problem_with_the_photo_not_a_postponement(): void
+    {
+        $crashed = $this->uploaded('a.jpg');
+        $slow = $this->uploaded('b.jpg');
+        $problems = app(ArchiveProblems::class);
+
+        // Be atidėjimo žymos: bandymai pasibaigė dėl proceso žūties (OOM, SIGKILL), ne dėl neprieinamos saugyklos.
+        (new ArchiveOriginal($crashed->id))->failed(new MaxAttemptsExceededException('crashed'));
+        // TimeoutExceededException yra MaxAttemptsExceededException vaikas, bet tai ne atidėjimas.
+        $postponed = (new ArchiveOriginal($slow->id))->withFakeQueueInteractions();
+        $this->archive->down = true;
+        $postponed->handle($this->archiver(), $problems);
+        $postponed->failed(new TimeoutExceededException('too slow'));
+
+        $this->assertTrue($problems->paused($crashed->id));
+        $this->assertTrue($problems->paused($slow->id));
     }
 
     public function test_a_problem_mark_expires_after_the_configured_pause(): void
@@ -287,6 +325,28 @@ class ArchiveOriginalTest extends TestCase
         $this->assertNull($photo->refresh()->archived_at);
 
         app(PhotoTransitions::class)->markArchived($photo, (string) $photo->sha256);
+        $this->assertNotNull($photo->refresh()->archived_at);
+    }
+
+    public function test_the_archived_mark_leaves_updated_at_alone_so_the_album_still_settles_on_time(): void
+    {
+        $photo = $this->uploaded('a.jpg');
+        Photo::query()->whereKey($photo->id)->update(['updated_at' => now()->subHour()]);
+        $before = $photo->refresh()->updated_at;
+
+        app(PhotoTransitions::class)->markArchived($photo, (string) $photo->sha256);
+
+        $this->assertNotNull($photo->refresh()->archived_at);
+        $this->assertTrue($before->equalTo($photo->updated_at));
+    }
+
+    public function test_the_archived_mark_is_written_for_a_photo_deleted_while_it_was_being_copied(): void
+    {
+        $photo = $this->uploaded('a.jpg');
+        Photo::query()->whereKey($photo->id)->update(['deleted_at' => now()]);
+
+        app(PhotoTransitions::class)->markArchived($photo, (string) $photo->sha256);
+
         $this->assertNotNull($photo->refresh()->archived_at);
     }
 
