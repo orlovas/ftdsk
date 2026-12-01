@@ -60,6 +60,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: php artisan test --testsuite=Feature,Architecture
 
+      - name: Grid layout (Chrome)
+        if: ${{ !cancelled() }}
+        run: cd tests/browser && npm ci && node grid.mjs
+
   # PR dydis: tik įspėjimas, nieko neblokuoja. Didelio PR neįmanoma patikrinti, todėl jo neatidedama.
   size:
     if: github.event_name == 'pull_request'

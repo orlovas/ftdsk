@@ -21,3 +21,12 @@ Reikia Node 20+ ir Chrome (`CHROME=/kelias/iki/chrome`, numatyta `/usr/bin/googl
 Apdorojimo laikas priklauso nuo mašinos: darbuotojų du, po vieną libvips giją (D-028).
 
 GitHub Actions šį testą paleidžia darbe „stack“.
+
+## Tinklelio išdėstymas
+
+`grid.mjs` tikrina tikrą `public/css/ftdsk.css`: galerijos ir viršelio pasirinkimo eilės užpildo plotį, kadrai neapkarpyti, paskutinė eilė netempiama.
+Programos ir konteinerių nereikia, užtenka Node ir Chrome (`CHROME`, kaip aukščiau). GitHub Actions jį paleidžia darbe „checks“.
+
+```
+cd tests/browser && npm ci && node grid.mjs
+```

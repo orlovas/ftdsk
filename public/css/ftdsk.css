@@ -39,7 +39,9 @@
     --cover-small: 48px;
     --cover-current: 160px;
     --choice-size: 20px;
-    --grid-row: 240px;
+    /* Galerijos eilės aukštis prieš ištempiant. Telefone žemesnis: į eilę telpa trys vertikalūs kadrai, o vertikalus
+       šalia horizontalaus nelieka vienas ir neišsitempia per visą ekraną (D-121). */
+    --grid-row: clamp(110px, 34vw, 230px);
 }
 
 *,
@@ -492,16 +494,18 @@ a {
     list-style: none;
 }
 
-/* Paskutinė eilė netempiama per visą plotį. */
+/* Paskutinė eilė netempiama per visą plotį: beveik visą laisvą vietą joje pasiima šis tuščias elementas. */
 .grid::after {
     content: '';
-    flex-grow: 999999;
+    flex-grow: 999999999;
 }
 
 .grid__item {
-    /* --ratio = plotis / aukštis; eilės aukštis vienas visiems, plotį ir augimą išveda iš proporcijos. */
+    /* --ratio = plotis / aukštis. Ir plotis, ir augimas proporcingi --ratio, todėl laisvą vietą kadrai pasidalija
+       taip, kad eilėje liktų vienodo aukščio. flex-grow – grynas skaičius (su px deklaracija negalioja ir lieka 0);
+       × 100, nes kai eilės augimų suma mažesnė už 1, naršyklė užpildo ne visą eilę. */
     width: calc(var(--grid-row) * var(--ratio));
-    flex-grow: calc(var(--grid-row) * var(--ratio));
+    flex-grow: calc(var(--ratio) * 100);
     position: relative;
     background-color: var(--color-ground);
 }
