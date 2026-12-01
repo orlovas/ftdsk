@@ -20,21 +20,20 @@
     @enderror
 
     @if ($cover === null)
-        <p class="muted">{{ __('ftdsk.cover.empty') }}</p>
+        {{-- Rodyti nėra ko, todėl ir „grąžinti pirmąją“ čia nėra: paspaudus išsaugotas pasirinkimas tik dingtų. --}}
+        <p class="muted">{{ __($album->cover_photo_id === null ? 'ftdsk.cover.empty' : 'ftdsk.cover.empty_chosen') }}</p>
     @else
         <img class="cover-current" src="{{ $cover['thumb'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="">
         <p>{{ __('ftdsk.cover.state.'.$state) }}</p>
-    @endif
 
-    @if ($album->cover_photo_id !== null)
-        <form method="post" action="{{ route('app.albums.cover.update', ['album' => $album->id]) }}">
-            @csrf
-            <input type="hidden" name="photo" value="">
-            <button class="link link--button" type="submit">{{ __('ftdsk.cover.reset') }}</button>
-        </form>
-    @endif
+        @if ($album->cover_photo_id !== null)
+            <form method="post" action="{{ route('app.albums.cover.update', ['album' => $album->id]) }}">
+                @csrf
+                <input type="hidden" name="photo" value="">
+                <button class="link link--button" type="submit">{{ __('ftdsk.cover.reset') }}</button>
+            </form>
+        @endif
 
-    @if ($cover !== null)
         <p class="muted">{{ __('ftdsk.cover.lead') }}</p>
 
         {{-- Be JS: kiekviena miniatiūra – formos mygtukas, vienas paspaudimas išsaugo. --}}

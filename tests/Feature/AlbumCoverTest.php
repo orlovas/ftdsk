@@ -77,7 +77,30 @@ class AlbumCoverTest extends TestCase
             ->assertDontSee('class="pick"', false);
     }
 
+    public function test_a_choice_is_kept_and_not_offered_for_reset_while_nothing_is_visible(): void
+    {
+        $this->choose($this->second->id);
+
+        $this->accepted('a.jpg');
+        $again = $this->accepted('b.jpg');
+
+        $this->asDevice($this->ownerDevice)->get($this->screen())
+            ->assertOk()
+            ->assertSee(__('ftdsk.cover.empty_chosen'))
+            ->assertDontSee(__('ftdsk.cover.reset'))
+            ->assertDontSee('class="pick"', false);
+        $this->assertSame($again->id, $this->chosen());
+    }
+
     // ------------------------------------------------------------ pasirinkimas ir galerija
+
+    public function test_without_a_choice_the_cover_is_the_first_photo_guests_see(): void
+    {
+        $this->first->previews()->where('variant', 'view')->delete();
+
+        $this->assertNull($this->chosen());
+        $this->assertCover($this->second);
+    }
 
     public function test_the_chosen_photo_is_the_cover_and_the_grid_keeps_its_order(): void
     {

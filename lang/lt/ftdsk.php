@@ -155,6 +155,7 @@ return [
         'mark' => 'Viršelis',
         'saved' => 'Išsaugota.',
         'empty' => 'Viršelį galėsi pasirinkti, kai bent viena nuotrauka bus paruošta.',
+        'empty_chosen' => 'Pasirinkimas išsaugotas, bet šiuo metu nė viena nuotrauka nerodoma.',
         'invalid' => 'Šios nuotraukos viršeliu pasirinkti negalima: svečiai jos nemato.',
     ],
 

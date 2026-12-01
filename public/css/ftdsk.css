@@ -525,6 +525,11 @@ a {
     --grid-row: clamp(80px, 20vw, 160px);
 }
 
+/* Labai siauras kadras (vertikali panorama) irgi turi likti paspaudžiamas (D-119). */
+.grid--picker .grid__item {
+    min-width: var(--touch-min);
+}
+
 .pick {
     display: block;
     width: 100%;
