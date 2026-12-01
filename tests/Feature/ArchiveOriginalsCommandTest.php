@@ -53,6 +53,16 @@ class ArchiveOriginalsCommandTest extends TestCase
         Queue::assertPushed(ArchiveOriginal::class, fn (ArchiveOriginal $job) => $job->photoId === $waiting->id && $job->connection === 'archive');
     }
 
+    public function test_a_limit_that_is_not_a_positive_number_is_refused(): void
+    {
+        $this->uploaded('a.jpg');
+
+        $this->artisan('ftdsk:archive-originals', ['--limit' => '0'])->assertFailed();
+        $this->artisan('ftdsk:archive-originals', ['--limit' => 'abc'])->assertFailed();
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_a_dry_run_queues_nothing(): void
     {
         $this->uploaded('a.jpg');
@@ -82,7 +92,6 @@ class ArchiveOriginalsCommandTest extends TestCase
         $first = $this->uploaded('a.jpg');
         $this->uploaded('b.jpg');
         $this->uploaded('c.jpg');
-        Photo::query()->whereKey($first->id)->update(['updated_at' => now()->subDay()]);
         config(['ftdsk.archive.copy.dispatch_batch' => 2]);
 
         $this->artisan('ftdsk:archive-originals')

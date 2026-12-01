@@ -7,7 +7,6 @@ use App\Jobs\ArchiveOriginal;
 use App\Models\Photo;
 use App\Services\ArchiveProblems;
 use Illuminate\Console\Command;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Pastato kopijavimo užduotis „Paruošta“ nuotraukoms, kurios dar neturi antros kopijos (D-110, D-167). Saugu kartoti:
@@ -29,7 +28,15 @@ class ArchiveOriginals extends Command
     public function handle(ArchiveProblems $problems): int
     {
         $album = $this->option('album');
-        $limit = max(1, (int) ($this->option('limit') ?? config('ftdsk.archive.copy.dispatch_batch')));
+        $limit = $this->option('limit') ?? config('ftdsk.archive.copy.dispatch_batch');
+
+        if (! is_numeric($limit) || (int) $limit < 1) {
+            $this->error('--limit must be a positive number.');
+
+            return self::FAILURE;
+        }
+
+        $limit = (int) $limit;
         $dryRun = (bool) $this->option('dry-run');
 
         $pending = Photo::query()
@@ -37,7 +44,7 @@ class ArchiveOriginals extends Command
             ->whereNull('deleted_at')
             ->whereNull('archived_at')
             ->whereNotNull('sha256')
-            ->when(is_string($album) && $album !== '', fn (Builder $query) => $query->where('album_id', $album));
+            ->when(is_string($album) && $album !== '', fn ($query) => $query->where('album_id', $album));
 
         $total = (clone $pending)->count();
         $oldest = (clone $pending)->min('updated_at');
@@ -55,25 +62,30 @@ class ArchiveOriginals extends Command
         $queued = 0;
         $paused = 0;
 
-        (clone $pending)->orderBy('updated_at')->orderBy('id')->each(function (Photo $photo) use ($problems, $dryRun, $limit, &$queued, &$paused): bool {
-            if ($problems->paused($photo->id)) {
-                $paused++;
+        // Pagal id (ULID: nuo seniausių). chunkById, kaip ProcessPending: aibė mažėja, kai darbuotojai deda archived_at,
+        // o puslapiavimas pagal poslinkį praleistų eilutes. „queued“ – bandymų pastatyti skaičius: gyvos užduoties antra
+        // nestatoma (ShouldBeUnique), kaip ir ProcessPending.
+        (clone $pending)->chunkById(200, function ($photos) use ($problems, $dryRun, $limit, &$queued, &$paused): bool {
+            foreach ($photos as $photo) {
+                if ($problems->paused($photo->id)) {
+                    $paused++;
 
-                return true;
+                    continue;
+                }
+
+                if ($queued >= $limit) {
+                    return false;
+                }
+
+                if (! $dryRun) {
+                    ArchiveOriginal::dispatch($photo->id);
+                }
+
+                $queued++;
             }
-
-            if ($queued >= $limit) {
-                return false;
-            }
-
-            if (! $dryRun) {
-                ArchiveOriginal::dispatch($photo->id);
-            }
-
-            $queued++;
 
             return true;
-        }, 200);
+        });
 
         $this->line('paused after an error: '.$paused);
         $this->line(($dryRun ? 'would queue: ' : 'queued: ').$queued);
