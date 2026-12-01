@@ -250,6 +250,11 @@ return [
         // Multipart gabalas: tiek archyvo sukaupiama diske, prieš siunčiant. S3 reikalauja bent 5 MiB (išskyrus paskutinį).
         'upload_chunk_bytes' => 64 * 1024 * 1024,
 
+        // Svečio ZIP dalies nuoroda tiesiai į saugyklą galioja tiek valandų (Q-060): per tiek turi pavykti ir pratęsti.
+        'link_ttl_hours' => 6,
+        // Kol kuri nors dalis neparuošta, svečio puslapis atsinaujina kas tiek sekundžių.
+        'page_refresh_seconds' => 30,
+
         // Kaip dažnai ftdsk:reconcile-zips sulygina dalis su albumų sudėtimi (routes/console.php).
         'check_every_minutes' => 5,
 
