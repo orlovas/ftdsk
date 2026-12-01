@@ -106,12 +106,15 @@ jobs:
       - name: Tests inside the stack (sqlite, the S3 container, libvips)
         run: docker compose exec -T app php artisan test
 
-      - name: Workers (two, VIPS_CONCURRENCY=1, memory limit)
+      - name: Workers (two for photos with VIPS_CONCURRENCY=1, exactly one for ZIP, memory limits)
         run: |
-          docker compose ps worker
+          docker compose ps worker zip-worker
           test "$(docker compose ps --status running -q worker | wc -l)" = 2
-          for id in $(docker compose ps -q worker); do
+          test "$(docker compose ps --status running -q zip-worker | wc -l)" = 1
+          for id in $(docker compose ps -q worker zip-worker); do
             docker inspect "$id" --format '{{.Name}} memory-limit={{.HostConfig.Memory}}'
+          done
+          for id in $(docker compose ps -q worker); do
             docker inspect "$id" --format '{{json .Config.Env}}' | tr ',' '\n' | grep VIPS
           done
 
@@ -125,7 +128,7 @@ jobs:
         run: |
           echo "runner: $(nproc) CPU, $(free -m | awk '/Mem:/ {print $2}') MB RAM, $(lscpu | awk -F: '/Model name/ {gsub(/^ +/, "", $2); print $2}')"
           docker compose exec -T app php tests/browser/make-photos.php
-          ( while true; do docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep worker >> "$RUNNER_TEMP/worker-memory.txt"; sleep 5; done ) &
+          ( while true; do docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep worker | grep -v zip-worker >> "$RUNNER_TEMP/worker-memory.txt"; sleep 5; done ) &
           cd tests/browser
           npm ci
           INVITE_URL=$(docker compose exec -T app php artisan ftdsk:invite) SHOTS="$RUNNER_TEMP/shots" node upload.mjs

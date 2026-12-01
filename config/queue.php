@@ -44,6 +44,17 @@ return [
             'after_commit' => false,
         ],
 
+        // ZIP dalių sudarymas (B-02, PR 5): viena dalis trunka ilgai, todėl retry_after savas. Jis turi būti didesnis
+        // už ftdsk.zip.build.timeout_seconds, kitaip eilė tą pačią dalį atiduotų antrą kartą. Lentelė ta pati.
+        'zip' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'zip',
+            'retry_after' => 2 * 60 * 60 + 15 * 60,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

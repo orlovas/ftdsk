@@ -21,7 +21,7 @@ services:
 
     # Kas minutę žadina tvarkaraštį: iš jo kas 15 minučių dirba įkėlimų šlavėjas (D-027), o kas 5 minutes
     # ftdsk:process-pending pastato iš naujo užstrigusias apdorojimo užduotis, o kas minutę ftdsk:publish-albums
-    # paskelbia baigtus albumus.
+    # paskelbia baigtus albumus. Kas 5 minutes ftdsk:reconcile-zips pastato ZIP dalių sudarymo užduotis.
     scheduler:
         build: .
         command: ['php', 'artisan', 'schedule:work']
@@ -42,6 +42,21 @@ services:
         deploy:
             replicas: 2
         mem_limit: 768m
+        restart: unless-stopped
+        volumes:
+            - .:/app
+        depends_on:
+            app:
+                condition: service_healthy
+
+    # ZIP dalių darbuotojas: lygiai vienas, kad vienu metu iš saugyklos ir į ją keliautų tik viena dalis. Eilės
+    # jungtis „zip“ ir jos retry_after – config/queue.php, laiko riba – ftdsk.zip.build.timeout_seconds.
+    zip-worker:
+        build: .
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'zip', '--sleep=3', '--max-time=3600', '--memory=200']
+        deploy:
+            replicas: 1
+        mem_limit: 512m
         restart: unless-stopped
         volumes:
             - .:/app

@@ -249,6 +249,21 @@ return [
         'max_files' => 65534,
         // Multipart gabalas: tiek archyvo sukaupiama diske, prieš siunčiant. S3 reikalauja bent 5 MiB (išskyrus paskutinį).
         'upload_chunk_bytes' => 64 * 1024 * 1024,
+
+        // Kaip dažnai ftdsk:reconcile-zips sulygina dalis su albumų sudėtimi (routes/console.php).
+        'check_every_minutes' => 5,
+
+        // Sudarymo užduotis. Jungtis „zip“ – config/queue.php: jos retry_after turi būti didesnis už timeout_seconds.
+        // Pilna 3,5 GiB dalis vietoje sudaryta per ~5 min., OVH laikas nežinomas, todėl atsarga didelė.
+        'build' => [
+            'tries' => 3,
+            'retry_pauses_seconds' => [60, 5 * 60],
+            'timeout_seconds' => 2 * 60 * 60,
+            // Po paskutinio nepavykusio bandymo tiek laiko dalis nestatoma.
+            'pause_after_failure_seconds' => 6 * 60 * 60,
+            // Kol užduotis gyva (laukia eilėje ar bandoma), antra tai pačiai daliai nestatoma, bet ne ilgiau nei tiek.
+            'unique_for_seconds' => 24 * 60 * 60,
+        ],
     ],
 
     /*
