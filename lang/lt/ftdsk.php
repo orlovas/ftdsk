@@ -9,6 +9,7 @@ return [
     'nav' => [
         'albums' => 'Albumai',
         'devices' => 'Įrenginiai',
+        'profile' => 'Profilis',
     ],
 
     'home' => [
@@ -155,6 +156,26 @@ return [
         'save' => 'Išsaugoti',
         'invalid' => 'Įvesk tinkamą el. pašto adresą.',
         'taken' => 'Šis el. paštas jau naudojamas.',
+    ],
+
+    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121).
+    'profile' => [
+        'title' => 'Profilis',
+        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje. Visi laukeliai neprivalomi.',
+        'display_name' => 'Vardas arba studijos pavadinimas',
+        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis.',
+        'website' => 'Svetainė',
+        'website_hint' => 'Pavyzdžiui, https://tavosvetaine.lt',
+        'instagram' => 'Instagram',
+        'instagram_hint' => 'Tik paskyros vardas, be @ ir be nuorodos.',
+        'booking' => 'Nuoroda fotosesijai užsakyti',
+        'booking_hint' => 'Svetainės puslapis arba forma. Svečiai ją atidaro mygtuku „Užsisakyti fotosesiją“.',
+        'save' => 'Išsaugoti',
+        'saved' => 'Išsaugota.',
+        'display_name_invalid' => 'Įvesk ne ilgesnį kaip :max ženklų vardą vienoje eilutėje.',
+        'website_invalid' => 'Įvesk svetainės adresą, pavyzdžiui, https://tavosvetaine.lt',
+        'instagram_invalid' => 'Įvesk tik Instagram paskyros vardą: raides, skaitmenis, taškus ir pabraukimus.',
+        'booking_invalid' => 'Įvesk nuorodą į puslapį, pavyzdžiui, https://tavosvetaine.lt/uzsakymas. El. paštas ir telefono numeris netinka.',
     ],
 
     'upload' => [

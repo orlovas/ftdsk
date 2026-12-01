@@ -14,6 +14,10 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property string|null $display_name
+ * @property string|null $website_url
+ * @property string|null $instagram
+ * @property string|null $booking_url
  */
 class Account extends Model
 {
@@ -21,6 +25,10 @@ class Account extends Model
 
     protected $fillable = [
         'plan',
+        'display_name',
+        'website_url',
+        'instagram',
+        'booking_url',
     ];
 
     /**
