@@ -2,6 +2,8 @@
 
 namespace App\Zip;
 
+use App\Models\ZipPart;
+
 /**
  * Kokia turi būti viena ZIP dalis. Failai – albumo (įkėlimo) tvarka.
  */
@@ -32,6 +34,12 @@ final readonly class PlannedPart
         $lines = array_map(fn (PlannedFile $file) => $file->name."\0".$file->sha256."\0".$file->bytes."\n", $this->files);
 
         return hash('sha256', implode('', $lines));
+    }
+
+    /** Tas pats, kaip ZipPart::identity(). */
+    public function identity(): string
+    {
+        return ZipPart::identityOf($this->number, $this->manifestHash());
     }
 
     public function firstSeq(): int

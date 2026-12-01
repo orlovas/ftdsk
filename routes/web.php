@@ -73,6 +73,15 @@ Route::post('/{photographer}/{gallery}', [GalleryController::class, 'unlock'])
     ->where(['photographer' => $slug, 'gallery' => $slug])
     ->name('gallery.unlock');
 
+// Visos galerijos ZIP: dalių sąrašas ir vienos dalies atsisiuntimas (nukreipimas į saugyklą).
+Route::get('/{photographer}/{gallery}/zip', [GalleryController::class, 'zip'])
+    ->where(['photographer' => $slug, 'gallery' => $slug])
+    ->name('gallery.zip');
+
+Route::get('/{photographer}/{gallery}/zip/{part}', [GalleryController::class, 'zipPart'])
+    ->where(['photographer' => $slug, 'gallery' => $slug, 'part' => '[0-9a-z]{26}'])
+    ->name('gallery.zip.download');
+
 // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
 Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])

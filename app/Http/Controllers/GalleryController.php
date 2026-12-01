@@ -10,16 +10,18 @@ use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\PublicLink;
+use App\Zip\ZipOffer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 /**
  * Viešas galerijos puslapis ftd.sk/{fotografas}/{galerija} ir vienos nuotraukos peržiūra
- * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo atsisiuntimas. Randamas tik
+ * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo ir ZIP dalių atsisiuntimas. Randamas tik
  * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
  * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
@@ -48,6 +50,9 @@ class GalleryController extends Controller
             // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
             'cover' => $album->coverAmong($tiles),
             'tiles' => $tiles,
+            'zip' => $access->canDownload()
+                ? route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+                : null,
         ]));
     }
 
@@ -139,6 +144,69 @@ class GalleryController extends Controller
     }
 
     /**
+     * Visos galerijos atsisiuntimas ZIP dalimis (D-039, D-041): kol kuri nors neparuošta, puslapis pats atsinaujina.
+     * Svečio el. pašto neprašome. Tik su atsisiuntimo teise; ką rodyti, sprendžia ZipOffer.
+     */
+    public function zip(Request $request, string $photographer, string $gallery, ZipOffer $offer, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $address = ['photographer' => $photographer, 'gallery' => $album->slug];
+        $parts = array_map(fn (array $offered) => [
+            'files' => $offered['files'],
+            'size' => Number::fileSize($offered['bytes'], precision: 1),
+            'url' => $offered['part'] === null ? null : route('gallery.zip.download', $address + ['part' => $offered['part']->id]),
+        ], $offer->of($album));
+
+        return $this->noindex(response()->view('gallery.zip', [
+            'album' => $album,
+            'parts' => $parts,
+            'refresh' => in_array(null, array_column($parts, 'url'), true) ? (int) config('ftdsk.zip.page_refresh_seconds') : null,
+            'back' => route('gallery.show', $address),
+        ]));
+    }
+
+    /**
+     * Viena ZIP dalis: nukreipimas į pasirašytą saugyklos nuorodą (galioja ftdsk.zip.link_ttl_hours), baitai programa
+     * neina. Dalis, kurios sąraše nebėra (pasikeitė albumas), grąžina į sąrašą.
+     */
+    public function zipPart(Request $request, string $photographer, string $gallery, string $part, ZipOffer $offer, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $parts = $offer->of($album);
+
+        foreach ($parts as $index => $offered) {
+            if ($offered['part']?->id !== $part) {
+                continue;
+            }
+
+            $response = redirect()->away($originals->downloadUrl(
+                $offered['part']->key,
+                // Vardas iš adreso dalies, ne iš pavadinimo: be tarpų ir lietuviškų raidžių visose sistemose.
+                $album->slug.(count($parts) === 1 ? '' : '-'.($index + 1)).'.zip',
+                'application/zip',
+                now()->addHours((int) config('ftdsk.zip.link_ttl_hours')),
+            ));
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $this->noindex($response);
+        }
+
+        return $this->noindex(redirect()->route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]));
+    }
+
+    /**
      * Svečio įvestas slaptažodis (nuolatinis arba laikinas). Bandymų riba – vienam albumui iš vieno tinklo
      * (GalleryAccess::network()); kol ji pasiekta, atmetamas ir teisingas slaptažodis, kad spėliojimas nesitęstų.
      * Bandymas skaičiuojamas prieš tikrinimą: lygiagrečios užklausos negauna daugiau bandymų nei riba.
@@ -167,17 +235,24 @@ class GalleryController extends Controller
         // Naujas sesijos identifikatorius: iš anksto pakištas slapukas negauna įvesto slaptažodžio teisių.
         $request->session()->regenerate();
 
-        // Atėjęs iš nuorodos į vieną nuotrauką grįžta į ją, bet tik jei ji šios galerijos.
+        // Atėjęs iš nuorodos į vieną nuotrauką ar ZIP puslapį grįžta į ten, bet tik jei tai šios galerijos adresas.
         $intended = $request->session()->pull('url.intended');
+        $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
 
-        return redirect()->to(is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back);
+        // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
+        if ($return === route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+            && ! $guests->of($album, $request->session())->canDownload()) {
+            $return = $back;
+        }
+
+        return redirect()->to($return);
     }
 
     /**
-     * Svečias negali to, ko prašo (nuotraukos puslapis ar originalas). Scenarijui (JSON) – tik 403, be jokios
-     * nuorodos. Naršyklei: be slaptažodžio – į galerijos puslapį su slaptažodžio laukeliu, įsimenant nuotraukos
+     * Svečias negali to, ko prašo (nuotraukos ar ZIP puslapis, originalas ar ZIP dalis). Scenarijui (JSON) – tik 403,
+     * be jokios nuorodos. Naršyklei: be slaptažodžio – į galerijos puslapį su slaptažodžio laukeliu, įsimenant
      * puslapį (ne atsisiuntimą), kad po slaptažodžio svečias grįžtų į jį; uždaryta – puslapis „galerija uždaryta“;
-     * turintis tik peržiūrą, bet prašantis originalo – 403.
+     * turintis tik peržiūrą, bet prašantis originalo ar ZIP – 403.
      */
     private function refuse(Request $request, Album $album, GuestAccess $access, string $photographer): BaseResponse
     {
@@ -186,7 +261,7 @@ class GalleryController extends Controller
         }
 
         return match ($access) {
-            GuestAccess::Locked => $request->routeIs('gallery.photo')
+            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip')
                 ? redirect()->guest(route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
                 : redirect()->route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]),
             GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
