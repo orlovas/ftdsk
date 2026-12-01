@@ -6,13 +6,15 @@ use App\Enums\ZipPartState;
 use App\Models\Album;
 use App\Models\ZipPart;
 use App\Storage\ZipKey;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Vienintelė vieta, kur atsiranda ZIP dalies eilutė ir keičiama jos būsena.
  *
  * building → ready (sudaryta); building arba ready → stale (albumo sudėtis pasikeitė); sudarytojas – tik
- * building → stale; stale → building (sudėtis grįžo į ankstesnę). Kiekvienas perėjimas – viena užklausa su senąja būsena sąlygoje: jei dalį tuo metu pakeitė
- * kitas procesas, tai neperrašoma.
+ * building → stale; stale → building (sudėtis grįžo į ankstesnę); bet kuri → deleted (pakeitus slaptažodį).
+ * Kiekvienas perėjimas – viena užklausa su senąja būsena sąlygoje: jei dalį tuo metu pakeitė kitas procesas, tai
+ * neperrašoma.
  */
 final class ZipPartTransitions
 {
@@ -69,6 +71,22 @@ final class ZipPartTransitions
             'first_seq' => $planned->firstSeq(),
             'last_seq' => $planned->lastSeq(),
         ]);
+    }
+
+    /**
+     * Išsaugojus nuolatinį slaptažodį (D-129): albumo epocha padidėja, visos jo dalys tampa „deleted“. Iš saugyklos
+     * nieko netrinama. Epocha didinama pirma: tai užrakina albumo eilutę, todėl vykstantis ZipReconciler baigia
+     * anksčiau, ir jo sukurtas eilutes pasiekia antroji užklausa.
+     */
+    public function revoke(Album $album): void
+    {
+        DB::transaction(function () use ($album): void {
+            Album::query()->whereKey($album->id)->increment('epoch');
+            ZipPart::query()
+                ->where('album_id', $album->id)
+                ->where('state', '!=', ZipPartState::Deleted)
+                ->update(['state' => ZipPartState::Deleted]);
+        });
     }
 
     /**

@@ -6,24 +6,30 @@ use App\Enums\AccessMode;
 use App\Models\Album;
 use App\Services\GalleryAccess;
 use App\Support\DisplayTime;
+use App\Zip\ZipPartTransitions;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 /**
  * Fotografo ekranas: kaip svečiai atidaro galeriją (D-131, D-132) ir jos slaptažodžiai (D-139). Ką režimas reiškia
  * svečiui, sprendžia App\Services\GalleryAccess. Slaptažodis saugomas tik maiša, todėl išsaugoto parodyti negalima:
- * tuščias laukelis palieka esamą, naujas pakeičia jį ir išmeta jau įėjusius svečius.
+ * tuščias laukelis palieka esamą, naujas pakeičia jį ir išmeta jau įėjusius svečius. Išsaugotas nuolatinis slaptažodis
+ * (net toks pat) atšaukia ir paruoštas ZIP dalis (D-129); laikinas – ne, juo atsisiųsti negalima (D-139).
  */
 class AlbumAccessController extends Controller
 {
     /** Bcrypt naudoja tik pirmus 72 baitus: ilgesnis slaptažodis būtų tyliai nukirstas. */
     private const HASH_MAX_BYTES = 72;
 
-    public function __construct(private readonly GalleryAccess $access) {}
+    public function __construct(
+        private readonly GalleryAccess $access,
+        private readonly ZipPartTransitions $parts,
+    ) {}
 
     public function edit(Request $request, Album $album): View
     {
@@ -89,7 +95,15 @@ class AlbumAccessController extends Controller
         }
 
         $album->access_mode = $mode;
-        $album->save();
+
+        // Kartu arba nieko: naujas slaptažodis neturi įsigalioti be ZIP dalių atšaukimo.
+        DB::transaction(function () use ($album, $validated): void {
+            $album->save();
+
+            if (isset($validated['password'])) {
+                $this->parts->revoke($album);
+            }
+        });
 
         return redirect()->route('app.albums.access', ['album' => $album->id])->with('access_saved', true);
     }
