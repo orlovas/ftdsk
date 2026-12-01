@@ -108,6 +108,8 @@ class GalleryAuthorTest extends TestCase
         $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('paslaptis')])->save();
 
         $this->asNewBrowser()->get($this->urlOf($this->album))
+            ->assertOk()
+            ->assertSee('name="password"', false)
             ->assertDontSee('Ona Žėrutė')
             ->assertDontSee('https://zerute.lt/u', false);
     }
