@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Support;
+
+use App\Storage\ArchiveMismatch;
+use App\Storage\ArchiveStore;
+use App\Storage\ArchiveStoreUnavailable;
+use InvalidArgumentException;
+
+/**
+ * Antra saugykla atmintyje. Kaip ir tikroji sąsaja, nemoka nei trinti, nei perrašyti esančio objekto; kaip ir
+ * SftpArchiveStore, šaltinį skaito nuo pradžios ir sutikrina SHA-256.
+ */
+final class FakeArchiveStore implements ArchiveStore
+{
+    /** @var array<string, string> */
+    public array $contents = [];
+
+    public bool $down = false;
+
+    /** Kiek kartų kviestas put(): net nepavykusių. */
+    public int $puts = 0;
+
+    /** Kitas put() įrašo kitokį turinį, nei gavo: kaip sugedęs ryšys ar diskas (ArchiveMismatch::copy). */
+    public bool $corruptNextWrite = false;
+
+    public function put(string $key, $source, string $sha256): void
+    {
+        $this->puts++;
+
+        if (preg_match('/^[0-9a-f]{64}$/', $sha256) !== 1) {
+            throw new InvalidArgumentException('The checksum must be 64 hex characters.');
+        }
+
+        if (! rewind($source)) {
+            throw new InvalidArgumentException('The source of '.$key.' must be seekable.');
+        }
+
+        if ($this->down) {
+            throw new ArchiveStoreUnavailable('The fake archive is down.');
+        }
+
+        $contents = (string) stream_get_contents($source);
+
+        if (isset($this->contents[$key])) {
+            $existing = hash('sha256', $this->contents[$key]);
+
+            if ($existing !== $sha256) {
+                throw ArchiveMismatch::existing($key, $sha256, $existing);
+            }
+
+            return;
+        }
+
+        $stored = $this->corruptNextWrite ? $contents.'x' : $contents;
+        $this->corruptNextWrite = false;
+
+        if (hash('sha256', $stored) !== $sha256) {
+            // Po galutiniu raktu naujo objekto nelieka (kaip SftpArchiveStore).
+            throw ArchiveMismatch::copy($key, $sha256, hash('sha256', $stored));
+        }
+
+        $this->contents[$key] = $stored;
+    }
+
+    public function exists(string $key): bool
+    {
+        if ($this->down) {
+            throw new ArchiveStoreUnavailable('The fake archive is down.');
+        }
+
+        return isset($this->contents[$key]);
+    }
+
+    public function read(string $key)
+    {
+        if ($this->down || ! isset($this->contents[$key])) {
+            throw new ArchiveStoreUnavailable('The fake archive is down or has no '.$key);
+        }
+
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $this->contents[$key]);
+        rewind($stream);
+
+        return $stream;
+    }
+
+    /** Ką ten įdėtų kitas procesas ar žmogus: objektas po galutiniu raktu, kurio kopijavimas nepadarė. */
+    public function place(string $key, string $contents): void
+    {
+        $this->contents[$key] = $contents;
+    }
+}
