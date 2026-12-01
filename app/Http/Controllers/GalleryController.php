@@ -10,6 +10,7 @@ use App\Models\Photo;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\PublicLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -44,6 +45,7 @@ class GalleryController extends Controller
         return $this->noindex(response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
+            'author' => $this->author($album->account),
             'cover' => $tiles->first(),
             'tiles' => $tiles,
         ]));
@@ -190,6 +192,27 @@ class GalleryController extends Controller
             GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
             default => abort(403),
         };
+    }
+
+    /**
+     * Fotografo blokas galerijos pabaigoje (D-121). Kas neįrašyta – null. Nuorodos dar kartą praeina PublicLink:
+     * net jei duomenų bazėje atsidurtų svetima schema (javascript:, data: ...), į puslapį ji nepateks.
+     *
+     * @return array{name: string|null, website: string|null, website_label: string|null, instagram: string|null, instagram_url: string|null, booking: string|null}
+     */
+    private function author(Account $account): array
+    {
+        $website = PublicLink::address($account->website_url);
+        $instagram = PublicLink::instagramName($account->instagram);
+
+        return [
+            'name' => $account->display_name,
+            'website' => $website,
+            'website_label' => $website === null ? null : PublicLink::host($website),
+            'instagram' => $instagram,
+            'instagram_url' => $instagram === null ? null : PublicLink::instagramAddress($instagram),
+            'booking' => PublicLink::address($account->booking_url),
+        ];
     }
 
     private function publishedAlbum(string $photographer, string $gallery): Album
