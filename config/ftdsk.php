@@ -77,6 +77,10 @@ return [
     'account' => [
         'slug_min_length' => 3,
         'slug_max_length' => 63,
+        // Fotografo duomenys galerijos pabaigoje; ne daugiau, nei telpa į stulpelius (migracija).
+        'display_name_max_length' => 100,
+        'link_max_length' => 255,
+        'instagram_max_length' => 30,
         'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage'],
     ],
 

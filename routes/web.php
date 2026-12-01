@@ -45,6 +45,8 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
     });
 
     Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
+    Route::get('/profile', [AccountController::class, 'profile'])->name('app.profile');
+    Route::post('/profile', [AccountController::class, 'updateProfile'])->name('app.profile.update');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');
