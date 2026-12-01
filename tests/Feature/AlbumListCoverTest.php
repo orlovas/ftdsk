@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,17 +67,21 @@ class AlbumListCoverTest extends TestCase
     public function test_every_album_gets_its_own_cover_and_one_without_photos_keeps_the_placeholder(): void
     {
         $firstAlbum = $this->album;
-        $this->album = $this->publishedAlbum('Krikštynos');
+        $second = $this->publishedAlbum('Krikštynos');
+        $this->album = $second;
         $other = $this->ready('c.jpg');
-        $otherSecond = $this->ready('d.jpg');
-        $this->publishedAlbum('Tuščias');
+        $otherChosen = $this->ready('d.jpg');
+        $second->forceFill(['cover_photo_id' => $otherChosen->id])->save();
+        $empty = $this->publishedAlbum('Tuščias');
         $this->album = $firstAlbum;
 
         $response = $this->listPage();
 
-        $this->assertCovers($response, shown: [$this->first, $other], hidden: [$this->second, $otherSecond]);
-        $this->assertSame(2, substr_count($response->getContent(), 'class="cover-small"'));
-        $this->assertSame(1, substr_count($response->getContent(), 'class="cover-placeholder"'));
+        // Kiekviena miniatiūra – savo albumo eilutėje: pirmame pirmoji, antrame pasirinktoji (ne pirmoji).
+        $this->assertStringContainsString($this->thumbOf($this->first), $this->rowOf($response, $firstAlbum));
+        $this->assertStringContainsString($this->thumbOf($otherChosen), $this->rowOf($response, $second));
+        $this->assertStringContainsString('class="cover-placeholder"', $this->rowOf($response, $empty));
+        $this->assertCovers($response, shown: [$this->first, $otherChosen], hidden: [$this->second, $other]);
     }
 
     public function test_another_photographer_does_not_get_these_previews(): void
@@ -105,6 +110,21 @@ class AlbumListCoverTest extends TestCase
         return $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertStatus(Response::HTTP_OK);
     }
 
+    private function thumbOf(Photo $photo): string
+    {
+        return 'src="'.e(app(PreviewStore::class)->url($this->keyOf($photo, 'thumb'))).'"';
+    }
+
+    private function rowOf(TestResponse $response, Album $album): string
+    {
+        $url = 'href="'.route('app.albums.show', ['album' => $album->id]).'"';
+        $rows = array_filter(explode('<tr>', $response->getContent()), fn (string $row) => str_contains($row, $url));
+
+        $this->assertCount(1, $rows);
+
+        return reset($rows);
+    }
+
     private function queriesForList(): int
     {
         DB::flushQueryLog();
@@ -121,10 +141,8 @@ class AlbumListCoverTest extends TestCase
      */
     private function assertCovers(TestResponse $response, array $shown, array $hidden): void
     {
-        $previews = app(PreviewStore::class);
-
         foreach ($shown as $photo) {
-            $response->assertSee('src="'.e($previews->url($this->keyOf($photo, 'thumb'))).'"', false);
+            $response->assertSee($this->thumbOf($photo), false);
         }
 
         foreach ($hidden as $photo) {
