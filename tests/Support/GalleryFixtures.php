@@ -78,10 +78,17 @@ trait GalleryFixtures
         return $photo->previews->firstWhere('variant', $variant)->key;
     }
 
-    protected function accepted(string $name): Photo
+    /** Su $body saugykloje atsiranda tikras turinys, ir processed() įrašo jo kontrolines sumas. */
+    protected function accepted(string $name, ?string $body = null): Photo
     {
-        $photo = $this->transitions->startUpload($this->album, new DeclaredFile($name, 1000), now()->addHour());
-        $this->originals->put($photo->original_key, 1000);
+        $bytes = $body === null ? 1000 : strlen($body);
+        $photo = $this->transitions->startUpload($this->album, new DeclaredFile($name, $bytes), now()->addHour());
+
+        if ($body === null) {
+            $this->originals->put($photo->original_key, $bytes);
+        } else {
+            $this->originals->putContents($photo->original_key, $body);
+        }
 
         return $this->transitions->verifyUpload($photo);
     }
@@ -120,7 +127,11 @@ trait GalleryFixtures
             $stored[] = new StoredPreview($variant, $key, 12);
         }
 
-        return $this->transitions->markReady($photo, new ProcessingResult('1c291ca3', str_repeat('ab', 32), $width, $height, $color, $stored))
+        $body = $this->originals->contents[$photo->original_key] ?? null;
+        $crc32 = $body === null ? '1c291ca3' : hash('crc32b', $body);
+        $sha256 = $body === null ? str_repeat('ab', 32) : hash('sha256', $body);
+
+        return $this->transitions->markReady($photo, new ProcessingResult($crc32, $sha256, $width, $height, $color, $stored))
             ->load('previews');
     }
 }

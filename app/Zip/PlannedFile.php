@@ -15,6 +15,7 @@ final readonly class PlannedFile
         public string $sha256,
         public string $crc32,
         public int $seq,
+        public int $uploadedAt,
     ) {}
 
     /**
