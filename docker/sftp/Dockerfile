@@ -4,7 +4,8 @@
 FROM alpine:3.22
 
 # Slaptažodis ateina iš compose (SFTP_PASSWORD) ir turi sutapti su ARCHIVE_PASSWORD faile .env.example.
-# Chroot katalogas turi priklausyti root, rašoma tik „archive“ (OpenSSH reikalavimas).
+# Chroot katalogas turi priklausyti root, rašoma tik „archive“ (OpenSSH reikalavimas). sshd_config perrašomas
+# visas: atsiųstame faile jau yra eilutė „Subsystem sftp“, o antras tos pačios pavadinimo apibrėžimas sshd paleidimą nutraukia.
 RUN apk add --no-cache openssh-server openssh-sftp-server \
     && adduser -D -h /home/ftdsk -s /sbin/nologin ftdsk \
     && chown root:root /home/ftdsk \
@@ -20,7 +21,7 @@ RUN apk add --no-cache openssh-server openssh-sftp-server \
         '    ChrootDirectory /home/ftdsk' \
         '    ForceCommand internal-sftp' \
         '    AllowTcpForwarding no' \
-        >> /etc/ssh/sshd_config
+        > /etc/ssh/sshd_config
 
 EXPOSE 22
 

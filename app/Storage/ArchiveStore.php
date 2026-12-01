@@ -10,9 +10,11 @@ namespace App\Storage;
 interface ArchiveStore
 {
     /**
-     * Įrašo originalo kopiją ir grąžina tik tada, kai kopijos SHA-256 sutampa su duotuoju (3 invariantas). Po sėkmės
-     * objektas yra po galutiniu raktu; nesėkmės atveju po galutiniu raktu jo nėra. Jei objektas tokiu raktu jau yra,
-     * jis neperrašomas: patikrinamas, ir sutapus grįžtama (užduotį galima kartoti po nutrūkimo).
+     * Įrašo originalo kopiją ir grąžina tik tada, kai kopijos SHA-256 sutampa su duotuoju (3 invariantas). Po galutiniu
+     * raktu atsiranda tik patikrintas turinys; nesėkmės atveju po galutiniu raktu naujo objekto nėra. Jei objektas
+     * tokiu raktu jau yra, jis neperrašomas: patikrinamas, ir sutapus grįžtama (užduotį galima kartoti po nutrūkimo).
+     * Du vienu metu vykstantys kvietimai tam pačiam raktui nekenkia vienas kitam: laikini vardai skirtingi, o galutinį
+     * raktą užima tik toks pat patikrintas turinys.
      *
      * @param  resource  $source  vietinio failo rankenėlė, nuskaitoma nuo pradžios; ją uždaro iškvietėjas
      * @param  string  $sha256  originalo SHA-256 iš duomenų bazės (64 hex)
@@ -23,7 +25,14 @@ interface ArchiveStore
     public function put(string $key, $source, string $sha256): void;
 
     /**
-     * Kopijos turinys srautu. Tik skaitymas.
+     * Ar kopija po galutiniu raktu yra.
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function exists(string $key): bool;
+
+    /**
+     * Kopijos turinys srautu. Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().
      *
      * @return resource
      *

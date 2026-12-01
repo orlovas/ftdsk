@@ -109,7 +109,7 @@ services:
         volumes:
             - archive:/home/ftdsk/archive
         healthcheck:
-            test: ['CMD-SHELL', 'nc -z 127.0.0.1 22']
+            test: ['CMD-SHELL', 'netstat -ltn | grep -q ":22 "']
             interval: 5s
             timeout: 5s
             retries: 10

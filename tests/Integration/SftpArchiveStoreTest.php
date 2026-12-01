@@ -51,11 +51,27 @@ class SftpArchiveStoreTest extends TestCase
             $this->assertFalse($e->existing);
         }
 
-        $this->expectException(ArchiveStoreUnavailable::class);
-        $this->store->read($key);
+        $this->assertFalse($this->store->exists($key));
     }
 
-    public function test_the_same_copy_can_be_put_again_after_an_interrupted_attempt(): void
+    public function test_a_copy_can_be_put_again_after_a_failed_attempt(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        try {
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+        } catch (ArchiveMismatch) {
+            // Nesėkmingas bandymas paliko tik laikiną failą, galutinis raktas laisvas.
+        }
+
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+
+        $this->assertTrue($this->store->exists($key));
+        $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_the_same_copy_put_twice_is_accepted_and_stays_the_same(): void
     {
         $key = $this->prefix.'/photo';
         $body = random_bytes(200_000);
@@ -64,6 +80,14 @@ class SftpArchiveStoreTest extends TestCase
         $this->store->put($key, $this->stream($body), hash('sha256', $body));
 
         $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_reading_a_missing_copy_is_reported_as_unavailable(): void
+    {
+        $this->assertFalse($this->store->exists($this->prefix.'/missing'));
+
+        $this->expectException(ArchiveStoreUnavailable::class);
+        $this->store->read($this->prefix.'/missing');
     }
 
     public function test_an_existing_object_is_never_overwritten_by_different_content(): void
