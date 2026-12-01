@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\GuestAccess;
-use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
@@ -46,7 +45,8 @@ class GalleryController extends Controller
             'album' => $album,
             'photographer' => $photographer,
             'author' => $this->author($album->account),
-            'cover' => $tiles->first(),
+            // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
+            'cover' => $album->coverAmong($tiles),
             'tiles' => $tiles,
         ]));
     }
@@ -111,7 +111,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        $found = $this->visiblePhotos($album)->first(fn (Photo $candidate) => $candidate->id === $photo);
+        $found = $album->visiblePhotos()->whereKey($photo)->first();
 
         if ($found === null) {
             abort(404);
@@ -239,36 +239,13 @@ class GalleryController extends Controller
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
-        return $this->visiblePhotos($album)
+        return $album->visiblePhotos()->with('previews')->get()
             ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
             ->values();
     }
 
     /**
-     * Nuotraukos, kurias svečias mato, albumo tvarka: tinklelis, peržiūra ir atsisiuntimas imasi tik iš čia, todėl
-     * to, ko puslapyje nėra, negalima nei atidaryti, nei atsisiųsti. Be pločio, aukščio (D-127) ar be abiejų
-     * variantų nuotrauka neberodoma: naršyklė negalėtų užrezervuoti vietos.
-     *
-     * @return Collection<int, Photo>
-     */
-    private function visiblePhotos(Album $album): Collection
-    {
-        return $album->photos()
-            ->whereNull('deleted_at')
-            ->where('status', PhotoStatus::Ready)
-            ->with('previews')
-            ->orderBy('uploaded_seq')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (Photo $photo) => $photo->previews->contains('variant', 'thumb')
-                && $photo->previews->contains('variant', 'view')
-                && $photo->width
-                && $photo->height)
-            ->values();
-    }
-
-    /**
-     * Viena miniatiūra (nuotrauka jau praėjo visiblePhotos patikrą).
+     * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
      * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}
      */
@@ -277,21 +254,13 @@ class GalleryController extends Controller
         return [
             'id' => $photo->id,
             'url' => route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
-            'thumb' => $previews->url($this->variantKey($photo, 'thumb')),
-            'view' => $previews->url($this->variantKey($photo, 'view')),
+            'thumb' => $previews->url($photo->variantKey('thumb')),
+            'view' => $previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,
-            // Ir tinklelis, ir peržiūra rezervuoja vietą iš proporcijos ir užlieja ją vidutine spalva (D-127).
-            'style' => '--ratio: '.round((int) $photo->width / (int) $photo->height, 4)
-                .($photo->avg_color === null ? '' : '; background-color: '.$photo->avg_color),
+            'style' => $photo->tileStyle(),
         ];
-    }
-
-    private function variantKey(Photo $photo, string $variant): string
-    {
-        // Čia patenka tik tos nuotraukos, kurias praleido visiblePhotos: be abiejų variantų jos nepatektų.
-        return $photo->previews->firstWhere('variant', $variant)->key;
     }
 
     /**

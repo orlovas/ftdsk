@@ -119,6 +119,7 @@ class UploadController extends Controller
                 'url' => route('app.albums.access', ['album' => $album->id]),
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
+            'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
             // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [
                 'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],

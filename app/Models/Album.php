@@ -12,12 +12,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * @property string $id
  * @property string $account_id
  * @property string $slug
  * @property string $title
+ * @property string|null $cover_photo_id
  * @property AccessMode|null $access_mode
  * @property string|null $password_hash
  * @property string|null $temp_password_hash
@@ -82,6 +84,41 @@ class Album extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(Photo::class);
+    }
+
+    /**
+     * Nuotraukos, kurias svečias mato, albumo tvarka. Vienintelis šio sąrašo apibrėžimas: iš jo imami tinklelis,
+     * peržiūra, atsisiuntimas ir viršelio pasirinkimas, todėl to, ko puslapyje nėra, negalima nei atidaryti, nei
+     * atsisiųsti, nei padaryti viršeliu. Be pločio, aukščio (D-127) ar be abiejų variantų nuotrauka nerodoma:
+     * naršyklė negalėtų užrezervuoti vietos.
+     *
+     * @return HasMany<Photo, $this>
+     */
+    public function visiblePhotos(): HasMany
+    {
+        return $this->photos()
+            ->whereNull('deleted_at')
+            ->where('status', PhotoStatus::Ready)
+            ->where('width', '>', 0)
+            ->where('height', '>', 0)
+            ->whereHas('previews', fn ($previews) => $previews->where('variant', 'thumb'))
+            ->whereHas('previews', fn ($previews) => $previews->where('variant', 'view'))
+            ->orderBy('uploaded_seq')
+            ->orderBy('id');
+    }
+
+    /**
+     * Viršelis iš matomų nuotraukų: fotografo pasirinkta, o jei jos tarp matomų nėra (nepasirinkta, dar
+     * apdorojama po pakeitimo, nebematoma) – pirmoji. Pasirinkimas dėl to neištrinamas.
+     *
+     * @template T
+     *
+     * @param  Collection<int, T>  $visible  visiblePhotos() arba iš jų padaryti įrašai su „id“, ta pačia tvarka
+     * @return T|null
+     */
+    public function coverAmong(Collection $visible): mixed
+    {
+        return $visible->firstWhere('id', $this->cover_photo_id) ?? $visible->first();
     }
 
     /**

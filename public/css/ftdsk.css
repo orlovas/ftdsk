@@ -37,6 +37,7 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
+    --cover-current: 160px;
     --choice-size: 20px;
     --grid-row: 240px;
 }
@@ -389,7 +390,8 @@ a {
 }
 
 .page--narrow > .link,
-.page--upload > .link {
+.page--upload > .link,
+.page--cover > .link {
     align-self: flex-start;
 }
 
@@ -514,6 +516,68 @@ a {
     inset: 0;
     width: 100%;
     height: 100%;
+    object-fit: cover;
+}
+
+/* Viršelio pasirinkimas kabinete: ta pati .grid žemesnėmis eilėmis, miniatiūra – mygtukas, pažymėta – rėmelis
+   ir žodis (D-119: žodžiai vietoj ikonų). */
+.grid--picker {
+    --grid-row: clamp(80px, 20vw, 160px);
+}
+
+/* Labai siauras kadras (vertikali panorama) irgi turi likti paspaudžiamas (D-119). */
+.grid--picker .grid__item {
+    min-width: var(--touch-min);
+}
+
+.pick {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.pick:focus-visible {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--line-strong);
+}
+
+.pick[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: var(--space-1) solid var(--color-text);
+    outline: var(--line-strong) solid var(--color-bg);
+    outline-offset: calc(-1 * (var(--space-1) + var(--line-strong)));
+}
+
+.pick__mark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    overflow: hidden;
+    padding: var(--space-1) 0;
+    text-align: center;
+    white-space: nowrap;
+    background: var(--color-text);
+    color: var(--color-bg);
+    font-size: var(--text-small);
+    font-weight: 600;
+}
+
+.cover-current {
+    display: block;
+    align-self: flex-start;
+    width: auto;
+    max-width: 100%;
+    height: var(--cover-current);
     object-fit: cover;
 }
 

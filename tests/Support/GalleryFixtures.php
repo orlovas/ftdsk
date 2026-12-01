@@ -22,6 +22,8 @@ trait GalleryFixtures
 {
     private string $root;
 
+    private string $ownerDevice;
+
     private Account $account;
 
     private Album $album;
@@ -33,7 +35,8 @@ trait GalleryFixtures
         $this->root = sys_get_temp_dir().'/ftdsk-gallery-'.bin2hex(random_bytes(4));
         config(['ftdsk.previews.driver' => 'folder', 'ftdsk.previews.folder.path' => $this->root]);
 
-        $this->account = $this->accountOf($this->signIn());
+        $this->ownerDevice = $this->signIn();
+        $this->account = $this->accountOf($this->ownerDevice);
         $this->account->slug = 'jonas';
         $this->account->email = 'jonas@example.com';
         $this->account->save();
@@ -102,7 +105,11 @@ trait GalleryFixtures
 
     protected function ready(string $name, int $width = 6000, int $height = 4000, string $color = '#807a4e'): Photo
     {
-        $photo = $this->accepted($name);
+        return $this->processed($this->accepted($name), $width, $height, $color);
+    }
+
+    protected function processed(Photo $photo, int $width = 6000, int $height = 4000, string $color = '#807a4e'): Photo
+    {
         $store = app(PreviewStore::class);
         $hash = substr(md5($photo->id), 0, 16);
         $stored = [];
