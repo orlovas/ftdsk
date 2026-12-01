@@ -25,8 +25,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(ArchiveStore::class, function (): SftpArchiveStore {
             // Be serverio rakto atspaudo prisijungimą galima pasiklausyti, o per jį keliauja visi originalai.
-            if ($this->app->isProduction() && blank(config('ftdsk.archive.host_fingerprint'))) {
-                throw new InvalidArgumentException('ARCHIVE_HOST_FINGERPRINT is required in production.');
+            if (! $this->app->environment(['local', 'testing']) && blank(config('ftdsk.archive.host_fingerprint'))) {
+                throw new InvalidArgumentException('ARCHIVE_HOST_FINGERPRINT is required outside local and testing.');
             }
 
             return new SftpArchiveStore(config('ftdsk.archive'));

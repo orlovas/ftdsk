@@ -32,7 +32,7 @@ interface ArchiveStore
     public function exists(string $key): bool;
 
     /**
-     * Kopijos turinys srautu. Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().
+     * Kopijos turinys: srautas, bet adapteris pirma parsisiunčia visą failą į laikiną vietą (>2 MB – į disko failą). Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().
      *
      * @return resource
      *

@@ -9,7 +9,6 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\PhpseclibV3\SftpAdapter;
 use League\Flysystem\PhpseclibV3\SftpConnectionProvider;
-use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
 use Throwable;
 
 /**
@@ -17,7 +16,8 @@ use Throwable;
  *
  * Kopija rašoma po laikinu, kiekvienam bandymui savu vardu, perskaitoma ir tik sutapus SHA-256 pervadinama į galutinį
  * raktą: po galutiniu raktu niekada nėra nepatikrinto objekto. Nesėkmės laikinas failas lieka (niekas netrinama,
- * 2 invariantas); galutinio rakto jis niekada neužima.
+ * 2 invariantas); galutinio rakto jis niekada neužima. Tokie `*.part` failai kaupiasi ir užima Storage Box kvotą, kol juos
+ * išvalo žmogus; bet kokia archyvo peržiūra ar sulyginimas turi juos ignoruoti.
  *
  * Pervadinama žemo lygio „rename“, ne Filesystem::move(): pastarasis, nepavykus pervadinti, ištrina esamą paskirties
  * failą ir bando dar kartą, t. y. galėtų sunaikinti jau patikrintą kopiją.
@@ -50,6 +50,10 @@ final class SftpArchiveStore implements ArchiveStore
 
     public function put(string $key, $source, string $sha256): void
     {
+        if (preg_match('/^[0-9a-f]{64}$/', $sha256 = strtolower($sha256)) !== 1) {
+            throw new InvalidArgumentException('Expected a SHA-256 in hex, got: '.$sha256);
+        }
+
         $this->guarded('Archiving '.$key, function () use ($key, $source, $sha256): void {
             if ($this->filesystem()->fileExists($key)) {
                 $actual = $this->hashOf($key);
@@ -147,13 +151,6 @@ final class SftpArchiveStore implements ArchiveStore
 
     private function filesystem(): FilesystemOperator
     {
-        return $this->filesystem ??= new Filesystem(new SftpAdapter(
-            $this->connection(),
-            (string) $this->config['root'],
-            PortableVisibilityConverter::fromArray([
-                'file' => ['public' => 0640, 'private' => 0600],
-                'dir' => ['public' => 0750, 'private' => 0700],
-            ]),
-        ));
+        return $this->filesystem ??= new Filesystem(new SftpAdapter($this->connection(), (string) $this->config['root']));
     }
 }

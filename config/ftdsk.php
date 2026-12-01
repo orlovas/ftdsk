@@ -371,13 +371,16 @@ return [
         'port' => (int) env('ARCHIVE_PORT', 22),
         'username' => env('ARCHIVE_USERNAME'),
         'password' => env('ARCHIVE_PASSWORD'),
-        'private_key' => env('ARCHIVE_PRIVATE_KEY'),
-        'passphrase' => env('ARCHIVE_PASSPHRASE'),
-        'host_fingerprint' => env('ARCHIVE_HOST_FINGERPRINT'),
+        // Tuščias env (ARCHIVE_PRIVATE_KEY=) turi būti null: kitaip biblioteka bandytų įkelti tuščią raktą vietoj slaptažodžio.
+        'private_key' => env('ARCHIVE_PRIVATE_KEY') ?: null,
+        'passphrase' => env('ARCHIVE_PASSPHRASE') ?: null,
+        'host_fingerprint' => env('ARCHIVE_HOST_FINGERPRINT') ?: null,
         'root' => env('ARCHIVE_ROOT', '/archive'),
         'timeout_seconds' => 30,
-        // Kiek kartų bandoma prisijungti, kol užduotis laikoma nepavykusia (Storage Box: ne daugiau 10 ryšių, D-153).
-        'max_tries' => 3,
+        // Kiek KARTŲ PAPILDOMAI bandoma prisijungti po nesėkmės, be pauzės (biblioteka daro 1 + max_tries bandymų, kiekvienas iki
+        // timeout_seconds). Mažas skaičius: kitaip nepasiekiama saugykla užblokuoja darbininką minutėms; kartoja pati užduotis.
+        // Storage Box leidžia ne daugiau 10 ryšių (D-153).
+        'max_tries' => 1,
     ],
 
 ];

@@ -25,4 +25,4 @@ RUN apk add --no-cache openssh-server openssh-sftp-server \
 
 EXPOSE 22
 
-CMD ["sh", "-c", "ssh-keygen -A && echo \"ftdsk:${SFTP_PASSWORD}\" | chpasswd && exec /usr/sbin/sshd -D -e"]
+CMD ["sh", "-c", "ssh-keygen -A && echo \"ftdsk:${SFTP_PASSWORD:?}\" | chpasswd && exec /usr/sbin/sshd -D -e"]

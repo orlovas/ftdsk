@@ -39,6 +39,15 @@ class ArchiveConfigTest extends TestCase
         new SftpArchiveStore(['host' => '', 'username' => 'ftdsk', 'password' => 'x', 'private_key' => null, 'root' => '/archive']);
     }
 
+    public function test_a_malformed_sha256_is_rejected_before_any_connection_is_made(): void
+    {
+        $store = new SftpArchiveStore(['host' => 'sftp.invalid', 'username' => 'u1', 'password' => 'x', 'private_key' => null, 'root' => '/archive']);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $store->put('o/x', fopen('php://memory', 'r'), 'not-a-hash');
+    }
+
     public function test_production_refuses_to_connect_without_a_host_fingerprint(): void
     {
         $this->app['env'] = 'production';
