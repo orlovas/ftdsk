@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
@@ -32,3 +33,10 @@ Schedule::command(PublishAlbums::class)
 Schedule::command(ReconcileZips::class)
     ->cron('*/'.(int) config('ftdsk.zip.check_every_minutes').' * * * *')
     ->withoutOverlapping(10);
+
+// Originalai kopijuojami į antrą saugyklą (D-110, jungtis „archive“, vienas darbuotojas). Tik su ARCHIVE_COPY_ENABLED=true;
+// sąlyga tikrinama kiekvieną kartą, todėl pakanka pakeisti nustatymą ir perkrauti scheduler.
+Schedule::command(ArchiveOriginals::class)
+    ->cron('*/'.(int) config('ftdsk.archive.copy.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10)
+    ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'));
