@@ -34,7 +34,7 @@ final class ZipPartBuilder
         $planned = null;
 
         foreach ($this->planner->plan($album) as $candidate) {
-            if ($candidate->number === $part->number && $candidate->manifestHash() === $part->manifest_hash) {
+            if ($candidate->identity() === $part->identity()) {
                 $planned = $candidate;
             }
         }

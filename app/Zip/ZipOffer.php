@@ -22,16 +22,15 @@ final class ZipOffer
     public function of(Album $album): array
     {
         $ready = ZipPart::query()
-            ->where('album_id', $album->id)
-            ->where('epoch', (int) $album->epoch)
+            ->ofCurrentEpoch($album)
             ->where('state', ZipPartState::Ready)
             ->get()
-            ->keyBy(fn (ZipPart $row) => $row->number.'-'.$row->manifest_hash);
+            ->keyBy(fn (ZipPart $row) => $row->identity());
 
         return array_map(fn (PlannedPart $planned) => [
             'bytes' => $planned->bytes(),
             'files' => count($planned->files),
-            'part' => $ready->get($planned->number.'-'.$planned->manifestHash()),
+            'part' => $ready->get($planned->identity()),
         ], $this->planner->plan($album));
     }
 }

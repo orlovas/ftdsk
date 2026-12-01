@@ -19,7 +19,7 @@
                 <div class="gallery__meta">
                     <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => $tiles->count()]) }}</span>
                     @if ($zip !== null)
-                        <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.open') }}</a>
+                        <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
                 </div>
             </div>

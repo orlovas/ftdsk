@@ -275,13 +275,11 @@ return [
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
         'zip' => [
-            'open' => 'Atsisiųsti',
             'lead' => 'Visos galerijos nuotraukos originalios kokybės viename ZIP archyve.',
             'several' => 'Visos galerijos nuotraukos originalios kokybės, padalytos į kelis ZIP archyvus. Atsisiųsk visus.',
             'single' => 'ZIP archyvas',
             'part' => ':number dalis iš :count',
             'download' => 'Atsisiųsti',
-            'preparing' => 'Ruošiama…',
             'waiting' => 'Dar ruošiama. Puslapis atsinaujins pats, galima užsukti ir vėliau.',
         ],
         'locked' => [

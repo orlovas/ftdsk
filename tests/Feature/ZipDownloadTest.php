@@ -99,13 +99,20 @@ class ZipDownloadTest extends TestCase
         [$first, $second] = $this->built();
         $this->originals->downloadUrlsIssued = 0;
 
+        // Sudėtis pasikeitė, o sulyginimas dar nepaleistas: eilutė su tuo pačiu numeriu tebėra „ready“.
+        config(['ftdsk.zip.max_files' => 100]);
+        $this->assertSentToTheList($this->get($this->partUrl($first)));
+        config(['ftdsk.zip.max_files' => 1]);
+
         app(ZipPartTransitions::class)->markStale($first);
         $this->assertSentToTheList($this->get($this->partUrl($first)));
 
-        // Albumas pasikeitė, o sulyginimas dar nepaleistas: eilutė tebėra „ready“.
-        config(['ftdsk.zip.max_files' => 100]);
-        $this->assertSentToTheList($this->get($this->partUrl($second)));
-        config(['ftdsk.zip.max_files' => 1]);
+        // Kito albumo eilutė su ta pačia tapatybe šio albumo adresu neduodama.
+        $foreign = $first->replicate();
+        $foreign->album_id = $this->publishedAlbum('Krikštynos')->id;
+        $foreign->state = ZipPartState::Ready;
+        $foreign->save();
+        $this->assertSentToTheList($this->get($this->partUrl($foreign)));
 
         $this->album->increment('epoch');
         $this->assertSame(ZipPartState::Ready, $second->refresh()->state);
@@ -123,7 +130,9 @@ class ZipDownloadTest extends TestCase
             'temp_password_hash' => Hash::make('parodymui'),
             'temp_password_expires_at' => now()->addDay(),
         ])->save();
-        $this->post($this->urlOf($this->album), ['password' => 'parodymui']);
+        // Slaptažodžio dar neįvedęs atėjo į ZIP adresą: po laikino slaptažodžio atsiduria galerijoje, ne ties 403.
+        $this->get($this->zipUrl())->assertRedirect($this->urlOf($this->album));
+        $this->post($this->urlOf($this->album), ['password' => 'parodymui'])->assertRedirect($this->urlOf($this->album));
 
         $this->get($this->urlOf($this->album))->assertOk()->assertDontSee($this->zipUrl(), false);
         $this->get($this->zipUrl())->assertForbidden();

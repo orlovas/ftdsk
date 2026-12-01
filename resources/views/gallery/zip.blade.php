@@ -29,7 +29,7 @@
                             <span class="muted small">{{ trans_choice('ftdsk.gallery.count', $part['files'], ['count' => $part['files']]) }}, {{ $part['size'] }}</span>
                         </span>
                         @if ($part['url'] === null)
-                            <span class="muted">{{ __('ftdsk.gallery.zip.preparing') }}</span>
+                            <span class="muted">{{ __('ftdsk.gallery.saving') }}</span>
                         @else
                             <a class="link" href="{{ $part['url'] }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                         @endif

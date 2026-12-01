@@ -235,10 +235,17 @@ class GalleryController extends Controller
         // Naujas sesijos identifikatorius: iš anksto pakištas slapukas negauna įvesto slaptažodžio teisių.
         $request->session()->regenerate();
 
-        // Atėjęs iš nuorodos į vieną nuotrauką grįžta į ją, bet tik jei ji šios galerijos.
+        // Atėjęs iš nuorodos į vieną nuotrauką ar ZIP puslapį grįžta į ten, bet tik jei tai šios galerijos adresas.
         $intended = $request->session()->pull('url.intended');
+        $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
 
-        return redirect()->to(is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back);
+        // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
+        if ($return === route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+            && ! $guests->of($album, $request->session())->canDownload()) {
+            $return = $back;
+        }
+
+        return redirect()->to($return);
     }
 
     /**

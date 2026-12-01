@@ -40,10 +40,10 @@ final class ZipReconciler
             $planned = [];
 
             foreach ($this->planner->plan($album) as $part) {
-                $planned[$part->number.'-'.$part->manifestHash()] = $part;
+                $planned[$part->identity()] = $part;
             }
 
-            $rows = $this->rows($album)->get()->keyBy(fn (ZipPart $row) => $row->number.'-'.$row->manifest_hash);
+            $rows = $this->rows($album)->get()->keyBy(fn (ZipPart $row) => $row->identity());
 
             foreach ($rows as $identity => $row) {
                 if (! isset($planned[$identity])) {
@@ -75,6 +75,6 @@ final class ZipReconciler
      */
     private function rows(Album $album): Builder
     {
-        return ZipPart::query()->where('album_id', $album->id)->where('epoch', (int) $album->epoch);
+        return ZipPart::query()->ofCurrentEpoch($album);
     }
 }

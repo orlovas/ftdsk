@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ZipPartState;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +42,27 @@ class ZipPart extends Model
             'epoch' => 'integer',
             'state' => ZipPartState::class,
         ];
+    }
+
+    /** Pagal ką eilutė sutampa su planuojama dalimi: numeris ir sudėties maiša. */
+    public static function identityOf(int $number, string $manifestHash): string
+    {
+        return $number.'-'.$manifestHash;
+    }
+
+    public function identity(): string
+    {
+        return self::identityOf($this->number, $this->manifest_hash);
+    }
+
+    /**
+     * Albumo dabartinės epochos eilutės: senesnių nebeliečia nei sulyginimas, nei svečias (D-129).
+     *
+     * @param  Builder<ZipPart>  $query
+     */
+    public function scopeOfCurrentEpoch(Builder $query, Album $album): void
+    {
+        $query->where('album_id', $album->id)->where('epoch', (int) $album->epoch);
     }
 
     /**
