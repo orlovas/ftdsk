@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AccessMode;
+use App\Models\Account;
 use App\Models\Album;
 use App\Services\GalleryAccess;
 use App\Support\DisplayTime;
@@ -98,6 +99,9 @@ class AlbumAccessController extends Controller
 
         // Kartu arba nieko: naujas slaptažodis neturi įsigalioti be ZIP dalių atšaukimo.
         DB::transaction(function () use ($album, $validated): void {
+            // Paskyra užrakinama pirma, kaip PhotoTransitions: albumo eilutę keičiame du kartus, o antrąkart PostgreSQL
+            // tikrina ryšį su paskyra ir jos eilutę užrakintų po albumo – tai abipusė aklavietė su failo priėmimu.
+            Account::query()->lockForUpdate()->findOrFail($album->account_id);
             $album->save();
 
             if (isset($validated['password'])) {

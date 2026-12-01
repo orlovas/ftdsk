@@ -75,8 +75,9 @@ final class ZipPartTransitions
 
     /**
      * Išsaugojus nuolatinį slaptažodį (D-129): albumo epocha padidėja, visos jo dalys tampa „deleted“. Iš saugyklos
-     * nieko netrinama. Epocha didinama pirma: tai užrakina albumo eilutę, todėl vykstantis ZipReconciler baigia
-     * anksčiau, ir jo sukurtas eilutes pasiekia antroji užklausa.
+     * nieko netrinama. Epocha didinama pirma: albumo eilutės užraktas sulaiko ZipReconciler, kol dalys pažymimos, o
+     * anksčiau pradėjusio sulyginimo sukurtas eilutes pasiekia antroji užklausa. Jei toje pačioje transakcijoje albumas
+     * jau keistas, kviečiantysis pirma užrakina paskyrą (AlbumAccessController).
      */
     public function revoke(Album $album): void
     {
