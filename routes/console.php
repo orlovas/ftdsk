@@ -2,6 +2,7 @@
 
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PublishAlbums;
+use App\Console\Commands\ReconcileZips;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -25,4 +26,9 @@ Schedule::command(ProcessPending::class)
 // Baigti albumai skelbiami patys (D-074); sąlygos – AlbumPublisher.
 Schedule::command(PublishAlbums::class)
     ->cron('*/'.(int) config('ftdsk.publication.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);
+
+// ZIP dalys sulyginamos su albumų sudėtimi ir pastatomos jų sudarymo užduotys (jungtis „zip“, vienas darbuotojas).
+Schedule::command(ReconcileZips::class)
+    ->cron('*/'.(int) config('ftdsk.zip.check_every_minutes').' * * * *')
     ->withoutOverlapping(10);
