@@ -247,6 +247,8 @@ return [
     'zip' => [
         'max_part_bytes' => 7 * 512 * 1024 * 1024,
         'max_files' => 65534,
+        // Multipart gabalas: tiek archyvo sukaupiama diske, prieš siunčiant. S3 reikalauja bent 5 MiB (išskyrus paskutinį).
+        'upload_chunk_bytes' => 64 * 1024 * 1024,
     ],
 
     /*

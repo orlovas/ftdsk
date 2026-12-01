@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\ZipKey;
+use Closure;
 use DateTimeInterface;
 
 /**
@@ -19,6 +20,9 @@ final class FakeOriginalStore implements OriginalStore
     public array $contents = [];
 
     public bool $down = false;
+
+    /** Kviečiama, kai visi ZIP gabalai gauti, bet objekto dar nėra: kas nutinka, kol statoma. */
+    public ?Closure $beforeZipStored = null;
 
     /** Kiek multipart gabalų gauta. */
     public int $zipChunks = 0;
@@ -84,6 +88,10 @@ final class FakeOriginalStore implements OriginalStore
         foreach ($chunkFiles as $path) {
             $contents .= file_get_contents($path);
             $this->zipChunks++;
+        }
+
+        if ($this->beforeZipStored !== null) {
+            ($this->beforeZipStored)();
         }
 
         $this->putContents($key->value, $contents);

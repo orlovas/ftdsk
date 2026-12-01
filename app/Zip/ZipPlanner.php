@@ -65,6 +65,7 @@ final class ZipPlanner
                 (string) $photo->sha256,
                 (string) $photo->crc32,
                 (int) $photo->uploaded_seq,
+                (int) $photo->created_at?->getTimestamp(),
             );
 
             if ($slots > 0 && ($slots === $maxFiles || $bytes + $file->archivedBytes() > $maxBytes)) {
