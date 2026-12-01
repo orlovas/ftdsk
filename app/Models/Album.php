@@ -7,6 +7,7 @@ use App\Enums\AlbumState;
 use App\Enums\PhotoStatus;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -119,6 +120,49 @@ class Album extends Model
     public function coverAmong(Collection $visible): mixed
     {
         return $visible->firstWhere('id', $this->cover_photo_id) ?? $visible->first();
+    }
+
+    /**
+     * Viršeliai albumų sąrašui: albumo id => nuotrauka arba null, kai rodyti nėra ko. Iš kiekvieno albumo
+     * paimama tik pirma matoma ir pasirinktoji, o kurią rodyti, sprendžia coverAmong(). Užklausų skaičius nuo
+     * albumų skaičiaus nepriklauso.
+     *
+     * @param  EloquentCollection<int, self>  $albums
+     * @return Collection<string, Photo|null>
+     */
+    public static function coversOf(EloquentCollection $albums): Collection
+    {
+        $chosenIds = $albums->pluck('cover_photo_id')->filter()->values()->all();
+        // limit() ryšyje, įkeliant kelis albumus iš karto, galioja kiekvienam albumui atskirai.
+        $first = self::onePhotoPerAlbum($albums, fn (HasMany $photos) => $photos->limit(1));
+        $chosen = self::onePhotoPerAlbum($albums, fn (HasMany $photos) => $photos->whereIn('photos.id', $chosenIds));
+
+        return $albums->toBase()->mapWithKeys(fn (self $album) => [
+            $album->id => $album->coverAmong(
+                collect([$first->get($album->id), $chosen->get($album->id)])->filter()->values(),
+            ),
+        ]);
+    }
+
+    /**
+     * Po vieną matomą nuotrauką iš albumo (albumo id => nuotrauka) su peržiūromis.
+     *
+     * @param  EloquentCollection<int, self>  $albums
+     * @param  Closure(HasMany<Photo, self>): mixed  $narrow  susiaurina visiblePhotos() iki vienos
+     * @return Collection<array-key, Photo>
+     */
+    private static function onePhotoPerAlbum(EloquentCollection $albums, Closure $narrow): Collection
+    {
+        return self::query()
+            ->whereKey($albums->modelKeys())
+            ->with(['visiblePhotos' => function (HasMany $photos) use ($narrow): void {
+                $narrow($photos);
+                $photos->with('previews');
+            }])
+            ->get()
+            ->toBase()
+            ->flatMap(fn (self $album) => $album->visiblePhotos)
+            ->keyBy('album_id');
     }
 
     /**
