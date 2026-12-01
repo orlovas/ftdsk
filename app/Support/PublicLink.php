@@ -19,7 +19,7 @@ final class PublicLink
 
     /**
      * Domenas su galūne iš raidių, be prievado; po jo – tik kelias, užklausa ar žymė, be tarpų, valdymo ir
-     * nematomų ženklų, „\“, dvigubų kabučių ir „<>“.
+     * formatavimo ženklų (Cc, Cf), „\“, dvigubų kabučių ir „<>“.
      */
     private const ADDRESS = '~^https?://(?:'.self::LABEL.'\.)+(?:['.self::LETTERS.']{2,}|xn--[a-z0-9-]+)(?:[/?#][^\s\p{Cc}\p{Cf}\\\\"<>]*)?$~iuD';
 

@@ -136,6 +136,24 @@ class PhotographerProfileTest extends TestCase
         $this->assertSame(array_fill_keys(self::FIELDS, null), $this->stored($this->account));
     }
 
+    public function test_ordinary_addresses_are_accepted_as_typed(): void
+    {
+        $addresses = [
+            'https://žėrutė.lt',
+            'https://ona-foto.lt/kainos',
+            'https://book.studija.zerute.lt/a?b=1#c',
+            'https://müller-foto.de',
+            'https://xn--rutis-gva9s.xn--p1ai',
+            'HTTPS://Zerute.LT',
+        ];
+
+        foreach ($addresses as $address) {
+            $this->save(['website_url' => $address])->assertSessionHasNoErrors();
+
+            $this->assertSame($address, $this->account->fresh()->website_url);
+        }
+    }
+
     public function test_the_longest_link_that_fits_the_column_is_accepted(): void
     {
         $link = 'https://jonas.lt/'.str_repeat('a', 238);
