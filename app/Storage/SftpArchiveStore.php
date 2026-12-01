@@ -54,6 +54,12 @@ final class SftpArchiveStore implements ArchiveStore
             throw new InvalidArgumentException('Expected a SHA-256 in hex, got: '.$sha256);
         }
 
+        // Sąsajos sutartis: šaltinis skaitomas nuo pradžios. OriginalCopy palieka rodyklę failo gale, o phpseclib skaito
+        // nuo esamos vietos, todėl be atsukimo į saugyklą keliautų tuščias failas (ir ArchiveMismatch).
+        if (! rewind($source)) {
+            throw new InvalidArgumentException('The source of '.$key.' must be seekable.');
+        }
+
         $this->guarded('Archiving '.$key, function () use ($key, $source, $sha256): void {
             if ($this->filesystem()->fileExists($key)) {
                 $actual = $this->hashOf($key);
