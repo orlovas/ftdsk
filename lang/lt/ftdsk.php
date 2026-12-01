@@ -141,6 +141,23 @@ return [
         'days_invalid' => 'Įvesk dienų skaičių nuo 1 iki :max.',
     ],
 
+    // Fotografo ekranas: kuri nuotrauka yra galerijos viršelis (D-121).
+    'cover' => [
+        'title' => 'Galerijos viršelis',
+        'link' => 'Viršelio nuotrauka',
+        'lead' => 'Paspausk nuotrauką, kad ji taptų viršeliu. Nuotraukų tvarka galerijoje nesikeis.',
+        'state' => [
+            'default' => 'Dabar viršelis – pirmoji nuotrauka.',
+            'chosen' => 'Dabar viršelis – tavo pasirinkta nuotrauka.',
+            'waiting' => 'Pasirinkta nuotrauka dabar nerodoma (pavyzdžiui, dar ruošiama), todėl viršelis – pirmoji nuotrauka.',
+        ],
+        'reset' => 'Grąžinti pirmąją nuotrauką',
+        'mark' => 'Viršelis',
+        'saved' => 'Išsaugota.',
+        'empty' => 'Viršelį galėsi pasirinkti, kai bent viena nuotrauka bus paruošta.',
+        'invalid' => 'Šios nuotraukos viršeliu pasirinkti negalima: svečiai jos nemato.',
+    ],
+
     // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',

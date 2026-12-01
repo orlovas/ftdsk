@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
+use App\Http\Controllers\AlbumCoverController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
@@ -39,6 +40,8 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
         Route::get('/share', [UploadController::class, 'share'])->name('app.albums.share');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
+        Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
+        Route::post('/cover', [AlbumCoverController::class, 'update'])->name('app.albums.cover.update');
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');

@@ -71,6 +71,24 @@ class Photo extends Model
     }
 
     /**
+     * Esamo varianto raktas. Kviesti tik Album::visiblePhotos() atrinktoms nuotraukoms: jos turi abu variantus.
+     */
+    public function variantKey(string $variant): string
+    {
+        return $this->previews->firstWhere('variant', $variant)->key;
+    }
+
+    /**
+     * Miniatiūros vietos stilius: ir tinklelis, ir peržiūra rezervuoja vietą iš proporcijos ir užlieja ją vidutine
+     * spalva (D-127). Tik nuotraukoms su pločiu ir aukščiu (visiblePhotos).
+     */
+    public function tileStyle(): string
+    {
+        return '--ratio: '.round((int) $this->width / (int) $this->height, 4)
+            .($this->avg_color === null ? '' : '; background-color: '.$this->avg_color);
+    }
+
+    /**
      * Vardas, kuriuo svečias gauna originalą. original_name – kelias nutemptame aplanke („Ceremonija/IMG_1.jpg“),
      * todėl skyrikliai pakeičiami: vienas vardas ir nuorodai be JS, ir meniu „Pasidalinti“.
      */

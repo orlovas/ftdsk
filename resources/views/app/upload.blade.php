@@ -12,6 +12,9 @@
     @if ($access !== null)
         <a class="link" href="{{ $access['url'] }}">{{ $access['label'] }}</a>
     @endif
+    @if ($coverUrl !== null)
+        <a class="link" href="{{ $coverUrl }}">{{ __('ftdsk.cover.link') }}</a>
+    @endif
 
     <div class="progress" id="upload-progress" hidden>
         <h1 class="figure" id="upload-count" aria-live="polite"></h1>

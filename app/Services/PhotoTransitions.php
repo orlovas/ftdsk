@@ -238,7 +238,8 @@ final class PhotoTransitions
 
     /**
      * Failas tuo pačiu vardu pakeičia ankstesnį (D-128): senosios eilutės pažymimos deleted_at,
-     * jų objektai lieka saugykloje, o apimtis paskyroje sumažinama.
+     * jų objektai lieka saugykloje, o apimtis paskyroje sumažinama. Jei viena jų buvo pasirinkta albumo viršeliu,
+     * pasirinkimas pereina į naują eilutę: kadras lieka viršeliu, kai naujoji versija bus apdorota.
      */
     private function replaceSameName(Photo $accepted, Account $account): void
     {
@@ -258,5 +259,10 @@ final class PhotoTransitions
                 $account->decrement('bytes_originals', (int) $photo->bytes);
             }
         }
+
+        Album::query()
+            ->whereKey($accepted->album_id)
+            ->whereIn('cover_photo_id', $previous->modelKeys())
+            ->update(['cover_photo_id' => $accepted->id]);
     }
 }
