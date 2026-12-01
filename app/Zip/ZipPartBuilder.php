@@ -18,16 +18,16 @@ final class ZipPartBuilder
         private readonly ZipPlanner $planner,
         private readonly ArchiveWriter $archive,
         private readonly OriginalStore $originals,
+        private readonly ZipPartTransitions $parts,
     ) {}
 
     public function build(ZipPart $part): void
     {
         // Albumas ir dalis skaitomi iš naujo: nuo užduoties pastatymo galėjo pasikeisti slaptažodis ar nuotraukos.
         $part = ZipPart::query()->findOrFail($part->id);
-        $album = Album::query()->findOrFail($part->album_id);
+        $album = Album::query()->published()->find($part->album_id);
 
-        if ($part->state !== ZipPartState::Building || $album->published_at === null || $album->trashed_at !== null
-            || (int) $album->epoch !== $part->epoch) {
+        if ($part->state !== ZipPartState::Building || $album === null || (int) $album->epoch !== $part->epoch) {
             return;
         }
 
@@ -40,14 +40,14 @@ final class ZipPartBuilder
         }
 
         if ($planned === null) {
-            $this->finish($part, ZipPartState::Stale);
+            $this->parts->cancelBuild($part);
 
             return;
         }
 
         $key = new ZipKey($album, $part->number, $part->manifest_hash);
 
-        // Eilutę kuria kitas kodas; raktams išsiskyrus „ready“ dalis rodytų į neegzistuojantį objektą.
+        // Eilutė galėjo būti sukurta seniai; raktams išsiskyrus „ready“ dalis rodytų į neegzistuojantį objektą.
         if ($part->key !== $key->value) {
             throw new UnexpectedValueException('Part '.$part->id.' has key '.$part->key.', expected '.$key->value.'.');
         }
@@ -60,12 +60,7 @@ final class ZipPartBuilder
             throw new UnexpectedValueException(sprintf('%s has %s bytes, %d were planned.', $key->value, $size ?? 'no', $planned->bytes()));
         }
 
-        $this->finish($part, ZipPartState::Ready);
-    }
-
-    /** Tik iš „building“: kol statėme, dalį galėjo pažymėti „stale“ ar „deleted“, ir to perrašyti negalima. */
-    private function finish(ZipPart $part, ZipPartState $state): void
-    {
-        ZipPart::query()->whereKey($part->id)->where('state', ZipPartState::Building)->update(['state' => $state]);
+        // Tik iš „building“: kol statėme, dalį galėjo pažymėti „stale“ ar „deleted“.
+        $this->parts->markReady($part);
     }
 }

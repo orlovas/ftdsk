@@ -3,13 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\ZipPartState;
-use App\Models\Photo;
 use App\Models\ZipPart;
 use App\Storage\OriginalStoreUnavailable;
-use App\Storage\ZipKey;
 use App\Zip\ArchiveWriter;
 use App\Zip\PlannedPart;
 use App\Zip\ZipPartBuilder;
+use App\Zip\ZipPartTransitions;
 use App\Zip\ZipPlanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\GalleryFixtures;
@@ -197,11 +196,6 @@ class ZipPartBuilderTest extends TestCase
         $this->assertSame(0, $this->originals->zipChunks);
     }
 
-    private function uploaded(string $name, int $bytes): Photo
-    {
-        return $this->processed($this->accepted($name, random_bytes($bytes)));
-    }
-
     /**
      * Pirmoji albumo dalis ir jos „building“ eilutė.
      *
@@ -211,20 +205,7 @@ class ZipPartBuilderTest extends TestCase
     {
         $planned = app(ZipPlanner::class)->plan($this->album)[0];
 
-        $row = new ZipPart;
-        $row->album_id = $this->album->id;
-        $row->number = $planned->number;
-        $row->manifest_hash = $planned->manifestHash();
-        $row->key = (new ZipKey($this->album, $planned->number, $planned->manifestHash()))->value;
-        $row->bytes = $planned->bytes();
-        $row->files = count($planned->files);
-        $row->first_seq = $planned->firstSeq();
-        $row->last_seq = $planned->lastSeq();
-        $row->epoch = (int) $this->album->refresh()->epoch;
-        $row->state = ZipPartState::Building;
-        $row->save();
-
-        return [$row, $planned];
+        return [app(ZipPartTransitions::class)->create($this->album->refresh(), $planned), $planned];
     }
 
     private function archive(PlannedPart $planned): string

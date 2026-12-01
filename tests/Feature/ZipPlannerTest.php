@@ -7,6 +7,7 @@ use App\Models\Photo;
 use App\Models\ZipPart;
 use App\Zip\ArchiveNames;
 use App\Zip\PlannedPart;
+use App\Zip\ZipPartTransitions;
 use App\Zip\ZipPlanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -207,18 +208,7 @@ class ZipPlannerTest extends TestCase
         $file = $parts[0]->files[0];
         $this->assertSame([str_repeat('ab', 32), '1c291ca3', 1000], [$file->sha256, $file->crc32, $file->bytes]);
 
-        $stored = new ZipPart;
-        $stored->album_id = $this->album->id;
-        $stored->number = $parts[1]->number;
-        $stored->manifest_hash = $parts[1]->manifestHash();
-        $stored->key = 'z/test';
-        $stored->bytes = $parts[1]->bytes();
-        $stored->files = count($parts[1]->files);
-        $stored->first_seq = $parts[1]->firstSeq();
-        $stored->last_seq = $parts[1]->lastSeq();
-        $stored->epoch = 0;
-        $stored->state = ZipPartState::Building;
-        $stored->save();
+        $stored = app(ZipPartTransitions::class)->create($this->album, $parts[1]);
 
         $found = ZipPart::query()->findOrFail($stored->id);
 

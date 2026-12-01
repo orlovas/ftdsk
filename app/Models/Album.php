@@ -166,6 +166,34 @@ class Album extends Model
     }
 
     /**
+     * Paskelbtas ir ne šiukšlinėje: tik tokiam albumui sudaromos ZIP dalys.
+     *
+     * @param  Builder<Album>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->whereNotNull('published_at')->whereNull('trashed_at');
+    }
+
+    /**
+     * Įkėlimas ir apdorojimas baigėsi: nėra keliamų ir apdorojamų nuotraukų ir ftdsk.publication.quiet_minutes
+     * niekas nesikeitė. Serveris nežino, kada naršyklė baigė siųsti, todėl vien būsenų neužtenka. Nuo to priklauso
+     * ir skelbimas (AlbumPublisher), ir ZIP dalių sudarymas (ZipReconciler).
+     *
+     * @param  Builder<Album>  $query
+     */
+    public function scopeSettled(Builder $query): void
+    {
+        $quietSince = Carbon::now()->subMinutes((int) config('ftdsk.publication.quiet_minutes'));
+
+        $query
+            ->whereDoesntHave('photos', fn ($photos) => $photos->whereNull('deleted_at')
+                ->whereIn('status', [PhotoStatus::Uploading, PhotoStatus::Processing]))
+            // Čia ir pažymėtos deleted_at nuotraukos: jas pakeitus (D-128) updated_at taip pat keičiasi.
+            ->whereDoesntHave('photos', fn ($photos) => $photos->where('updated_at', '>', $quietSince));
+    }
+
+    /**
      * Albumai su nuotraukų skaičiais pagal būseną (be pažymėtų deleted_at): jų reikia state().
      *
      * @return Builder<Album>

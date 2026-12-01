@@ -93,6 +93,12 @@ trait GalleryFixtures
         return $this->transitions->verifyUpload($photo);
     }
 
+    /** Apdorota nuotrauka su tikru turiniu saugykloje: jos reikia ZIP dalims. */
+    protected function uploaded(string $name, int $bytes = 1000): Photo
+    {
+        return $this->processed($this->accepted($name, random_bytes($bytes)));
+    }
+
     protected function withPreviews(Photo $photo, int $width = 6000, int $height = 4000): Photo
     {
         // Eilutės be PhotoTransitions: čia sąmoningai gaunama būsena, kurios tikra eiga neduotų.
