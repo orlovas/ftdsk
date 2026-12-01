@@ -8,8 +8,7 @@ use App\Processing\PreviewRenderer;
 use App\Processing\ProcessingResult;
 use App\Processing\Signature;
 use App\Processing\StoredPreview;
-use App\Storage\OriginalStore;
-use App\Storage\OriginalStoreUnavailable;
+use App\Storage\OriginalCopy;
 use App\Storage\PreviewStore;
 use RuntimeException;
 use UnexpectedValueException;
@@ -18,17 +17,15 @@ use UnexpectedValueException;
  * Nuotraukos apdorojimas (D-029, D-043): originalas skaitomas vieną kartą – kartu skaičiuojami CRC32 ir SHA-256 –
  * tikrinamas parašas, daromi variantai, jie įrašomi į PreviewStore ir tik tada nuotrauka tampa „ready“.
  *
- * Originalas saugykloje nekeičiamas: OriginalStore rašymo neturi. Į diską jis nukopijuojamas tik laikinai, kol
+ * Originalas saugykloje nekeičiamas: OriginalStore jo perrašyti negali. Į diską jis nukopijuojamas tik laikinai, kol
  * libvips dekoduoja. Laikinas failas sukuriamas tmpfile(): jį pašalina pats PHP uždarius rankenėlę, todėl kode nėra
  * jokio failų trynimo. Jei procesą nutraukia SIGKILL (laiko riba, OOM), PHP failo pašalinti nespėja ir jis lieka
  * konteinerio /tmp, kol konteineris perkuriamas; originalo ten nėra, tik laikina kopija.
  */
 final class PhotoProcessor
 {
-    private const CHUNK_BYTES = 1024 * 1024;
-
     public function __construct(
-        private readonly OriginalStore $originals,
+        private readonly OriginalCopy $originals,
         private readonly PreviewStore $previews,
         private readonly PreviewRenderer $renderer,
         private readonly PhotoTransitions $transitions,
@@ -53,7 +50,7 @@ final class PhotoProcessor
         $path = stream_get_meta_data($temporary)['uri'];
 
         try {
-            [$crc32, $sha256, $bytes] = $this->download($photo, $temporary);
+            [$crc32, $sha256, $bytes] = $this->originals->copy($photo->original_key, $temporary);
 
             if ($bytes !== $photo->bytes) {
                 // Objektas po patikrinimo pasikeitė (pasirašyta nuoroda dar galiojo): su tokiu failu dirbti negalima.
@@ -94,48 +91,5 @@ final class PhotoProcessor
         } finally {
             fclose($temporary);
         }
-    }
-
-    /**
-     * Vienas skaitymas: tas pats srautas keliauja į laikiną failą ir į abi kontrolines sumas.
-     *
-     * @param  resource  $target  laikino failo rankenėlė; ją uždaro iškvietėjas
-     * @return array{string, string, int} CRC32 (8 hex), SHA-256 (64 hex), baitų skaičius
-     */
-    private function download(Photo $photo, $target): array
-    {
-        $source = $this->originals->read($photo->original_key);
-
-        $crc32 = hash_init('crc32b');
-        $sha256 = hash_init('sha256');
-        $bytes = 0;
-
-        try {
-            while (! feof($source)) {
-                $chunk = fread($source, self::CHUNK_BYTES);
-
-                if ($chunk === false || stream_get_meta_data($source)['timed_out']) {
-                    // Nutrūkęs ar per lėtas skaitymas yra saugyklos sutrikimas, ne nuotraukos kaltė: užduotis atidedama.
-                    throw new OriginalStoreUnavailable('Reading '.$photo->original_key.' failed or timed out.');
-                }
-
-                hash_update($crc32, $chunk);
-                hash_update($sha256, $chunk);
-
-                if (fwrite($target, $chunk) !== strlen($chunk)) {
-                    throw new RuntimeException('Writing to the temporary file failed.');
-                }
-
-                $bytes += strlen($chunk);
-            }
-
-            if (! fflush($target)) {
-                throw new RuntimeException('Flushing the temporary file failed.');
-            }
-        } finally {
-            fclose($source);
-        }
-
-        return [hash_final($crc32), hash_final($sha256), $bytes];
     }
 }
