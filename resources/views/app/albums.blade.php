@@ -32,7 +32,13 @@
                 <tbody>
                     @foreach ($albums as $album)
                         <tr>
-                            <td class="table__cover"><div class="cover-placeholder" aria-hidden="true"></div></td>
+                            <td class="table__cover">
+                                @if ($covers[$album->id] !== null)
+                                    <img class="cover-small" src="{{ $covers[$album->id] }}" width="48" height="48" alt="" loading="lazy">
+                                @else
+                                    <div class="cover-placeholder" aria-hidden="true"></div>
+                                @endif
+                            </td>
                             <td><a class="table__title" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ $album->title }}</a></td>
                             <td class="muted">{{ $album->created_at?->format('Y-m-d') }}</td>
                             <td>

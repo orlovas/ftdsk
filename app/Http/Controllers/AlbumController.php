@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\CurrentDevice;
 use App\Models\Album;
+use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\GalleryShare;
 use App\Services\Quota;
+use App\Storage\PreviewStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ use Illuminate\Support\Number;
 
 class AlbumController extends Controller
 {
-    public function index(Request $request, Quota $quota): View
+    public function index(Request $request, Quota $quota, PreviewStore $previews): View
     {
         $account = CurrentDevice::of($request)->account;
 
@@ -31,6 +33,10 @@ class AlbumController extends Controller
         return view('app.albums', [
             'account' => $account,
             'albums' => $albums,
+            // Albumo id => viršelio miniatiūros adresas arba null (D-123). Albumai – tik šios paskyros.
+            'covers' => Album::coversOf($albums)->map(
+                fn (?Photo $photo) => $photo === null ? null : $previews->url($photo->variantKey('thumb')),
+            ),
             'usage' => $limit === null
                 ? __('ftdsk.albums.usage_unlimited', ['used' => $used])
                 : __('ftdsk.albums.usage', ['used' => $used, 'limit' => Number::fileSize((int) config('ftdsk.quota.free_bytes'))]),

@@ -242,9 +242,14 @@ a {
     text-underline-offset: 4px;
 }
 
-.cover-placeholder {
+.cover-placeholder,
+.cover-small {
+    display: block;
     width: var(--cover-small);
+    /* Lentelės langelis kitaip suspaustų paveikslą siaurame ekrane. */
+    min-width: var(--cover-small);
     height: var(--cover-small);
+    object-fit: cover;
     background: var(--color-line);
 }
 
