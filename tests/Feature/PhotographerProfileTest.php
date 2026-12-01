@@ -112,6 +112,12 @@ class PhotographerProfileTest extends TestCase
             'kabutė' => ['https://jonas.lt/"onmouseover="alert(1)'],
             'tarpas viduje' => ['https://jonas.lt/a b'],
             'nauja eilutė viduje' => ["https://jonas.lt/a\njavascript:alert(1)"],
+            'kirilicos „е“ domene' => ["https://z\u{0435}rute.lt"],
+            'į lotynišką panaši raidė domene' => ["https://\u{0251}pple.com"],
+            'nematomas ženklas domene' => ["https://zeru\u{034F}te.lt"],
+            'tuščia raidė domene' => ["https://zeru\u{3164}te.lt"],
+            'rašymo krypties ženklas kelyje' => ["https://jonas.lt/\u{202E}gpj.exe"],
+            'prievadas' => ['https://jonas.lt:99999'],
             'per ilgas' => ['https://jonas.lt/'.str_repeat('a', 239)],
             'masyvas' => [['https://jonas.lt']],
         ];
@@ -156,7 +162,7 @@ class PhotographerProfileTest extends TestCase
 
     public function test_a_name_that_does_not_fit_one_line_of_the_column_is_refused(): void
     {
-        foreach ([str_repeat('ą', 101), "Ona\nPetraitė", ['Ona']] as $name) {
+        foreach ([str_repeat('ą', 101), "Ona\nPetraitė", "Ona\u{2028}Petraitė", "Ona\u{202E}Petraitė", ['Ona']] as $name) {
             $this->save(['display_name' => $name])
                 ->assertSessionHasErrors(['display_name' => __('ftdsk.profile.display_name_invalid', ['max' => 100])]);
         }

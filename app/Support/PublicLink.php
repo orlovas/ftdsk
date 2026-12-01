@@ -9,8 +9,19 @@ namespace App\Support;
  */
 final class PublicLink
 {
-    /** Domenas su galūne iš raidių; po jo – tik prievadas, kelias, užklausa ar žymė, be tarpų, „\“, kabučių ir „<>“. */
-    private const ADDRESS = '~^https?://(?:[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?\.)+(?:\p{L}{2,}|xn--[a-z0-9-]+)(?::\d{1,5})?(?:[/?#][^\s\p{Cc}\\\\"<>]*)?$~iuD';
+    /**
+     * Domeno raidės: lotyniškos su europietiškais diakritikais (À–ſ). Kitų raštų ir fonetinės abėcėlės raidės bei
+     * nematomi ženklai atmetami, kad adresas negalėtų apsimesti kitu (kirilicos „е“ vietoj „e“).
+     */
+    private const LETTERS = 'a-z\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{17F}';
+
+    private const LABEL = '['.self::LETTERS.'0-9](?:['.self::LETTERS.'0-9-]*['.self::LETTERS.'0-9])?';
+
+    /**
+     * Domenas su galūne iš raidių, be prievado; po jo – tik kelias, užklausa ar žymė, be tarpų, valdymo ir
+     * nematomų ženklų, „\“, dvigubų kabučių ir „<>“.
+     */
+    private const ADDRESS = '~^https?://(?:'.self::LABEL.'\.)+(?:['.self::LETTERS.']{2,}|xn--[a-z0-9-]+)(?:[/?#][^\s\p{Cc}\p{Cf}\\\\"<>]*)?$~iuD';
 
     private const INSTAGRAM_NAME = '~^[a-z0-9_](?:[a-z0-9._]*[a-z0-9_])?$~iD';
 
@@ -34,7 +45,7 @@ final class PublicLink
     /** Domenas be „www.“: juo pasirašoma nuoroda į svetainę. */
     public static function host(string $address): string
     {
-        return (string) preg_replace('~^https?://(?:www\.)?([^/?#:]+).*$~iu', '$1', $address);
+        return (string) preg_replace('~^https?://(?:www\.)?([^/?#]+).*$~iu', '$1', $address);
     }
 
     /** „jonas.lt“ → „https://jonas.lt“. Įrašius schemą (bet kokią), reikšmė nekeičiama ir tikrinama kaip yra. */

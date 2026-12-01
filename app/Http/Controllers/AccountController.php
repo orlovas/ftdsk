@@ -78,7 +78,7 @@ class AccountController extends Controller
         ];
 
         $validated = Validator::make($input, [
-            'display_name' => ['nullable', 'string', 'max:'.$nameMax, 'regex:/^\P{Cc}+$/uD'],
+            'display_name' => ['nullable', 'string', 'max:'.$nameMax, 'regex:/^[^\p{Cc}\p{Zl}\p{Zp}\x{202A}-\x{202E}\x{2066}-\x{2069}]+$/uD'],
             'website_url' => ['nullable', self::passing(PublicLink::address(...), __('ftdsk.profile.website_invalid'))],
             'instagram' => ['nullable', self::passing(PublicLink::instagramName(...), __('ftdsk.profile.instagram_invalid'))],
             'booking_url' => ['nullable', self::passing(PublicLink::address(...), __('ftdsk.profile.booking_invalid'))],
