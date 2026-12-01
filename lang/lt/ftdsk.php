@@ -246,6 +246,8 @@ return [
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
         'by' => 'Fotografas: :name',
+        'instagram' => 'Instagram: @:name',
+        'book' => 'Užsisakyti fotosesiją',
         'position' => ':number / :count',
         'back' => '← Visos nuotraukos',
         'previous' => '← Ankstesnė',
