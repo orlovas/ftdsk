@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Processing\PreviewRenderer;
+use App\Storage\ArchiveStore;
 use App\Storage\BunnyPreviewStore;
 use App\Storage\FolderPreviewStore;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
+use App\Storage\SftpArchiveStore;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
@@ -20,6 +22,15 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(S3OriginalStore::class, fn () => new S3OriginalStore(config('ftdsk.originals')));
         $this->app->bind(OriginalStore::class, S3OriginalStore::class);
+
+        $this->app->singleton(ArchiveStore::class, function (): SftpArchiveStore {
+            // Be serverio rakto atspaudo prisijungimą galima pasiklausyti, o per jį keliauja visi originalai.
+            if ($this->app->isProduction() && blank(config('ftdsk.archive.host_fingerprint'))) {
+                throw new InvalidArgumentException('ARCHIVE_HOST_FINGERPRINT is required in production.');
+            }
+
+            return new SftpArchiveStore(config('ftdsk.archive'));
+        });
 
         $this->app->bind(PreviewStore::class, fn () => match (config('ftdsk.previews.driver')) {
             'folder' => new FolderPreviewStore(config('ftdsk.previews.folder.path')),

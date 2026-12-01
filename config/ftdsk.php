@@ -354,4 +354,30 @@ return [
         'path_style' => (bool) env('ORIGINALS_PATH_STYLE', true),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Antroji originalų kopija
+    |--------------------------------------------------------------------------
+    |
+    | SFTP serveris kitame tiekėjui (D-110, D-167): gamyboje Hetzner Storage Box, vietoje – konteineris „sftp“.
+    | Prisijungti galima slaptažodžiu arba privačiu raktu (failo keliu). host_fingerprint – serverio rakto
+    | atspaudas: gamyboje jis privalomas, kitaip prisijungimą galima pasiklausyti (žr. AppServiceProvider).
+    | root – katalogas serveryje, kuriame guli kopijos; raktai ten tokie patys kaip OVH (o/{paskyra}/{albumas}/{nuotrauka}).
+    |
+    */
+
+    'archive' => [
+        'host' => env('ARCHIVE_HOST'),
+        'port' => (int) env('ARCHIVE_PORT', 22),
+        'username' => env('ARCHIVE_USERNAME'),
+        'password' => env('ARCHIVE_PASSWORD'),
+        'private_key' => env('ARCHIVE_PRIVATE_KEY'),
+        'passphrase' => env('ARCHIVE_PASSPHRASE'),
+        'host_fingerprint' => env('ARCHIVE_HOST_FINGERPRINT'),
+        'root' => env('ARCHIVE_ROOT', '/archive'),
+        'timeout_seconds' => 30,
+        // Kiek kartų bandoma prisijungti, kol užduotis laikoma nepavykusia (Storage Box: ne daugiau 10 ryšių, D-153).
+        'max_tries' => 3,
+    ],
+
 ];
