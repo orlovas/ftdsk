@@ -236,6 +236,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | ZIP dalys
+    |--------------------------------------------------------------------------
+    |
+    | Visas albumas atsisiunčiamas paruoštomis dalimis iš saugyklos (D-039, D-041): be suspaudimo ir be ZIP64.
+    | Dalis ne didesnė nei 3,5 GiB. Failų – ne daugiau 65 534: nuo 65 535 ZipStream jau reikalauja ZIP64.
+    |
+    */
+
+    'zip' => [
+        'max_part_bytes' => 7 * 512 * 1024 * 1024,
+        'max_files' => 65534,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Prieiga prie galerijos
     |--------------------------------------------------------------------------
     |
