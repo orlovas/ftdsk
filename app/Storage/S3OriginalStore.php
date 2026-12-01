@@ -6,10 +6,12 @@ use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use DateTimeInterface;
 use GuzzleHttp\Psr7\StreamWrapper;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Throwable;
 
 /**
  * Originalai S3 suderinamoje saugykloje: OVH Object Storage (D-024), vietoje – RustFS konteineris.
@@ -94,6 +96,60 @@ final class S3OriginalStore implements OriginalStore
         $body = $result['Body'];
 
         return StreamWrapper::getResource($body);
+    }
+
+    public function writeZip(ZipKey $key, iterable $chunkFiles): void
+    {
+        if ($this->size($key->value) !== null) {
+            return;
+        }
+
+        $client = $this->internalClient();
+        $object = ['Bucket' => $this->config['bucket'], 'Key' => $key->value];
+        $uploadId = null;
+
+        try {
+            $uploadId = (string) $client->createMultipartUpload($object + ['ContentType' => 'application/zip'])['UploadId'];
+            $parts = [];
+
+            foreach ($chunkFiles as $path) {
+                $number = count($parts) + 1;
+                $result = $client->uploadPart($object + ['UploadId' => $uploadId, 'PartNumber' => $number, 'SourceFile' => $path]);
+                $parts[] = ['PartNumber' => $number, 'ETag' => $result['ETag']];
+            }
+
+            $client->completeMultipartUpload($object + ['UploadId' => $uploadId, 'MultipartUpload' => ['Parts' => $parts]]);
+        } catch (Throwable $e) {
+            if ($uploadId !== null) {
+                $this->abortOwnUpload($object, $uploadId);
+            }
+
+            if (! $e instanceof AwsException) {
+                throw $e;
+            }
+
+            $message = 'Writing '.$key->value.' failed: '.$e->getMessage();
+
+            throw HttpStatus::isRefusal($e->getStatusCode())
+                ? new RuntimeException($message, previous: $e)
+                : new OriginalStoreUnavailable($message, previous: $e);
+        }
+    }
+
+    /**
+     * Atšaukia tik šio kvietimo pradėtą ir nebaigtą įkėlimą: objekto dar nėra, lieka tik jo gabalai, už kuriuos
+     * saugykla imtų mokestį (leido Sergej 2026-12-01). Esamų objektų niekas netrina (2 invariantas).
+     *
+     * @param  array{Bucket: string, Key: string}  $object
+     */
+    private function abortOwnUpload(array $object, string $uploadId): void
+    {
+        try {
+            $this->internalClient()->abortMultipartUpload($object + ['UploadId' => $uploadId]);
+        } catch (AwsException $e) {
+            // Pirminė klaida svarbesnė ir bus mesta toliau; likę gabalai matyti tik saugykloje, todėl įrašoma.
+            Log::warning('Aborting a multipart upload failed.', ['key' => $object['Key'], 'upload' => $uploadId, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

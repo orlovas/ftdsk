@@ -4,10 +4,11 @@ namespace Tests\Support;
 
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
+use App\Storage\ZipKey;
 use DateTimeInterface;
 
 /**
- * Originalų saugykla atmintyje. Kaip ir tikroji sąsaja, nemoka nei trinti, nei perrašyti.
+ * Originalų saugykla atmintyje. Kaip ir tikroji sąsaja, nemoka nei trinti, nei perrašyti esančio objekto.
  */
 final class FakeOriginalStore implements OriginalStore
 {
@@ -18,6 +19,9 @@ final class FakeOriginalStore implements OriginalStore
     public array $contents = [];
 
     public bool $down = false;
+
+    /** Kiek multipart gabalų gauta. */
+    public int $zipChunks = 0;
 
     /** Kiek kartų prašyta atsisiuntimo nuorodos: uždrausta prieiga jos neturi išduoti. */
     public int $downloadUrlsIssued = 0;
@@ -62,6 +66,27 @@ final class FakeOriginalStore implements OriginalStore
         rewind($stream);
 
         return $stream;
+    }
+
+    public function writeZip(ZipKey $key, iterable $chunkFiles): void
+    {
+        if ($this->down) {
+            throw new OriginalStoreUnavailable('The fake store is down.');
+        }
+
+        if (isset($this->objects[$key->value])) {
+            return;
+        }
+
+        $contents = '';
+
+        // Kaip ir tikrojoje: nepavykus pusiaukelėje objektas neatsiranda.
+        foreach ($chunkFiles as $path) {
+            $contents .= file_get_contents($path);
+            $this->zipChunks++;
+        }
+
+        $this->putContents($key->value, $contents);
     }
 
     /**

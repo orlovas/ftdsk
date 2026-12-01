@@ -2,8 +2,12 @@
 
 namespace Tests\Integration;
 
+use App\Models\Album;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\S3OriginalStore;
+use App\Storage\ZipKey;
+use Aws\S3\S3Client;
+use Generator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -176,10 +180,90 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame('image/heic', $query['response-content-type']);
     }
 
+    public function test_a_zip_is_written_in_chunks_and_never_overwritten(): void
+    {
+        $key = $this->zipKey();
+        // Du gabalai: pirmas – mažiausias, kokį S3 priima ne paskutinį.
+        $chunks = [random_bytes(5 * 1024 * 1024), random_bytes(100_000)];
+
+        $this->store->writeZip($key, $this->files($chunks));
+
+        $this->assertSame(5 * 1024 * 1024 + 100_000, $this->store->size($key->value));
+        $stored = stream_get_contents($this->store->read($key->value));
+        $this->assertSame(hash('sha256', implode('', $chunks)), hash('sha256', (string) $stored));
+
+        $this->store->writeZip($key, $this->files(['kitas turinys']));
+
+        $this->assertSame(5 * 1024 * 1024 + 100_000, $this->store->size($key->value));
+    }
+
+    public function test_a_zip_that_fails_halfway_leaves_no_object(): void
+    {
+        $key = $this->zipKey();
+        $open = null;
+        $chunks = (function () use ($key, &$open) {
+            yield from $this->files([random_bytes(5 * 1024 * 1024)]);
+
+            $open = $this->openUploads($key);
+
+            throw new RuntimeException('originalas dingo');
+        })();
+
+        $this->assertThrows(fn () => $this->store->writeZip($key, $chunks), RuntimeException::class, 'originalas dingo');
+        $this->assertNull($this->store->size($key->value));
+        // Iki klaidos įkėlimas buvo atviras (vadinasi, sąrašas jį mato), po jos – atšauktas.
+        $this->assertSame([1, 0], [$open, $this->openUploads($key)]);
+    }
+
     public function test_the_url_carries_the_public_address_when_one_is_set(): void
     {
         $store = new S3OriginalStore(['public_endpoint' => 'http://localhost:9000'] + config('ftdsk.originals'));
 
         $this->assertStringStartsWith('http://localhost:9000/', $store->uploadUrl('o/a/b/c', now()->addMinutes(5)));
+    }
+
+    /** Nebaigtų multipart įkėlimų tuo raktu skaičius. Sąsaja to nemoka, todėl klausiama saugyklos tiesiai. */
+    private function openUploads(ZipKey $key): int
+    {
+        $config = config('ftdsk.originals');
+        $client = new S3Client([
+            'version' => 'latest',
+            'region' => $config['region'],
+            'endpoint' => $config['endpoint'],
+            'use_path_style_endpoint' => $config['path_style'],
+            'credentials' => ['key' => $config['key'], 'secret' => $config['secret']],
+        ]);
+        $listed = $client->listMultipartUploads(['Bucket' => 'ftdsk-originals-test', 'Prefix' => $key->value]);
+
+        return count($listed['Uploads'] ?? []);
+    }
+
+    private function zipKey(): ZipKey
+    {
+        $album = new Album;
+        $album->id = strtolower((string) Str::ulid());
+        $album->account_id = strtolower((string) Str::ulid());
+
+        return new ZipKey($album, 1, hash('sha256', random_bytes(16)));
+    }
+
+    /**
+     * @param  list<string>  $chunks
+     * @return Generator<int, string> vieno laikino failo kelias su kiekvienu gabalu iš eilės
+     */
+    private function files(array $chunks): Generator
+    {
+        $file = tmpfile();
+
+        foreach ($chunks as $chunk) {
+            ftruncate($file, 0);
+            rewind($file);
+            fwrite($file, $chunk);
+            fflush($file);
+
+            yield stream_get_meta_data($file)['uri'];
+        }
+
+        fclose($file);
     }
 }
