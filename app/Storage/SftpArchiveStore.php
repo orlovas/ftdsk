@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Storage;
+
+use Closure;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemOperator;
+use League\Flysystem\PhpseclibV3\SftpAdapter;
+use League\Flysystem\PhpseclibV3\SftpConnectionProvider;
+use Throwable;
+
+/**
+ * Antroji kopija SFTP serveryje: Hetzner Storage Box, vietoje – konteineris „sftp“.
+ *
+ * Kopija rašoma po laikinu, kiekvienam bandymui savu vardu, perskaitoma ir tik sutapus SHA-256 pervadinama į galutinį
+ * raktą: po galutiniu raktu niekada nėra nepatikrinto objekto. Nesėkmės laikinas failas lieka (niekas netrinama,
+ * 2 invariantas); galutinio rakto jis niekada neužima. Tokie `*.part` failai kaupiasi ir užima Storage Box kvotą, kol juos
+ * išvalo žmogus; bet kokia archyvo peržiūra ar sulyginimas turi juos ignoruoti.
+ *
+ * Pervadinama žemo lygio „rename“, ne Filesystem::move(): pastarasis, nepavykus pervadinti, ištrina esamą paskirties
+ * failą ir bando dar kartą, t. y. galėtų sunaikinti jau patikrintą kopiją.
+ */
+final class SftpArchiveStore implements ArchiveStore
+{
+    private const TEMPORARY_SUFFIX = '.part';
+
+    private ?SftpConnectionProvider $connection = null;
+
+    private ?FilesystemOperator $filesystem = null;
+
+    /**
+     * @param  array{host: string|null, port: int, username: string|null, password: string|null, private_key: string|null, passphrase: string|null, host_fingerprint: string|null, root: string|null, timeout_seconds: int, max_tries: int}  $config
+     *
+     * @throws InvalidArgumentException kai trūksta nustatymo: be jo prisijungti neįmanoma, tai ne „saugykla neatsako“
+     */
+    public function __construct(private readonly array $config)
+    {
+        foreach (['host', 'username', 'root'] as $setting) {
+            if (blank($config[$setting])) {
+                throw new InvalidArgumentException('ftdsk.archive.'.$setting.' is not set.');
+            }
+        }
+
+        if (blank($config['password']) && blank($config['private_key'])) {
+            throw new InvalidArgumentException('ftdsk.archive needs a password or a private key.');
+        }
+    }
+
+    public function put(string $key, $source, string $sha256): void
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $sha256 = strtolower($sha256)) !== 1) {
+            throw new InvalidArgumentException('Expected a SHA-256 in hex, got: '.$sha256);
+        }
+
+        $this->guarded('Archiving '.$key, function () use ($key, $source, $sha256): void {
+            if ($this->filesystem()->fileExists($key)) {
+                $actual = $this->hashOf($key);
+
+                if ($actual !== $sha256) {
+                    throw ArchiveMismatch::existing($key, $sha256, $actual);
+                }
+
+                return;
+            }
+
+            $temporary = $key.'.'.Str::ulid().self::TEMPORARY_SUFFIX;
+            $this->filesystem()->writeStream($temporary, $source);
+
+            $actual = $this->hashOf($temporary);
+
+            if ($actual !== $sha256) {
+                throw ArchiveMismatch::copy($key, $sha256, $actual);
+            }
+
+            $this->rename($temporary, $key);
+        });
+    }
+
+    public function exists(string $key): bool
+    {
+        return $this->guarded('Checking '.$key, fn (): bool => $this->filesystem()->fileExists($key));
+    }
+
+    public function read(string $key)
+    {
+        return $this->guarded('Reading '.$key, fn () => $this->filesystem()->readStream($key));
+    }
+
+    /**
+     * Biblioteka ne visas ryšio klaidas apgaubia savo išimtimis (readStream), todėl čia gaudoma viskas: kas nėra
+     * sutapimo klaida, yra „saugykla neatsako“, o pirminė išimtis lieka matoma (previous).
+     */
+    private function guarded(string $action, Closure $operation): mixed
+    {
+        try {
+            return $operation();
+        } catch (ArchiveMismatch|ArchiveStoreUnavailable $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            throw new ArchiveStoreUnavailable($action.' failed: '.$e->getMessage(), previous: $e);
+        }
+    }
+
+    /**
+     * SHA-256 to, kas dabar guli saugykloje (ne to, ką išsiuntėme). Tikrinama nuskaitant atgal: komanda saugyklos
+     * pusėje (sha256sum) tikrinama su tikru Storage Box (Q-053), kol kas jos nėra.
+     */
+    private function hashOf(string $path): string
+    {
+        $stream = $this->filesystem()->readStream($path);
+        $context = hash_init('sha256');
+
+        try {
+            hash_update_stream($context, $stream);
+        } finally {
+            fclose($stream);
+        }
+
+        return hash_final($context);
+    }
+
+    private function rename(string $from, string $to): void
+    {
+        if (! $this->connection()->provideConnection()->rename($this->path($from), $this->path($to))) {
+            throw new ArchiveStoreUnavailable('Renaming '.$from.' to '.$to.' failed.');
+        }
+    }
+
+    private function path(string $key): string
+    {
+        return rtrim((string) $this->config['root'], '/').'/'.$key;
+    }
+
+    private function connection(): SftpConnectionProvider
+    {
+        return $this->connection ??= new SftpConnectionProvider(
+            (string) $this->config['host'],
+            (string) $this->config['username'],
+            $this->config['password'],
+            $this->config['private_key'],
+            $this->config['passphrase'],
+            $this->config['port'],
+            false,
+            $this->config['timeout_seconds'],
+            $this->config['max_tries'],
+            $this->config['host_fingerprint'],
+        );
+    }
+
+    private function filesystem(): FilesystemOperator
+    {
+        return $this->filesystem ??= new Filesystem(new SftpAdapter($this->connection(), (string) $this->config['root']));
+    }
+}

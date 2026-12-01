@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Storage;
+
+/**
+ * Antroji originalų kopija kitame tiekėjui (D-110, D-167): Hetzner Storage Box per SFTP. Vienintelis kelias prie jos
+ * iš programos kodo (B-02, 0.4, 6 invariantas). Metodų, kurie trina ar perrašo objektą, čia nėra tyčia
+ * (1 ir 2 invariantai). Raktas tas pats, kaip OriginalStore (5 invariantas).
+ */
+interface ArchiveStore
+{
+    /**
+     * Įrašo originalo kopiją ir grąžina tik tada, kai kopijos SHA-256 sutampa su duotuoju (3 invariantas). Po galutiniu
+     * raktu atsiranda tik patikrintas turinys; nesėkmės atveju po galutiniu raktu naujo objekto nėra. Jei objektas
+     * tokiu raktu jau yra, jis neperrašomas: patikrinamas, ir sutapus grįžtama (užduotį galima kartoti po nutrūkimo).
+     * Du vienu metu vykstantys kvietimai tam pačiam raktui nekenkia vienas kitam: laikini vardai skirtingi, o galutinį
+     * raktą užima tik toks pat patikrintas turinys.
+     *
+     * @param  resource  $source  vietinio failo rankenėlė, nuskaitoma nuo pradžios; ją uždaro iškvietėjas
+     * @param  string  $sha256  originalo SHA-256 iš duomenų bazės (64 hex)
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta: bandyti vėliau
+     * @throws ArchiveMismatch kai kopijos arba jau esančio objekto SHA-256 nesutampa
+     */
+    public function put(string $key, $source, string $sha256): void;
+
+    /**
+     * Ar kopija po galutiniu raktu yra.
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function exists(string $key): bool;
+
+    /**
+     * Kopijos turinys: srautas, bet adapteris pirma parsisiunčia visą failą į laikiną vietą (>2 MB – į disko failą). Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().
+     *
+     * @return resource
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta arba objekto nėra
+     */
+    public function read(string $key);
+}

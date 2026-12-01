@@ -12,6 +12,8 @@ services:
                 condition: service_healthy
             s3:
                 condition: service_healthy
+            sftp:
+                condition: service_healthy
         healthcheck:
             test: ['CMD', 'php', '-r', 'exit(@file_get_contents("http://127.0.0.1:8000/up") === false ? 1 : 0);']
             interval: 5s
@@ -98,6 +100,20 @@ services:
             timeout: 5s
             retries: 10
 
+    # SFTP serveris vietoje Hetzner Storage Box: antra originalų kopija (D-110, D-167). Savas atvaizdas iš
+    # docker/sftp (alpine + OpenSSH). Vartotojas, slaptažodis ir adresas turi sutapti su ARCHIVE_* faile .env.example.
+    sftp:
+        build: docker/sftp
+        environment:
+            SFTP_PASSWORD: ftdsk-local-secret
+        volumes:
+            - archive:/home/ftdsk/archive
+        healthcheck:
+            test: ['CMD-SHELL', 'netstat -ltn | grep -q ":22 "']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
     # Laiškų gaudyklė: vietoje laiškai neišeina į internetą, juos rodo http://localhost:8025.
     # Mailpit (MIT), oficialus atvaizdas: https://hub.docker.com/r/axllent/mailpit.
     mailpit:
@@ -105,8 +121,7 @@ services:
         ports:
             - '8025:8025'
 
-# SFTP (PR 6) pridedamas tame PR, kuriam jo reikia.
-
 volumes:
     postgres:
     originals:
+    archive:

@@ -1,0 +1,130 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Storage\ArchiveMismatch;
+use App\Storage\ArchiveStoreUnavailable;
+use App\Storage\SftpArchiveStore;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * Tikras SFTP serveris – konteineris „sftp“ iš compose.yaml.
+ * Paleidžiama ten, kur jis yra: „make test“ ir CI darbe „stack“.
+ */
+class SftpArchiveStoreTest extends TestCase
+{
+    private SftpArchiveStore $store;
+
+    private string $prefix;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->store = new SftpArchiveStore(config('ftdsk.archive'));
+
+        // Atskiras katalogas kiekvienam testui, kad objektai nesimaišytų.
+        $this->prefix = 'o/test/'.Str::ulid();
+    }
+
+    public function test_a_copy_is_stored_under_the_final_key_and_read_back_byte_for_byte(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(1_500_000);
+
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+
+        $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_a_copy_with_a_wrong_sha256_never_appears_under_the_final_key(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(300_000);
+
+        try {
+            // Duomenų bazėje kita suma: tarsi kopija būtų pakeista ar sugadinta.
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch $e) {
+            $this->assertFalse($e->existing);
+        }
+
+        $this->assertFalse($this->store->exists($key));
+    }
+
+    public function test_a_copy_can_be_put_again_after_a_failed_attempt(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        try {
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+        } catch (ArchiveMismatch) {
+            // Nesėkmingas bandymas paliko tik laikiną failą, galutinis raktas laisvas.
+        }
+
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+
+        $this->assertTrue($this->store->exists($key));
+        $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_the_same_copy_put_twice_is_accepted_and_stays_the_same(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+
+        $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_reading_a_missing_copy_is_reported_as_unavailable(): void
+    {
+        $this->assertFalse($this->store->exists($this->prefix.'/missing'));
+
+        $this->expectException(ArchiveStoreUnavailable::class);
+        $this->store->read($this->prefix.'/missing');
+    }
+
+    public function test_an_existing_object_is_never_overwritten_by_different_content(): void
+    {
+        $key = $this->prefix.'/photo';
+        $first = random_bytes(200_000);
+        $second = random_bytes(200_000);
+
+        $this->store->put($key, $this->stream($first), hash('sha256', $first));
+
+        try {
+            $this->store->put($key, $this->stream($second), hash('sha256', $second));
+            $this->fail('A different object under an existing key must be reported.');
+        } catch (ArchiveMismatch $e) {
+            $this->assertTrue($e->existing);
+        }
+
+        $this->assertSame($first, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_an_unreachable_server_is_unavailable_not_a_mismatch(): void
+    {
+        $store = new SftpArchiveStore(['host' => 'sftp.invalid', 'timeout_seconds' => 2, 'max_tries' => 1] + config('ftdsk.archive'));
+
+        $this->expectException(ArchiveStoreUnavailable::class);
+        $store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'x'));
+    }
+
+    /**
+     * @return resource
+     */
+    private function stream(string $body)
+    {
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $body);
+        rewind($stream);
+
+        return $stream;
+    }
+}
