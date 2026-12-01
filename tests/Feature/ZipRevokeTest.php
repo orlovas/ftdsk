@@ -41,7 +41,7 @@ class ZipRevokeTest extends TestCase
         app(ZipPartBuilder::class)->build($ready);
         app(ZipPartTransitions::class)->markStale($stale);
         $other = $this->publishedAlbum('Krikštynos');
-        $foreign = $ready->replicate();
+        $foreign = $ready->refresh()->replicate();
         $foreign->album_id = $other->id;
         $foreign->save();
 
