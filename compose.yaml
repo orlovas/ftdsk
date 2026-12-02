@@ -66,6 +66,22 @@ services:
             app:
                 condition: service_healthy
 
+    # Originalų kopijavimo darbuotojas (D-110, D-167): OVH → Storage Box (vietoje – konteineris „sftp“). Vienas: kiekvienas
+    # laiko vieną SFTP ryšį, o jų riba ir skaičius – ftdsk.archive.connections (tai tikrina ArchiveQueueConfigTest). Savo
+    # eilės jungtis „archive“ (config/queue.php), todėl ZIP ir apdorojimo eilių neliečia.
+    archive-worker:
+        build: .
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'archive', '--sleep=3', '--max-time=3600', '--memory=200']
+        deploy:
+            replicas: 1
+        mem_limit: 512m
+        restart: unless-stopped
+        volumes:
+            - .:/app
+        depends_on:
+            app:
+                condition: service_healthy
+
     postgres:
         image: postgres:17
         environment:

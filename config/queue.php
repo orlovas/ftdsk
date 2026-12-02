@@ -55,6 +55,18 @@ return [
             'after_commit' => false,
         ],
 
+        // Originalų kopijavimas į antrą saugyklą (B-02, PR 6b): atskira eilė ir savas retry_after, skaičius – config/ftdsk.php
+        // (jis ten, kad būtų viena vieta; failas ftdsk.php įkeliamas anksčiau už šį, tai tikrina ArchiveQueueConfigTest).
+        // ZIP jungties tai neliečia. Lentelė ta pati.
+        'archive' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'archive',
+            'retry_after' => config('ftdsk.archive.copy.queue_retry_after_seconds'),
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),
