@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ArchiveOriginal;
 use App\Models\Photo;
+use App\Models\Preview;
 use App\Services\ArchiveProblems;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,6 +129,19 @@ class ArchiveOriginalsCommandTest extends TestCase
             ->assertSuccessful();
 
         Queue::assertNotPushed(ArchiveOriginal::class);
+    }
+
+    public function test_the_oldest_waiting_time_is_when_the_previews_were_made_not_the_last_change(): void
+    {
+        $photo = $this->uploaded('a.jpg');
+        $readySince = (string) Preview::query()->where('photo_id', $photo->id)->min('created_at');
+        $this->travel(3)->hours();
+        // Vėlesnis pakeitimas senos nuotraukos „šviežesne“ nepadaro.
+        $photo->forceFill(['width' => 1])->save();
+
+        $this->artisan('ftdsk:archive-originals', ['--dry-run' => true])
+            ->expectsOutput('oldest waiting since: '.$readySince)
+            ->assertSuccessful();
     }
 
     public function test_the_schedule_runs_every_fifteen_minutes_and_only_when_enabled(): void
