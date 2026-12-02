@@ -399,6 +399,24 @@ return [
             'connection' => 'archive',
             'timeout_seconds' => $archiveCopyTimeout,
             'queue_retry_after_seconds' => $archiveCopyTimeout + 5 * 60,
+            // Visi bandymai, įskaitant atidėjimus dėl neprieinamos saugyklos (kaip processing.max_attempts). Tikra klaida
+            // (kitoks turinys, nėra originalo) užduoties nekartoja: ji iškart tampa problema (žr. problem_pause_seconds).
+            'tries' => 6,
+            'unavailable_release_seconds' => 10 * 60,
+            // Kiek laiko vienai nuotraukai negalima statyti antros užduoties. Ilgesnis už visus bandymus kartu, bet ne
+            // per ilgas: jei darbuotojas žūtų, užraktas pats pasibaigtų.
+            'unique_for_seconds' => 60 * 60,
+            // Po tikros klaidos nuotrauka tiek laiko nestatoma iš naujo, kad nesikauptų nebaigti *.part failai dėžėje
+            // (6a): kas 15 min. kartojama klaida per parą jų paliktų ~100. Problema matoma žurnale ir komandos išvestyje.
+            'problem_pause_seconds' => 6 * 60 * 60,
+            // Pirmas ArchiveStoreUnavailable atidaro „jungiklį“: tiek laiko nauji kopijavimai net nebandomi. Lygus
+            // komandos periodui (15 min.): per parą ne daugiau ~100 bandymų, o kiekvienas nepavykęs gali palikti *.part.
+            // Nuolatinė ne „Mismatch“ SFTP klaida (pilna dėžė, leidimai) irgi atrodo kaip neprieinama saugykla: ji kartojasi
+            // tokiu tempu, kol ją pamatys 6c perspėjimas (nuotrauka per ilgai be kopijos, D-036).
+            'breaker_seconds' => 15 * 60,
+            // Kiek nuotraukų komanda pastato per vieną paleidimą (nuo seniausių): kad pirmas paleidimas su tūkstančiais
+            // senų nuotraukų neužpildytų eilės; likusios pastatomos kitais paleidimais.
+            'dispatch_batch' => 200,
         ],
     ],
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Būseną ir deleted_at keičia tik App\Services\PhotoTransitions.
+ * Būseną, deleted_at ir archived_at keičia tik App\Services\PhotoTransitions.
  *
  * @property string $id
  * @property string $album_id

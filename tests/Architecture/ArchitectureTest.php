@@ -43,10 +43,10 @@ class ArchitectureTest extends TestCase
 
     public function test_photo_status_and_deleted_at_change_in_one_place_only(): void
     {
-        // 7 invariantas ir 10 taisyklė.
+        // 7 invariantas ir 10 taisyklė; archived_at – 3 invariantas (rašomas tik po patikrintos kopijos).
         $patterns = [
-            '/->(status|deleted_at)\s*=(?!=)/',
-            '/->(update|forceFill|fill|create|updateOrCreate)\(\s*\[[^\]]*[\'"](status|deleted_at)[\'"]\s*=>/s',
+            '/->(status|deleted_at|archived_at)\s*=(?!=)/',
+            '/->(update|forceFill|fill|create|updateOrCreate)\(\s*\[[^\]]*[\'"](status|deleted_at|archived_at)[\'"]\s*=>/s',
         ];
 
         $violations = [];
@@ -61,7 +61,7 @@ class ArchitectureTest extends TestCase
             }
         }
 
-        $this->assertSame([], $violations, 'Būsena keičiama tik '.self::PHOTO_STATE_OWNER.'.');
+        $this->assertSame([], $violations, 'Būsena, deleted_at ir archived_at keičiami tik '.self::PHOTO_STATE_OWNER.'.');
     }
 
     public function test_nothing_is_physically_deleted_from_storage(): void

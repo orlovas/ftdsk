@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (B-02, 0.4, 7 invariantas).
  *
+ * Čia pat rašomas archived_at (markArchived): jis nėra būsena, bet taip pat turi vieną vietą.
+ *
  * uploading → processing arba failed; processing → ready, failed arba rejected (apdorojimas, D-029);
  * failed → processing tik ranka (retryFailed) ir tik nepavykusiam apdorojimui, ne įkėlimui.
  * Į „processing“ nuotrauka pereina čia ir čia pat pastatoma apdorojimo užduotis: tuo keliu eina ir naršyklės
@@ -145,6 +147,31 @@ final class PhotoTransitions
                 $preview->bytes = $stored->bytes;
                 $preview->save();
             }
+        });
+    }
+
+    /**
+     * Antra kopija patikrinta: įrašomas archived_at (3 invariantas) – vienintelė vieta, kur jis rašomas. Būsena nesikeičia.
+     * $sha256 – ta suma, su kuria kopija sutapo; jei nuotraukos suma duomenų bazėje per tą laiką pasikeitė, žyma
+     * nededama. Dedama ir pažymėtai deleted_at nuotraukai: kopija tikrai yra, o deleted_at objekto neliečia (2 invariantas).
+     * Jau pažymėtos nuotraukos žyma nekeičiama, todėl kviesti galima kelis kartus. updated_at nekeičiamas.
+     */
+    public function markArchived(Photo $photo, string $sha256): Photo
+    {
+        return DB::transaction(function () use ($photo, $sha256): Photo {
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            if ($locked->status !== PhotoStatus::Ready || $locked->archived_at !== null || $locked->sha256 !== $sha256) {
+                return $locked;
+            }
+
+            // updated_at nekeičiamas: nuo jo priklauso Album::settled() (albumo „nurimimas“, skelbimas ir ZIP). Kopijavimas
+            // fone neturi atidėti nei skelbimo, nei ZIP sudarymo.
+            $locked->archived_at = Carbon::now();
+            $locked->timestamps = false;
+            $locked->save();
+
+            return $locked;
         });
     }
 
