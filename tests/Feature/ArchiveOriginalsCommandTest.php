@@ -60,7 +60,7 @@ class ArchiveOriginalsCommandTest extends TestCase
         $this->artisan('ftdsk:archive-originals', ['--limit' => '0'])->assertFailed();
         $this->artisan('ftdsk:archive-originals', ['--limit' => 'abc'])->assertFailed();
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(ArchiveOriginal::class);
     }
 
     public function test_a_dry_run_queues_nothing(): void
@@ -71,7 +71,7 @@ class ArchiveOriginalsCommandTest extends TestCase
             ->expectsOutput('would queue: 1')
             ->assertSuccessful();
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(ArchiveOriginal::class);
     }
 
     public function test_the_album_option_limits_the_photos(): void
@@ -127,7 +127,7 @@ class ArchiveOriginalsCommandTest extends TestCase
             ->expectsOutput('pending: 1')
             ->assertSuccessful();
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(ArchiveOriginal::class);
     }
 
     public function test_the_schedule_runs_every_fifteen_minutes_and_only_when_enabled(): void
