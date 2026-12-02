@@ -2,6 +2,8 @@
 
 namespace App\Storage;
 
+use InvalidArgumentException;
+
 /**
  * Antroji originalų kopija kitame tiekėjui (D-110, D-167): Hetzner Storage Box per SFTP. Vienintelis kelias prie jos
  * iš programos kodo (B-02, 0.4, 6 invariantas). Metodų, kurie trina ar perrašo objektą, čia nėra tyčia
@@ -16,9 +18,10 @@ interface ArchiveStore
      * Du vienu metu vykstantys kvietimai tam pačiam raktui nekenkia vienas kitam: laikini vardai skirtingi, o galutinį
      * raktą užima tik toks pat patikrintas turinys.
      *
-     * @param  resource  $source  vietinio failo rankenėlė, nuskaitoma nuo pradžios; ją uždaro iškvietėjas
+     * @param  resource  $source  vietinio failo rankenėlė; realizacija ją atsuka į pradžią, nesvarbu, kur rodyklė buvo; ją uždaro iškvietėjas
      * @param  string  $sha256  originalo SHA-256 iš duomenų bazės (64 hex)
      *
+     * @throws InvalidArgumentException kai $sha256 ne 64 hex ženklai arba $source negalima atsukti į pradžią
      * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta: bandyti vėliau
      * @throws ArchiveMismatch kai kopijos arba jau esančio objekto SHA-256 nesutampa
      */

@@ -6,6 +6,10 @@ use App\Storage\ArchiveMismatch;
 use App\Storage\ArchiveStoreUnavailable;
 use App\Storage\SftpArchiveStore;
 use Illuminate\Support\Str;
+use League\Flysystem\Filesystem;
+use League\Flysystem\PhpseclibV3\SftpAdapter;
+use League\Flysystem\PhpseclibV3\SftpConnectionProvider;
+use ReflectionMethod;
 use Tests\TestCase;
 
 /**
@@ -114,6 +118,95 @@ class SftpArchiveStoreTest extends TestCase
 
         $this->expectException(ArchiveStoreUnavailable::class);
         $store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'x'));
+    }
+
+    public function test_a_source_that_is_not_at_its_start_is_still_stored_whole(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(300_000);
+        $source = $this->stream($body);
+
+        // Kaip po OriginalCopy: failas ką tik užrašytas, rodyklė jo gale arba vidury.
+        fread($source, 100_000);
+
+        $this->store->put($key, $source, hash('sha256', $body));
+
+        $this->assertSame($body, stream_get_contents($this->store->read($key)));
+    }
+
+    public function test_a_failed_attempt_leaves_exactly_one_part_file_and_nothing_under_the_final_key(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        try {
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch) {
+            // Laukiama: čia tikrinama, kas liko saugykloje.
+        }
+
+        $files = $this->filesIn($this->prefix);
+
+        $this->assertCount(1, $files);
+        $this->assertMatchesRegularExpression('#^photo\.[0-9A-Za-z]{26}\.part$#', $files[0]);
+    }
+
+    public function test_renaming_never_replaces_an_existing_object(): void
+    {
+        $existing = $this->prefix.'/existing';
+        $other = $this->prefix.'/other';
+        $first = random_bytes(100_000);
+        $second = random_bytes(100_000);
+        $this->store->put($existing, $this->stream($first), hash('sha256', $first));
+        $this->store->put($other, $this->stream($second), hash('sha256', $second));
+
+        // Žemo lygio pervadinimas privatus: tikrinama pati SFTP operacija, kurios Filesystem::move() nenaudoja.
+        $rename = new ReflectionMethod($this->store, 'rename');
+
+        try {
+            $rename->invoke($this->store, $other, $existing);
+            $this->fail('Renaming onto an existing object must fail.');
+        } catch (ArchiveStoreUnavailable) {
+            // Laukiama.
+        }
+
+        $this->assertSame($first, stream_get_contents($this->store->read($existing)));
+        $this->assertSame($second, stream_get_contents($this->store->read($other)));
+    }
+
+    /**
+     * Failų vardai kataloge (ne rakto dalyje), žiūrint pro atskirą ryšį: ArchiveStore sąrašo neturi.
+     *
+     * @return list<string>
+     */
+    private function filesIn(string $directory): array
+    {
+        /** @var array<string, mixed> $config */
+        $config = config('ftdsk.archive');
+
+        $filesystem = new Filesystem(new SftpAdapter(new SftpConnectionProvider(
+            $config['host'],
+            $config['username'],
+            $config['password'],
+            $config['private_key'],
+            $config['passphrase'],
+            $config['port'],
+            false,
+            $config['timeout_seconds'],
+            $config['max_tries'],
+            $config['host_fingerprint'],
+        ), $config['root']));
+
+        $names = [];
+
+        foreach ($filesystem->listContents($directory) as $item) {
+            $names[] = basename($item->path());
+        }
+
+        sort($names);
+
+        return $names;
     }
 
     /**
