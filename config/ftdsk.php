@@ -417,6 +417,11 @@ return [
             // Kiek nuotraukų komanda pastato per vieną paleidimą (nuo seniausių): kad pirmas paleidimas su tūkstančiais
             // senų nuotraukų neužpildytų eilės; likusios pastatomos kitais paleidimais.
             'dispatch_batch' => 200,
+            // Kas kiek minučių komanda ftdsk:archive-originals ieško nuotraukų be kopijos (D-110: kas 15 min.).
+            'check_every_minutes' => 15,
+            // Tvarkaraštis kopijuoja tik su ARCHIVE_COPY_ENABLED=true. Pagal nutylėjimą išjungta: vietinis .env gali
+            // rodyti į tikrą OVH, o tada kas 15 min. būtų kopijuojami tikri originalai. Rankinis paleidimas nuo to nepriklauso.
+            'enabled' => (bool) env('ARCHIVE_COPY_ENABLED', false),
         ],
     ],
 
