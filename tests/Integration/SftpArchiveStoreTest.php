@@ -214,7 +214,8 @@ class SftpArchiveStoreTest extends TestCase
     public function test_a_directory_that_cannot_be_read_is_an_error_not_a_shorter_list(): void
     {
         $this->store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'x'));
-        $connection = $this->connectionProvider()->provideConnection();
+        $provider = $this->connectionProvider();
+        $connection = $provider->provideConnection();
         $directory = rtrim((string) config('ftdsk.archive.root'), '/').'/'.$this->prefix;
         $this->assertNotFalse($connection->chmod(0000, $directory));
 
