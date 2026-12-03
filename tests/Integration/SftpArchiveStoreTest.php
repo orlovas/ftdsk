@@ -211,17 +211,30 @@ class SftpArchiveStoreTest extends TestCase
         $store->partialFiles();
     }
 
-    /**
-     * Failų vardai kataloge (ne rakto dalyje), žiūrint pro atskirą ryšį: ArchiveStore sąrašo neturi.
-     *
-     * @return list<string>
-     */
-    private function filesIn(string $directory): array
+    public function test_a_directory_that_cannot_be_read_is_an_error_not_a_shorter_list(): void
+    {
+        $this->store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'x'));
+        $connection = $this->connectionProvider()->provideConnection();
+        $directory = rtrim((string) config('ftdsk.archive.root'), '/').'/'.$this->prefix;
+        $this->assertNotFalse($connection->chmod(0000, $directory));
+
+        try {
+            $this->store->partialFiles();
+            $this->fail('An unreadable directory must be reported.');
+        } catch (ArchiveStoreUnavailable) {
+            // Laukiama.
+        } finally {
+            // Kitaip kiti testai nebegalėtų išvardyti saugyklos.
+            $connection->chmod(0755, $directory);
+        }
+    }
+
+    private function connectionProvider(): SftpConnectionProvider
     {
         /** @var array<string, mixed> $config */
         $config = config('ftdsk.archive');
 
-        $filesystem = new Filesystem(new SftpAdapter(new SftpConnectionProvider(
+        return new SftpConnectionProvider(
             $config['host'],
             $config['username'],
             $config['password'],
@@ -232,7 +245,17 @@ class SftpArchiveStoreTest extends TestCase
             $config['timeout_seconds'],
             $config['max_tries'],
             $config['host_fingerprint'],
-        ), $config['root']));
+        );
+    }
+
+    /**
+     * Visų failų vardai kataloge (ne tik *.part), žiūrint pro atskirą ryšį.
+     *
+     * @return list<string>
+     */
+    private function filesIn(string $directory): array
+    {
+        $filesystem = new Filesystem(new SftpAdapter($this->connectionProvider(), (string) config('ftdsk.archive.root')));
 
         $names = [];
 

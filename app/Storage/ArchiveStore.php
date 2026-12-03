@@ -40,7 +40,7 @@ interface ArchiveStore
      *
      * @return list<array{path: string, bytes: int|null, modified: int|null}> kelias nuo saugyklos šaknies, dydis baitais, pakeitimo laikas (Unix)
      *
-     * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta ar nėra jos šakninio katalogo
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta ar kurio nors katalogo neperskaito
      */
     public function partialFiles(): array;
 
