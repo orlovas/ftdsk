@@ -175,6 +175,42 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertSame($second, stream_get_contents($this->store->read($other)));
     }
 
+    public function test_partial_files_are_listed_with_their_size_and_stay_where_they_are(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        try {
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch) {
+            // Laukiama: lieka vienas *.part failas.
+        }
+
+        $this->store->put($this->prefix.'/whole', $this->stream($body), hash('sha256', $body));
+
+        $mine = fn (): array => array_values(array_filter(
+            $this->store->partialFiles(),
+            fn (array $file): bool => str_starts_with($file['path'], $this->prefix.'/'),
+        ));
+        $found = $mine();
+
+        $this->assertCount(1, $found);
+        $this->assertStringStartsWith($key.'.', $found[0]['path']);
+        $this->assertSame(200_000, $found[0]['bytes']);
+        $this->assertNotNull($found[0]['modified']);
+        // Sąrašas nieko nepašalino.
+        $this->assertSame($found, $mine());
+    }
+
+    public function test_a_missing_root_directory_is_an_error_not_an_empty_list(): void
+    {
+        $store = new SftpArchiveStore(['root' => '/archive/nera-'.Str::ulid()] + config('ftdsk.archive'));
+
+        $this->expectException(ArchiveStoreUnavailable::class);
+        $store->partialFiles();
+    }
+
     /**
      * Failų vardai kataloge (ne rakto dalyje), žiūrint pro atskirą ryšį: ArchiveStore sąrašo neturi.
      *

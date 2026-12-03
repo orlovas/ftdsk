@@ -5,6 +5,7 @@ namespace App\Storage;
 use Closure;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use League\Flysystem\FileAttributes;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\PhpseclibV3\SftpAdapter;
@@ -87,6 +88,28 @@ final class SftpArchiveStore implements ArchiveStore
     public function exists(string $key): bool
     {
         return $this->guarded('Checking '.$key, fn (): bool => $this->filesystem()->fileExists($key));
+    }
+
+    public function partialFiles(): array
+    {
+        return $this->guarded('Listing partial files', function (): array {
+            // Be šios patikros neteisinga šaknis atrodytų kaip „nebaigtų failų nėra“.
+            if (! $this->filesystem()->directoryExists('')) {
+                throw new ArchiveStoreUnavailable('The archive root directory is not there.');
+            }
+
+            $found = [];
+
+            foreach ($this->filesystem()->listContents('', true) as $item) {
+                if ($item instanceof FileAttributes && str_ends_with($item->path(), self::TEMPORARY_SUFFIX)) {
+                    $found[] = ['path' => $item->path(), 'bytes' => $item->fileSize(), 'modified' => $item->lastModified()];
+                }
+            }
+
+            usort($found, fn (array $a, array $b): int => $a['path'] <=> $b['path']);
+
+            return $found;
+        });
     }
 
     public function read(string $key)
