@@ -8,6 +8,7 @@ use DateTimeInterface;
 use GuzzleHttp\Psr7\StreamWrapper;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -98,6 +99,15 @@ final class S3OriginalStore implements OriginalStore
         return StreamWrapper::getResource($body);
     }
 
+    public function restore(string $key, string $file): bool
+    {
+        if (! str_starts_with($key, 'o/')) {
+            throw new InvalidArgumentException('Only originals are restored, got key: '.$key);
+        }
+
+        return $this->size($key) === null && $this->putIfAbsent($key, $file);
+    }
+
     public function writeZip(ZipKey $key, iterable $chunkFiles): void
     {
         if ($this->size($key->value) !== null) {
@@ -134,6 +144,35 @@ final class S3OriginalStore implements OriginalStore
                 ? new RuntimeException($message, previous: $e)
                 : new OriginalStoreUnavailable($message, previous: $e);
         }
+    }
+
+    /**
+     * PUT su If-None-Match: * – saugykla pati atsisako, jei objektas tarp HEAD ir rašymo atsirado. OVH tai aprašo
+     * dokumentacijoje; su tikru kibiru patikrina žmogus.
+     */
+    private function putIfAbsent(string $key, string $file): bool
+    {
+        try {
+            $this->internalClient()->putObject([
+                'Bucket' => $this->config['bucket'],
+                'Key' => $key,
+                'SourceFile' => $file,
+                'IfNoneMatch' => '*',
+            ]);
+        } catch (AwsException $e) {
+            if ($e->getStatusCode() === 412) {
+                return false;
+            }
+
+            $message = 'Restoring '.$key.' failed: '.$e->getMessage();
+
+            // 409: tuo pačiu metu kažkas rašo tą patį raktą; pakartojus bus aišku, ar objektas atsirado.
+            throw $e->getStatusCode() !== 409 && HttpStatus::isRefusal($e->getStatusCode())
+                ? new RuntimeException($message, previous: $e)
+                : new OriginalStoreUnavailable($message, previous: $e);
+        }
+
+        return true;
     }
 
     /**

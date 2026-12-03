@@ -21,6 +21,18 @@ final class FakeOriginalStore implements OriginalStore
 
     public bool $down = false;
 
+    /** Kiek originalų įrašė restore(). */
+    public int $restores = 0;
+
+    /** Kitas restore() įrašo kitokį turinį, nei gavo. */
+    public bool $corruptNextRestore = false;
+
+    /** Po sėkmingo restore() saugykla nebeatsako. */
+    public bool $downAfterRestore = false;
+
+    /** Turinys, kurį kitas procesas įdeda tarp patikros ir restore(). */
+    public ?string $appearsBeforeRestore = null;
+
     /** Kviečiama, kai visi ZIP gabalai gauti, bet objekto dar nėra: kas nutinka, kol statoma. */
     public ?Closure $beforeZipStored = null;
 
@@ -70,6 +82,35 @@ final class FakeOriginalStore implements OriginalStore
         rewind($stream);
 
         return $stream;
+    }
+
+    public function restore(string $key, string $file): bool
+    {
+        if ($this->down) {
+            throw new OriginalStoreUnavailable('The fake store is down.');
+        }
+
+        if ($this->appearsBeforeRestore !== null) {
+            $this->putContents($key, $this->appearsBeforeRestore);
+        }
+
+        if (isset($this->objects[$key])) {
+            return false;
+        }
+
+        $contents = (string) file_get_contents($file);
+
+        if ($this->corruptNextRestore) {
+            // Tas pats dydis, kitas turinys: tai pagauna tik SHA-256.
+            $contents[0] = chr(ord($contents[0]) ^ 1);
+            $this->corruptNextRestore = false;
+        }
+
+        $this->putContents($key, $contents);
+        $this->restores++;
+        $this->down = $this->downAfterRestore;
+
+        return true;
     }
 
     public function writeZip(ZipKey $key, iterable $chunkFiles): void

@@ -24,6 +24,14 @@ final class ArchiveMismatch extends RuntimeException
     }
 
     /**
+     * Perskaityta (atkuriant) kopija kitokia, nei duomenų bazėje.
+     */
+    public static function stored(string $key, string $expected, string $actual): self
+    {
+        return new self('Copy of '.$key.' differs from the database: expected '.$expected.', got '.$actual.'.', true);
+    }
+
+    /**
      * Po galutiniu raktu jau guli kitoks objektas: jo niekas neperrašo (5 invariantas).
      */
     public static function existing(string $key, string $expected, string $actual): self

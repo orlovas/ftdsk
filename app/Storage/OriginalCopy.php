@@ -56,4 +56,28 @@ final class OriginalCopy
 
         return [hash_final($crc32), hash_final($sha256), $bytes];
     }
+
+    /**
+     * copy(), po kurio dydis ir SHA-256 privalo sutapti su duomenų baze (antra kopija ir originalo atkūrimas).
+     *
+     * @param  resource  $target  laikino failo rankenėlė; ją uždaro iškvietėjas
+     * @param  int|null  $storedBytes  objekto dydis saugykloje, jei žinomas: trumpesnis už duomenų bazės nėra nutrūkęs skaitymas
+     *
+     * @throws OriginalStoreUnavailable kai saugykla neatsako ar skaitymas nutrūko (gauta mažiau baitų): bandyti vėliau
+     * @throws OriginalMismatch kai originalas nebesutampa su duomenų baze
+     */
+    public function copyVerified(string $key, $target, int $bytes, string $sha256, ?int $storedBytes = null): void
+    {
+        [, $actualSha256, $actualBytes] = $this->copy($key, $target);
+
+        if ($actualBytes < min($bytes, $storedBytes ?? $bytes)) {
+            // Trumpiau, nei turi būti: greičiausiai nutrūko skaitymas (kaip ZIP sudarymas, ArchiveWriter). Tai
+            // saugyklos sutrikimas, o ne sugadintas originalas: bandoma vėliau.
+            throw new OriginalStoreUnavailable('Reading '.$key.' ended after '.$actualBytes.' bytes.');
+        }
+
+        if ($actualBytes !== $bytes || ! hash_equals($sha256, $actualSha256)) {
+            throw OriginalMismatch::of($key, $bytes, $sha256, $actualBytes, $actualSha256);
+        }
+    }
 }
