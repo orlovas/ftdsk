@@ -183,7 +183,8 @@ final class SecondCopyMonitor
     }
 
     /**
-     * @throws InvalidArgumentException kai kanalas sukonfigūruotas neteisingai (AppServiceProvider, TelegramAlertChannel)
+     * Atskiras metodas be „throws“ žymos: neteisingai sukonfigūruotas kanalas meta InvalidArgumentException
+     * (AppServiceProvider, TelegramAlertChannel), o Container::make jos nedeklaruoja.
      */
     private function channel(): AlertChannel
     {
