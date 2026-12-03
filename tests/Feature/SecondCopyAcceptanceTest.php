@@ -94,6 +94,9 @@ class SecondCopyAcceptanceTest extends TestCase
 
     public function test_an_archive_store_down_for_three_hours_gives_one_alert_and_the_queue_catches_up_by_itself(): void
     {
+        // Laikas sustabdomas: visos trys „paruoštos“ tą pačią sekundę. Kitaip, įkėlimui peržengus sekundės ribą,
+        // aštuntame cikle (lygiai 2 val.) senesnės jau būtų pavėlavusios, o paskutinė dar ne, ir žinutėje būtų 2, ne 3.
+        $this->freezeSecond();
         $photos = [$this->uploaded('a.jpg'), $this->uploaded('b.jpg'), $this->uploaded('c.jpg')];
         $this->archive->down = true;
 
