@@ -3,6 +3,10 @@
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
 
+// Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
+// config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
+$archiveCopyTimeout = 10 * 60;
+
 return [
 
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
@@ -381,6 +385,44 @@ return [
         // timeout_seconds). Mažas skaičius: kitaip nepasiekiama saugykla užblokuoja darbininką minutėms; kartoja pati užduotis.
         // Storage Box leidžia ne daugiau 10 ryšių (D-153).
         'max_tries' => 1,
+
+        // Ryšių biudžetas (D-153): kiekvienas kopijavimo darbuotojas laiko vieną SFTP ryšį. Likusieji skirti kitam
+        // darbui toje pačioje dėžėje: duomenų bazės iškrovoms (D-147), atkūrimo komandai (PR 6d) ir žmogui per SSH.
+        'connections' => [
+            'limit' => 10,
+            'copy_workers_max' => 4,
+            'reserved_for_other' => 3,
+        ],
+
+        // Kopijavimo užduotis (D-110, D-167): OVH → Storage Box. Eilės jungtis „archive“ – config/queue.php.
+        'copy' => [
+            'connection' => 'archive',
+            'timeout_seconds' => $archiveCopyTimeout,
+            'queue_retry_after_seconds' => $archiveCopyTimeout + 5 * 60,
+            // Visi bandymai, įskaitant atidėjimus dėl neprieinamos saugyklos (kaip processing.max_attempts). Tikra klaida
+            // (kitoks turinys, nėra originalo) užduoties nekartoja: ji iškart tampa problema (žr. problem_pause_seconds).
+            'tries' => 6,
+            'unavailable_release_seconds' => 10 * 60,
+            // Kiek laiko vienai nuotraukai negalima statyti antros užduoties. Ilgesnis už visus bandymus kartu, bet ne
+            // per ilgas: jei darbuotojas žūtų, užraktas pats pasibaigtų.
+            'unique_for_seconds' => 60 * 60,
+            // Po tikros klaidos nuotrauka tiek laiko nestatoma iš naujo, kad nesikauptų nebaigti *.part failai dėžėje
+            // (6a): kas 15 min. kartojama klaida per parą jų paliktų ~100. Problema matoma žurnale ir komandos išvestyje.
+            'problem_pause_seconds' => 6 * 60 * 60,
+            // Pirmas ArchiveStoreUnavailable atidaro „jungiklį“: tiek laiko nauji kopijavimai net nebandomi. Lygus
+            // komandos periodui (15 min.): per parą ne daugiau ~100 bandymų, o kiekvienas nepavykęs gali palikti *.part.
+            // Nuolatinė ne „Mismatch“ SFTP klaida (pilna dėžė, leidimai) irgi atrodo kaip neprieinama saugykla: ji kartojasi
+            // tokiu tempu, kol ją pamatys 6c perspėjimas (nuotrauka per ilgai be kopijos, D-036).
+            'breaker_seconds' => 15 * 60,
+            // Kiek nuotraukų komanda pastato per vieną paleidimą (nuo seniausių): kad pirmas paleidimas su tūkstančiais
+            // senų nuotraukų neužpildytų eilės; likusios pastatomos kitais paleidimais.
+            'dispatch_batch' => 200,
+            // Kas kiek minučių komanda ftdsk:archive-originals ieško nuotraukų be kopijos (D-110: kas 15 min.).
+            'check_every_minutes' => 15,
+            // Tvarkaraštis kopijuoja tik su ARCHIVE_COPY_ENABLED=true. Pagal nutylėjimą išjungta: vietinis .env gali
+            // rodyti į tikrą OVH, o tada kas 15 min. būtų kopijuojami tikri originalai. Rankinis paleidimas nuo to nepriklauso.
+            'enabled' => (bool) env('ARCHIVE_COPY_ENABLED', false),
+        ],
     ],
 
 ];
