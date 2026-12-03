@@ -131,7 +131,7 @@ final class OriginalRestorer
 
         if ($received < $bytes) {
             // Kaip OriginalCopy::copyVerified: trumpiau – greičiausiai nutrūko skaitymas, o ne pakeista kopija.
-            throw new ArchiveStoreUnavailable('Reading the copy of '.$key.' ended after '.$received.' bytes.');
+            throw new ArchiveStoreUnavailable('Reading the copy of '.$key.' ended after '.$received.' of '.$bytes.' bytes; the same number every time means the copy itself is truncated.');
         }
 
         rewind($target);
