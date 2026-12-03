@@ -157,7 +157,7 @@ final class SecondCopyMonitor
     private function deliver(string $kind, string $message, callable $remember): ?string
     {
         try {
-            $this->container->make(AlertChannel::class)->send($message);
+            $this->channel()->send($message);
         } catch (AlertChannelUnavailable|InvalidArgumentException $exception) {
             // InvalidArgumentException – kanalas sukonfigūruotas neteisingai (nėra žetono, nežinomas draiveris). Tai
             // neturi nutraukti kito perspėjimo tikrinimo; komanda baigiasi klaida, o žurnale pasakyta kodėl.
@@ -169,6 +169,14 @@ final class SecondCopyMonitor
         $remember();
 
         return null;
+    }
+
+    /**
+     * @throws InvalidArgumentException kai kanalas sukonfigūruotas neteisingai (AppServiceProvider, TelegramAlertChannel)
+     */
+    private function channel(): AlertChannel
+    {
+        return $this->container->make(AlertChannel::class);
     }
 
     /**
