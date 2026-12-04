@@ -447,6 +447,13 @@ return [
             'timeout_seconds' => 10,
             'allow_in_local' => (bool) env('ALERTS_TELEGRAM_ALLOW_LOCAL', false),
         ],
+
+        // Antra kopija (D-036, D-172). Neatitikimų sąrašo užraktas (talpykloje): įrašo trukmė ir kiek laukiama užrakto.
+        // Sąrašo įrašas trunka milisekundes.
+        'second_copy' => [
+            'mismatch_lock_seconds' => 10,
+            'mismatch_lock_wait_seconds' => 3,
+        ],
     ],
 
 ];
