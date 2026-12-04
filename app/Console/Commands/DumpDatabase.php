@@ -13,7 +13,8 @@ use Throwable;
 /**
  * Duomenų bazės iškrova į antrą saugyklą (D-147). Pagal tvarkaraštį kartą per parą (routes/console.php, tik su
  * DATABASE_DUMP_ENABLED=true). Nepavykus tada pat siunčiamas perspėjimas: tyliai neveikianti atsarginė kopija
- * blogiau už jokią. Jei sustotų pats scheduler, perspėjimo nebūtų: tam skirtas išorinis heartbeat (Q-076, PR 7).
+ * blogiau už jokią. Perspėjimo nebus, jei sustos pats scheduler,
+ * procesą kas nors nutrauks (SIGKILL, atmintis) ar ALERTS_DRIVER=log: tam skirtas išorinis heartbeat (Q-076, PR 7).
  */
 class DumpDatabase extends Command
 {
@@ -21,10 +22,12 @@ class DumpDatabase extends Command
 
     protected $description = 'Įrašo užšifruotą duomenų bazės iškrovą į antrą saugyklą';
 
-    public function handle(DatabaseDump $dump): int
+    public function handle(): int
     {
         try {
-            $written = $dump->create();
+            // Sukuriama čia, ne per parametrą: blogai nustatyta antra saugykla (pvz., be ARCHIVE_HOST_FINGERPRINT) meta
+            // klaidą jau kuriant, o apie ją irgi turi ateiti perspėjimas.
+            $written = app(DatabaseDump::class)->create();
         } catch (Throwable $exception) {
             Log::error('Database dump failed.', ['error' => $exception->getMessage()]);
             $this->error('database dump failed');

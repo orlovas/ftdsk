@@ -32,6 +32,11 @@ final class DatabaseDump
             throw new InvalidArgumentException('DATABASE_DUMP_RECIPIENT is not set.');
         }
 
+        // Per klaidą įrašytą privatų raktą age pakartotų savo klaidos tekste, o šis patektų į žurnalą. Reikšmės nerodome.
+        if (! str_starts_with((string) $recipient, 'age1')) {
+            throw new InvalidArgumentException('DATABASE_DUMP_RECIPIENT is not an age public key (it must start with "age1").');
+        }
+
         $key = config('ftdsk.database_dump.directory').'/ftdsk-'.Carbon::now('UTC')->format('Ymd\THis\Z').'.dump.age';
         $temporary = tmpfile();
 
@@ -63,16 +68,20 @@ final class DatabaseDump
     }
 
     /**
-     * Vykdo su „pipefail“: nepavykus bet kuriai grandinės daliai, nepavyksta visa. Reikšmės perduodamos tik aplinkos
-     * kintamaisiais: nei slaptažodis, nei keliai nepatenka į komandos eilutę.
+     * Vykdo su „pipefail“: nepavykus bet kuriai grandinės daliai, nepavyksta visa. Reikšmės perduodamos aplinkos
+     * kintamaisiais; bazės slaptažodis į jokią komandos eilutę nepatenka (viešas raktas ir failų keliai – patenka).
+     * Laiko ribą prižiūri „timeout“: jis nutraukia visą procesų grupę, ne tik „bash“.
      *
      * @param  array<string, string>  $environment
      */
     private function shell(string $script, array $environment): void
     {
+        $seconds = (int) config('ftdsk.database_dump.timeout_seconds');
+
         $result = Process::env($environment + $this->postgresEnvironment())
-            ->timeout((int) config('ftdsk.database_dump.timeout_seconds'))
-            ->run(['bash', '-o', 'pipefail', '-c', $script]);
+            // Atsarga virš „timeout“ ribos: PHP nutraukia tik jei ir šis nesuveiktų.
+            ->timeout($seconds + 60)
+            ->run(['timeout', '--kill-after=10', (string) $seconds, 'bash', '-o', 'pipefail', '-c', $script]);
 
         if ($result->failed()) {
             throw new RuntimeException('Exit code '.$result->exitCode().': '.trim($result->errorOutput()));
