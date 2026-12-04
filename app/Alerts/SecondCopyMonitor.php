@@ -60,6 +60,18 @@ final class SecondCopyMonitor
     }
 
     /**
+     * Seniausia laukiančios nuotraukos „paruošta nuo“ (žr. READY_SINCE); tą patį rodo ir ftdsk:archive-originals.
+     *
+     * @param  Builder<Photo>  $waiting
+     */
+    public function oldestReadySince(Builder $waiting): ?CarbonImmutable
+    {
+        $oldest = (clone $waiting)->selectRaw('min('.self::READY_SINCE.') as oldest')->value('oldest');
+
+        return is_string($oldest) ? CarbonImmutable::parse($oldest) : null;
+    }
+
+    /**
      * Tik skaito: nieko neįrašo ir nieko nesiunčia (jį kviečia ir komanda su --dry-run bei --album).
      */
     public function snapshot(?string $albumId = null): SecondCopySnapshot
@@ -69,7 +81,6 @@ final class SecondCopyMonitor
 
         $waiting = $this->waiting($albumId);
         $mismatches = $this->openMismatches($albumId);
-        $oldest = (clone $waiting)->selectRaw('min('.self::READY_SINCE.') as oldest')->value('oldest');
 
         return new SecondCopySnapshot(
             pending: (clone $waiting)->count(),
@@ -78,7 +89,7 @@ final class SecondCopyMonitor
                 ->whereRaw(self::READY_SINCE.' < ?', [$cutoff])
                 ->when($mismatches !== [], fn ($query) => $query->whereNotIn('id', array_keys($mismatches)))
                 ->count(),
-            oldestReadySince: is_string($oldest) ? CarbonImmutable::parse($oldest) : null,
+            oldestReadySince: $this->oldestReadySince($waiting),
             mismatches: $mismatches,
             storeUnreachable: $this->problems->breakerOpen(),
             staleAfterMinutes: $minutes,

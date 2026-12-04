@@ -2,9 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\PhotoStatus;
+use App\Alerts\SecondCopyMonitor;
 use App\Jobs\ArchiveOriginal;
-use App\Models\Photo;
 use App\Services\ArchiveProblems;
 use Illuminate\Console\Command;
 
@@ -14,7 +13,7 @@ use Illuminate\Console\Command;
  * (routes/console.php, tik su ARCHIVE_COPY_ENABLED=true); rankiniu būdu veikia visada.
  *
  * Išvestis rodo atsilikimą: kiek nuotraukų laukia kopijos, kiek jų laikinai sustabdyta dėl klaidos ir nuo kada seniausia
- * laukia. Perspėjimas, kad nuotrauka per ilgai be kopijos, – PR 6c (D-036).
+ * laukia. Perspėjimas, kad nuotrauka per ilgai be kopijos, – ftdsk:check-second-copy (6c, D-036); „nuo kada“ abi komandos skaičiuoja vienodai.
  */
 class ArchiveOriginals extends Command
 {
@@ -25,7 +24,7 @@ class ArchiveOriginals extends Command
 
     protected $description = 'Pastato originalų kopijavimo į antrą saugyklą užduotis';
 
-    public function handle(ArchiveProblems $problems): int
+    public function handle(ArchiveProblems $problems, SecondCopyMonitor $monitor): int
     {
         $album = $this->option('album');
         $limit = $this->option('limit') ?? config('ftdsk.archive.copy.dispatch_batch');
@@ -39,18 +38,14 @@ class ArchiveOriginals extends Command
         $limit = (int) $limit;
         $dryRun = (bool) $this->option('dry-run');
 
-        $pending = Photo::query()
-            ->where('status', PhotoStatus::Ready)
-            ->whereNull('deleted_at')
-            ->whereNull('archived_at')
-            ->whereNotNull('sha256')
-            ->when(is_string($album) && $album !== '', fn ($query) => $query->where('album_id', $album));
+        // Tas pats „laukia kopijos“ kaip perspėjime (Photo::awaitingSecondCopy); čia dar tik su žinoma SHA-256.
+        $pending = $monitor->waiting(is_string($album) ? $album : null)->whereNotNull('sha256');
 
         $total = (clone $pending)->count();
-        $oldest = (clone $pending)->min('updated_at');
+        $oldest = $monitor->oldestReadySince($pending);
 
         $this->line('pending: '.$total);
-        $this->line('oldest waiting since: '.($oldest ?? '-'));
+        $this->line('oldest waiting since: '.($oldest?->toDateTimeString() ?? '-'));
 
         if (! $dryRun && $problems->breakerOpen()) {
             // Antra saugykla neatsakė visai neseniai: nauji bandymai tik palikų nebaigtus *.part failus.

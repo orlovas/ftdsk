@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ArchiveOriginals;
+use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
@@ -38,5 +39,13 @@ Schedule::command(ReconcileZips::class)
 // sąlyga tikrinama kiekvieną kartą, todėl pakanka pakeisti nustatymą ir perkrauti scheduler.
 Schedule::command(ArchiveOriginals::class)
     ->cron('*/'.(int) config('ftdsk.archive.copy.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10)
+    ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'));
+
+// Perspėjimai apie antrą kopiją (D-036, D-172): nuotrauka per ilgai be kopijos, sumų neatitikimas. Ta pati sąlyga kaip
+// kopijavimo: be ARCHIVE_COPY_ENABLED=true nieko netikrinama. Jei kas nors sustotų visai (scheduler, kopijavimo darbuotojas),
+// šita komanda irgi nebūtų paleista: tam skirtas išorinis heartbeat (Q-076, PR 7).
+Schedule::command(CheckSecondCopy::class)
+    ->cron('*/'.(int) config('ftdsk.alerts.second_copy.check_every_minutes').' * * * *')
     ->withoutOverlapping(10)
     ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'));
