@@ -36,6 +36,16 @@ interface ArchiveStore
     public function exists(string $key): bool;
 
     /**
+     * Failai viename kataloge (be pakatalogių ir be *.part), surikiuoti pagal vardą. Katalogo nėra – tuščias sąrašas.
+     * Tik skaitymas.
+     *
+     * @return list<string> raktai nuo saugyklos šaknies
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function files(string $directory): array;
+
+    /**
      * Nebaigtų bandymų laikini failai (*.part), likę saugykloje. Tik sąrašas: nieko netrina ir nekeičia (Q-077).
      * Tarp jų gali būti ir šiuo metu rašomas.
      *

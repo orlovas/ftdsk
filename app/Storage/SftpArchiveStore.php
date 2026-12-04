@@ -92,6 +92,27 @@ final class SftpArchiveStore implements ArchiveStore
         return $this->guarded('Checking '.$key, fn (): bool => $this->filesystem()->fileExists($key));
     }
 
+    public function files(string $directory): array
+    {
+        return $this->guarded('Listing '.$directory, function () use ($directory): array {
+            if (! $this->filesystem()->directoryExists($directory)) {
+                return [];
+            }
+
+            $found = [];
+
+            foreach ($this->listing($directory) as $name => $attributes) {
+                if (($attributes['type'] ?? null) !== self::DIRECTORY_TYPE && ! str_ends_with((string) $name, self::TEMPORARY_SUFFIX)) {
+                    $found[] = $directory.'/'.$name;
+                }
+            }
+
+            sort($found);
+
+            return $found;
+        });
+    }
+
     public function partialFiles(): array
     {
         return $this->guarded('Listing partial files', function (): array {
@@ -148,21 +169,10 @@ final class SftpArchiveStore implements ArchiveStore
      */
     private function partialFilesIn(string $directory): array
     {
-        $listing = $this->connection()->provideConnection()->rawlist($this->path($directory));
-
-        if ($listing === false) {
-            throw new ArchiveStoreUnavailable('Listing the directory "'.$directory.'" failed.');
-        }
-
         $found = [];
 
-        foreach ($listing as $name => $attributes) {
+        foreach ($this->listing($directory) as $name => $attributes) {
             $name = (string) $name;
-
-            if ($name === '.' || $name === '..') {
-                continue;
-            }
-
             $path = $directory === '' ? $name : $directory.'/'.$name;
 
             if (($attributes['type'] ?? null) === self::DIRECTORY_TYPE) {
@@ -173,6 +183,22 @@ final class SftpArchiveStore implements ArchiveStore
         }
 
         return $found;
+    }
+
+    /**
+     * @return array<int|string, array<string, mixed>> katalogo įrašai be „.“ ir „..“
+     */
+    private function listing(string $directory): array
+    {
+        $listing = $this->connection()->provideConnection()->rawlist($this->path($directory));
+
+        if ($listing === false) {
+            throw new ArchiveStoreUnavailable('Listing the directory "'.$directory.'" failed.');
+        }
+
+        unset($listing['.'], $listing['..']);
+
+        return $listing;
     }
 
     private function rename(string $from, string $to): void

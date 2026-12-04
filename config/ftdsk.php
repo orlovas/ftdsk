@@ -447,8 +447,10 @@ return [
         'directory' => 'db',
         // Kada kasdien (UTC).
         'daily_at' => '01:30',
-        // pg_dump ir šifravimo riba.
+        // pg_dump ir šifravimo riba (ir atkūrimo patikros).
         'timeout_seconds' => 10 * 60,
+        // Kurių lentelių eilutes suskaičiuoja ftdsk:check-database-dump.
+        'check_tables' => ['accounts', 'albums', 'photos'],
     ],
 
     /*

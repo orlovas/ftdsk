@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Storage\ArchiveStore;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ConfigurationUrlParser;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
 use RuntimeException;
@@ -16,6 +17,9 @@ use RuntimeException;
  */
 final class DatabaseDump
 {
+    /** Laikinos jungties su patikros baze pavadinimas. */
+    private const CHECK_CONNECTION = 'database_dump_check';
+
     public function __construct(private readonly ArchiveStore $archive) {}
 
     /**
@@ -68,6 +72,110 @@ final class DatabaseDump
     }
 
     /**
+     * Naujausia iškrova antroje saugykloje (varduose – UTC laikas). Klausiama pačios saugyklos, ne programos: patikra
+     * veikia ir kitame kompiuteryje, ir praradus serverį su baze.
+     */
+    public function latestKey(): ?string
+    {
+        $keys = array_filter(
+            $this->archive->files((string) config('ftdsk.database_dump.directory')),
+            fn (string $key): bool => str_ends_with($key, '.dump.age'),
+        );
+
+        return $keys === [] ? null : max($keys);
+    }
+
+    /**
+     * Patikra, kad iškrova atkuriama (B-02, PR 6, 5 priėmimo punktas): iššifruoja privačiu raktu ir atkuria į TUŠČIĄ
+     * bazę. Bazės nei kuria, nei trina – tai daro žmogus. Į programos bazę ir į netuščią bazę nerašo.
+     *
+     * @param  string  $identity  age privataus rakto failas
+     * @return array<string, int> eilučių skaičius pagrindinėse lentelėse po atkūrimo
+     *
+     * @throws InvalidArgumentException kai netinka raktas ar paskirties bazė
+     * @throws RuntimeException kai iškrovos nėra, nepavyko iššifruoti ar atkurti
+     */
+    public function restoreInto(string $key, string $identity, string $database): array
+    {
+        if (! is_readable($identity)) {
+            throw new InvalidArgumentException('Cannot read the identity file '.$identity.'.');
+        }
+
+        if ($database === $this->postgresEnvironment()['PGDATABASE']) {
+            throw new InvalidArgumentException('Refusing to restore into the application database.');
+        }
+
+        $connection = $this->connectTo($database);
+
+        try {
+            // Visos ne sisteminės schemos ir visi objektai (lentelės, rodiniai, sekos), ir tie, į kuriuos neturime teisių.
+            $occupied = DB::connection($connection)->table('pg_catalog.pg_class as c')
+                ->join('pg_catalog.pg_namespace as n', 'n.oid', '=', 'c.relnamespace')
+                ->where('n.nspname', 'not like', 'pg\_%')
+                ->where('n.nspname', '<>', 'information_schema')
+                ->exists();
+
+            if ($occupied) {
+                throw new InvalidArgumentException('The database "'.$database.'" is not empty.');
+            }
+
+            $this->restore($key, $identity, $database);
+
+            $counts = [];
+
+            foreach ((array) config('ftdsk.database_dump.check_tables') as $table) {
+                $counts[(string) $table] = DB::connection($connection)->table((string) $table)->count();
+            }
+
+            return $counts;
+        } finally {
+            DB::purge($connection);
+        }
+    }
+
+    private function restore(string $key, string $identity, string $database): void
+    {
+        if (! $this->archive->exists($key)) {
+            throw new RuntimeException('There is no dump '.$key.' in the second storage.');
+        }
+
+        $temporary = tmpfile();
+
+        if ($temporary === false) {
+            throw new RuntimeException('Cannot create a temporary file.');
+        }
+
+        try {
+            $source = $this->archive->read($key);
+
+            try {
+                if (stream_copy_to_stream($source, $temporary) === false || ! fflush($temporary)) {
+                    throw new RuntimeException('Writing to the temporary file failed.');
+                }
+            } finally {
+                fclose($source);
+            }
+
+            // Viena transakcija: nepavykus (taip pat ir kai age pačioje pabaigoje atmeta nutrūkusį ar pakeistą failą)
+            // patikros bazėje nelieka pusės duomenų.
+            $this->shell('age --decrypt --identity "$AGE_IDENTITY" "$DUMP_FILE" | pg_restore --single-transaction --no-owner --no-privileges --dbname="$PGDATABASE"', [
+                'AGE_IDENTITY' => $identity,
+                'DUMP_FILE' => stream_get_meta_data($temporary)['uri'],
+                'PGDATABASE' => $database,
+            ]);
+        } finally {
+            fclose($temporary);
+        }
+    }
+
+    private function connectTo(string $database): string
+    {
+        config(['database.connections.'.self::CHECK_CONNECTION => ['database' => $database] + $this->connectionConfig()]);
+
+        return self::CHECK_CONNECTION;
+    }
+
+    /**
      * Vykdo su „pipefail“: nepavykus bet kuriai grandinės daliai, nepavyksta visa. Reikšmės perduodamos aplinkos
      * kintamaisiais; bazės slaptažodis į jokią komandos eilutę nepatenka (viešas raktas ir failų keliai – patenka).
      * Laiko ribą prižiūri „timeout“: jis nutraukia visą procesų grupę, ne tik „bash“.
@@ -95,12 +203,7 @@ final class DatabaseDump
      */
     private function postgresEnvironment(): array
     {
-        $name = (string) config('ftdsk.database_dump.connection');
-        $config = (new ConfigurationUrlParser)->parseConfiguration((array) config('database.connections.'.$name));
-
-        if (($config['driver'] ?? null) !== 'pgsql') {
-            throw new InvalidArgumentException('The connection "'.$name.'" is not PostgreSQL.');
-        }
+        $config = $this->connectionConfig();
 
         return [
             'PGHOST' => (string) $config['host'],
@@ -110,5 +213,23 @@ final class DatabaseDump
             'PGPASSWORD' => (string) $config['password'],
             'PGSSLMODE' => (string) ($config['sslmode'] ?? 'prefer'),
         ];
+    }
+
+    /**
+     * @return array<string, mixed> programos PostgreSQL jungties nustatymai (DB_URL jau išskaidytas)
+     */
+    private function connectionConfig(): array
+    {
+        $name = (string) config('ftdsk.database_dump.connection');
+        $config = (new ConfigurationUrlParser)->parseConfiguration((array) config('database.connections.'.$name));
+
+        if (($config['driver'] ?? null) !== 'pgsql') {
+            throw new InvalidArgumentException('The connection "'.$name.'" is not PostgreSQL.');
+        }
+
+        // Be „url“: kitaip jis nustelbtų pakeistą bazės vardą.
+        unset($config['url']);
+
+        return $config;
     }
 }
