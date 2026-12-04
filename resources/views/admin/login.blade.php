@@ -1,0 +1,23 @@
+@extends('layouts.app')
+
+@section('title', __('admin.login.title'))
+@section('page-class', 'page--narrow')
+
+@section('content')
+    <h1 class="title">{{ __('admin.login.title') }}</h1>
+
+    <form class="form-contents" method="post" action="{{ route('admin.login.store') }}">
+        @csrf
+        <label class="label" for="admin-email">{{ __('admin.login.email') }}</label>
+        <input class="field" id="admin-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="username">
+
+        <label class="label" for="admin-password">{{ __('admin.login.password') }}</label>
+        <input class="field" id="admin-password" name="password" type="password" required autocomplete="current-password">
+
+        @error('email')
+            <p class="error" role="alert">{{ $message }}</p>
+        @enderror
+
+        <button class="button" type="submit">{{ __('admin.login.submit') }}</button>
+    </form>
+@endsection
