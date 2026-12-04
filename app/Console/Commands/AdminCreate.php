@@ -89,5 +89,4 @@ class AdminCreate extends Command
 
         return $password;
     }
-
 }

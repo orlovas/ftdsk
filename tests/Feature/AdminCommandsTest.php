@@ -61,7 +61,7 @@ class AdminCommandsTest extends TestCase
         $totp = new AdminTotp;
         $secret = $totp->newSecret();
 
-        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32,}$/', $secret);
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $secret);
         $this->assertNotSame($secret, $totp->newSecret());
 
         $uri = $totp->provisioningUri($secret, 'owner@example.lt');
