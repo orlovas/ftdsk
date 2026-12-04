@@ -32,6 +32,7 @@ use Illuminate\Support\Collection;
  * @property int|null $photos_processing
  * @property int|null $photos_ready
  * @property int|null $photos_problem
+ * @property int|null $photos_unarchived
  * @property-read Account $account
  */
 class Album extends Model
@@ -194,7 +195,8 @@ class Album extends Model
     }
 
     /**
-     * Albumai su nuotraukų skaičiais pagal būseną (be pažymėtų deleted_at): jų reikia state().
+     * Albumai su nuotraukų skaičiais pagal būseną (be pažymėtų deleted_at): jų reikia state(). photos_unarchived –
+     * paruoštos nuotraukos be archived_at, t. y. dar be antros kopijos.
      *
      * @return Builder<Album>
      */
@@ -205,6 +207,9 @@ class Album extends Model
             'photos as photos_processing' => self::photosIn(PhotoStatus::Processing),
             'photos as photos_ready' => self::photosIn(PhotoStatus::Ready),
             'photos as photos_problem' => self::photosIn(PhotoStatus::Failed, PhotoStatus::Rejected),
+            'photos as photos_unarchived' => function ($photos): void {
+                $photos->awaitingSecondCopy();
+            },
         ]);
     }
 
@@ -227,9 +232,26 @@ class Album extends Model
         return match (true) {
             $this->photos_uploading > 0 => AlbumState::Uploading,
             $this->photos_processing > 0 => AlbumState::Processing,
+            $this->holdsTwoCopies() => AlbumState::TwoCopies,
             $this->photos_ready > 0 => AlbumState::Ready,
             default => null,
         };
+    }
+
+    /**
+     * Ar albumas „Dvi kopijos“: visoms „skaičiuojamoms“ nuotraukoms įrašytas archived_at (D-171, B-02 PR 6).
+     * Vienintelis „visų“ apibrėžimas.
+     *
+     * PROPOSED, Q-075 neuždaryta: skaičiuojamos visos nuotraukos, išskyrus failed, rejected ir pažymėtas deleted_at,
+     * ir nė viena nėra uploading ar processing. Albumas be nė vienos paruoštos nuotraukos „Dviejų kopijų“ neturi.
+     * Veikia tik su withPhotoCounts() užkrautais skaičiais.
+     */
+    public function holdsTwoCopies(): bool
+    {
+        return (int) $this->photos_uploading === 0
+            && (int) $this->photos_processing === 0
+            && (int) $this->photos_ready > 0
+            && (int) $this->photos_unarchived === 0;
     }
 
     /**

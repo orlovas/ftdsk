@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PhotoStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -109,6 +110,17 @@ class Photo extends Model
         $types = config('ftdsk.download.content_types');
 
         return $types[$extension] ?? (string) config('ftdsk.download.default_content_type');
+    }
+
+    /**
+     * Laukia antros kopijos: „Paruošta“, ne ištrinta, dar be archived_at. Vienintelė vieta, kur tai apibrėžta: iš jos
+     * skaičiuojami ir albumo „Dvi kopijos“ (Album::withPhotoCounts), ir perspėjimai bei komandos (6c).
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeAwaitingSecondCopy(Builder $query): void
+    {
+        $query->where('status', PhotoStatus::Ready)->whereNull('deleted_at')->whereNull('archived_at');
     }
 
     /**

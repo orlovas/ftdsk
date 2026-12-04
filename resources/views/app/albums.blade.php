@@ -48,7 +48,7 @@
                                     {{ $album->storedCount() }}
                                 @endif
                             </td>
-                            <td @class(['muted' => $album->state() !== \App\Enums\AlbumState::Ready])>
+                            <td @class(['muted' => $album->state()?->isDone() !== true])>
                                 {{ $album->state()?->label() }}
                                 @if ($album->published_at !== null)
                                     <span class="muted small">{{ __('ftdsk.albums.published') }}</span>
