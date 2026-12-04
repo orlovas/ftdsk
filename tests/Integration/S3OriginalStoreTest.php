@@ -10,6 +10,8 @@ use Aws\S3\S3Client;
 use Generator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use ReflectionMethod;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -178,6 +180,31 @@ class S3OriginalStoreTest extends TestCase
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
         $this->assertSame('image/heic', $query['response-content-type']);
+    }
+
+    public function test_a_missing_original_is_restored_and_an_existing_one_is_never_overwritten(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $body = random_bytes(300_000);
+
+        foreach ($this->files([$body]) as $file) {
+            $this->assertTrue($this->store->restore($key, $file));
+        }
+
+        foreach ($this->files(['kitas turinys']) as $file) {
+            $this->assertFalse($this->store->restore($key, $file));
+            // Be HEAD patikros: sąlyginį rašymą turi atmesti pati saugykla.
+            $this->assertFalse((new ReflectionMethod($this->store, 'putIfAbsent'))->invoke($this->store, $key, $file));
+        }
+
+        $this->assertSame(hash('sha256', $body), hash('sha256', (string) stream_get_contents($this->store->read($key))));
+    }
+
+    public function test_only_originals_can_be_restored(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->store->restore('z/test/'.Str::ulid(), __FILE__);
     }
 
     public function test_a_zip_is_written_in_chunks_and_never_overwritten(): void

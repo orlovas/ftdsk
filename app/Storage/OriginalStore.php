@@ -3,12 +3,13 @@
 namespace App\Storage;
 
 use DateTimeInterface;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
  * Originalų saugykla. Vienintelis kelias prie jos iš programos kodo (B-02, 0.4, 6 invariantas).
- * Metodų, kurie trina ar perrašo objektą, čia nėra tyčia (1 ir 2 invariantai). Vienintelis rašymas iš programos –
- * writeZip(): jis rašo tik į „z/“ ir prieš rašydamas tikrina, ar objekto dar nėra.
+ * Metodų, kurie trina ar perrašo objektą, čia nėra tyčia (1 ir 2 invariantai). Iš programos rašoma tik dviem
+ * būdais, abu tik tada, kai objekto dar nėra: writeZip() į „z/“ ir restore() į „o/“ (dingusio originalo atkūrimas).
  */
 interface OriginalStore
 {
@@ -41,6 +42,20 @@ interface OriginalStore
      * @throws RuntimeException kai saugykla atsisako (4xx: objekto nėra, nėra teisių): pakartojimas nepadės
      */
     public function read(string $key);
+
+    /**
+     * Grąžina dingusį originalą iš vietinio failo tuo pačiu raktu (5 invariantas). Esamas objektas neperrašomas:
+     * pirma tikrinama, o pats rašymas dar ir sąlyginis (If-None-Match: *). Ar failo turinys teisingas, tikrina
+     * kvietėjas: prieš kvietimą ir, perskaitęs atgal, po jo.
+     *
+     * @param  string  $file  vietinio failo kelias
+     * @return bool false, kai objektas jau yra ir nieko neįrašyta
+     *
+     * @throws InvalidArgumentException kai raktas ne „o/“ srityje
+     * @throws OriginalStoreUnavailable kai saugykla neatsako ar klysta (ryšys, 5xx, vienu metu vykstantis rašymas)
+     * @throws RuntimeException kai saugykla atsisako (4xx)
+     */
+    public function restore(string $key, string $file): bool;
 
     /**
      * Įrašo ZIP dalį gabalais (multipart, D-039). Jei objektas tokiu raktu jau yra, jis neperrašomas ir gabalai
