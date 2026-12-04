@@ -448,9 +448,21 @@ return [
             'allow_in_local' => (bool) env('ALERTS_TELEGRAM_ALLOW_LOCAL', false),
         ],
 
-        // Antra kopija (D-036, D-172). Neatitikimų sąrašo užraktas (talpykloje): įrašo trukmė ir kiek laukiama užrakto.
-        // Sąrašo įrašas trunka milisekundes.
+        // Antra kopija (D-036, D-172). Perspėjimai ir jų tikrinimas veikia tik su archive.copy.enabled: be kopijavimo
+        // „nėra kopijos“ būtų amžina tiesa, o ne sutrikimas.
         'second_copy' => [
+            // „Paruošta“ nuotrauka be archived_at tiek minučių jau yra problema (D-036: 2 val.).
+            'stale_after_minutes' => 120,
+            // Vienas epizodas – vienas perspėjimas. Kol sąlyga laikosi, primenama ne dažniau kaip kas tiek minučių
+            // (12 val.); kai sąlyga išnyksta, siunčiama viena žinutė apie atsistatymą.
+            'reminder_every_minutes' => 12 * 60,
+            // Kas kiek minučių tikrinama (kaip archive.copy.check_every_minutes: kopijavimo komandos tempas).
+            'check_every_minutes' => 15,
+            // Kiek nuotraukų id išvardijama žinutėje; likusios – skaičiumi.
+            'list_limit' => 10,
+            // Užraktai (talpykloje): tikrinimo (nuo gyvos komandos užrakto iki jo pasibaigimo, jei komandą nutrauktų SIGKILL) ir
+            // neatitikimų sąrašo (įrašo trukmė, kiek laukiama užrakto). Sąrašo įrašas trunka milisekundes.
+            'check_lock_seconds' => 120,
             'mismatch_lock_seconds' => 10,
             'mismatch_lock_wait_seconds' => 3,
         ],
