@@ -53,8 +53,8 @@ class DumpDatabaseTest extends TestCase
         $this->assertSame(['db/ftdsk-20261204T013000Z.dump.age' => 'encrypted bytes'], $this->archive->contents);
 
         $process = $this->processes[0];
-        $this->assertSame(['bash', '-o', 'pipefail', '-c'], array_slice($process->command, 0, 4));
-        $this->assertStringContainsString('| age --encrypt', $process->command[4]);
+        $this->assertSame(['timeout', '--kill-after=10', '600', 'bash', '-o', 'pipefail', '-c'], array_slice($process->command, 0, 7));
+        $this->assertStringContainsString('| age --encrypt', $process->command[7]);
         $this->assertStringNotContainsString('very-secret', implode(' ', $process->command));
         $this->assertSame('very-secret', $process->environment['PGPASSWORD']);
         $this->assertSame('db.example', $process->environment['PGHOST']);
@@ -110,6 +110,30 @@ class DumpDatabaseTest extends TestCase
         config(['ftdsk.database_dump.enabled' => true]);
 
         $this->artisan('ftdsk:dump-database')->assertFailed();
+    }
+
+    public function test_a_broken_second_storage_setting_still_alerts(): void
+    {
+        Process::fake();
+        $this->app->forgetInstance(ArchiveStore::class);
+        config(['ftdsk.database_dump.enabled' => true, 'ftdsk.archive.host' => '']);
+
+        $this->artisan('ftdsk:dump-database')->expectsOutput('database dump failed')->assertFailed();
+
+        $this->assertCount(1, $this->alerts->messages);
+        Process::assertNothingRan();
+    }
+
+    public function test_a_private_key_given_as_recipient_is_refused_without_being_repeated(): void
+    {
+        Process::fake();
+        config(['ftdsk.database_dump.recipient' => 'AGE-SECRET-KEY-1EXAMPLE']);
+
+        $this->artisan('ftdsk:dump-database')
+            ->doesntExpectOutputToContain('AGE-SECRET-KEY')
+            ->assertFailed();
+
+        Process::assertNothingRan();
     }
 
     public function test_it_is_scheduled_daily_and_only_when_enabled(): void
