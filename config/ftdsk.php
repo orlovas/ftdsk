@@ -502,7 +502,8 @@ return [
         'enabled' => (bool) env('ADMIN_ENABLED', false),
         // Prisijungimo bandymai iš vieno IP per minutę (D-202).
         'login_attempts_per_minute' => 5,
-        // Tiek nesėkmių iš eilės vienam el. paštui – ir prisijungti juo negalima tiek minučių (D-202).
+        // Tiek nesėkmių vienam el. paštui per lockout_minutes – ir prisijungti juo negalima lockout_minutes
+        // nuo paskutinės nesėkmės, iš bet kurio adreso (D-202). Užraktą nuima tik laikas.
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).

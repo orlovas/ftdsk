@@ -26,7 +26,6 @@ class Admin extends Model implements AuthenticatableContract
     use Authenticatable;
     use HasUlids;
 
-
     /**
      * Nė vieno masinio priskyrimo: kiekvieną lauką komanda ar paslauga nustato aiškiai.
      *

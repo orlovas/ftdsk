@@ -32,8 +32,8 @@ Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->name('login.activate');
 
 // Paslaugos savininko administravimas (ADR-B17, D-200): tik su ADMIN_ENABLED=true ir būtinai prieš galerijos
-// maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia:
-// to failo keitimas jo nuimti negali. Rašymo maršrutų čia tik du: prisijungimas ir atsijungimas.
+// maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia;
+// kad nė vienas jo nenusiima, tikrina AdminLoginTest ir tests/Architecture. Rašymo maršrutai – tik prisijungimas ir atsijungimas.
 if (config('ftdsk.admin.enabled')) {
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/login', [AdminLoginController::class, 'create'])->name('login');

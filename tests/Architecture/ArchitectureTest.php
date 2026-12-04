@@ -193,8 +193,8 @@ class ArchitectureTest extends TestCase
         $source = file_get_contents($this->repoPath('routes/admin.php'));
         $this->assertSame(
             [],
-            $this->findAll('/Route::(post|put|patch|delete|options|any|match|resource|apiResource)\b/i', $source),
-            'routes/admin.php: tik GET maršrutai.',
+            $this->findAll('/\b(post|put|patch|delete|options|any|match|resource|apiResource|withoutMiddleware)\s*\(/i', $source),
+            'routes/admin.php: tik GET maršrutai ir be withoutMiddleware.',
         );
     }
 
@@ -202,7 +202,11 @@ class ArchitectureTest extends TestCase
     {
         // D-207: administravimas nemato failų; D-211: jokių maišų, žetonų ir TOTP paslapčių ekranuose.
         $violations = [];
-        $files = array_merge($this->repoPhpFiles(['app/Admin']), $this->repoFiles(['resources/views/admin'], 'php'));
+        $files = array_merge(
+            $this->repoPhpFiles(['app/Admin']),
+            $this->repoFiles(['resources/views/admin'], 'php'),
+            ['app/Http/Controllers/AdminLoginController.php', 'app/Http/Middleware/AuthenticateAdmin.php', 'routes/admin.php'],
+        );
 
         foreach ($files as $file) {
             $source = file_get_contents($this->repoPath($file));

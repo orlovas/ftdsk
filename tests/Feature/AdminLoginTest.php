@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AdminRole;
+use App\Http\Middleware\AuthenticateAdmin;
 use App\Models\Admin;
 use App\Services\AdminTotp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,20 +80,52 @@ class AdminLoginTest extends TestCase
         $this->login()->assertRedirect('/admin');
     }
 
-    public function test_ten_failures_lock_the_email_for_fifteen_minutes_from_any_address(): void
+    public function test_ten_failures_lock_the_email_for_fifteen_minutes_after_the_last_one_from_any_address(): void
     {
         $this->createAdmin();
 
+        // Nesėkmės išsibarsčiusios per 9 minutes: užraktas skaičiuojamas nuo paskutinės, ne nuo pirmos.
         for ($i = 0; $i < 10; $i++) {
             $this->login('wrong password!', "10.0.1.$i");
+            $this->travel(1)->minutes();
         }
 
+        $this->travel(13)->minutes();
         $this->login(self::PASSWORD, '10.0.2.1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
         $this->assertGuest('admin');
 
-        $this->travel(16)->minutes();
-
+        $this->travel(2)->minutes();
         $this->login(self::PASSWORD, '10.0.2.2')->assertRedirect('/admin');
+    }
+
+    public function test_login_gives_a_new_session_id_and_no_remember_cookie(): void
+    {
+        $this->createAdmin();
+        $this->get('/admin/login');
+        $before = $this->app['session']->getId();
+
+        $response = $this->login()->assertRedirect('/admin');
+
+        $this->assertNotSame($before, $this->app['session']->getId());
+        foreach ($response->headers->getCookies() as $cookie) {
+            $this->assertStringStartsNotWith('remember_', $cookie->getName());
+        }
+    }
+
+    public function test_every_admin_route_except_the_login_form_requires_an_admin(): void
+    {
+        $open = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $name = (string) $route->getName();
+
+            if (str_starts_with($name, 'admin.') && ! in_array(AuthenticateAdmin::class, $route->gatherMiddleware(), true)) {
+                $open[] = $name;
+            }
+        }
+
+        sort($open);
+        $this->assertSame(['admin.login', 'admin.login.store'], $open);
     }
 
     public function test_disabling_the_admin_ends_an_open_session(): void
@@ -117,6 +150,7 @@ class AdminLoginTest extends TestCase
         $this->get('/admin')->assertOk();
 
         $this->travel(31)->minutes();
+        $this->app['auth']->forgetGuards();
         $this->get('/admin')->assertRedirect('/admin/login');
     }
 
@@ -131,6 +165,7 @@ class AdminLoginTest extends TestCase
         }
 
         $this->travel(20)->minutes();
+        $this->app['auth']->forgetGuards();
         $this->get('/admin')->assertRedirect('/admin/login');
     }
 
@@ -140,6 +175,8 @@ class AdminLoginTest extends TestCase
         $this->login();
 
         $this->post('/admin/logout')->assertRedirect('/admin/login');
+        // Guard kešuoja „atsijungta“ tarp užklausų; patikriname, kad ir pati sesija nebeturi administratoriaus.
+        $this->app['auth']->forgetGuards();
 
         $this->get('/admin')->assertRedirect('/admin/login');
     }
