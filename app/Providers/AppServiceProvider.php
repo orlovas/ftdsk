@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Alerts\AlertChannel;
+use App\Alerts\LogAlertChannel;
+use App\Alerts\TelegramAlertChannel;
 use App\Processing\PreviewRenderer;
 use App\Storage\ArchiveStore;
 use App\Storage\BunnyPreviewStore;
@@ -32,6 +35,12 @@ class AppServiceProvider extends ServiceProvider
             return new SftpArchiveStore(config('ftdsk.archive'));
         });
 
+        $this->app->bind(AlertChannel::class, fn (): AlertChannel => match (config('ftdsk.alerts.driver')) {
+            'log' => new LogAlertChannel,
+            'telegram' => $this->telegramChannel(),
+            default => throw new InvalidArgumentException('Unknown alerts driver: '.config('ftdsk.alerts.driver')),
+        });
+
         $this->app->bind(PreviewStore::class, fn () => match (config('ftdsk.previews.driver')) {
             'folder' => new FolderPreviewStore(config('ftdsk.previews.folder.path')),
             'bunny' => new BunnyPreviewStore(config('ftdsk.previews.bunny')),
@@ -51,5 +60,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         //
+    }
+
+    /**
+     * Tikras čatas vietoje neskamba be aiškaus leidimo: vietinis .env dažnai rodo į tikrus tiekėjus (D-179).
+     */
+    private function telegramChannel(): TelegramAlertChannel
+    {
+        if ($this->app->environment(['local', 'testing']) && ! config('ftdsk.alerts.telegram.allow_in_local')) {
+            throw new InvalidArgumentException('Telegram alerts are refused in local and testing environments (ALERTS_TELEGRAM_ALLOW_LOCAL=true allows them).');
+        }
+
+        return new TelegramAlertChannel(config('ftdsk.alerts.telegram'));
     }
 }

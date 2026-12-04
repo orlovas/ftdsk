@@ -425,4 +425,28 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Perspėjimai operatoriui (D-051, D-036)
+    |--------------------------------------------------------------------------
+    |
+    | Kur siunčiami perspėjimai. „log“ (numatyta) – tik žurnalas, niekur nesiunčiama; „telegram“ – tikras čatas
+    | „ftdsk“. Žetonas ir čato id tik iš env, repozitorijoje ir testuose tikrų reikšmių nėra. Vietoje (local, testing)
+    | Telegram atsisakoma kurti, nebent aiškiai leista allow_in_local: .env gali rodyti į tikrus tiekėjus, o tikras
+    | čatas neturi skambėti dėl vietinės duomenų bazės.
+    |
+    */
+
+    'alerts' => [
+        'driver' => env('ALERTS_DRIVER', 'log'),
+
+        'telegram' => [
+            // Tuščias env turi būti null, kaip archive.private_key.
+            'token' => env('TELEGRAM_BOT_TOKEN') ?: null,
+            'chat_id' => env('TELEGRAM_CHAT_ID') ?: null,
+            'timeout_seconds' => 10,
+            'allow_in_local' => (bool) env('ALERTS_TELEGRAM_ALLOW_LOCAL', false),
+        ],
+    ],
+
 ];
