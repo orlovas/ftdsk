@@ -26,6 +26,9 @@ final class SftpArchiveStore implements ArchiveStore
 {
     private const TEMPORARY_SUFFIX = '.part';
 
+    /** SFTP protokolo failo tipas „katalogas“ (phpseclib NET_SFTP_TYPE_DIRECTORY). */
+    private const DIRECTORY_TYPE = 2;
+
     private ?SftpConnectionProvider $connection = null;
 
     private ?FilesystemOperator $filesystem = null;
@@ -89,6 +92,16 @@ final class SftpArchiveStore implements ArchiveStore
         return $this->guarded('Checking '.$key, fn (): bool => $this->filesystem()->fileExists($key));
     }
 
+    public function partialFiles(): array
+    {
+        return $this->guarded('Listing partial files', function (): array {
+            $found = $this->partialFilesIn('');
+            usort($found, fn (array $a, array $b): int => $a['path'] <=> $b['path']);
+
+            return $found;
+        });
+    }
+
     public function read(string $key)
     {
         return $this->guarded('Reading '.$key, fn () => $this->filesystem()->readStream($key));
@@ -125,6 +138,41 @@ final class SftpArchiveStore implements ArchiveStore
         }
 
         return hash_final($context);
+    }
+
+    /**
+     * Žemo lygio „rawlist“, ne Filesystem::listContents(): pastarasis neperskaitomą katalogą tyliai praleidžia, ir
+     * ataskaita meluotų, kad nebaigtų failų nėra.
+     *
+     * @return list<array{path: string, bytes: int|null, modified: int|null}>
+     */
+    private function partialFilesIn(string $directory): array
+    {
+        $listing = $this->connection()->provideConnection()->rawlist($this->path($directory));
+
+        if ($listing === false) {
+            throw new ArchiveStoreUnavailable('Listing the directory "'.$directory.'" failed.');
+        }
+
+        $found = [];
+
+        foreach ($listing as $name => $attributes) {
+            $name = (string) $name;
+
+            if ($name === '.' || $name === '..') {
+                continue;
+            }
+
+            $path = $directory === '' ? $name : $directory.'/'.$name;
+
+            if (($attributes['type'] ?? null) === self::DIRECTORY_TYPE) {
+                $found = array_merge($found, $this->partialFilesIn($path));
+            } elseif (str_ends_with($name, self::TEMPORARY_SUFFIX)) {
+                $found[] = ['path' => $path, 'bytes' => $attributes['size'] ?? null, 'modified' => $attributes['mtime'] ?? null];
+            }
+        }
+
+        return $found;
     }
 
     private function rename(string $from, string $to): void

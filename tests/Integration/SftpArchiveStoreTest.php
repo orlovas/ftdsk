@@ -175,17 +175,67 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertSame($second, stream_get_contents($this->store->read($other)));
     }
 
-    /**
-     * Failų vardai kataloge (ne rakto dalyje), žiūrint pro atskirą ryšį: ArchiveStore sąrašo neturi.
-     *
-     * @return list<string>
-     */
-    private function filesIn(string $directory): array
+    public function test_partial_files_are_listed_with_their_size_and_stay_where_they_are(): void
+    {
+        $key = $this->prefix.'/photo';
+        $body = random_bytes(200_000);
+
+        try {
+            $this->store->put($key, $this->stream($body), hash('sha256', $body.'x'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch) {
+            // Laukiama: lieka vienas *.part failas.
+        }
+
+        $this->store->put($this->prefix.'/whole', $this->stream($body), hash('sha256', $body));
+
+        $mine = fn (): array => array_values(array_filter(
+            $this->store->partialFiles(),
+            fn (array $file): bool => str_starts_with($file['path'], $this->prefix.'/'),
+        ));
+        $found = $mine();
+
+        $this->assertCount(1, $found);
+        $this->assertStringStartsWith($key.'.', $found[0]['path']);
+        $this->assertSame(200_000, $found[0]['bytes']);
+        $this->assertNotNull($found[0]['modified']);
+        // Sąrašas nieko nepašalino.
+        $this->assertSame($found, $mine());
+    }
+
+    public function test_a_missing_root_directory_is_an_error_not_an_empty_list(): void
+    {
+        $store = new SftpArchiveStore(['root' => '/archive/nera-'.Str::ulid()] + config('ftdsk.archive'));
+
+        $this->expectException(ArchiveStoreUnavailable::class);
+        $store->partialFiles();
+    }
+
+    public function test_a_directory_that_cannot_be_read_is_an_error_not_a_shorter_list(): void
+    {
+        $this->store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'x'));
+        $provider = $this->connectionProvider();
+        $connection = $provider->provideConnection();
+        $directory = rtrim((string) config('ftdsk.archive.root'), '/').'/'.$this->prefix;
+        $this->assertNotFalse($connection->chmod(0000, $directory));
+
+        try {
+            $this->store->partialFiles();
+            $this->fail('An unreadable directory must be reported.');
+        } catch (ArchiveStoreUnavailable) {
+            // Laukiama.
+        } finally {
+            // Kitaip kiti testai nebegalėtų išvardyti saugyklos.
+            $connection->chmod(0755, $directory);
+        }
+    }
+
+    private function connectionProvider(): SftpConnectionProvider
     {
         /** @var array<string, mixed> $config */
         $config = config('ftdsk.archive');
 
-        $filesystem = new Filesystem(new SftpAdapter(new SftpConnectionProvider(
+        return new SftpConnectionProvider(
             $config['host'],
             $config['username'],
             $config['password'],
@@ -196,7 +246,17 @@ class SftpArchiveStoreTest extends TestCase
             $config['timeout_seconds'],
             $config['max_tries'],
             $config['host_fingerprint'],
-        ), $config['root']));
+        );
+    }
+
+    /**
+     * Visų failų vardai kataloge (ne tik *.part), žiūrint pro atskirą ryšį.
+     *
+     * @return list<string>
+     */
+    private function filesIn(string $directory): array
+    {
+        $filesystem = new Filesystem(new SftpAdapter($this->connectionProvider(), (string) config('ftdsk.archive.root')));
 
         $names = [];
 

@@ -35,6 +35,16 @@ interface ArchiveStore
     public function exists(string $key): bool;
 
     /**
+     * Nebaigtų bandymų laikini failai (*.part), likę saugykloje. Tik sąrašas: nieko netrina ir nekeičia (Q-077).
+     * Tarp jų gali būti ir šiuo metu rašomas.
+     *
+     * @return list<array{path: string, bytes: int|null, modified: int|null}> kelias nuo saugyklos šaknies, dydis baitais, pakeitimo laikas (Unix)
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta ar kurio nors katalogo neperskaito
+     */
+    public function partialFiles(): array;
+
+    /**
      * Kopijos turinys: srautas, bet adapteris pirma parsisiunčia visą failą į laikiną vietą (>2 MB – į disko failą). Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().
      *
      * @return resource
