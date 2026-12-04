@@ -60,7 +60,7 @@ class DatabaseDumpTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_last_dump_restores_into_an_empty_database(): void
+    public function test_the_newest_dump_restores_into_an_empty_database(): void
     {
         $this->assertSame(0, Artisan::call('ftdsk:dump-database'), Artisan::output());
 
@@ -85,9 +85,18 @@ class DatabaseDumpTest extends TestCase
         Process::run(['age-keygen', '-o', $this->identity])->throw();
 
         $this->assertSame(1, Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]));
-        $this->assertStringContainsString('the dump was NOT restored', Artisan::output());
+        $this->assertStringContainsString('the check FAILED', Artisan::output());
         $this->assertSame(0, (int) $this->pdo($this->target)
             ->query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")->fetchColumn());
+    }
+
+    public function test_a_database_with_objects_in_another_schema_is_not_empty(): void
+    {
+        $this->assertSame(0, Artisan::call('ftdsk:dump-database'), Artisan::output());
+        $this->pdo($this->target)->exec('CREATE SCHEMA other; CREATE TABLE other.kept (id int)');
+
+        $this->assertSame(1, Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]));
+        $this->assertStringContainsString('is not empty', Artisan::output());
     }
 
     private function pdo(string $database): PDO

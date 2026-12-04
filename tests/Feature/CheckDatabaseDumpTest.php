@@ -12,22 +12,37 @@ use Tests\TestCase;
  */
 class CheckDatabaseDumpTest extends TestCase
 {
+    private FakeArchiveStore $archive;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->app->instance(ArchiveStore::class, new FakeArchiveStore);
+        $this->archive = new FakeArchiveStore;
+        $this->app->instance(ArchiveStore::class, $this->archive);
         Process::fake();
         config(['database.connections.pgsql.url' => null, 'database.connections.pgsql.database' => 'ftdsk']);
     }
 
-    public function test_without_a_key_and_with_no_remembered_dump_it_asks_for_one(): void
+    public function test_without_a_key_and_without_any_dump_it_says_so(): void
     {
         $this->artisan('ftdsk:check-database-dump', ['--identity' => __FILE__, '--into' => 'check'])
-            ->expectsOutput('no dump is remembered here, pass its key')
+            ->expectsOutput('there is no dump in the second storage')
             ->assertFailed();
 
         Process::assertNothingRan();
+    }
+
+    public function test_without_a_key_the_newest_dump_in_the_second_storage_is_taken(): void
+    {
+        $this->archive->place('db/ftdsk-20261203T013000Z.dump.age', 'old');
+        $this->archive->place('db/ftdsk-20261204T013000Z.dump.age', 'new');
+        $this->archive->place('db/notes.txt', 'not a dump');
+
+        // Atsisakoma dėl paskirties bazės, bet jau pasirinkus iškrovą: PostgreSQL šiam testui nereikia.
+        $this->artisan('ftdsk:check-database-dump', ['--identity' => __FILE__, '--into' => 'ftdsk'])
+            ->expectsOutput('dump: db/ftdsk-20261204T013000Z.dump.age')
+            ->assertFailed();
     }
 
     public function test_the_application_database_is_never_a_target(): void

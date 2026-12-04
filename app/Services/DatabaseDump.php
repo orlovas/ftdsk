@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Storage\ArchiveStore;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ConfigurationUrlParser;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
@@ -18,9 +17,6 @@ use RuntimeException;
  */
 final class DatabaseDump
 {
-    /** Talpyklos raktas: paskutinės sėkmingos iškrovos vieta, kad patikrai nereikėtų jos nurašinėti. */
-    private const LAST_KEY = 'ftdsk.database_dump.last_key';
-
     /** Laikinos jungties su patikros baze pavadinimas. */
     private const CHECK_CONNECTION = 'database_dump_check';
 
@@ -72,16 +68,21 @@ final class DatabaseDump
             fclose($temporary);
         }
 
-        Cache::forever(self::LAST_KEY, $key);
-
         return ['key' => $key, 'bytes' => $bytes];
     }
 
-    public function lastKey(): ?string
+    /**
+     * Naujausia iškrova antroje saugykloje (varduose – UTC laikas). Klausiama pačios saugyklos, ne programos: patikra
+     * veikia ir kitame kompiuteryje, ir praradus serverį su baze.
+     */
+    public function latestKey(): ?string
     {
-        $key = Cache::get(self::LAST_KEY);
+        $keys = array_filter(
+            $this->archive->files((string) config('ftdsk.database_dump.directory')),
+            fn (string $key): bool => str_ends_with($key, '.dump.age'),
+        );
 
-        return is_string($key) ? $key : null;
+        return $keys === [] ? null : max($keys);
     }
 
     /**
@@ -107,7 +108,14 @@ final class DatabaseDump
         $connection = $this->connectTo($database);
 
         try {
-            if (DB::connection($connection)->table('information_schema.tables')->where('table_schema', 'public')->exists()) {
+            // Visos ne sisteminės schemos ir visi objektai (lentelės, rodiniai, sekos), ir tie, į kuriuos neturime teisių.
+            $occupied = DB::connection($connection)->table('pg_catalog.pg_class as c')
+                ->join('pg_catalog.pg_namespace as n', 'n.oid', '=', 'c.relnamespace')
+                ->where('n.nspname', 'not like', 'pg\_%')
+                ->where('n.nspname', '<>', 'information_schema')
+                ->exists();
+
+            if ($occupied) {
                 throw new InvalidArgumentException('The database "'.$database.'" is not empty.');
             }
 
@@ -148,8 +156,9 @@ final class DatabaseDump
                 fclose($source);
             }
 
-            // Nutrūkusį ar pakeistą failą atmeta pats age: turinys autentifikuojamas.
-            $this->shell('age --decrypt --identity "$AGE_IDENTITY" "$DUMP_FILE" | pg_restore --exit-on-error --no-owner --no-privileges --dbname="$PGDATABASE"', [
+            // Viena transakcija: nepavykus (taip pat ir kai age pačioje pabaigoje atmeta nutrūkusį ar pakeistą failą)
+            // patikros bazėje nelieka pusės duomenų.
+            $this->shell('age --decrypt --identity "$AGE_IDENTITY" "$DUMP_FILE" | pg_restore --single-transaction --no-owner --no-privileges --dbname="$PGDATABASE"', [
                 'AGE_IDENTITY' => $identity,
                 'DUMP_FILE' => stream_get_meta_data($temporary)['uri'],
                 'PGDATABASE' => $database,
