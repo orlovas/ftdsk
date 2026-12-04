@@ -7,7 +7,8 @@ use InvalidArgumentException;
 /**
  * Antroji originalų kopija kitame tiekėjui (D-110, D-167): Hetzner Storage Box per SFTP. Vienintelis kelias prie jos
  * iš programos kodo (B-02, 0.4, 6 invariantas). Metodų, kurie trina ar perrašo objektą, čia nėra tyčia
- * (1 ir 2 invariantai). Raktas tas pats, kaip OriginalStore (5 invariantas).
+ * (1 ir 2 invariantai). Originalo raktas tas pats, kaip OriginalStore (5 invariantas). Čia pat, po „db/“, guli ir
+ * užšifruotos duomenų bazės iškrovos (D-147).
  */
 interface ArchiveStore
 {
@@ -33,6 +34,26 @@ interface ArchiveStore
      * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
      */
     public function exists(string $key): bool;
+
+    /**
+     * Failai viename kataloge (be pakatalogių ir be *.part), surikiuoti pagal vardą. Katalogo nėra – tuščias sąrašas.
+     * Tik skaitymas.
+     *
+     * @return list<string> raktai nuo saugyklos šaknies
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function files(string $directory): array;
+
+    /**
+     * Nebaigtų bandymų laikini failai (*.part), likę saugykloje. Tik sąrašas: nieko netrina ir nekeičia (Q-077).
+     * Tarp jų gali būti ir šiuo metu rašomas.
+     *
+     * @return list<array{path: string, bytes: int|null, modified: int|null}> kelias nuo saugyklos šaknies, dydis baitais, pakeitimo laikas (Unix)
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta ar kurio nors katalogo neperskaito
+     */
+    public function partialFiles(): array;
 
     /**
      * Kopijos turinys: srautas, bet adapteris pirma parsisiunčia visą failą į laikiną vietą (>2 MB – į disko failą). Tik skaitymas. Objekto nebuvimas čia nėra atskiras atvejis: jį atskirti padeda exists().

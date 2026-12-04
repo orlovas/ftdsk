@@ -427,6 +427,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Duomenų bazės iškrova
+    |--------------------------------------------------------------------------
+    |
+    | Kartą per parą pg_dump, užšifruotas age, į tą pačią antrą saugyklą (D-147, B-02 PR 6). Serveris žino tik viešąjį
+    | raktą (recipient): privataus rakto jame nėra, todėl pats iškrovos perskaityti negali. Senos iškrovos netrinamos
+    | (2 invariantas).
+    |
+    */
+
+    'database_dump' => [
+        // Tvarkaraštis ir perspėjimas apie nesėkmę veikia tik su true. Rankinis paleidimas nuo to nepriklauso.
+        'enabled' => (bool) env('DATABASE_DUMP_ENABLED', false),
+        // age viešasis raktas „age1…“.
+        'recipient' => env('DATABASE_DUMP_RECIPIENT') ?: null,
+        // Kurios jungties (config/database.php) bazė iškraunama.
+        'connection' => 'pgsql',
+        // Katalogas antroje saugykloje (originalai guli po „o/“).
+        'directory' => 'db',
+        // Kada kasdien (UTC).
+        'daily_at' => '01:30',
+        // pg_dump ir šifravimo riba (ir atkūrimo patikros).
+        'timeout_seconds' => 10 * 60,
+        // Kurių lentelių eilutes suskaičiuoja ftdsk:check-database-dump.
+        'check_tables' => ['accounts', 'albums', 'photos'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Perspėjimai operatoriui (D-051, D-036)
     |--------------------------------------------------------------------------
     |

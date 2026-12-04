@@ -18,6 +18,9 @@ final class FakeArchiveStore implements ArchiveStore
 
     public bool $down = false;
 
+    /** @var list<array{path: string, bytes: int|null, modified: int|null}> */
+    public array $partials = [];
+
     /** Kiek kartų kviestas put(): net nepavykusių. */
     public int $puts = 0;
 
@@ -70,6 +73,27 @@ final class FakeArchiveStore implements ArchiveStore
         }
 
         return isset($this->contents[$key]);
+    }
+
+    public function files(string $directory): array
+    {
+        if ($this->down) {
+            throw new ArchiveStoreUnavailable('The fake archive is down.');
+        }
+
+        $found = array_values(array_filter(array_keys($this->contents), fn (string $key): bool => dirname($key) === $directory));
+        sort($found);
+
+        return $found;
+    }
+
+    public function partialFiles(): array
+    {
+        if ($this->down) {
+            throw new ArchiveStoreUnavailable('The fake archive is down.');
+        }
+
+        return $this->partials;
     }
 
     public function read(string $key)
