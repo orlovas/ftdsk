@@ -2,6 +2,7 @@
 
 use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
+use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
@@ -49,3 +50,10 @@ Schedule::command(CheckSecondCopy::class)
     ->cron('*/'.(int) config('ftdsk.alerts.second_copy.check_every_minutes').' * * * *')
     ->withoutOverlapping(10)
     ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'));
+
+// Duomenų bazės iškrova į antrą saugyklą (D-147). Fone, kad nelaikytų kitų komandų. Tik su DATABASE_DUMP_ENABLED=true.
+Schedule::command(DumpDatabase::class)
+    ->dailyAt((string) config('ftdsk.database_dump.daily_at'))
+    ->withoutOverlapping(60)
+    ->runInBackground()
+    ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'));
