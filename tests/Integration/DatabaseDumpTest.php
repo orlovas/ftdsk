@@ -1,0 +1,104 @@
+<?php
+
+namespace Tests\Integration;
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
+use PDO;
+use Tests\TestCase;
+
+/**
+ * Visa grandinė su tikrais įrankiais: pg_dump → age → konteineris „sftp“ → age → pg_restore, konteineris „postgres“.
+ * Paleidžiama ten, kur jie yra: „make test“ ir CI darbe „stack“. Duomenys sugeneruoti, bazės – laikinos.
+ */
+class DatabaseDumpTest extends TestCase
+{
+    private string $source;
+
+    private string $target;
+
+    private string $identity;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $suffix = strtolower((string) Str::ulid());
+        $this->source = 'dump_source_'.$suffix;
+        $this->target = 'dump_target_'.$suffix;
+        $this->identity = sys_get_temp_dir().'/age-'.$suffix;
+
+        $this->pdo('postgres')->exec('CREATE DATABASE '.$this->source);
+        $this->pdo('postgres')->exec('CREATE DATABASE '.$this->target);
+
+        $this->pdo($this->source)->exec(
+            'CREATE TABLE accounts (id int); INSERT INTO accounts VALUES (1), (2);
+             CREATE TABLE albums (id int); INSERT INTO albums VALUES (1);
+             CREATE TABLE photos (id int); INSERT INTO photos VALUES (1), (2), (3);'
+        );
+
+        Process::run(['age-keygen', '-o', $this->identity])->throw();
+
+        config([
+            'database.connections.pgsql.url' => null,
+            'database.connections.pgsql.database' => $this->source,
+            'ftdsk.database_dump.recipient' => trim(Process::run(['age-keygen', '-y', $this->identity])->throw()->output()),
+            'ftdsk.database_dump.directory' => 'db/test/'.$suffix,
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->pdo('postgres')->exec('DROP DATABASE IF EXISTS '.$this->source.' WITH (FORCE)');
+        $this->pdo('postgres')->exec('DROP DATABASE IF EXISTS '.$this->target.' WITH (FORCE)');
+
+        if (is_file($this->identity)) {
+            unlink($this->identity);
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_the_last_dump_restores_into_an_empty_database(): void
+    {
+        $this->assertSame(0, Artisan::call('ftdsk:dump-database'), Artisan::output());
+
+        $exit = Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]);
+        $output = Artisan::output();
+
+        $this->assertSame(0, $exit, $output);
+        $this->assertStringContainsString('accounts: 2', $output);
+        $this->assertStringContainsString('albums: 1', $output);
+        $this->assertStringContainsString('photos: 3', $output);
+
+        // Antrą kartą į tą pačią bazę – ne: ji nebetuščia.
+        $this->assertSame(1, Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]));
+        $this->assertStringContainsString('is not empty', Artisan::output());
+    }
+
+    public function test_another_key_cannot_open_the_dump(): void
+    {
+        $this->assertSame(0, Artisan::call('ftdsk:dump-database'), Artisan::output());
+
+        unlink($this->identity);
+        Process::run(['age-keygen', '-o', $this->identity])->throw();
+
+        $this->assertSame(1, Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]));
+        $this->assertStringContainsString('the dump was NOT restored', Artisan::output());
+        $this->assertSame(0, (int) $this->pdo($this->target)
+            ->query("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")->fetchColumn());
+    }
+
+    private function pdo(string $database): PDO
+    {
+        $config = config('database.connections.pgsql');
+
+        return new PDO(
+            sprintf('pgsql:host=%s;port=%s;dbname=%s', $config['host'], $config['port'], $database),
+            $config['username'],
+            $config['password'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+        );
+    }
+}
