@@ -496,4 +496,11 @@ return [
         ],
     ],
 
+    // Paslaugos savininko administravimas (ADR-B17).
+    'admin' => [
+        // Trumpiausias administratoriaus slaptažodis. Antras veiksnys (TOTP) privalomas, bet slaptažodis vis tiek
+        // turi atlaikyti perrinkimą, jei nutekėtų duomenų bazė su maiša.
+        'min_password_length' => 12,
+    ],
+
 ];

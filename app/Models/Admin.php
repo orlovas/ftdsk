@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AdminRole;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * Paslaugos savininko administratorius (ADR-B17, D-201). Kuriamas tik komanda ftdsk:admin-create.
+ *
+ * @property string $id
+ * @property string $email
+ * @property string $password_hash
+ * @property string $totp_secret
+ * @property int|null $totp_last_step
+ * @property AdminRole $role
+ * @property Carbon|null $disabled_at
+ * @property Carbon|null $last_login_at
+ */
+class Admin extends Model
+{
+    use HasUlids;
+
+    /**
+     * Nė vieno masinio priskyrimo: kiekvieną lauką komanda ar paslauga nustato aiškiai.
+     *
+     * @var list<string>
+     */
+    protected $guarded = ['*'];
+
+    /**
+     * Niekada į masyvą ar JSON (pvz., jei kas nors išvestų modelį į žurnalą ar atsakymą).
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['password_hash', 'totp_secret'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'totp_secret' => 'encrypted',
+            'totp_last_step' => 'integer',
+            'role' => AdminRole::class,
+            'disabled_at' => 'datetime',
+            'last_login_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Administratoriaus el. paštas normalizuojamas taip pat kaip fotografo: vienas adresas – vienas įrašas.
+     */
+    public static function findByEmail(string $email): ?self
+    {
+        return self::query()->where('email', Account::normalizeEmail($email))->first();
+    }
+}
