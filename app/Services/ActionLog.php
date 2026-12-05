@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActorType;
+use App\Enums\AdminRole;
 use App\Enums\LoggedAction;
 use App\Models\ActionLogEntry;
 use App\Models\Admin;
@@ -15,21 +16,12 @@ use InvalidArgumentException;
  * Vienintelė vieta, kuri rašo į action_log (D-205). Eilutės tik prirašomos: keitimo ir trynimo kodo nėra
  * (tikrina tests/Architecture/ActionLogTest), o metodai sukurtos eilutės negrąžina – kvietėjas neturi ko keisti.
  *
- * meta – tik id ir parametrai (WP-10): leidžiami tik META_KEYS raktai, reikšmė – sveikasis skaičius, taip/ne, ULID
- * arba trumpas kodas mažosiomis raidėmis (rolė, planas). Kitaip – klaida: tai programuotojo klaida, ji turi kristi
- * teste, o ne patekti į žurnalą. Naujas raktas pridedamas čia, ir šis failas yra rizikos zonoje.
+ * meta – tik id ir parametrai (WP-10): kiekvienas leidžiamas raktas turi savo reikšmės patikrą (safeMetaValue()).
+ * Kitaip – klaida: tai programuotojo klaida, ji turi kristi teste, o ne patekti į žurnalą. Naujas raktas pridedamas
+ * čia, ir šis failas yra rizikos zonoje.
  */
 final class ActionLog
 {
-    /**
-     * @var list<string>
-     */
-    private const META_KEYS = ['role', 'locked'];
-
-    private const META_CODE = '/^[a-z0-9_]{1,32}$/';
-
-    private const META_ULID = '/^[0-9A-HJKMNP-TV-Z]{26}$/';
-
     private const USER_AGENT_LENGTH = 255;
 
     /**
@@ -78,17 +70,21 @@ final class ActionLog
     private function assertSafeMeta(array $meta): void
     {
         foreach ($meta as $key => $value) {
-            if (! in_array($key, self::META_KEYS, true)) {
-                throw new InvalidArgumentException('action_log meta key is not allowed: '.$key);
-            }
-
-            $safe = is_int($value) || is_bool($value) || $value === null
-                || (is_string($value) && (preg_match(self::META_CODE, $value) === 1 || preg_match(self::META_ULID, $value) === 1));
-
-            if (! $safe) {
+            if (! $this->safeMetaValue($key, $value)) {
                 // Pačios reikšmės klaidoje nerodome: ji gali būti būtent tai, ko žurnale negali būti.
-                throw new InvalidArgumentException('action_log meta value is not an id or a parameter: '.$key);
+                throw new InvalidArgumentException('action_log meta is not allowed: '.$key);
             }
         }
+    }
+
+    private function safeMetaValue(int|string $key, mixed $value): bool
+    {
+        return match ($key) {
+            // Administratoriaus rolė (ftdsk:admin-create).
+            'role' => is_string($value) && AdminRole::tryFrom($value) !== null,
+            // Ši nesėkmė užrakino el. paštą (D-202).
+            'locked' => is_bool($value),
+            default => false,
+        };
     }
 }

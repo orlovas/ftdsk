@@ -50,11 +50,7 @@ class ActionLogTest extends TestCase
         $log = app(ActionLog::class);
 
         $log->cli(LoggedAction::AdminCreated, null, ['role' => 'support', 'locked' => true]);
-        $log->cli(LoggedAction::AdminCreated, null, ['role' => '01JZ0000000000000000000000']);
-        $this->assertSame(
-            [['role' => 'support', 'locked' => true], ['role' => '01JZ0000000000000000000000']],
-            ActionLogEntry::query()->orderBy('id')->pluck('meta')->all(),
-        );
+        $this->assertSame([['role' => 'support', 'locked' => true]], ActionLogEntry::query()->pluck('meta')->all());
 
         foreach ([
             ['email' => 'x'],
@@ -71,6 +67,8 @@ class ActionLogTest extends TestCase
             ['role' => 'Wedding'],
             ['role' => hash('sha256', 'x')],
             ['role' => ['a' => 1]],
+            ['role' => 'viktorija'],
+            ['locked' => 'yes'],
             [0 => 'x'],
         ] as $meta) {
             try {
@@ -81,7 +79,7 @@ class ActionLogTest extends TestCase
             }
         }
 
-        $this->assertSame(2, ActionLogEntry::query()->count());
+        $this->assertSame(1, ActionLogEntry::query()->count());
     }
 
     public function test_rows_cannot_be_changed_or_deleted_even_quietly(): void

@@ -41,7 +41,7 @@ class ActionLogEntry extends Model
      * Antra apsauga šalia tests/Architecture/ActionLogTest: save() esamai eilutei, taip pat saveQuietly() (be įvykių)
      * eina per čia, todėl esama eilutė nepakeičiama. Masinius update()/delete() per užklausą tikrina architektūros testas.
      *
-     * @param  Builder<self>  $query
+     * @param  Builder<static>  $query
      */
     protected function performUpdate(Builder $query): never
     {
