@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Models\Account;
 use App\Models\Admin;
+use App\Services\AdminTotp;
 use App\Services\GalleryAccess;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Administratoriaus prisijungimas (ADR-B17, D-202). Kol nėra A2 – tik slaptažodis; TOTP laukas ateis su A2.
+ * Administratoriaus prisijungimas (ADR-B17, D-202): slaptažodis ir TOTP kodas vienoje formoje.
  * Bet koks atsisakymas (neteisingi duomenys, išjungtas, per daug bandymų, užrakinta) duoda tą pačią klaidą:
  * iš atsakymo nesužinosi, ar toks administratorius yra.
  */
@@ -27,10 +28,12 @@ class AdminLoginController extends Controller
         return view('admin.login');
     }
 
-    public function store(Request $request, GalleryAccess $networks): RedirectResponse
+    public function store(Request $request, GalleryAccess $networks, AdminTotp $totp): RedirectResponse
     {
         $email = Account::normalizeEmail($request->input('email'));
         $password = $request->input('password');
+        $code = $request->input('code');
+        $code = is_string($code) ? (string) preg_replace('/\s+/', '', $code) : '';
         // Kaip LoginController: IPv6 skaičiuojamas pagal tinklą, kad ribos neapeitum keisdamas adresą savo /64.
         $ipKey = 'admin-login:ip:'.$networks->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'));
         $emailKey = hash('sha256', $email);
@@ -42,7 +45,7 @@ class AdminLoginController extends Controller
 
         RateLimiter::hit($ipKey, 60);
 
-        if ($refused || ! is_string($password) || $email === '' || ! $this->attempt($email, $password)) {
+        if ($refused || ! is_string($password) || $email === '' || ! $this->attempt($email, $password, $code, $totp)) {
             if (! $refused) {
                 $this->countFailure($failuresKey, $lockKey);
             }
@@ -83,14 +86,18 @@ class AdminLoginController extends Controller
         }
     }
 
-    private function attempt(string $email, string $password): bool
+    /**
+     * Kodas tikrinamas tik po teisingo slaptažodžio ir tik neišjungtam: kitaip neteisingas slaptažodis
+     * „sunaudotų“ teisėto administratoriaus kodą.
+     */
+    private function attempt(string $email, string $password, string $code, AdminTotp $totp): bool
     {
         /** @var SessionGuard $guard */
         $guard = Auth::guard('admin');
 
         return $guard->attemptWhen(
             ['email' => $email, 'password' => $password],
-            fn (Admin $admin): bool => $admin->disabled_at === null,
+            fn (Admin $admin): bool => $admin->disabled_at === null && $totp->consume($admin, $code),
         );
     }
 }
