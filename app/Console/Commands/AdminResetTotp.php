@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\LoggedAction;
 use App\Models\Admin;
+use App\Services\ActionLog;
 use App\Services\AdminTotp;
 use Illuminate\Console\Command;
 
@@ -17,7 +19,7 @@ class AdminResetTotp extends Command
 
     protected $description = 'Sukuria naują administratoriaus TOTP paslaptį ir vieną kartą ją parodo';
 
-    public function handle(AdminTotp $totp): int
+    public function handle(AdminTotp $totp, ActionLog $log): int
     {
         $admin = Admin::findByEmail((string) $this->argument('email'));
 
@@ -33,6 +35,7 @@ class AdminResetTotp extends Command
         // Žingsnių skaitiklis priklausė senai paslapčiai.
         $admin->totp_last_step = null;
         $admin->save();
+        $log->cli(LoggedAction::AdminTotpReset, $admin);
 
         $this->info("new TOTP secret for {$admin->email}, the old one no longer works");
         $this->printTotpSecretOnce($totp, $secret, $admin->email);

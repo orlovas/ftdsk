@@ -494,6 +494,13 @@ return [
             'mismatch_lock_seconds' => 10,
             'mismatch_lock_wait_seconds' => 3,
         ],
+
+        // Nepavykę administratoriaus prisijungimai (D-206): perspėjama ne apie kiekvieną, o apie seriją. Serija baigiasi,
+        // kai tiek minučių nebuvo nė vienos nesėkmės; kol ji tęsiasi, primenama ne dažniau kaip kas reminder_every_minutes.
+        'admin_login' => [
+            'quiet_minutes' => 30,
+            'reminder_every_minutes' => 60,
+        ],
     ],
 
     // Paslaugos savininko administravimas (ADR-B17).
