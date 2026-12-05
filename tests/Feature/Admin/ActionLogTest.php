@@ -88,8 +88,12 @@ class ActionLogTest extends TestCase
             $this->failLogin(self::ADMIN_EMAIL, '10.0.3.1');
         }
 
-        // Riba 5 per minutę iš vieno IP: likę du atmesti netikrinant slaptažodžio.
+        // Riba 5 per minutę iš vieno IP: likę du atmesti netikrinant slaptažodžio – be eilutės ir be perspėjimo.
         $this->assertSame(5, ActionLogEntry::query()->count());
+        $this->travel(61)->minutes();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.2');
+        $this->assertCount(2, $this->channel->messages);
+        $this->assertStringStartsWith('ftdsk admin ALERT:', $this->channel->messages[1]);
     }
 
     public function test_failures_are_alerted_once_per_series_with_a_reminder_while_they_go_on(): void
@@ -122,13 +126,16 @@ class ActionLogTest extends TestCase
         }
     }
 
-    public function test_an_alert_that_cannot_be_sent_does_not_block_the_login_and_is_retried_by_the_next_failure(): void
+    public function test_an_alert_that_cannot_be_sent_does_not_block_the_login_and_is_retried_after_a_pause(): void
     {
         $this->createAdmin();
         $this->channel->down = true;
         Log::spy();
 
-        $this->failLogin(self::ADMIN_EMAIL, '10.0.7.1');
+        // Trys nesėkmės iš eilės: siųsti bandoma tik pirmą kartą, kitos laukia retry_after_seconds.
+        foreach (range(1, 3) as $i) {
+            $this->failLogin(self::ADMIN_EMAIL, "10.0.7.$i");
+        }
         $this->loginAsAdmin()->assertRedirect('/admin');
         $this->assertAuthenticated('admin');
         Log::shouldHaveReceived('error')->with('Admin login alert not delivered.', \Mockery::any())->twice();
@@ -136,10 +143,12 @@ class ActionLogTest extends TestCase
         $this->channel->down = false;
         $this->post('/admin/logout');
         $this->app['auth']->forgetGuards();
-        $this->failLogin(self::ADMIN_EMAIL, '10.0.7.2');
+        $this->travel(61)->seconds();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.7.9');
 
         $this->assertCount(1, $this->channel->messages);
-        $this->assertSame(['login_failed', 'login', 'logout', 'login_failed'], ActionLogEntry::query()->orderBy('id')->pluck('action')->all());
+        $this->assertStringContainsString('ftdsk admin REMINDER: 4 failed admin login attempt(s) since', $this->channel->messages[0]);
+        $this->assertSame(['login_failed', 'login_failed', 'login_failed', 'login', 'logout', 'login_failed'], ActionLogEntry::query()->orderBy('id')->pluck('action')->all());
     }
 
     public function test_logout_is_logged(): void
@@ -177,29 +186,32 @@ class ActionLogTest extends TestCase
         $this->assertNoSecretsInTheLog('help@example.lt');
     }
 
-    public function test_meta_takes_only_ids_and_parameters(): void
+    public function test_meta_takes_only_listed_keys_with_ids_and_parameters(): void
     {
         $log = app(ActionLog::class);
 
-        $entry = $log->cli(LoggedAction::AdminCreated, null, ['plan' => 'plus', 'days' => 30, 'album' => '01JZ0000000000000000000000', 'locked' => true]);
-        $this->assertSame(['plan' => 'plus', 'days' => 30, 'album' => '01JZ0000000000000000000000', 'locked' => true], $entry->refresh()->meta);
+        $log->cli(LoggedAction::AdminCreated, null, ['role' => 'support', 'locked' => true]);
+        $log->cli(LoggedAction::AdminCreated, null, ['role' => '01JZ0000000000000000000000']);
+        $this->assertSame(
+            [['role' => 'support', 'locked' => true], ['role' => '01JZ0000000000000000000000']],
+            ActionLogEntry::query()->orderBy('id')->pluck('meta')->all(),
+        );
 
         foreach ([
             ['email' => 'x'],
-            ['new_mail' => 'x'],
             ['password' => 'x'],
             ['token' => 'x'],
-            ['sha256_hash' => 'x'],
-            ['code' => '123456'],
-            ['totp_step' => 1],
-            ['title' => 'x'],
-            ['original_name' => 'x'],
-            ['secret' => 'x'],
-            ['to' => 'owner@example.lt'],
-            ['album' => 'Mūsų vestuvės'],
-            ['album' => 'Wedding 2026'],
-            ['value' => str_repeat('a', 65)],
-            ['nested' => ['a' => 1]],
+            ['code' => 123456],
+            ['otp' => '123456'],
+            ['sum' => 'x'],
+            ['slug' => 'viktorija-foto'],
+            ['album' => 'Wedding'],
+            ['owner' => 'Viktorija'],
+            ['role' => 'owner@example.lt'],
+            ['role' => 'Mūsų vestuvės'],
+            ['role' => 'Wedding'],
+            ['role' => hash('sha256', 'x')],
+            ['role' => ['a' => 1]],
             [0 => 'x'],
         ] as $meta) {
             try {
@@ -210,29 +222,32 @@ class ActionLogTest extends TestCase
             }
         }
 
-        $this->assertSame(1, ActionLogEntry::query()->count());
+        $this->assertSame(2, ActionLogEntry::query()->count());
     }
 
-    public function test_rows_cannot_be_changed_or_deleted(): void
+    public function test_rows_cannot_be_changed_or_deleted_even_quietly(): void
     {
-        $entry = app(ActionLog::class)->cli(LoggedAction::AdminDisabled);
+        app(ActionLog::class)->cli(LoggedAction::AdminDisabled);
 
-        try {
+        foreach ([
+            fn (ActionLogEntry $entry) => $entry->save(),
+            fn (ActionLogEntry $entry) => $entry->saveQuietly(),
+            fn (ActionLogEntry $entry) => $entry->delete(),
+            fn (ActionLogEntry $entry) => $entry->deleteQuietly(),
+        ] as $i => $change) {
+            $entry = ActionLogEntry::query()->sole();
             $entry->action = 'login';
-            $entry->save();
-            $this->fail('the row was updated');
-        } catch (LogicException) {
-            $this->addToAssertionCount(1);
-        }
 
-        try {
-            $entry->delete();
-            $this->fail('the row was deleted');
-        } catch (LogicException) {
-            $this->addToAssertionCount(1);
+            try {
+                $change($entry);
+                $this->fail("change $i went through");
+            } catch (LogicException) {
+                $this->addToAssertionCount(1);
+            }
         }
 
         $this->assertSame('admin_disabled', DB::table('action_log')->value('action'));
+        $this->assertSame(1, DB::table('action_log')->count());
     }
 
     private function failLogin(string $email, string $ip): void

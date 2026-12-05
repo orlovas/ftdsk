@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ActorType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -10,6 +11,7 @@ use LogicException;
 
 /**
  * Viena action_log eilutė (D-205). Kuriama tik per App\Services\ActionLog; sukurta nebekeičiama ir netrinama.
+ * Prunable / SoftDeletes čia nededami (tikrina tests/Architecture/ActionLogTest).
  *
  * @property string $id
  * @property ActorType $actor_type
@@ -35,11 +37,23 @@ class ActionLogEntry extends Model
      */
     protected $guarded = ['*'];
 
-    protected static function booted(): void
+    /**
+     * Antra apsauga šalia tests/Architecture/ActionLogTest: save() esamai eilutei, taip pat saveQuietly() (be įvykių)
+     * eina per čia, todėl esama eilutė nepakeičiama. Masinius update()/delete() per užklausą tikrina architektūros testas.
+     *
+     * @param  Builder<self>  $query
+     */
+    protected function performUpdate(Builder $query): never
     {
-        // Antra apsauga šalia tests/Architecture/ActionLogTest: net per klaidą parašytas kodas eilutės nepakeis.
-        static::updating(fn (): never => throw new LogicException('action_log rows are append-only.'));
-        static::deleting(fn (): never => throw new LogicException('action_log rows are append-only.'));
+        throw new LogicException('action_log rows are append-only.');
+    }
+
+    /**
+     * delete() ir deleteQuietly() eina per čia.
+     */
+    protected function performDeleteOnModel(): never
+    {
+        throw new LogicException('action_log rows are append-only.');
     }
 
     /**

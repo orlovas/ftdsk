@@ -17,7 +17,8 @@ return new class extends Migration
             $table->ulid('actor_id')->nullable();
             $table->string('action', 64);
             $table->string('target_type', 32)->nullable();
-            $table->ulid('target_id')->nullable();
+            // Šiandien visi taikiniai turi ULID, bet tipas neprimetamas: ateities taikinys su kitokiu raktu neturi kristi.
+            $table->string('target_id', 64)->nullable();
             // Tik id ir parametrai: be el. pašto, slaptažodžių, žetonų, maišų, kodų, vardų ir pavadinimų (WP-10).
             $table->json('meta')->nullable();
             $table->string('ip', 45)->nullable();

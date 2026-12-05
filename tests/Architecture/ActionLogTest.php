@@ -17,43 +17,46 @@ class ActionLogTest extends TestCase
 
     private const MODEL = 'app/Models/ActionLogEntry.php';
 
+    private const MIGRATION = 'database/migrations/2026_12_06_000000_create_action_log.php';
+
     /** Ekranai, kurie žurnalą tik skaito. */
     private const READERS = 'app/Admin/';
 
     public function test_the_table_is_reached_only_through_its_model(): void
     {
-        // DB::table('action_log'), žalias SQL ar kitas modelis su ta pačia lentele apeitų visas kitas patikras.
+        // DB::table('action_log'), DB::delete('delete from action_log ...') ar kitas modelis su ta pačia lentele apeitų
+        // visas kitas patikras: lentelės vardas kode leidžiamas tik modelyje, migracijoje ir rašytojo klaidų tekstuose.
         $violations = [];
         foreach ($this->repoPhpFiles(['app', 'routes', 'database']) as $file) {
-            if ($file === self::MODEL || str_ends_with($file, '_create_action_log.php')) {
+            if (in_array($file, [self::MODEL, self::MIGRATION, self::WRITER], true)) {
                 continue;
             }
-            if (preg_match('/[\'"]action_log[\'"]/', $this->codeWithoutComments($file)) === 1) {
+            if (preg_match('/action_log\b/', $this->codeWithoutComments($file)) === 1) {
                 $violations[] = $file;
             }
         }
 
-        $this->assertSame([], $violations, 'action_log pasiekiama tik per '.self::MODEL.'.');
+        $writer = $this->codeWithoutComments(self::WRITER);
+        foreach ($this->findAll('/\bDB::|->(saveQuietly|withoutEvents|update|updateQuietly|delete|deleteQuietly|forceDelete|upsert|increment|decrement|touch|truncate)\(|::(withoutEvents|destroy|truncate)\(/', $writer) as $hit) {
+            $violations[] = self::WRITER.": $hit";
+        }
+
+        foreach ($this->findAll('/Prunable|SoftDeletes/', $this->codeWithoutComments(self::MODEL)) as $hit) {
+            $violations[] = self::MODEL.": $hit";
+        }
+
+        $this->assertSame([], $violations, 'action_log pasiekiama tik per '.self::MODEL.', rašytojas tik prideda eilutes.');
     }
 
-    public function test_only_the_writer_writes_and_nobody_updates_or_deletes(): void
+    public function test_only_the_writer_and_the_screens_use_the_model_and_screens_only_read(): void
     {
-        $write = '/->(save|saveQuietly|update|updateQuietly|delete|deleteQuietly|forceDelete|insert|upsert|fill|forceFill|increment|decrement|touch|push)\(|::(create|forceCreate|insert|upsert|destroy|truncate|query\(\)->(update|delete))\(/';
-        $change = '/->(update|updateQuietly|delete|deleteQuietly|forceDelete|upsert|increment|decrement|touch|truncate)\(|::(destroy|truncate)\(/';
+        $write = '/->(save|saveQuietly|update|updateQuietly|delete|deleteQuietly|forceDelete|insert|insertOrIgnore|upsert|fill|forceFill|increment|decrement|touch|push|withoutEvents)\(|::(create|forceCreate|insert|upsert|destroy|truncate|withoutEvents)\(/';
 
         $violations = [];
         foreach ($this->repoPhpFiles(['app', 'routes', 'database']) as $file) {
             $code = $this->codeWithoutComments($file);
 
-            if ($file === self::MODEL || preg_match('/\bActionLogEntry\b/', $code) !== 1) {
-                continue;
-            }
-
-            if ($file === self::WRITER) {
-                foreach ($this->findAll($change, $code) as $hit) {
-                    $violations[] = "$file: $hit";
-                }
-
+            if (in_array($file, [self::MODEL, self::WRITER], true) || preg_match('/\bActionLogEntry\b/', $code) !== 1) {
                 continue;
             }
 
@@ -68,7 +71,7 @@ class ActionLogTest extends TestCase
             }
         }
 
-        $this->assertSame([], $violations, 'Į action_log rašo tik '.self::WRITER.', ir tik naujas eilutes.');
+        $this->assertSame([], $violations, 'Į action_log rašo tik '.self::WRITER.', ekranai tik skaito.');
     }
 
     private function repoPath(string $relative): string

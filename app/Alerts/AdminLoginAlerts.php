@@ -16,9 +16,11 @@ use InvalidArgumentException;
  * Kiekvienas sėkmingas prisijungimas – viena žinutė. Nesėkmės – serija, kaip SecondCopyMonitor epizodas: pirmoji nesėkmė
  * po tylos siunčia žinutę, kitos tik skaičiuojamos, o kol serija tęsiasi, primenama ne dažniau kaip kas
  * alerts.admin_login.reminder_every_minutes. Serija baigiasi, kai quiet_minutes nebuvo nesėkmių (talpyklos įrašo
- * galiojimas). Skaičius apytikslis: lygiagrečios nesėkmės gali vieną kitą perrašyti, žurnale action_log yra kiekviena.
+ * galiojimas). Skaičiuojami tik bandymai, kurie pateko į action_log (ribų atmesti – ne).
  *
- * Neišsiųsta žinutė prisijungimo nesustabdo (prisijungimas svarbesnis už perspėjimą): priežastis rašoma į žurnalą.
+ * Neišsiųsta žinutė prisijungimo nestabdo (prisijungimas svarbesnis už perspėjimą): priežastis rašoma į žurnalą, o kitas
+ * bandymas siųsti – ne anksčiau kaip po retry_after_seconds, kad neveikiantis Telegram nestabdytų kiekvienos užklausos.
+ * Lygiagrečios užklausos būseną gali perrašyti: skaičius apytikslis, retkarčiais gali ateiti dviguba žinutė.
  */
 final class AdminLoginAlerts
 {
@@ -36,37 +38,32 @@ final class AdminLoginAlerts
 
     public function failed(): void
     {
-        $quietSeconds = 60 * (int) config('ftdsk.alerts.admin_login.quiet_minutes');
         $now = CarbonImmutable::now();
+        $fresh = ['since' => $now->toIso8601String(), 'count' => 0, 'last_sent' => null, 'last_attempt' => null];
+        $quietSeconds = 60 * (int) config('ftdsk.alerts.admin_login.quiet_minutes');
+
+        // add() – tik viena iš lygiagrečių užklausų pradeda seriją.
+        Cache::add(self::EPISODE, $fresh, $quietSeconds);
         $state = Cache::get(self::EPISODE);
+        $state = is_array($state) ? $state + $fresh : $fresh;
+        $state['count'] = (int) $state['count'] + 1;
 
-        if (! is_array($state)) {
-            $state = ['since' => $now->toIso8601String(), 'count' => 1, 'last_sent' => $now->toIso8601String()];
+        $lastSent = is_string($state['last_sent']) ? CarbonImmutable::parse($state['last_sent']) : null;
+        $lastAttempt = is_string($state['last_attempt']) ? CarbonImmutable::parse($state['last_attempt']) : null;
+        $due = $lastSent === null
+            ? $lastAttempt === null || $lastAttempt->addSeconds((int) config('ftdsk.alerts.admin_login.retry_after_seconds'))->lessThanOrEqualTo($now)
+            : $lastSent->addMinutes((int) config('ftdsk.alerts.admin_login.reminder_every_minutes'))->lessThanOrEqualTo($now);
 
-            // add() – tik viena iš lygiagrečių užklausų pradeda seriją ir siunčia žinutę.
-            if (Cache::add(self::EPISODE, $state, $quietSeconds)) {
-                if (! $this->deliver($this->startMessage())) {
-                    // Būsena rašoma tik pavykus išsiųsti: kita nesėkmė bandys vėl.
-                    Cache::forget(self::EPISODE);
-                }
+        if ($due) {
+            $state['last_attempt'] = $now->toIso8601String();
+            // Pradžios žinutė, kol jos dar nepavyko išsiųsti; paskui – priminimai su skaičiumi.
+            $message = $lastSent === null && $state['count'] === 1
+                ? $this->startMessage()
+                : 'ftdsk admin REMINDER: '.$state['count'].' failed admin login attempt(s) since '.CarbonImmutable::parse((string) $state['since'])->format('Y-m-d H:i T').', still going on.';
 
-                return;
+            if ($this->deliver($message)) {
+                $state['last_sent'] = $now->toIso8601String();
             }
-
-            $state = Cache::get(self::EPISODE);
-
-            if (! is_array($state)) {
-                return;
-            }
-        }
-
-        $state['count'] = (int) ($state['count'] ?? 0) + 1;
-        $since = CarbonImmutable::parse((string) ($state['since'] ?? $now->toIso8601String()));
-        $lastSent = CarbonImmutable::parse((string) ($state['last_sent'] ?? $since->toIso8601String()));
-
-        if ($lastSent->addMinutes((int) config('ftdsk.alerts.admin_login.reminder_every_minutes'))->lessThanOrEqualTo($now)
-            && $this->deliver('ftdsk admin REMINDER: '.$state['count'].' failed admin login attempt(s) since '.$since->format('Y-m-d H:i T').', still going on.')) {
-            $state['last_sent'] = $now->toIso8601String();
         }
 
         Cache::put(self::EPISODE, $state, $quietSeconds);

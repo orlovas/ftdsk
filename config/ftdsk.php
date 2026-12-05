@@ -500,6 +500,8 @@ return [
         'admin_login' => [
             'quiet_minutes' => 30,
             'reminder_every_minutes' => 60,
+            // Neišsiųstą žinutę bandoma siųsti ne dažniau kaip kas tiek sekundžių (Telegram laukiama iki 10 s).
+            'retry_after_seconds' => 60,
         ],
     ],
 

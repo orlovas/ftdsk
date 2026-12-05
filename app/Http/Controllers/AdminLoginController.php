@@ -19,13 +19,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Administratoriaus prisijungimas (ADR-B17, D-202): slaptažodis ir TOTP kodas vienoje formoje.
  * Bet koks atsisakymas (neteisingi duomenys, išjungtas, per daug bandymų, užrakinta) duoda tą pačią klaidą:
  * iš atsakymo nesužinosi, ar toks administratorius yra.
- * Prisijungimas, nepavykęs bandymas ir atsijungimas rašomi į action_log; perspėjama apie kiekvieną prisijungimą ir nesėkmių seriją (D-205, D-206);
- * bandymai, atmesti dėl ribų, slaptažodžio netikrina, todėl žurnalo eilutės neturi (antplūdis neprirašytų lentelės).
+ * Prisijungimas, nepavykęs bandymas ir atsijungimas rašomi į action_log; perspėjama apie kiekvieną prisijungimą ir nesėkmių seriją (D-205, D-206).
+ * Bandymai, atmesti dėl ribų, slaptažodžio netikrina: nei žurnalo eilutės, nei perspėjimo (antplūdis neturi nei prirašyti
+ * lentelės, nei kiekvienai užklausai laukti Telegram).
  */
 class AdminLoginController extends Controller
 {
@@ -59,23 +61,31 @@ class AdminLoginController extends Controller
                 $guard = Auth::guard('admin');
                 $claimed = $guard->getLastAttempted();
                 $log->record(ActorType::Admin, null, LoggedAction::LoginFailed, $claimed instanceof Admin ? $claimed : null, $locked ? ['locked' => true] : [], $request);
+                $alerts->failed();
             }
 
-            $alerts->failed();
-
             throw ValidationException::withMessages(['email' => __('admin.login.failed')]);
+        }
+
+        /** @var Admin $admin */
+        $admin = Auth::guard('admin')->user();
+
+        try {
+            // Prisijungimas be žurnalo eilutės neturi likti atviras.
+            $log->admin($request, $admin, LoggedAction::Login);
+        } catch (Throwable $exception) {
+            AuthenticateAdmin::end($request);
+
+            throw $exception;
         }
 
         RateLimiter::clear($failuresKey);
         $request->session()->regenerate();
         AuthenticateAdmin::startSession($request);
 
-        /** @var Admin $admin */
-        $admin = Auth::guard('admin')->user();
         $admin->last_login_at = now();
         $admin->save();
 
-        $log->admin($request, $admin, LoggedAction::Login);
         $alerts->succeeded($admin);
 
         return redirect()->route('admin.home');
