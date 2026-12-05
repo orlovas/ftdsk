@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\UploadController;
+use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +30,21 @@ Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show
 Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('login.activate');
+
+// Paslaugos savininko administravimas (ADR-B17, D-200): tik su ADMIN_ENABLED=true ir būtinai prieš galerijos
+// maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia;
+// kad nė vienas jo nenusiima, tikrina AdminLoginTest ir tests/Architecture. Rašymo maršrutai – tik prisijungimas ir atsijungimas.
+if (config('ftdsk.admin.enabled')) {
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/login', [AdminLoginController::class, 'create'])->name('login');
+        Route::post('/login', [AdminLoginController::class, 'store'])->name('login.store');
+
+        Route::middleware(AuthenticateAdmin::class)->group(function () {
+            Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
+            Route::group([], base_path('routes/admin.php'));
+        });
+    });
+}
 
 Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
     Route::get('/', [AlbumController::class, 'index'])->name('app.albums');

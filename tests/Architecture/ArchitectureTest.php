@@ -187,6 +187,42 @@ class ArchitectureTest extends TestCase
         $this->assertSame([], $violations, 'Sąsajos tekstai – tik lang/lt/*.php.');
     }
 
+    public function test_admin_screens_only_read(): void
+    {
+        // D-198, D-211: routes/admin.php – tik GET; rašymo veiksmai bus atskiru baltuoju sąrašu (W2).
+        $source = file_get_contents($this->repoPath('routes/admin.php'));
+        $this->assertSame(
+            [],
+            $this->findAll('/\b(post|put|patch|delete|options|any|match|resource|apiResource|withoutMiddleware)\s*\(/i', $source),
+            'routes/admin.php: tik GET maršrutai ir be withoutMiddleware.',
+        );
+    }
+
+    public function test_admin_code_sees_no_storage_and_no_secrets(): void
+    {
+        // D-207: administravimas nemato failų; D-211: jokių maišų, žetonų ir TOTP paslapčių ekranuose.
+        $violations = [];
+        $files = array_merge(
+            $this->repoPhpFiles(['app/Admin']),
+            $this->repoFiles(['resources/views/admin'], 'php'),
+            ['app/Http/Controllers/AdminLoginController.php', 'app/Http/Middleware/AuthenticateAdmin.php', 'routes/admin.php'],
+        );
+
+        foreach ($files as $file) {
+            $source = file_get_contents($this->repoPath($file));
+
+            if (preg_match('/App\\\\Storage\\\\/', $source) === 1) {
+                $violations[] = "$file: App\\Storage";
+            }
+
+            foreach ($this->findAll('/\b(token_hash|password_hash|temp_password_hash|totp_secret)\b/', $source) as $hit) {
+                $violations[] = "$file: $hit";
+            }
+        }
+
+        $this->assertSame([], $violations);
+    }
+
     public function test_no_photographs_are_committed(): void
     {
         // 37 taisyklė: svetimų nuotraukų (ir vestuvių archyvo) repozitorijoje nėra.

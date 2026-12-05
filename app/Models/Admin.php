@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\AdminRole;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -19,8 +21,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $disabled_at
  * @property Carbon|null $last_login_at
  */
-class Admin extends Model
+class Admin extends Model implements AuthenticatableContract
 {
+    use Authenticatable;
     use HasUlids;
 
     /**
@@ -57,5 +60,21 @@ class Admin extends Model
     public static function findByEmail(string $email): ?self
     {
         return self::query()->where('email', Account::normalizeEmail($email))->first();
+    }
+
+    /**
+     * Guard „admin“ tikrina šį stulpelį (D-202).
+     */
+    public function getAuthPasswordName(): string
+    {
+        return 'password_hash';
+    }
+
+    /**
+     * „Prisiminti mane“ nėra (D-202): tuščias vardas išjungia remember žetoną.
+     */
+    public function getRememberTokenName(): string
+    {
+        return '';
     }
 }
