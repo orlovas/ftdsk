@@ -85,6 +85,21 @@ class AdminTableTest extends TestCase
             ->assertDontSee(__('admin.table.next'));
     }
 
+    public function test_an_out_of_range_page_shows_links_instead_of_the_empty_state(): void
+    {
+        // Tuščios eilutės, bet sąraše įrašų yra: „Nieko nėra“ būtų netiesa, turi likti kelias atgal.
+        $paginator = new LengthAwarePaginator([], 120, PageSize::ROWS, 999, ['path' => '/admin/albums']);
+
+        $this->view('admin._table', [
+            'columns' => ['Pavadinimas'],
+            'rows' => [],
+            'paginator' => $paginator,
+        ])
+            ->assertDontSee(__('admin.table.empty'))
+            ->assertSee(__('admin.table.previous'))
+            ->assertSee('href="/admin/albums?page=998"', false);
+    }
+
     public function test_cursor_pagination_shows_the_next_page_link(): void
     {
         $this->createAdmin('first@example.lt');
