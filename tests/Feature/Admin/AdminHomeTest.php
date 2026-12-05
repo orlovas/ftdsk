@@ -43,7 +43,8 @@ class AdminHomeTest extends TestCase
 
         $response = $this->get('/admin')->assertOk();
 
-        foreach (['accounts', 'invites', 'albums', 'photos', 'jobs', 'zip-parts'] as $screen) {
+        // „albums“ išimta C2: ekranas jau yra, jo nuoroda teisėta (Sergej sutikimas PR C2).
+        foreach (['accounts', 'invites', 'photos', 'jobs', 'zip-parts'] as $screen) {
             $response->assertDontSee('/admin/'.$screen, false);
         }
     }
