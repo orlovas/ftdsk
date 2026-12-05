@@ -35,37 +35,42 @@ class ActionLogScreenTest extends TestCase
     public function test_the_log_shows_the_newest_entries_first_and_filters_by_action(): void
     {
         $admin = $this->createAdmin();
-        $this->travel(-1)->minutes();
-        app(ActionLog::class)->cli(LoggedAction::AdminCreated, $admin, ['role' => 'owner']);
+        $other = $this->createAdmin('help@example.lt', 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU');
+        $log = app(ActionLog::class);
+        $this->travel(-2)->minutes();
+        $log->cli(LoggedAction::AdminCreated, $other, ['role' => 'support']);
         $this->travel(1)->minutes();
-        $this->withHeader('User-Agent', 'SecretBrowser/9.9')->loginAsAdmin();
+        $log->viewed($this->requestBy($admin, 'SecretBrowser/9.9'), LoggedAction::ViewAccount, $other);
+        $this->travel(1)->minutes();
+        $this->loginAsAdmin();
 
         $this->get('/admin/log')
             ->assertOk()
             ->assertSee(__('admin.log.title'))
             ->assertSee(__('admin.nav.log'))
-            ->assertSeeInOrder(['<td>login</td>', '<td>admin_created</td>'], false)
+            ->assertSeeInOrder(['<td>view_account</td>', '<td>admin_created</td>'], false)
             ->assertSee('<td>admin '.$admin->id.'</td>', false)
-            ->assertSee('{"role":"owner"}')
-            ->assertSee('<td>10.9.9.9</td>', false)
+            ->assertSee('<td>admin '.$other->id.'</td>', false)
+            ->assertSee('{"role":"support"}')
+            ->assertSee('<td>10.1.1.1</td>', false)
             ->assertDontSee('SecretBrowser')
-            ->assertDontSee($admin->password_hash);
+            ->assertDontSee($other->password_hash);
 
         $this->get('/admin/log?action=admin_created')
             ->assertOk()
             ->assertSee('<td>admin_created</td>', false)
             ->assertSee('<td>cli</td>', false)
-            ->assertDontSee('<td>login</td>', false);
+            ->assertDontSee('<td>view_account</td>', false);
 
         // Nežinomas veiksmas ar sąrašas vietoj teksto – kaip be filtro, ne klaida.
-        $this->get('/admin/log?action=nope')->assertOk()->assertSee('<td>login</td>', false);
+        $this->get('/admin/log?action=nope')->assertOk()->assertSee('<td>view_account</td>', false);
         $this->get('/admin/log?action[]=login')->assertOk()->assertSee('<td>admin_created</td>', false);
     }
 
     public function test_the_log_is_paged_by_the_shared_page_size(): void
     {
         $this->createAdmin();
-        foreach (range(1, PageSize::ROWS) as $i) {
+        foreach (range(1, PageSize::ROWS + 1) as $i) {
             app(ActionLog::class)->cli(LoggedAction::AdminDisabled);
         }
         $this->loginAsAdmin();
@@ -143,9 +148,9 @@ class ActionLogScreenTest extends TestCase
         $this->assertSame(0, ActionLogEntry::query()->count());
     }
 
-    private function requestBy(Admin $admin): Request
+    private function requestBy(Admin $admin, string $userAgent = 'TestBrowser/1.0'): Request
     {
-        $request = Request::create('/admin/accounts/x', 'GET', server: ['REMOTE_ADDR' => '10.1.1.1']);
+        $request = Request::create('/admin/accounts/x', 'GET', server: ['REMOTE_ADDR' => '10.1.1.1', 'HTTP_USER_AGENT' => $userAgent]);
         $request->setUserResolver(fn (?string $guard = null): ?Admin => $guard === 'admin' ? $admin : null);
 
         return $request;
