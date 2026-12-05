@@ -32,7 +32,8 @@ class AdminLoginController extends Controller
     {
         $email = Account::normalizeEmail($request->input('email'));
         $password = $request->input('password');
-        $code = preg_replace('/\s+/', '', (string) $request->input('code'));
+        $code = $request->input('code');
+        $code = is_string($code) ? (string) preg_replace('/\s+/', '', $code) : '';
         // Kaip LoginController: IPv6 skaičiuojamas pagal tinklą, kad ribos neapeitum keisdamas adresą savo /64.
         $ipKey = 'admin-login:ip:'.$networks->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'));
         $emailKey = hash('sha256', $email);
@@ -44,7 +45,7 @@ class AdminLoginController extends Controller
 
         RateLimiter::hit($ipKey, 60);
 
-        if ($refused || ! is_string($password) || $email === '' || ! $this->attempt($email, $password, (string) $code, $totp)) {
+        if ($refused || ! is_string($password) || $email === '' || ! $this->attempt($email, $password, $code, $totp)) {
             if (! $refused) {
                 $this->countFailure($failuresKey, $lockKey);
             }

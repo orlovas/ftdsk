@@ -59,7 +59,7 @@ class AdminLoginTest extends TestCase
         ] as $i => [$email, $password]) {
             $this->from('/admin/login')
                 ->withServerVariables(['REMOTE_ADDR' => "10.0.0.$i"])
-                ->post('/admin/login', ['email' => $email, 'password' => $password])
+                ->post('/admin/login', ['email' => $email, 'password' => $password, 'code' => $this->code()])
                 ->assertRedirect('/admin/login')
                 ->assertSessionHasErrors(['email' => __('admin.login.failed')]);
 
@@ -81,6 +81,7 @@ class AdminLoginTest extends TestCase
 
     public function test_a_wrong_password_does_not_use_up_the_code(): void
     {
+        $this->travelTo(now()->startOfMinute()->addSeconds(15));
         $this->createAdmin();
         $code = $this->code();
 
@@ -90,6 +91,7 @@ class AdminLoginTest extends TestCase
 
     public function test_a_code_works_once_and_the_next_step_works_again(): void
     {
+        $this->travelTo(now()->startOfMinute()->addSeconds(15));
         $this->createAdmin();
         $code = $this->code();
 
@@ -106,10 +108,47 @@ class AdminLoginTest extends TestCase
 
     public function test_the_previous_step_is_accepted_for_a_slow_phone_clock_and_spaces_are_ignored(): void
     {
+        // Laikas užšaldytas žingsnio viduryje: kodas ir serveris skaičiuoja tą patį žingsnį.
+        $this->travelTo(now()->startOfMinute()->addSeconds(15));
         $this->createAdmin();
         $code = $this->code(1);
 
         $this->login(self::PASSWORD, '10.0.6.1', substr($code, 0, 3).' '.substr($code, 3))->assertRedirect('/admin');
+    }
+
+    public function test_a_disabled_admin_does_not_use_up_the_code(): void
+    {
+        $admin = $this->createAdmin();
+        $admin->disabled_at = now();
+        $admin->save();
+        $this->travelTo(now()->startOfMinute()->addSeconds(15));
+
+        $this->login()->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+
+        $this->assertNull($admin->refresh()->totp_last_step);
+    }
+
+    public function test_after_a_code_is_accepted_an_older_step_from_the_drift_window_is_refused(): void
+    {
+        $this->travelTo(now()->startOfMinute()->addSeconds(15));
+        $this->createAdmin();
+
+        $this->login(self::PASSWORD, '10.0.7.1', $this->code())->assertRedirect('/admin');
+        $this->post('/admin/logout');
+        $this->app['auth']->forgetGuards();
+
+        $this->login(self::PASSWORD, '10.0.7.2', $this->code(1))->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+        $this->assertGuest('admin');
+    }
+
+    public function test_a_code_sent_as_a_list_is_refused_with_the_same_error(): void
+    {
+        $this->createAdmin();
+
+        $this->from('/admin/login')
+            ->post('/admin/login', ['email' => self::EMAIL, 'password' => self::PASSWORD, 'code' => ['123456']])
+            ->assertRedirect('/admin/login')
+            ->assertSessionHasErrors(['email' => __('admin.login.failed')]);
     }
 
     public function test_more_than_five_attempts_a_minute_from_one_address_are_refused_even_with_the_right_password(): void

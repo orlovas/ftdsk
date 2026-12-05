@@ -51,11 +51,11 @@ class AdminTotp
      */
     public function consume(Admin $admin, string $code): bool
     {
-        if (preg_match('/^\d{6}$/', $code) !== 1) {
+        $totp = TOTP::createFromSecret($admin->totp_secret, new NativeClock);
+
+        if (preg_match('/^\d{'.$totp->getDigits().'}$/', $code) !== 1) {
             return false;
         }
-
-        $totp = TOTP::createFromSecret($admin->totp_secret, new NativeClock);
         // Laikas iš Laravel (ne iš NativeClock), kad testuose veiktų travel().
         $current = intdiv(now()->getTimestamp(), $totp->getPeriod());
 
