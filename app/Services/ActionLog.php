@@ -15,8 +15,8 @@ use InvalidArgumentException;
  * Vienintelė vieta, kuri rašo į action_log (D-205). Eilutės tik prirašomos: keitimo ir trynimo kodo nėra
  * (tikrina tests/Architecture/ActionLogTest).
  *
- * meta – tik id ir parametrai (WP-10). Raktas, kuris gali reikšti asmens duomenis ar paslaptį, ir reikšmė su tarpais,
- * @ ar ilgesnė nei 64 ženklai atmetami su klaida: tai programuotojo klaida, ji turi kristi teste, o ne patekti į žurnalą.
+ * meta – tik id ir parametrai (WP-10). Raktas, kuris gali reikšti asmens duomenis ar paslaptį, ir reikšmė su tarpu,
+ * eta ženklu ar ilgesnė nei 64 ženklai atmetami su klaida: tai programuotojo klaida, ji turi kristi teste, o ne patekti į žurnalą.
  */
 final class ActionLog
 {
