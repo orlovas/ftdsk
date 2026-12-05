@@ -9,8 +9,10 @@ use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Vienintelė vieta, kuri rašo į action_log (D-205). Eilutės tik prirašomos: keitimo ir trynimo kodo nėra
@@ -35,6 +37,31 @@ final class ActionLog
     }
 
     /**
+     * Administratorius atidarė fotografo duomenis (D-205). Kviečiama viena eilute iš ekrano valdiklio (docs/admin/BRIEF.md):
+     * eilutė rašoma ne dažniau kaip kas admin.view_log_every_minutes tam pačiam administratoriui, veiksmui ir taikiniui.
+     * Riba laikoma talpykloje (add – vienas iš lygiagrečių): ją nuvalius gali atsirasti viena papildoma eilutė.
+     */
+    public function viewed(Request $request, LoggedAction $view, Model $target): void
+    {
+        if (! $view->isView()) {
+            throw new InvalidArgumentException('Not a view action: '.$view->value);
+        }
+
+        $admin = $request->user('admin');
+
+        if (! $admin instanceof Admin) {
+            // Ekranas be AuthenticateAdmin – programuotojo klaida, ne tyli praleista eilutė.
+            throw new LogicException('A view is logged only for a signed-in admin.');
+        }
+
+        $key = 'action-log:'.$view->value.':'.$admin->getKey().':'.$this->targetType($target).':'.$target->getKey();
+
+        if (Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
+            $this->admin($request, $admin, $view, $target);
+        }
+    }
+
+    /**
      * Komanda serveryje (php artisan ...): kas ją paleido, programa nežino.
      *
      * @param  array<string, int|bool|string|null>  $meta
@@ -55,13 +82,21 @@ final class ActionLog
         $entry->actor_type = $actorType;
         $entry->actor_id = $actorId;
         $entry->action = $action->value;
-        $entry->target_type = $target !== null ? Str::snake(class_basename($target)) : null;
+        $entry->target_type = $target !== null ? $this->targetType($target) : null;
         $entry->target_id = $target?->getKey();
         $entry->meta = $meta === [] ? null : $meta;
         $entry->ip = $request?->ip();
         $userAgent = mb_substr((string) $request?->userAgent(), 0, self::USER_AGENT_LENGTH);
         $entry->user_agent = $userAgent !== '' ? $userAgent : null;
         $entry->save();
+    }
+
+    /**
+     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album).
+     */
+    private function targetType(Model $target): string
+    {
+        return Str::snake(class_basename($target));
     }
 
     /**
