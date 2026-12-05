@@ -17,7 +17,9 @@ final class ActionLogController
 {
     public function __invoke(Request $request): View
     {
-        $action = LoggedAction::tryFrom((string) $request->query('action'));
+        // ?action[]=... ar nežinomas veiksmas – kaip be filtro, ne klaida.
+        $filter = $request->query('action');
+        $action = is_string($filter) ? LoggedAction::tryFrom($filter) : null;
 
         $entries = ActionLogEntry::query()
             ->select(['id', 'created_at', 'actor_type', 'actor_id', 'action', 'target_type', 'target_id', 'meta', 'ip'])

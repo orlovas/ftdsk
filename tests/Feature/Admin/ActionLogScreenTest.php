@@ -10,7 +10,6 @@ use App\Services\ActionLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use LogicException;
 use Tests\TestCase;
 
 /**
@@ -39,24 +38,28 @@ class ActionLogScreenTest extends TestCase
         $this->travel(-1)->minutes();
         app(ActionLog::class)->cli(LoggedAction::AdminCreated, $admin, ['role' => 'owner']);
         $this->travel(1)->minutes();
-        $this->loginAsAdmin();
+        $this->withHeader('User-Agent', 'SecretBrowser/9.9')->loginAsAdmin();
 
         $this->get('/admin/log')
             ->assertOk()
             ->assertSee(__('admin.log.title'))
             ->assertSee(__('admin.nav.log'))
             ->assertSeeInOrder(['<td>login</td>', '<td>admin_created</td>'], false)
-            ->assertSee('admin '.$admin->id)
+            ->assertSee('<td>admin '.$admin->id.'</td>', false)
             ->assertSee('{"role":"owner"}')
-            ->assertSee('10.9.9.9');
+            ->assertSee('<td>10.9.9.9</td>', false)
+            ->assertDontSee('SecretBrowser')
+            ->assertDontSee($admin->password_hash);
 
         $this->get('/admin/log?action=admin_created')
             ->assertOk()
-            ->assertSee('cli')
+            ->assertSee('<td>admin_created</td>', false)
+            ->assertSee('<td>cli</td>', false)
             ->assertDontSee('<td>login</td>', false);
 
-        // Nežinomas veiksmas – kaip be filtro, ne klaida.
+        // Nežinomas veiksmas ar sąrašas vietoj teksto – kaip be filtro, ne klaida.
         $this->get('/admin/log?action=nope')->assertOk()->assertSee('<td>login</td>', false);
+        $this->get('/admin/log?action[]=login')->assertOk()->assertSee('<td>admin_created</td>', false);
     }
 
     public function test_the_log_is_paged_by_the_shared_page_size(): void
@@ -68,10 +71,10 @@ class ActionLogScreenTest extends TestCase
         $this->loginAsAdmin();
 
         $this->get('/admin/log')->assertOk()->assertSee(__('admin.table.next'));
-        $this->get('/admin/log?page=2')->assertOk()->assertSee(__('admin.table.previous'));
+        $this->get('/admin/log?page=2')->assertOk()->assertSee(__('admin.table.previous'))->assertSee('<td>admin_disabled</td>', false);
     }
 
-    public function test_a_view_is_logged_at_most_once_an_hour_per_admin_action_and_target(): void
+    public function test_a_view_is_logged_at_most_once_an_hour_per_admin_and_target(): void
     {
         $admin = $this->createAdmin();
         $other = $this->createAdmin('help@example.lt', 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU');
@@ -79,18 +82,19 @@ class ActionLogScreenTest extends TestCase
 
         $log->viewed($this->requestBy($admin), LoggedAction::ViewAccount, $other);
         $log->viewed($this->requestBy($admin), LoggedAction::ViewAccount, $other);
+        // Ta pati pora administratorius + taikinys (D-205): kitas view_* per tą valandą nerašomas.
         $log->viewed($this->requestBy($admin), LoggedAction::ViewPhotos, $other);
         $log->viewed($this->requestBy($other), LoggedAction::ViewAccount, $other);
         $log->viewed($this->requestBy($admin), LoggedAction::ViewAccount, $admin);
-        $this->assertSame(4, ActionLogEntry::query()->count());
+        $this->assertSame(3, ActionLogEntry::query()->count());
 
         $this->travel(59)->minutes();
-        $log->viewed($this->requestBy($admin), LoggedAction::ViewAccount, $other);
-        $this->assertSame(4, ActionLogEntry::query()->count());
+        $log->viewed($this->requestBy($admin), LoggedAction::ViewPhotos, $other);
+        $this->assertSame(3, ActionLogEntry::query()->count());
 
         $this->travel(2)->minutes();
-        $log->viewed($this->requestBy($admin), LoggedAction::ViewAccount, $other);
-        $this->assertSame(5, ActionLogEntry::query()->count());
+        $log->viewed($this->requestBy($admin), LoggedAction::ViewPhotos, $other);
+        $this->assertSame(4, ActionLogEntry::query()->count());
 
         $entry = ActionLogEntry::query()->where('actor_id', $admin->id)->where('action', 'view_photos')->sole();
         $this->assertSame('admin', $entry->target_type);
@@ -98,20 +102,45 @@ class ActionLogScreenTest extends TestCase
         $this->assertSame('10.1.1.1', $entry->ip);
     }
 
-    public function test_only_view_actions_by_a_signed_in_admin_are_accepted(): void
+    public function test_a_view_is_refused_for_a_non_view_action(): void
     {
         $admin = $this->createAdmin();
 
-        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Not a view action: login');
 
-        try {
-            app(ActionLog::class)->viewed($this->requestBy($admin), LoggedAction::Login, $admin);
-            $this->fail('a non-view action was accepted');
-        } catch (InvalidArgumentException) {
-            $this->addToAssertionCount(1);
-        }
+        app(ActionLog::class)->viewed($this->requestBy($admin), LoggedAction::Login, $admin);
+    }
+
+    public function test_a_view_is_refused_without_a_signed_in_admin(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->expectExceptionMessage('A view is logged only for a signed-in admin.');
 
         app(ActionLog::class)->viewed(Request::create('/admin/accounts/x'), LoggedAction::ViewAccount, $admin);
+    }
+
+    public function test_a_view_is_refused_for_a_target_without_an_id(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->expectExceptionMessage('A view needs a loaded target id');
+
+        app(ActionLog::class)->viewed($this->requestBy($admin), LoggedAction::ViewAccount, Admin::query()->select(['email'])->firstOrFail());
+    }
+
+    public function test_view_actions_cannot_bypass_the_hourly_limit(): void
+    {
+        $admin = $this->createAdmin();
+
+        try {
+            app(ActionLog::class)->admin($this->requestBy($admin), $admin, LoggedAction::ViewAccount, $admin);
+            $this->fail('a view went around viewed()');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('viewed()', $exception->getMessage());
+        }
+
+        $this->assertSame(0, ActionLogEntry::query()->count());
     }
 
     private function requestBy(Admin $admin): Request

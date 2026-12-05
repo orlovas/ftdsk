@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use Throwable;
 
 /**
  * Vienintelė vieta, kuri rašo į action_log (D-205). Eilutės tik prirašomos: keitimo ir trynimo kodo nėra
@@ -37,9 +38,11 @@ final class ActionLog
     }
 
     /**
-     * Administratorius atidarė fotografo duomenis (D-205). Kviečiama viena eilute iš ekrano valdiklio (docs/admin/BRIEF.md):
-     * eilutė rašoma ne dažniau kaip kas admin.view_log_every_minutes tam pačiam administratoriui, veiksmui ir taikiniui.
-     * Riba laikoma talpykloje (add – vienas iš lygiagrečių): ją nuvalius gali atsirasti viena papildoma eilutė.
+     * Administratorius atidarė fotografo duomenis (D-205). Kviečiama viena eilute iš ekrano valdiklio (docs/admin/BRIEF.md);
+     * view_* rašomi tik čia: record() juos atmeta, kad riba nebūtų apeinama.
+     * Eilutė rašoma ne dažniau kaip kas admin.view_log_every_minutes porai administratorius + taikinys (D-205: pora, todėl
+     * view_account ir view_photos to paties taikinio per tą valandą – viena eilutė). Riba laikoma talpykloje (add – vienas
+     * iš lygiagrečių): ją nuvalius gali atsirasti viena papildoma eilutė.
      */
     public function viewed(Request $request, LoggedAction $view, Model $target): void
     {
@@ -54,10 +57,26 @@ final class ActionLog
             throw new LogicException('A view is logged only for a signed-in admin.');
         }
 
-        $key = 'action-log:'.$view->value.':'.$admin->getKey().':'.$this->targetType($target).':'.$target->getKey();
+        $targetId = $target->getKey();
 
-        if (Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
-            $this->admin($request, $admin, $view, $target);
+        if ($targetId === null || $targetId === '') {
+            // Be id visi taikiniai gautų vieną ribą, o žurnale liktų eilutė be taikinio.
+            throw new LogicException('A view needs a loaded target id (select the id column).');
+        }
+
+        $key = 'action-log:view:'.$admin->getKey().':'.$this->targetType($target).':'.$targetId;
+
+        if (! Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
+            return;
+        }
+
+        try {
+            $this->write(ActorType::Admin, $admin->getKey(), $view, $target, [], $request);
+        } catch (Throwable $exception) {
+            // Neįrašyta peržiūra neturi uždaryti ribos visai valandai.
+            Cache::forget($key);
+
+            throw $exception;
         }
     }
 
@@ -75,6 +94,18 @@ final class ActionLog
      * @param  array<string, int|bool|string|null>  $meta
      */
     public function record(ActorType $actorType, ?string $actorId, LoggedAction $action, ?Model $target, array $meta, ?Request $request): void
+    {
+        if ($action->isView()) {
+            throw new InvalidArgumentException('View actions are logged through viewed(): '.$action->value);
+        }
+
+        $this->write($actorType, $actorId, $action, $target, $meta, $request);
+    }
+
+    /**
+     * @param  array<string, int|bool|string|null>  $meta
+     */
+    private function write(ActorType $actorType, ?string $actorId, LoggedAction $action, ?Model $target, array $meta, ?Request $request): void
     {
         $this->assertSafeMeta($meta);
 
