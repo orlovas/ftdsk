@@ -5,12 +5,13 @@ namespace Tests\Feature;
 use App\Enums\AdminRole;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Models\Admin;
-use App\Services\AdminTotp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use OTPHP\TOTP;
+use Symfony\Component\Clock\NativeClock;
 use Tests\TestCase;
 
 class AdminLoginTest extends TestCase
@@ -20,6 +21,8 @@ class AdminLoginTest extends TestCase
     private const EMAIL = 'owner@example.lt';
 
     private const PASSWORD = 'correct horse battery';
+
+    private const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
     public function test_without_login_the_admin_area_sends_to_the_login_page(): void
     {
@@ -62,6 +65,51 @@ class AdminLoginTest extends TestCase
 
             $this->assertGuest('admin');
         }
+    }
+
+    public function test_a_wrong_or_missing_code_is_refused_like_a_wrong_password(): void
+    {
+        $admin = $this->createAdmin();
+
+        foreach (['000000', '', 'abcdef', $this->code(2)] as $i => $code) {
+            $this->login(self::PASSWORD, "10.0.3.$i", $code)->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+            $this->assertGuest('admin');
+        }
+
+        $this->assertNull($admin->refresh()->totp_last_step);
+    }
+
+    public function test_a_wrong_password_does_not_use_up_the_code(): void
+    {
+        $this->createAdmin();
+        $code = $this->code();
+
+        $this->login('wrong password!', '10.0.4.1', $code)->assertSessionHasErrors('email');
+        $this->login(self::PASSWORD, '10.0.4.2', $code)->assertRedirect('/admin');
+    }
+
+    public function test_a_code_works_once_and_the_next_step_works_again(): void
+    {
+        $this->createAdmin();
+        $code = $this->code();
+
+        $this->login(self::PASSWORD, '10.0.5.1', $code)->assertRedirect('/admin');
+        $this->post('/admin/logout');
+        $this->app['auth']->forgetGuards();
+
+        $this->login(self::PASSWORD, '10.0.5.2', $code)->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+        $this->assertGuest('admin');
+
+        $this->travel(30)->seconds();
+        $this->login(self::PASSWORD, '10.0.5.3')->assertRedirect('/admin');
+    }
+
+    public function test_the_previous_step_is_accepted_for_a_slow_phone_clock_and_spaces_are_ignored(): void
+    {
+        $this->createAdmin();
+        $code = $this->code(1);
+
+        $this->login(self::PASSWORD, '10.0.6.1', substr($code, 0, 3).' '.substr($code, 3))->assertRedirect('/admin');
     }
 
     public function test_more_than_five_attempts_a_minute_from_one_address_are_refused_even_with_the_right_password(): void
@@ -208,11 +256,19 @@ class AdminLoginTest extends TestCase
         $this->get('/admin/login')->assertNotFound();
     }
 
-    private function login(string $password = self::PASSWORD, string $ip = '10.9.9.9'): TestResponse
+    private function login(string $password = self::PASSWORD, string $ip = '10.9.9.9', ?string $code = null): TestResponse
     {
         return $this->from('/admin/login')
             ->withServerVariables(['REMOTE_ADDR' => $ip])
-            ->post('/admin/login', ['email' => self::EMAIL, 'password' => $password]);
+            ->post('/admin/login', ['email' => self::EMAIL, 'password' => $password, 'code' => $code ?? $this->code()]);
+    }
+
+    /**
+     * Kodas, kurį dabar (arba prieš $stepsAgo žingsnių) rodytų programėlė.
+     */
+    private function code(int $stepsAgo = 0): string
+    {
+        return TOTP::createFromSecret(self::SECRET, new NativeClock)->at(now()->getTimestamp() - 30 * $stepsAgo);
     }
 
     private function createAdmin(string $email = self::EMAIL): Admin
@@ -220,7 +276,7 @@ class AdminLoginTest extends TestCase
         $admin = new Admin;
         $admin->email = $email;
         $admin->password_hash = Hash::make(self::PASSWORD);
-        $admin->totp_secret = (new AdminTotp)->newSecret();
+        $admin->totp_secret = self::SECRET;
         $admin->role = AdminRole::Owner;
         $admin->save();
 

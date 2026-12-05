@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use OTPHP\TOTP;
 use ParagonIE\ConstantTime\Base32;
 use Symfony\Component\Clock\NativeClock;
 
 /**
  * Administratoriaus antras veiksnys (D-202): TOTP iš programėlės. Kriptografija – biblioteka spomky-labs/otphp,
- * ne savo kodas. Čia tik paslapties sukūrimas ir nuoroda programėlei; kodo tikrinimas ateis su prisijungimu (A2).
+ * ne savo kodas. Čia paslapties sukūrimas, nuoroda programėlei ir kodo priėmimas (vienkartinis žingsnis).
  */
 class AdminTotp
 {
@@ -41,5 +42,34 @@ class AdminTotp
         $totp->setIssuer(self::ISSUER);
 
         return $totp->getProvisioningUri();
+    }
+
+    /**
+     * Priima kodą, jei jis tinka dabartiniam arba admin.totp_drift_steps ankstesniam žingsniui ir tas žingsnis
+     * naujesnis už paskutinį priimtą (D-202, D-203). Žingsnis įrašomas sąlyginiu UPDATE: dvi lygiagrečios užklausos
+     * su tuo pačiu kodu negali abi praeiti.
+     */
+    public function consume(Admin $admin, string $code): bool
+    {
+        if (preg_match('/^\d{6}$/', $code) !== 1) {
+            return false;
+        }
+
+        $totp = TOTP::createFromSecret($admin->totp_secret, new NativeClock);
+        // Laikas iš Laravel (ne iš NativeClock), kad testuose veiktų travel().
+        $current = intdiv(now()->getTimestamp(), $totp->getPeriod());
+
+        for ($step = $current; $step >= $current - (int) config('ftdsk.admin.totp_drift_steps'); $step--) {
+            if (! hash_equals($totp->at($step * $totp->getPeriod()), $code)) {
+                continue;
+            }
+
+            return Admin::query()
+                ->whereKey($admin->getKey())
+                ->where(fn ($query) => $query->whereNull('totp_last_step')->orWhere('totp_last_step', '<', $step))
+                ->update(['totp_last_step' => $step]) === 1;
+        }
+
+        return false;
     }
 }

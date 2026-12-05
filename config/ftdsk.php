@@ -507,6 +507,8 @@ return [
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).
+        // Priimamas ir tiek ankstesnių 30 s žingsnių kodas, jei telefono laikrodis vėluoja (D-202).
+        'totp_drift_steps' => 1,
         'idle_minutes' => 30,
         'absolute_hours' => 8,
         // Trumpiausias administratoriaus slaptažodis. Antras veiksnys (TOTP) privalomas, bet slaptažodis vis tiek
