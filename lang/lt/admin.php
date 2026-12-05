@@ -11,9 +11,24 @@ return [
         'submit' => 'Prisijungti', // RU: Войти
         'failed' => 'Prisijungti nepavyko. Patikrinkite duomenis arba pabandykite vėliau.', // RU: Войти не удалось. Проверьте данные или попробуйте позже.
     ],
+    'nav' => [
+        'home' => 'Pradžia', // RU: Главная
+        'accounts' => 'Paskyros', // RU: Аккаунты
+        'invites' => 'Kvietimai', // RU: Приглашения
+        'albums' => 'Albumai', // RU: Альбомы
+        'photos' => 'Nuotraukos', // RU: Фото
+        'jobs' => 'Užduotys', // RU: Задачи
+        'zip' => 'ZIP', // RU: ZIP
+    ],
     'home' => [
         'title' => 'Administravimas', // RU: Администрирование
-        'signed_in' => 'Prisijungta kaip :email.', // RU: Вы вошли как :email.
+        'stub' => 'Čia bus suvestinė.', // RU: Здесь будет сводка.
+    ],
+    'table' => [
+        'empty' => 'Nieko nėra', // RU: Ничего нет
+        'pages' => 'Puslapiai', // RU: Страницы
+        'previous' => 'Ankstesnis puslapis', // RU: Предыдущая страница
+        'next' => 'Kitas puslapis', // RU: Следующая страница
     ],
     'logout' => 'Atsijungti', // RU: Выйти
 ];
