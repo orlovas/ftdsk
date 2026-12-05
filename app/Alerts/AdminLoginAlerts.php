@@ -56,10 +56,11 @@ final class AdminLoginAlerts
 
         if ($due) {
             $state['last_attempt'] = $now->toIso8601String();
-            // Pradžios žinutė, kol jos dar nepavyko išsiųsti; paskui – priminimai su skaičiumi.
-            $message = $lastSent === null && $state['count'] === 1
-                ? $this->startMessage()
-                : 'ftdsk admin REMINDER: '.$state['count'].' failed admin login attempt(s) since '.CarbonImmutable::parse((string) $state['since'])->format('Y-m-d H:i T').', still going on.';
+            $since = CarbonImmutable::parse((string) $state['since'])->format('Y-m-d H:i T');
+            // Pradžios žinutė (su skaičiumi, jei pirmą kartą išsiųsti nepavyko), kol ji neišsiųsta; paskui – priminimai.
+            $message = $lastSent === null
+                ? $this->startMessage((int) $state['count'], $since)
+                : 'ftdsk admin REMINDER: '.$state['count'].' failed admin login attempt(s) since '.$since.', still going on.';
 
             if ($this->deliver($message)) {
                 $state['last_sent'] = $now->toIso8601String();
@@ -69,9 +70,9 @@ final class AdminLoginAlerts
         Cache::put(self::EPISODE, $state, $quietSeconds);
     }
 
-    private function startMessage(): string
+    private function startMessage(int $count, string $since): string
     {
-        return 'ftdsk admin ALERT: failed admin login attempt.'."\n"
+        return 'ftdsk admin ALERT: '.$count.' failed admin login attempt(s) since '.$since.'.'."\n"
             .'Further failures are not reported one by one until there have been none for '.(int) config('ftdsk.alerts.admin_login.quiet_minutes').' min;'
             .' a reminder with the count comes every '.(int) config('ftdsk.alerts.admin_login.reminder_every_minutes').' min while they go on.'."\n"
             .'Every attempt is in the action log (login_failed).';

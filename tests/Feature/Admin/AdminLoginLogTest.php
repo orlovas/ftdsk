@@ -86,10 +86,19 @@ class AdminLoginLogTest extends TestCase
 
         // Riba 5 per minutę iš vieno IP: likę du atmesti netikrinant slaptažodžio – be eilutės ir be perspėjimo.
         $this->assertSame(5, ActionLogEntry::query()->count());
-        $this->travel(61)->minutes();
-        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.2');
+        // Priminime 5 + 3 = 8, ne 10: atmesti bandymai į seriją neįskaičiuoti.
+        $this->travel(29)->minutes();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.3');
+        $this->travel(29)->minutes();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.4');
+        $this->travel(5)->minutes();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.5');
         $this->assertCount(2, $this->channel->messages);
-        $this->assertStringStartsWith('ftdsk admin ALERT:', $this->channel->messages[1]);
+        $this->assertStringContainsString('REMINDER: 8 failed', $this->channel->messages[1]);
+        $this->travel(31)->minutes();
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.3.2');
+        $this->assertCount(3, $this->channel->messages);
+        $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed', $this->channel->messages[2]);
     }
 
     public function test_failures_are_alerted_once_per_series_with_a_reminder_while_they_go_on(): void
@@ -100,7 +109,7 @@ class AdminLoginLogTest extends TestCase
             $this->failLogin(self::ADMIN_EMAIL, "10.0.4.$i");
         }
         $this->assertCount(1, $this->channel->messages);
-        $this->assertStringStartsWith('ftdsk admin ALERT: failed admin login attempt.', $this->channel->messages[0]);
+        $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed admin login attempt(s) since', $this->channel->messages[0]);
 
         // Serija tęsiasi (tarpai trumpesni nei 30 min tylos), po 60 min – priminimas su skaičiumi.
         foreach (range(1, 3) as $i) {
@@ -143,7 +152,8 @@ class AdminLoginLogTest extends TestCase
         $this->failLogin(self::ADMIN_EMAIL, '10.0.7.9');
 
         $this->assertCount(1, $this->channel->messages);
-        $this->assertStringContainsString('ftdsk admin REMINDER: 4 failed admin login attempt(s) since', $this->channel->messages[0]);
+        // Pradžios žinutė taip ir nebuvo išsiųsta: ji ateina dabar, su visu skaičiumi.
+        $this->assertStringStartsWith('ftdsk admin ALERT: 4 failed admin login attempt(s) since', $this->channel->messages[0]);
         $this->assertSame(['login_failed', 'login_failed', 'login_failed', 'login', 'logout', 'login_failed'], ActionLogEntry::query()->orderBy('id')->pluck('action')->all());
     }
 
