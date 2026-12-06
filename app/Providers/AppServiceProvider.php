@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Alerts\AlertChannel;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
+use App\Http\CurrentDevice;
 use App\Processing\PreviewRenderer;
 use App\Services\GalleryAccess;
 use App\Storage\ArchiveStore;
@@ -64,10 +65,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
-        foreach (['signed-links' => 'signed_links_per_minute', 'upload-links' => 'upload_links_per_minute'] as $name => $setting) {
-            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.'.$setting))
-                ->by($name.':'.app(GalleryAccess::class)->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'))));
-        }
+        // Svečiams – pagal tinklą; fotografui – pagal paskyrą (maršrutas už AuthenticateDevice).
+        RateLimiter::for('signed-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.signed_links_per_minute'))
+            ->by('signed-links:'.$this->app->make(GalleryAccess::class)->network((string) $request->ip(), (int) config('ftdsk.rate_limits.guest_ipv6_prefix'))));
+        RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
+            ->by('upload-links:'.CurrentDevice::of($request)->account->id));
     }
 
     /**

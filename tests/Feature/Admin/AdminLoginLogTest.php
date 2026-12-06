@@ -82,6 +82,17 @@ class AdminLoginLogTest extends TestCase
         $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed admin login attempt(s)', $this->channel->messages[1]);
     }
 
+    public function test_a_failed_json_login_is_alerted_after_its_422_response(): void
+    {
+        // Atidėti veiksmai po atsakymo ≥ 400 vykdomi tik su always: true.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.3'])
+            ->postJson('/admin/login', ['email' => 'nobody@example.lt', 'password' => 'wrong password!', 'code' => '000000'])
+            ->assertStatus(422);
+
+        $this->assertCount(1, $this->channel->messages);
+        $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed admin login attempt(s)', $this->channel->messages[0]);
+    }
+
     public function test_a_failed_login_names_the_claimed_admin_by_id_only(): void
     {
         $admin = $this->createAdmin();
