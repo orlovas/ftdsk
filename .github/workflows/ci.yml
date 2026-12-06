@@ -204,6 +204,7 @@ jobs:
       - name: Logs
         if: ${{ !cancelled() }}
         run: |
+          export FTDSK_TAG=ci SITE_DOMAIN=localhost ACME_EMAIL=ci@example.com DB_USERNAME=ftdsk DB_PASSWORD=x DB_DATABASE=ftdsk
           docker compose -f compose.prod.yaml ps
           docker compose -f compose.prod.yaml logs --tail=80
 
