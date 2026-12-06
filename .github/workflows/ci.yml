@@ -84,6 +84,43 @@ jobs:
             echo "::warning title=PR per didelis::${changed} pakeistų eilučių be testų ir lock failų. Riba ~300: skaldyk į du PR."
           fi
 
+  # Serverio atvaizdas (Dockerfile tikslas „prod“): be dev paketų, php-fpm su opcache, CLI be jo, bibliotekos vaizdams.
+  prod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the server image
+        run: docker build --target prod -t ftdsk-app:ci .
+
+      - name: No dev packages, no secrets or tests in the image
+        run: |
+          docker run --rm --entrypoint sh ftdsk-app:ci -c '
+            set -e
+            for path in vendor/phpunit vendor/larastan vendor/laravel/pail .env .git tests; do
+              if [ -e "$path" ]; then echo "unexpected in image: $path"; exit 1; fi
+            done
+            id -un
+            echo "image clean"'
+
+      - name: Opcache in php-fpm only; libvips with HEIC and TIFF
+        run: |
+          docker run --rm --entrypoint php-fpm ftdsk-app:ci -i | grep -E '^opcache\.(enable|enable_cli|validate_timestamps) '
+          docker run --rm --entrypoint php ftdsk-app:ci -r 'echo "cli opcache: ", var_export((bool) ini_get("opcache.enable_cli"), true), PHP_EOL;'
+          docker run --rm --entrypoint php ftdsk-app:ci -r 'require "vendor/autoload.php"; echo "libvips ", Jcupitt\Vips\Config::version(), PHP_EOL;'
+          docker run --rm --entrypoint vips ftdsk-app:ci -l foreign | grep -E "heifload|tiffload|jpegload|pngload|webpload" | sort -u
+          docker run --rm --entrypoint sh ftdsk-app:ci -c 'pg_dump --version && age --version'
+
+      - name: The entrypoint compiles config, routes and views, then starts php-fpm
+        run: |
+          docker run -d --name fpm -e APP_ENV=production -e APP_KEY="base64:$(openssl rand -base64 32)" ftdsk-app:ci
+          sleep 5
+          docker logs fpm
+          docker exec fpm sh -c 'ls bootstrap/cache/ && php -r "exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);" && echo "php-fpm listens on 9000"'
+          docker rm -f fpm
+
   # Vietinė aplinka tokia, kokią paleidžia „make up“: programa, PostgreSQL ir S3 konteineris.
   stack:
     runs-on: ubuntu-latest

@@ -1,20 +1,47 @@
-# Vietinės kūrimo aplinkos atvaizdas. Serverio atvaizdas atsiras su PR 7.
-FROM php:8.4-cli
+# Vienas failas, keli tikslai (target): „base“ – bendros bibliotekos, „prod“ – serverio programa (php-fpm, be dev
+# priklausomybių), „dev“ – vietinė aplinka. compose.yaml renkasi „dev“ aiškiai.
+FROM php:8.4-fpm AS base
 
-# Vaizdų apdorojimas (PR 3): php-vips kalba su libvips per FFI. HEIC skaito libheif su libde265 (dekoduoti),
-# o x265 (kodavimas) reikalingas tik testams, kurie sugeneruoja HEIC failą. TIFF, JPEG, PNG, WebP ir lcms
-# (spalvų profiliai) ateina su libvips42t64.
+# Vaizdų apdorojimas (PR 3): php-vips kalba su libvips per FFI. HEIC skaito libheif su libde265 (dekoduoti).
+# TIFF, JPEG, PNG, WebP ir lcms (spalvų profiliai) ateina su libvips42t64.
 # Duomenų bazės iškrovai (D-147): pg_dump ir pg_restore tos pačios versijos kaip serveris (compose „postgres“) ir age.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev libicu-dev libzip-dev libffi-dev \
-        libvips42t64 libvips-tools libheif-plugin-libde265 libheif-plugin-x265 \
+    && apt-get install -y --no-install-recommends libpq-dev libicu-dev libzip-dev libffi-dev \
+        libvips42t64 libvips-tools libheif-plugin-libde265 \
         postgresql-client-17 age \
     && docker-php-ext-install pdo_pgsql intl zip pcntl ffi \
     && echo 'ffi.enable=1' > "$PHP_INI_DIR/conf.d/zz-ffi-enable.ini" \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
 WORKDIR /app
 
+# Composer priklausomybės be dev paketų. Atskiras etapas: kodo pakeitimas nepersiunčia vendor iš naujo.
+FROM base AS prod-vendor
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
+
+# Serverio programa. Tas pats atvaizdas ir php-fpm (paslauga „app“), ir darbuotojams bei tvarkaraščiui (php CLI).
+FROM base AS prod
+RUN docker-php-ext-install opcache \
+    && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-ftdsk.ini"
+COPY docker/prod/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-ftdsk.conf
+COPY --from=prod-vendor /usr/bin/composer /usr/bin/composer
+COPY --from=prod-vendor /app/vendor ./vendor
+COPY . .
+RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction \
+    && php artisan package:discover --ansi \
+    && rm /usr/bin/composer \
+    && chown -R www-data:www-data storage bootstrap/cache
+USER www-data
+ENTRYPOINT ["sh", "docker/prod/entrypoint.sh"]
+CMD ["php-fpm"]
+
+# Vietinė kūrimo aplinka: git ir composer priklausomybėms, x265 – tik testams, kurie sugeneruoja HEIC failą.
+FROM base AS dev
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libheif-plugin-x265 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 CMD ["sh", "docker/dev-entrypoint.sh"]
