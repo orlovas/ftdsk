@@ -84,7 +84,7 @@ jobs:
             echo "::warning title=PR per didelis::${changed} pakeistų eilučių be testų ir lock failų. Riba ~300: skaldyk į du PR."
           fi
 
-  # Serverio atvaizdas (Dockerfile tikslas „prod“): be dev paketų, php-fpm su opcache, CLI be jo, bibliotekos vaizdams.
+  # Serverio atvaizdas (Dockerfile tikslas „prod“): be dev paketų, opcache php-fpm ir CLI, bibliotekos vaizdams.
   prod:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -105,10 +105,10 @@ jobs:
             id -un
             echo "image clean"'
 
-      - name: Opcache in php-fpm only; libvips with HEIC and TIFF
+      - name: Opcache in php-fpm and CLI; libvips with HEIC and TIFF
         run: |
           docker run --rm --entrypoint php-fpm ftdsk-app:ci -i | grep -E '^opcache\.(enable|enable_cli|validate_timestamps) '
-          docker run --rm --entrypoint php ftdsk-app:ci -r 'echo "cli opcache: ", var_export((bool) ini_get("opcache.enable_cli"), true), PHP_EOL;'
+          docker run --rm --entrypoint php ftdsk-app:ci -r 'echo "cli opcache: ", var_export(opcache_get_status(false)["opcache_enabled"] ?? false, true), PHP_EOL; exit(opcache_get_status(false)["opcache_enabled"] ?? false ? 0 : 1);'
           docker run --rm --entrypoint php ftdsk-app:ci -r 'require "vendor/autoload.php"; echo "libvips ", Jcupitt\Vips\Config::version(), PHP_EOL;'
           docker run --rm --entrypoint vips ftdsk-app:ci -l foreign | grep -E "heifload|tiffload|jpegload|pngload|webpload" | sort -u
           docker run --rm --entrypoint sh ftdsk-app:ci -c 'pg_dump --version && age --version'
