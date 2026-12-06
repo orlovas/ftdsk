@@ -165,6 +165,37 @@ class AdminAlbumsTest extends TestCase
         $response->assertDontSee($admin->password_hash);
     }
 
+    /**
+     * Administravimo skaičiai ir būsena – iš to paties šaltinio kaip kabinete. Jei withPhotoCounts()
+     * semantika pasikeistų, o ekranas jos neperimtų, šis testas tai pagautų.
+     */
+    public function test_the_admin_row_matches_the_cabinet_counts_and_state(): void
+    {
+        $album = $this->album($this->account('jonas'), 'Mišrus albumas');
+        $this->photo($album, PhotoStatus::Uploading);
+        $this->photo($album, PhotoStatus::Processing);
+        $this->photo($album, PhotoStatus::Ready, archived: true);
+        $this->photo($album, PhotoStatus::Ready);
+        $this->photo($album, PhotoStatus::Failed);
+        $deleted = $this->photo($album, PhotoStatus::Ready);
+        $deleted->forceFill(['deleted_at' => now()])->save();
+
+        // Šaltinis – tas pats užklausimas kaip fotografo kabinete (AlbumController::index()).
+        $source = Album::withPhotoCounts()->findOrFail($album->id);
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $this->get('/admin/albums')
+            ->assertOk()
+            ->assertSee((string) $source->state()?->label())
+            ->assertSee(__('ftdsk.status.uploading').' '.$source->photos_uploading)
+            ->assertSee(__('ftdsk.status.processing').' '.$source->photos_processing)
+            ->assertSee(__('ftdsk.status.ready').' '.$source->photos_ready)
+            ->assertSee(__('admin.albums.unarchived').' '.$source->photos_unarchived)
+            ->assertSee(__('admin.albums.problem').' '.$source->photos_problem);
+    }
+
     private function account(string $slug): Account
     {
         $account = new Account;
