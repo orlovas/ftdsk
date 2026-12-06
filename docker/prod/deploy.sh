@@ -37,6 +37,14 @@ start() {
             --resolve "$domain:443:127.0.0.1" "https://$domain/up" -o /dev/null
 }
 
+# Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true: po išleidimo ir po --restart (.env
+# pakeitimo). Nepavykus išleidimas lieka veikti, o GitHub Actions ir terminalas parodo įspėjimą.
+backup_env() {
+    [ "$(setting ENV_BACKUP_ENABLED)" = true ] || return 0
+    compose "$1" run --rm -T --no-deps app php artisan ftdsk:backup-env < .env \
+        || echo "::warning::.env kopija neįrašyta (žr. išvestį aukščiau)."
+}
+
 release() { basename "$(readlink "$1" 2>/dev/null || echo none)"; }
 
 current=$(release current)
@@ -48,6 +56,7 @@ if [ "${1:-}" = "--restart" ]; then
         echo "::error::$current po .env pakeitimo nepakilo. Patikrink .env ir: docker compose -p ftdsk ps"
         exit 1
     fi
+    backup_env "$current"
     echo "OK: $current paleistas iš naujo."
     exit 0
 fi
@@ -82,12 +91,7 @@ if [ "$current" != "$new" ]; then
     ln -sfn "releases/$new" current
 fi
 
-# Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true. Nepavykus išleidimas lieka veikti,
-# o GitHub Actions parodo įspėjimą.
-if [ "$(sed -n 's/^ENV_BACKUP_ENABLED=//p' .env)" = true ]; then
-    compose "$new" run --rm -T --no-deps app php artisan ftdsk:backup-env < .env \
-        || echo "::warning::.env kopija neįrašyta (žr. išvestį aukščiau)."
-fi
+backup_env "$new"
 
 # Laikomi penki naujausi išleidimai ir jų atvaizdai; current ir previous niekada netrinami.
 keep=$(ls -1t releases | head -n 5; release current; release previous)
