@@ -17,6 +17,8 @@ use App\Http\Middleware\EnsureAlbumOwner;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
+// Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
+Route::view('/salygos', 'legal.beta')->name('beta.terms');
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])

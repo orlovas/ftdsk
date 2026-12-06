@@ -1,0 +1,4 @@
+Contact: mailto:hello@jodians.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: lt, en, ru
+Canonical: https://ftd.sk/.well-known/security.txt
