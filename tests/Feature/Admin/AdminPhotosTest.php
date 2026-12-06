@@ -4,10 +4,12 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
+use App\Jobs\ProcessPhoto;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -130,6 +132,70 @@ class AdminPhotosTest extends TestCase
             ->assertOk()
             ->assertSee('senas-processing.jpg')
             ->assertDontSee('pasibaiges.jpg');
+    }
+
+    /**
+     * Ekrano „Užstrigo“ rinkinys sutampa su tuo, ką iš tikrųjų padaro operacinės komandos
+     * (SweepUploads ir ProcessPending): jei jų sąlygos pasikeistų, šis testas tai pagautų.
+     * Precedentas – C2 testas, lyginantis admino skaičius su kabineto šaltiniu.
+     */
+    public function test_stuck_matches_the_operational_commands(): void
+    {
+        $album = $this->album($this->account('jonas'), 'Vestuvės');
+        $expired = $this->photo($album, PhotoStatus::Uploading);
+        $expired->forceFill(['original_name' => 'pasibaiges.jpg', 'upload_expires_at' => now()->subMinute()])->save();
+        $old = $this->photo($album, PhotoStatus::Processing);
+        $old->forceFill(['original_name' => 'senas-processing.jpg'])->save();
+        $this->travel(31)->minutes();
+        $fresh = $this->photo($album, PhotoStatus::Processing);
+        $fresh->forceFill(['original_name' => 'naujas-processing.jpg'])->save();
+        $deleted = $this->photo($album, PhotoStatus::Uploading);
+        $deleted->forceFill([
+            'original_name' => 'istrintas.jpg',
+            'upload_expires_at' => now()->subMinute(),
+            'deleted_at' => now(),
+        ])->save();
+        $ready = $this->photo($album, PhotoStatus::Ready);
+        $ready->forceFill(['original_name' => 'paruosta.jpg'])->save();
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        // Ekrano rinkinys fiksuojamas prieš komandas: šlavėjas pakeičia būsenas.
+        $html = (string) $this->get('/admin/photos?stuck=1')->assertOk()->getContent();
+
+        // Ką padaro komandos – jų tikros sąlygos, ne sąlygų kopija teste.
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+        // Pradžioje „failed“ nėra, todėl po šlavėjo tai – šlavėjo paliestos eilutės.
+        $swept = Photo::query()->where('status', PhotoStatus::Failed)->pluck('id');
+        $this->artisan('ftdsk:process-pending')->assertSuccessful();
+        $requeued = Queue::pushed(ProcessPhoto::class)->map(fn (ProcessPhoto $job): string => $job->photoId);
+
+        $expected = Photo::query()->whereIn('id', $swept->merge($requeued)->unique())->pluck('original_name');
+
+        foreach ([$expired, $old, $fresh, $deleted, $ready] as $photo) {
+            if ($expected->contains($photo->original_name)) {
+                $this->assertStringContainsString($photo->original_name, $html);
+            } else {
+                $this->assertStringNotContainsString($photo->original_name, $html);
+            }
+        }
+    }
+
+    public function test_a_deleted_photo_is_still_listed_with_its_deletion_time(): void
+    {
+        $album = $this->album($this->account('jonas'), 'Vestuvės');
+        $photo = $this->photo($album, PhotoStatus::Ready);
+        $photo->forceFill(['original_name' => 'istrinta.jpg', 'deleted_at' => '2026-12-02 08:00:00'])->save();
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        // Bendras sąrašas be whereNull('deleted_at'): administravimas mato ir ištrintas.
+        $this->get('/admin/photos')
+            ->assertOk()
+            ->assertSee('istrinta.jpg')
+            ->assertSee('2026-12-02 10:00');
     }
 
     public function test_newest_photos_come_first_and_pages_by_cursor(): void
