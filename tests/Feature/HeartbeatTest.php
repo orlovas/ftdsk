@@ -56,10 +56,10 @@ class HeartbeatTest extends TestCase
         Http::fake(['*' => Http::response('OK')]);
         config(['ftdsk.heartbeat.'.$setting => 'https://hc-ping.com/'.$setting]);
 
-        $this->event($event)->callAfterCallbacksWithExitCode($this->app, 1);
+        $this->finish($this->event($event), 1);
         Http::assertNothingSent();
 
-        $this->event($event)->callAfterCallbacksWithExitCode($this->app, 0);
+        $this->finish($this->event($event), 0);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://hc-ping.com/'.$setting && $request->method() === 'GET');
     }
 
@@ -69,7 +69,7 @@ class HeartbeatTest extends TestCase
         config(['ftdsk.heartbeat.scheduler_url' => null]);
 
         $this->assertSame('*/5 * * * *', $this->event('heartbeat')->expression);
-        $this->event('heartbeat')->callAfterCallbacksWithExitCode($this->app, 0);
+        $this->finish($this->event('heartbeat'), 0);
 
         Http::assertNothingSent();
     }
@@ -80,7 +80,7 @@ class HeartbeatTest extends TestCase
         config(['ftdsk.heartbeat.scheduler_url' => 'https://hc-ping.com/secret-uuid']);
         Log::spy();
 
-        $this->event('heartbeat')->callAfterCallbacksWithExitCode($this->app, 0);
+        $this->finish($this->event('heartbeat'), 0);
 
         Log::shouldHaveReceived('warning')->once()->withArgs(
             fn (string $message, array $context) => ! str_contains((string) json_encode($context), 'secret-uuid') && $context['heartbeat'] === 'scheduler_url'
@@ -127,6 +127,12 @@ class HeartbeatTest extends TestCase
     public function test_the_start_check_is_scheduled(): void
     {
         $this->assertSame('*/5 * * * *', $this->event('ftdsk:server-started')->expression);
+    }
+
+    private function finish(Event $event, int $exitCode): void
+    {
+        $event->exitCode = $exitCode;
+        $event->callAfterCallbacks($this->app);
     }
 
     private function event(string $name): Event
