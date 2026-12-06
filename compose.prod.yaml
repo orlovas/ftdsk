@@ -52,7 +52,7 @@ services:
         mem_limit: 1536m
         cpus: 2
         healthcheck:
-            test: ['CMD', 'php', '-r', 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);']
+            test: ['CMD', 'php', '-r', 'error_reporting(0); exit(fsockopen("127.0.0.1", 9000) === false ? 1 : 0);']
             interval: 10s
             timeout: 5s
             retries: 6
