@@ -1,0 +1,82 @@
+# Išleidimas į serverį (ftd.sk) – tik rankiniu mygtuku: Actions → Deploy → Run workflow.
+# Atvaizdai surenkami čia ir per SSH nusiunčiami serveriui (docker save | docker load), registro nėra.
+# Į serverį einama per Tailscale kaip tag:ci, kuriam ACL leidžia tik tag:server tcp:22, vartotoju deploy.
+# Paslaptys (repozitorijos Secrets): TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Šaka arba commit (numatyta main)'
+        default: main
+        required: true
+      rollback:
+        description: 'Grąžinti ankstesnį išleidimą (nieko nerenka, ref nepaisomas)'
+        type: boolean
+        default: false
+
+# Du išleidimai vienu metu niekada.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.rollback }}
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Build images
+        if: ${{ !inputs.rollback }}
+        run: |
+          tag=$(git rev-parse HEAD)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          docker build --target prod -t "ftdsk-app:$tag" .
+          docker build --target web -t "ftdsk-web:$tag" .
+
+      - name: Join the tailnet as tag:ci
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: SSH key and the server's host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          printf '%s\n' 'Host ftdsk' '  User deploy' '  StrictHostKeyChecking yes' '  ServerAliveInterval 30' > ~/.ssh/config
+          ssh ftdsk 'docker version --format "server docker {{.Server.Version}}"'
+
+      - name: Send images and the release files
+        if: ${{ !inputs.rollback }}
+        run: |
+          docker save "ftdsk-app:$TAG" "ftdsk-web:$TAG" | gzip -1 | ssh ftdsk 'gunzip | docker load'
+          ssh ftdsk "mkdir -p /srv/ftdsk/releases/$TAG"
+          scp compose.prod.yaml docker/prod/deploy.sh "ftdsk:/srv/ftdsk/releases/$TAG/"
+
+      - name: Release (migrations, restart, health check; previous release back on failure)
+        if: ${{ !inputs.rollback }}
+        run: ssh ftdsk "sh /srv/ftdsk/releases/$TAG/deploy.sh $TAG"
+
+      - name: Roll back to the previous release
+        if: ${{ inputs.rollback }}
+        run: ssh ftdsk 'sh /srv/ftdsk/current/deploy.sh --rollback'
+
+      - name: What runs now
+        if: ${{ always() }}
+        run: ssh ftdsk 'cd /srv/ftdsk && echo "current $(basename "$(readlink current)") previous $(basename "$(readlink previous)")" && docker compose -p ftdsk ps --format "{{.Service}} {{.Status}}"'

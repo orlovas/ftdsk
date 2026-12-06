@@ -179,6 +179,66 @@ jobs:
           docker compose -f compose.prod.yaml ps
           docker compose -f compose.prod.yaml logs --tail=80
 
+  # Išleidimo scenarijus docker/prod/deploy.sh taip, kaip jį paleidžia deploy.yml serveryje: išleidimas, antras išleidimas,
+  # sugedęs išleidimas grąžina veikiantį, mygtukas „rollback“.
+  deploy-script:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Images for releases a, b and a broken c
+        run: |
+          docker build --target prod -t ftdsk-app:a .
+          docker build --target web -t ftdsk-web:a .
+          docker tag ftdsk-app:a ftdsk-app:b && docker tag ftdsk-web:a ftdsk-web:b
+          printf 'FROM ftdsk-app:a\nUSER root\nRUN rm public/index.php\nUSER www-data\n' | docker build -t ftdsk-app:c -
+          docker tag ftdsk-web:a ftdsk-web:c
+
+      - name: /srv/ftdsk like on the server
+        run: |
+          sudo install -d -o "$USER" /srv/ftdsk
+          for r in a b c; do mkdir -p "/srv/ftdsk/releases/$r" && cp compose.prod.yaml docker/prod/deploy.sh "/srv/ftdsk/releases/$r/"; done
+          {
+            echo "SITE_DOMAIN=localhost"
+            echo "APP_ENV=production"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "APP_URL=https://localhost"
+            echo "LOG_CHANNEL=stderr"
+            echo "DB_CONNECTION=pgsql"
+            echo "DB_HOST=postgres"
+            echo "DB_DATABASE=ftdsk"
+            echo "DB_USERNAME=ftdsk"
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "SESSION_DRIVER=database"
+            echo "CACHE_STORE=database"
+            echo "QUEUE_CONNECTION=database"
+          } > /srv/ftdsk/.env
+
+      - name: First release, second release
+        run: |
+          sh /srv/ftdsk/releases/a/deploy.sh a
+          sh /srv/ftdsk/releases/b/deploy.sh b
+          test "$(basename "$(readlink /srv/ftdsk/current)") $(basename "$(readlink /srv/ftdsk/previous)")" = "b a"
+
+      - name: A broken release fails and leaves b running
+        run: |
+          if sh /srv/ftdsk/releases/c/deploy.sh c; then echo "broken release passed"; exit 1; fi
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = b
+          docker inspect "$(docker compose -p ftdsk ps -q app)" --format '{{.Config.Image}}' | grep -x 'ftdsk-app:b'
+          curl -kfsS https://localhost/up -o /dev/null -w 'after failed release %{http_code}\n'
+
+      - name: Rollback button
+        run: |
+          sh /srv/ftdsk/current/deploy.sh --rollback
+          test "$(basename "$(readlink /srv/ftdsk/current)") $(basename "$(readlink /srv/ftdsk/previous)")" = "a b"
+          curl -kfsS https://localhost/up -o /dev/null -w 'after rollback %{http_code}\n'
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: docker compose -p ftdsk logs --tail=80
+
   # Vietinė aplinka tokia, kokią paleidžia „make up“: programa, PostgreSQL ir S3 konteineris.
   stack:
     runs-on: ubuntu-latest
