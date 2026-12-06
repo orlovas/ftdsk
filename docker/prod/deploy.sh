@@ -2,6 +2,7 @@
 # Išleidimas serveryje (/srv/ftdsk), paleidžia .github/workflows/deploy.yml per SSH vartotoju deploy.
 #   sh deploy.sh <commit>    – paleisti atvežtą atvaizdą ftdsk-app:<commit>; nepavykus grąžinti ankstesnį
 #   sh deploy.sh --rollback  – grąžinti ankstesnį išleidimą (be surinkimo)
+#   sh deploy.sh --restart   – iš naujo paleisti dabartinį išleidimą (pakeitus .env)
 # Kiekvienas išleidimas guli releases/<commit>/ (compose.prod.yaml ir šis failas). current ir previous – nuorodos į juos.
 # Migracijos atgal neatsukamos: atkūrus ankstesnį kodą schema lieka nauja, todėl migracijos turi būti suderinamos atgal.
 set -eu
@@ -34,6 +35,14 @@ release() { basename "$(readlink "$1" 2>/dev/null || echo none)"; }
 
 current=$(release current)
 previous=$(release previous)
+
+if [ "${1:-}" = "--restart" ]; then
+    test "$current" != none || { echo "Dar nėra nė vieno išleidimo."; exit 1; }
+    compose "$current" up -d --force-recreate --wait --wait-timeout 300
+    start "$current"
+    echo "OK: $current paleistas iš naujo."
+    exit 0
+fi
 
 if [ "${1:-}" = "--rollback" ]; then
     test "$previous" != none || { echo "Nėra ankstesnio išleidimo."; exit 1; }

@@ -247,6 +247,12 @@ jobs:
           docker inspect "$(docker compose -p ftdsk ps -q app)" --format '{{.Config.Image}}' | grep -x 'ftdsk-app:b'
           curl -kfsS https://localhost/up -o /dev/null -w 'after failed release %{http_code}\n'
 
+      - name: Restart after an .env change
+        run: |
+          echo "LOG_LEVEL=warning" >> /srv/ftdsk/.env
+          sh /srv/ftdsk/current/deploy.sh --restart
+          docker compose -p ftdsk exec -T app php -r 'echo getenv("LOG_LEVEL"), PHP_EOL;' | grep -x warning
+
       - name: Rollback button
         run: |
           sh /srv/ftdsk/current/deploy.sh --rollback
