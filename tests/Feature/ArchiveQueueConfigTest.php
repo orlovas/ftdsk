@@ -13,6 +13,7 @@ use Tests\TestCase;
 class ArchiveQueueConfigTest extends TestCase
 {
     use ComposeFiles;
+
     public function test_the_connection_is_its_own_database_queue_that_waits_longer_than_a_copy_may_run(): void
     {
         $name = (string) config('ftdsk.archive.copy.connection');
