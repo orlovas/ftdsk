@@ -4,7 +4,6 @@
 .claude
 .env
 .env.*
-!.env.example
 vendor
 node_modules
 tests
@@ -16,3 +15,12 @@ storage/app/previews
 bootstrap/cache/*.php
 docs
 *.md
+auth.json
+storage/*.key
+storage/framework/testing/*
+storage/framework/cache/locks/*
+storage/app/private/*
+storage/app/public/*
+.phpunit.cache
+.idea
+.vscode

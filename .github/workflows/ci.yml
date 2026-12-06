@@ -105,23 +105,39 @@ jobs:
             for path in vendor/phpunit vendor/larastan vendor/laravel/pail .env .git tests; do
               if [ -e "$path" ]; then echo "unexpected in image: $path"; exit 1; fi
             done
-            id -un
-            echo "image clean"'
+            test "$(id -un)" = www-data
+            echo "image clean, user www-data"'
 
-      - name: Opcache in php-fpm and CLI; libvips with HEIC and TIFF
+      - name: Opcache in php-fpm and CLI; libvips decodes HEIC and TIFF
         run: |
-          docker run --rm --entrypoint php-fpm ftdsk-app:ci -i | grep -E '^opcache\.(enable|enable_cli|validate_timestamps) '
+          set -o pipefail
+          fpm=$(docker run --rm --entrypoint php-fpm ftdsk-app:ci -i)
+          for line in 'opcache.enable => On => On' 'opcache.enable_cli => On => On' 'opcache.validate_timestamps => Off => Off'; do
+            echo "$fpm" | grep -qx "$line" || { echo "missing in php-fpm: $line"; exit 1; }
+            echo "php-fpm: $line"
+          done
           docker run --rm --entrypoint php ftdsk-app:ci -r 'echo "cli opcache: ", var_export(opcache_get_status(false)["opcache_enabled"] ?? false, true), PHP_EOL; exit(opcache_get_status(false)["opcache_enabled"] ?? false ? 0 : 1);'
           docker run --rm --entrypoint php ftdsk-app:ci -r 'require "vendor/autoload.php"; echo "libvips ", Jcupitt\Vips\Config::version(), PHP_EOL;'
-          docker run --rm --entrypoint vips ftdsk-app:ci -l foreign | grep -E "heifload|tiffload|jpegload|pngload|webpload" | sort -u
+          # Tikri failai: HEIC koduoja dev atvaizdas (x265 tik ten), dekoduoja serverio atvaizdas (libde265).
+          docker build --target dev -t ftdsk-dev:ci .
+          mkdir -p "$RUNNER_TEMP/img" && chmod 777 "$RUNNER_TEMP/img"
+          docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint sh ftdsk-dev:ci -c 'vips black /img/a.heic 64 48 --bands 3 && vips black /img/a.tif 64 48 --bands 3'
+          for f in a.heic a.tif; do
+            docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint vipsheader ftdsk-app:ci "/img/$f"
+            docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint vips ftdsk-app:ci copy "/img/$f" "/tmp/out.jpg"
+          done
           docker run --rm --entrypoint sh ftdsk-app:ci -c 'pg_dump --version && age --version'
 
       - name: The entrypoint compiles config, routes and views, then starts php-fpm
         run: |
           docker run -d --name fpm -e APP_ENV=production -e APP_KEY="base64:$(openssl rand -base64 32)" ftdsk-app:ci
-          sleep 5
+          for i in $(seq 1 30); do
+            docker exec fpm php -r 'error_reporting(0); exit(fsockopen("127.0.0.1", 9000) === false ? 1 : 0);' && break
+            sleep 1
+          done
           docker logs fpm
-          docker exec fpm sh -c 'ls bootstrap/cache/ && php -r "exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);" && echo "php-fpm listens on 9000"'
+          docker exec fpm sh -c 'ls bootstrap/cache/ && test -f bootstrap/cache/config.php && test -f bootstrap/cache/routes-v7.php'
+          docker exec fpm php -r 'error_reporting(0); exit(fsockopen("127.0.0.1", 9000) === false ? 1 : 0);' && echo "php-fpm listens on 9000"
           docker rm -f fpm
 
       - name: Start compose.prod.yaml
