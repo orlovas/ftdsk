@@ -8,12 +8,25 @@ use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
- * B1 karkasas: pradinis ekranas su navigacija, el. paštu ir atsijungimu; nesukurtų ekranų nuorodų nėra.
+ * B1 karkasas: pradinis ekranas su navigacija, el. paštu ir atsijungimu; nuoroda yra tada ir tik tada, kai yra ekrano maršrutas.
  */
 class AdminHomeTest extends TestCase
 {
     use CreatesAdmins;
     use RefreshDatabase;
+
+    /**
+     * Visi ekranai iš docs/admin/BRIEF.md ir W1: maršruto vardas => navigacijos teksto raktas.
+     */
+    private const SCREENS = [
+        'admin.accounts' => 'admin.nav.accounts',
+        'admin.invites' => 'admin.nav.invites',
+        'admin.albums' => 'admin.nav.albums',
+        'admin.photos' => 'admin.nav.photos',
+        'admin.jobs' => 'admin.nav.jobs',
+        'admin.zip-parts' => 'admin.nav.zip',
+        'admin.log' => 'admin.nav.log',
+    ];
 
     public function test_without_login_home_sends_to_the_login_page(): void
     {
@@ -36,31 +49,49 @@ class AdminHomeTest extends TestCase
             ->assertSee('aria-current="page"', false);
     }
 
-    public function test_navigation_has_no_links_to_screens_that_do_not_exist_yet(): void
+    public function test_navigation_links_exactly_the_screens_whose_route_exists(): void
     {
         $this->createAdmin();
         $this->loginAsAdmin();
 
         $response = $this->get('/admin')->assertOk();
 
-        // „albums“ išimta C2: ekranas jau yra, jo nuoroda teisėta (Sergej sutikimas PR C2).
-        foreach (['accounts', 'invites', 'photos', 'jobs', 'zip-parts'] as $screen) {
-            $response->assertDontSee('/admin/'.$screen, false);
+        // Sąrašas – visi brifo ekranai; naujas ekranas šio testo nekeičia: jo nuoroda atsiranda kartu su maršrutu.
+        foreach (self::SCREENS as $name => $label) {
+            $link = '>'.e((string) __($label)).'</a>';
+
+            if (Route::has($name)) {
+                $response->assertSee('href="'.route($name).'"', false)->assertSee($link, false);
+            } else {
+                $response->assertDontSee($link, false);
+            }
         }
     }
 
-    public function test_a_navigation_link_appears_when_the_screen_route_exists(): void
+    public function test_a_navigation_link_appears_when_the_screen_route_appears(): void
     {
+        $missing = array_values(array_filter(array_keys(self::SCREENS), fn (string $name): bool => ! Route::has($name)));
+
+        if ($missing === []) {
+            // Visi ekranai jau yra: nuorodas tikrina testas aukščiau.
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
         $this->createAdmin();
         $this->loginAsAdmin();
+        $name = $missing[0];
 
-        Route::get('/admin/albums', fn () => '')->name('admin.albums');
+        $this->get('/admin')->assertOk()->assertDontSee('>'.e((string) __(self::SCREENS[$name])).'</a>', false);
+
+        Route::get('/admin/'.str_replace('admin.', '', $name), fn () => '')->name($name);
         Route::getRoutes()->refreshNameLookups();
 
         $this->get('/admin')
             ->assertOk()
-            ->assertSee(__('admin.nav.albums'))
-            ->assertSee('href="'.route('admin.albums').'"', false);
+            ->assertSee('href="'.route($name).'"', false)
+            ->assertSee('>'.e((string) __(self::SCREENS[$name])).'</a>', false);
     }
 
     public function test_home_never_shows_secret_column_values(): void
