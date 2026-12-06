@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\LoggedAction;
 use App\Models\Admin;
+use App\Services\ActionLog;
 use Illuminate\Console\Command;
 
 /**
@@ -15,7 +17,7 @@ class AdminDisable extends Command
 
     protected $description = 'Išjungia administratorių (įrašas lieka)';
 
-    public function handle(): int
+    public function handle(ActionLog $log): int
     {
         $admin = Admin::findByEmail((string) $this->argument('email'));
 
@@ -33,6 +35,7 @@ class AdminDisable extends Command
 
         $admin->disabled_at = now();
         $admin->save();
+        $log->cli(LoggedAction::AdminDisabled, $admin);
 
         $this->info("admin disabled: {$admin->email}");
 

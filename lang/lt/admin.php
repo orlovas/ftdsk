@@ -20,6 +20,7 @@ return [
         'photos' => 'Nuotraukos', // RU: Фото
         'jobs' => 'Užduotys', // RU: Задачи
         'zip' => 'ZIP', // RU: ZIP
+        'log' => 'Žurnalas', // RU: Журнал
     ],
     'home' => [
         'title' => 'Administravimas', // RU: Администрирование
@@ -49,6 +50,20 @@ return [
         'pages' => 'Puslapiai', // RU: Страницы
         'previous' => 'Ankstesnis puslapis', // RU: Предыдущая страница
         'next' => 'Kitas puslapis', // RU: Следующая страница
+    ],
+    'log' => [
+        'title' => 'Veiksmų žurnalas', // RU: Журнал действий
+        'filter' => 'Veiksmas', // RU: Действие
+        'all' => 'Visi', // RU: Все
+        'apply' => 'Rodyti', // RU: Показать
+        'columns' => [
+            'time' => 'Laikas', // RU: Время
+            'actor' => 'Kas', // RU: Кто
+            'action' => 'Veiksmas', // RU: Действие
+            'target' => 'Kam', // RU: Над чем
+            'meta' => 'Parametrai', // RU: Параметры
+            'ip' => 'IP', // RU: IP
+        ],
     ],
     'logout' => 'Atsijungti', // RU: Выйти
 ];

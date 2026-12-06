@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Enums\AdminRole;
+use App\Enums\LoggedAction;
 use App\Models\Account;
 use App\Models\Admin;
+use App\Services\ActionLog;
 use App\Services\AdminTotp;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +26,7 @@ class AdminCreate extends Command
 
     protected $description = 'Sukuria administratorių ir vieną kartą parodo TOTP paslaptį';
 
-    public function handle(AdminTotp $totp): int
+    public function handle(AdminTotp $totp, ActionLog $log): int
     {
         $email = Account::normalizeEmail($this->argument('email'));
 
@@ -63,6 +65,7 @@ class AdminCreate extends Command
         $admin->totp_secret = $secret;
         $admin->role = $role;
         $admin->save();
+        $log->cli(LoggedAction::AdminCreated, $admin, ['role' => $role->value]);
 
         $this->info("admin created: {$admin->email} ({$role->value})");
         $this->printTotpSecretOnce($totp, $secret, $admin->email);
