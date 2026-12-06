@@ -38,7 +38,8 @@ www.{$SITE_DOMAIN} {
 	}
 
 	# FastCGI perduoda tikrą kliento adresą kaip REMOTE_ADDR, todėl Laravel'iui patikimų tarpinių serverių nereikia,
-	# o iš interneto atsiųstas X-Forwarded-For nepaisomas.
+	# o iš interneto atsiųstas X-Forwarded-For nepaisomas. Tik IPv4: compose tinklas be IPv6, todėl IPv6 jungtis
+	# perimtų docker-proxy ir visi IPv6 klientai atrodytų kaip Docker šliuzas. DNS – tik A įrašai, be AAAA.
 	php_fastcgi app:9000 {
 		root /app/public
 	}

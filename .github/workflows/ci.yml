@@ -169,7 +169,10 @@ jobs:
           curl -kfsS https://localhost/up -o /dev/null -w 'https://localhost/up %{http_code}\n'
           curl -ksS -o /dev/null -w 'www %{http_code} -> %{redirect_url}\n' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login
           test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
-          curl -ksSI https://localhost/login | grep -iE '^(strict-transport-security|x-content-type-options|x-frame-options):'
+          headers=$(curl -ksSI https://localhost/login)
+          for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
+            echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
+          done
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
 
@@ -180,19 +183,28 @@ jobs:
           for id in $(docker compose -f compose.prod.yaml ps -q); do
             docker inspect "$id" --format '{{.Name}} memory={{.HostConfig.Memory}} nanocpus={{.HostConfig.NanoCpus}} restart={{.HostConfig.RestartPolicy.Name}}'
             test "$(docker inspect "$id" --format '{{.HostConfig.Memory}}')" != 0
+            test "$(docker inspect "$id" --format '{{.HostConfig.NanoCpus}}')" != 0
+            test "$(docker inspect "$id" --format '{{.HostConfig.RestartPolicy.Name}}')" = unless-stopped
           done
           test "$(docker compose -f compose.prod.yaml ps --status running -q worker | wc -l)" = 2
           docker compose -f compose.prod.yaml exec -T app php artisan schedule:list
 
-      - name: Restart brings everything back
+      # Kaip serverio perkrovimas: Docker paleidžiamas iš naujo, compose niekas nekviečia – viską pakelia restart politika.
+      - name: Docker restart brings everything back by itself
         run: |
-          docker compose -f compose.prod.yaml restart
-          docker compose -f compose.prod.yaml up -d --wait --wait-timeout 300
-          curl -kfsS https://localhost/up -o /dev/null -w 'after restart %{http_code}\n'
+          sudo systemctl restart docker
+          for i in $(seq 1 60); do
+            curl -kfsS https://localhost/up -o /dev/null 2>/dev/null && break
+            sleep 5
+          done
+          curl -kfsS https://localhost/up -o /dev/null -w 'after docker restart %{http_code}\n'
+          docker compose -f compose.prod.yaml ps
+          test "$(docker compose -f compose.prod.yaml ps --status running -q | wc -l)" = 8
 
       - name: Logs
         if: ${{ !cancelled() }}
         run: |
+          export FTDSK_TAG=ci SITE_DOMAIN=localhost ACME_EMAIL=ci@example.com DB_USERNAME=ftdsk DB_PASSWORD=x DB_DATABASE=ftdsk
           docker compose -f compose.prod.yaml ps
           docker compose -f compose.prod.yaml logs --tail=80
 
