@@ -26,6 +26,25 @@ return [
         'title' => 'Administravimas', // RU: Администрирование
         'stub' => 'Čia bus suvestinė.', // RU: Здесь будет сводка.
     ],
+    'albums' => [
+        'title' => 'Albumai', // RU: Альбомы
+        'column' => [
+            'account' => 'Paskyra', // RU: Аккаунт
+            'title' => 'Pavadinimas', // RU: Название
+            'state' => 'Būsena', // RU: Состояние
+            'photos' => 'Nuotraukos', // RU: Фото по статусам
+            'published' => 'Paskelbta', // RU: Опубликован
+            'trashed' => 'Šiukšlinėje', // RU: В корзине
+            'access' => 'Prieiga', // RU: Режим доступа
+            'epoch' => 'Epocha', // RU: Эпоха
+            'created' => 'Sukurta', // RU: Создан
+        ],
+        // Nuotraukų skaičių eilutė: paruoštos be antros kopijos ir nepavykusios/atmestos.
+        'unarchived' => 'Be kopijos', // RU: Без копии
+        'problem' => 'Problemos', // RU: Проблемы
+        // Tuščia reikšmė: dar nėra laiko, slug ar būsenos.
+        'none' => '—', // RU: — (прочерк)
+    ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
         'pages' => 'Puslapiai', // RU: Страницы

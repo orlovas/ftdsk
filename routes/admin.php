@@ -4,7 +4,9 @@
 // /admin, vardai su „admin.“. Čia – tik GET (D-198, D-211): rašymo maršrutus tikrina tests/Architecture.
 
 use App\Admin\Http\Controllers\ActionLogController;
+use App\Admin\Http\Controllers\AlbumsController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'admin.home')->name('home');
+Route::get('/albums', AlbumsController::class)->name('albums');
 Route::get('/log', ActionLogController::class)->name('log');
