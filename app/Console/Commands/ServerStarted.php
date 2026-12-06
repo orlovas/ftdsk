@@ -19,9 +19,6 @@ class ServerStarted extends Command
 {
     private const REPORTED = 'alerts:server-started';
 
-    /** Tas pats paleidimas, nors jo laikas, skaičiuojamas iš uptime, kas kartą šiek tiek kitoks. */
-    private const SAME_BOOT_SECONDS = 120;
-
     protected $signature = 'ftdsk:server-started {--uptime-file=/proc/uptime : iš kur skaityti, kiek laiko veikia sistema}';
 
     protected $description = 'Praneša į perspėjimų kanalą, kad serveris neseniai paleistas ir vėl veikia';
@@ -40,7 +37,7 @@ class ServerStarted extends Command
         $bootedAt = CarbonImmutable::now('UTC')->subSeconds($uptime);
         $reported = Cache::get(self::REPORTED);
 
-        if (is_int($reported) && abs($bootedAt->getTimestamp() - $reported) < self::SAME_BOOT_SECONDS) {
+        if (is_int($reported) && abs($bootedAt->getTimestamp() - $reported) < (int) config('ftdsk.alerts.server_started.same_boot_seconds')) {
             $this->line('this start is already reported');
 
             return self::SUCCESS;

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Alerts\AlertChannel;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -87,6 +88,34 @@ class HeartbeatTest extends TestCase
         );
     }
 
+    public function test_an_unreachable_healthchecks_host_is_logged_without_the_url(): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+        config(['ftdsk.heartbeat.database_dump_url' => 'https://hc-ping.com/secret-uuid']);
+        Log::spy();
+
+        $this->finish($this->event('ftdsk:dump-database'), 0);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context) => ! str_contains((string) json_encode($context), 'secret-uuid')
+        );
+    }
+
+    public function test_the_scheduler_heartbeat_fails_without_the_database_and_then_does_not_ping(): void
+    {
+        Http::fake();
+        config(['ftdsk.heartbeat.scheduler_url' => 'https://hc-ping.com/scheduler']);
+        config(['database.connections.broken' => ['driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => 1, 'database' => 'none', 'username' => 'none', 'password' => '']]);
+        config(['database.default' => 'broken']);
+
+        try {
+            $this->event('heartbeat')->run($this->app);
+            $this->fail('the heartbeat ran without a database');
+        } catch (QueryException) {
+            Http::assertNothingSent();
+        }
+    }
+
     public function test_a_recent_start_is_reported_once_and_an_old_one_never(): void
     {
         $this->travelTo('2026-12-07 04:10:00 UTC');
@@ -129,10 +158,12 @@ class HeartbeatTest extends TestCase
         $this->assertSame('*/5 * * * *', $this->event('ftdsk:server-started')->expression);
     }
 
+    /**
+     * Tas pats kelias, kaip tvarkaraštyje (ir runInBackground per schedule:finish): Event::finish().
+     */
     private function finish(Event $event, int $exitCode): void
     {
-        $event->exitCode = $exitCode;
-        $event->callAfterCallbacks($this->app);
+        $event->finish($this->app, $exitCode);
     }
 
     private function event(string $name): Event

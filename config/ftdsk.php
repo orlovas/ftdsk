@@ -500,6 +500,8 @@ return [
         'server_started' => [
             'within_minutes' => 30,
             'check_every_minutes' => 5,
+            // Paleidimo laikas, skaičiuojamas iš uptime, kas kartą kiek kitoks: tiek sekundžių skirtumo – tas pats paleidimas.
+            'same_boot_seconds' => 120,
         ],
 
         // Nepavykę administratoriaus prisijungimai (D-206): perspėjama ne apie kiekvieną, o apie seriją. Serija baigiasi,

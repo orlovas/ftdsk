@@ -11,6 +11,8 @@ use App\Console\Commands\ServerStarted;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -62,9 +64,13 @@ Schedule::command(DumpDatabase::class)
     ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'))
     ->onSuccess(fn () => Heartbeat::ping('database_dump_url'));
 
-// Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas, healthchecks.io gauna pingą. Sustojus tvarkaraščiui ar visam serveriui
-// pingai nutrūksta, ir perspėja pats healthchecks.io (vidinis perspėjimas tada nieko nebesiųstų).
-Schedule::call(fn (): null => null)
+// Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas ir pasiekia duomenų bazę bei talpyklą, healthchecks.io gauna pingą.
+// Sustojus tvarkaraščiui, bazei ar visam serveriui pingai nutrūksta, ir perspėja pats healthchecks.io (vidinis perspėjimas
+// tada nieko nebesiųstų). Nepavykus užklausai iškvietimas meta klaidą, ir onSuccess nepinginama.
+Schedule::call(function (): void {
+    DB::select('select 1');
+    Cache::put('heartbeat:scheduler', now()->getTimestamp(), 600);
+})
     ->name('heartbeat')
     ->cron('*/'.(int) config('ftdsk.heartbeat.every_minutes').' * * * *')
     ->onSuccess(fn () => Heartbeat::ping('scheduler_url'));
