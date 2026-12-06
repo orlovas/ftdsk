@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Admin\Navigation;
 use App\Services\AdminTotp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -17,6 +19,7 @@ class AdminHomeTest extends TestCase
 
     /**
      * Visi ekranai iš docs/admin/BRIEF.md ir W1: maršruto vardas => navigacijos teksto raktas.
+     * Sąmoningai nepriklauso nuo App\Admin\Navigation: taip pagaunama rašybos klaida maršruto varde ar pamirštas ekranas.
      */
     private const SCREENS = [
         'admin.accounts' => 'admin.nav.accounts',
@@ -33,7 +36,7 @@ class AdminHomeTest extends TestCase
         $this->get('/admin')->assertRedirect('/admin/login');
     }
 
-    public function test_home_shows_the_layout_with_navigation_email_and_stub(): void
+    public function test_home_shows_the_layout_with_navigation_and_email(): void
     {
         $this->createAdmin();
         $this->loginAsAdmin()->assertRedirect('/admin');
@@ -41,7 +44,6 @@ class AdminHomeTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee(__('admin.home.title'))
-            ->assertSee(__('admin.home.stub'))
             ->assertSee(__('admin.nav.home'))
             ->assertSee(self::ADMIN_EMAIL)
             ->assertSee(__('admin.logout'))
@@ -49,49 +51,54 @@ class AdminHomeTest extends TestCase
             ->assertSee('aria-current="page"', false);
     }
 
+    /**
+     * E1 šį testą pakeičia suvestinės testu.
+     */
+    public function test_home_shows_the_stub_until_the_summary_comes(): void
+    {
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $this->get('/admin')->assertOk()->assertSee(__('admin.home.stub'));
+    }
+
     public function test_navigation_links_exactly_the_screens_whose_route_exists(): void
     {
         $this->createAdmin();
         $this->loginAsAdmin();
 
-        $response = $this->get('/admin')->assertOk();
+        $html = (string) $this->get('/admin')->assertOk()->getContent();
 
-        // Sąrašas – visi brifo ekranai; naujas ekranas šio testo nekeičia: jo nuoroda atsiranda kartu su maršrutu.
+        // Naujas ekranas šio testo nekeičia: jo nuoroda atsiranda kartu su maršrutu.
         foreach (self::SCREENS as $name => $label) {
-            $link = '>'.e((string) __($label)).'</a>';
-
             if (Route::has($name)) {
-                $response->assertSee('href="'.route($name).'"', false)->assertSee($link, false);
+                $this->assertMatchesRegularExpression($this->linkPattern(route($name), (string) __($label)), $html, "no link to $name");
             } else {
-                $response->assertDontSee($link, false);
+                $this->assertStringNotContainsString('>'.e((string) __($label)).'</a>', $html, "a link to $name without a route");
+                $this->assertStringNotContainsString('/admin/'.str_replace('admin.', '', $name), $html, "an address of $name without a route");
             }
         }
     }
 
-    public function test_a_navigation_link_appears_when_the_screen_route_appears(): void
+    public function test_navigation_skips_a_screen_without_a_route_and_shows_it_once_the_route_exists(): void
     {
-        $missing = array_values(array_filter(array_keys(self::SCREENS), fn (string $name): bool => ! Route::has($name)));
-
-        if ($missing === []) {
-            // Visi ekranai jau yra: nuorodas tikrina testas aukščiau.
-            $this->addToAssertionCount(1);
-
-            return;
-        }
-
-        $this->createAdmin();
-        $this->loginAsAdmin();
-        $name = $missing[0];
-
-        $this->get('/admin')->assertOk()->assertDontSee('>'.e((string) __(self::SCREENS[$name])).'</a>', false);
-
-        Route::get('/admin/'.str_replace('admin.', '', $name), fn () => '')->name($name);
+        // Atskiras maršrutų rinkinys: tikrinimas nepriklauso nuo to, kurie ekranai jau padaryti.
+        Route::setRoutes(new RouteCollection);
+        Route::get('/admin', fn () => '')->name('admin.home');
+        Route::get('/admin/albums', fn () => '')->name('admin.albums');
         Route::getRoutes()->refreshNameLookups();
 
-        $this->get('/admin')
-            ->assertOk()
-            ->assertSee('href="'.route($name).'"', false)
-            ->assertSee('>'.e((string) __(self::SCREENS[$name])).'</a>', false);
+        $this->assertSame(
+            [__('admin.nav.home'), __('admin.nav.albums')],
+            array_column(Navigation::links(), 'label'),
+        );
+
+        Route::get('/admin/jobs', fn () => '')->name('admin.jobs');
+        Route::getRoutes()->refreshNameLookups();
+
+        $links = Navigation::links();
+        $this->assertSame([__('admin.nav.home'), __('admin.nav.albums'), __('admin.nav.jobs')], array_column($links, 'label'));
+        $this->assertSame(route('admin.jobs'), $links[2]['url']);
     }
 
     public function test_home_never_shows_secret_column_values(): void
@@ -105,5 +112,13 @@ class AdminHomeTest extends TestCase
         $response->assertDontSee($admin->password_hash);
         $response->assertDontSee($secret);
         $response->assertDontSee((string) $admin->getRawOriginal('totp_secret'));
+    }
+
+    /**
+     * Viena nuoroda: tas adresas ir tas tekstas tame pačiame <a>.
+     */
+    private function linkPattern(string $url, string $label): string
+    {
+        return '#<a [^>]*href="'.preg_quote(e($url), '#').'"[^>]*>'.preg_quote(e($label), '#').'</a>#';
     }
 }
