@@ -118,7 +118,7 @@ jobs:
           # Tikri failai: HEIC koduoja dev atvaizdas (x265 tik ten), dekoduoja serverio atvaizdas (libde265).
           docker build --target dev -t ftdsk-dev:ci .
           mkdir -p "$RUNNER_TEMP/img" && chmod 777 "$RUNNER_TEMP/img"
-          docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint sh ftdsk-dev:ci -c 'vips black /img/a.heic 64 48 --bands 3 && vips black /img/a.tif 64 48 --bands 3'
+          docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint sh ftdsk-dev:ci -c 'vips black /tmp/b.v 64 48 --bands 3 && vips copy /tmp/b.v /tmp/c.v --interpretation srgb && vips copy /tmp/c.v /img/a.heic && vips copy /tmp/c.v /img/a.tif'
           for f in a.heic a.tif; do
             docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint vipsheader ftdsk-app:ci "/img/$f"
             docker run --rm -v "$RUNNER_TEMP/img:/img" --entrypoint vips ftdsk-app:ci copy "/img/$f" "/tmp/out.jpg"
