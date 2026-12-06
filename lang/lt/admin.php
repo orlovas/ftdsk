@@ -79,7 +79,8 @@ return [
             'created' => 'Sukurta', // RU: Создано
         ],
     ],
-    // Tuščia reikšmė C1 ekranuose: nėra laiko, adreso ar įrenginio.
+    // Tuščia reikšmė C1 ekranuose: nėra laiko, adreso ar įrenginio. Reikšmė ta pati kaip albums.none,
+    // bet raktas atskiras: albums.none naudoja C2 ekranas ir jo testas, o esamų testų keisti negalima.
     'none' => '—', // RU: — (прочерк)
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет

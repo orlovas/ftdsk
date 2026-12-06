@@ -4,12 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
-use App\Models\Account;
 use App\Models\ActionLogEntry;
-use App\Models\Album;
-use App\Models\DeviceSession;
-use App\Models\Invite;
-use App\Models\Photo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -21,6 +16,7 @@ use Tests\TestCase;
 class AdminAccountsTest extends TestCase
 {
     use CreatesAdmins;
+    use CreatesPhotographers;
     use RefreshDatabase;
 
     public function test_without_login_accounts_send_to_the_login_page(): void
@@ -178,6 +174,7 @@ class AdminAccountsTest extends TestCase
         $invite->forceFill(['token_hash' => 'slaptas-invite-hash'])->save();
         $device = $this->device($account, $invite);
         $device->forceFill(['token_hash' => 'slaptas-device-hash'])->save();
+        $photo = $this->photo($album, PhotoStatus::Ready);
 
         $admin = $this->createAdmin();
         $this->loginAsAdmin();
@@ -189,77 +186,32 @@ class AdminAccountsTest extends TestCase
             $response->assertDontSee('slaptas-invite-hash');
             $response->assertDontSee('slaptas-device-hash');
             $response->assertDontSee($admin->password_hash);
+            $response->assertDontSee($photo->original_key);
         }
     }
 
-    private function account(string $slug): Account
+    public function test_the_account_page_paginates_invites_separately_from_albums(): void
     {
-        $account = new Account;
-        $account->slug = $slug;
-        $account->email = $slug.'@example.lt';
-        $account->plan = Plan::Free;
-        $account->save();
-
-        return $account;
-    }
-
-    private function album(Account $account, string $title): Album
-    {
-        $album = new Album;
-        $album->account_id = $account->id;
-        $album->slug = 'albumas-'.strtolower(Str::random(6));
-        $album->title = $title;
-        $album->save();
-
-        return $album;
-    }
-
-    /**
-     * Eilutė be PhotoTransitions: ekranui reikia tik būsenų ir archived_at, ne tikros eigos su saugykla.
-     */
-    private function photo(Album $album, PhotoStatus $status, bool $archived = false): Photo
-    {
-        $photo = new Photo;
-        $photo->album_id = $album->id;
-        $photo->status = $status;
-        $photo->original_key = 'o/'.$album->account_id.'/'.$album->id.'/'.strtolower((string) Str::ulid());
-        $photo->original_name = 'nuotrauka.jpg';
-        $photo->bytes_declared = 1000;
-        $photo->upload_expires_at = now()->addHour();
-        if ($archived) {
-            $photo->archived_at = now();
+        $account = $this->account('jonas');
+        foreach (range(1, 51) as $number) {
+            $invite = $this->invite($account);
+            // Kiekvienas kvietimas – sava sukūrimo minutė: eilutės atskiriamos laiku.
+            $invite->forceFill(['created_at' => '2026-11-01 00:'.str_pad((string) $number, 2, '0', STR_PAD_LEFT).':00'])->save();
         }
-        $photo->save();
 
-        return $photo;
-    }
+        $this->createAdmin();
+        $this->loginAsAdmin();
 
-    private function invite(Account $account, int $maxDevices = 5): Invite
-    {
-        $invite = new Invite;
-        $invite->token_hash = hash('sha256', 'test-'.Str::random(16));
-        $invite->plan = Plan::Free;
-        $invite->account_id = $account->id;
-        $invite->max_devices = $maxDevices;
-        $invite->expires_at = '2026-12-15 10:00:00';
-        $invite->save();
+        // Kvietimų puslapiavimas savo vardu: albumų ?page= jo nekeičia.
+        $this->get('/admin/accounts/'.$account->id)
+            ->assertOk()
+            ->assertSee('2026-11-01 02:51')
+            ->assertDontSee('2026-11-01 02:01')
+            ->assertSee('invites_page=2', false);
 
-        return $invite;
-    }
-
-    private function device(Account $account, ?Invite $invite = null, string $lastSeen = '2026-12-01 10:00:00', bool $revoked = false): DeviceSession
-    {
-        $device = new DeviceSession;
-        $device->account_id = $account->id;
-        $device->invite_id = $invite?->id;
-        $device->token_hash = hash('sha256', 'test-'.Str::random(16));
-        $device->user_agent = 'TestBrowser/1.0';
-        $device->last_seen_at = $lastSeen;
-        if ($revoked) {
-            $device->revoked_at = '2026-12-01 11:00:00';
-        }
-        $device->save();
-
-        return $device;
+        $this->get('/admin/accounts/'.$account->id.'?invites_page=2')
+            ->assertOk()
+            ->assertSee('2026-11-01 02:01')
+            ->assertDontSee('2026-11-01 02:51');
     }
 }

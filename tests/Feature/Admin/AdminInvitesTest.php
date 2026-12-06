@@ -3,8 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Plan;
-use App\Models\Account;
-use App\Models\DeviceSession;
 use App\Models\Invite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -17,6 +15,7 @@ use Tests\TestCase;
 class AdminInvitesTest extends TestCase
 {
     use CreatesAdmins;
+    use CreatesPhotographers;
     use RefreshDatabase;
 
     public function test_without_login_invites_send_to_the_login_page(): void
@@ -152,45 +151,5 @@ class AdminInvitesTest extends TestCase
         $response->assertDontSee('slaptas-invite-hash');
         $response->assertDontSee('slaptas-device-hash');
         $response->assertDontSee($admin->password_hash);
-    }
-
-    private function account(string $slug): Account
-    {
-        $account = new Account;
-        $account->slug = $slug;
-        $account->email = $slug.'@example.lt';
-        $account->plan = Plan::Free;
-        $account->save();
-
-        return $account;
-    }
-
-    private function invite(Account $account, int $maxDevices = 5): Invite
-    {
-        $invite = new Invite;
-        $invite->token_hash = hash('sha256', 'test-'.Str::random(16));
-        $invite->plan = Plan::Free;
-        $invite->account_id = $account->id;
-        $invite->max_devices = $maxDevices;
-        $invite->expires_at = '2026-12-15 10:00:00';
-        $invite->save();
-
-        return $invite;
-    }
-
-    private function device(Account $account, ?Invite $invite = null, bool $revoked = false): DeviceSession
-    {
-        $device = new DeviceSession;
-        $device->account_id = $account->id;
-        $device->invite_id = $invite?->id;
-        $device->token_hash = hash('sha256', 'test-'.Str::random(16));
-        $device->user_agent = 'TestBrowser/1.0';
-        $device->last_seen_at = '2026-12-01 10:00:00';
-        if ($revoked) {
-            $device->revoked_at = '2026-12-01 11:00:00';
-        }
-        $device->save();
-
-        return $device;
     }
 }

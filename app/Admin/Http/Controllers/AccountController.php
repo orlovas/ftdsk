@@ -38,12 +38,13 @@ final class AccountController
             ->orderByDesc('id')
             ->paginate(PageSize::ROWS);
 
-        // Stulpeliai jau InviteTable::query() select(); get() jų neperrašo.
+        // Kvietimų istorija neribojama, todėl ir ji puslapiuojama po 50; savo puslapio vardas,
+        // kad albumų ?page= jos nekeistų. Stulpeliai jau InviteTable::query() select().
         $invites = InviteTable::query()
             ->where('account_id', $account->id)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get();
+            ->paginate(PageSize::ROWS, ['*'], 'invites_page');
 
         $devices = DeviceSession::query()
             ->select(['id', 'user_agent', 'last_seen_at', 'revoked_at'])
@@ -71,6 +72,7 @@ final class AccountController
             'albums' => $albums,
             'inviteColumns' => InviteTable::columns(),
             'inviteRows' => InviteTable::rows($invites),
+            'invites' => $invites,
             'deviceColumns' => [
                 __('admin.account.device.agent'),
                 __('admin.account.device.last_seen'),

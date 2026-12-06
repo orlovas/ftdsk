@@ -11,7 +11,7 @@
     @include('admin._table', ['columns' => $albumColumns, 'rows' => $albumRows, 'paginator' => $albums])
 
     <h2 class="label">{{ __('admin.account.invites') }}</h2>
-    @include('admin._table', ['columns' => $inviteColumns, 'rows' => $inviteRows])
+    @include('admin._table', ['columns' => $inviteColumns, 'rows' => $inviteRows, 'paginator' => $invites])
 
     <h2 class="label">{{ __('admin.account.devices') }}</h2>
     @include('admin._table', ['columns' => $deviceColumns, 'rows' => $deviceRows])
