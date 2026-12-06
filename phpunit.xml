@@ -21,6 +21,11 @@
         </include>
     </source>
     <php>
+        <!-- Visi rinkiniai eina vienu procesu, o CLI be opcache, todėl visos programos, AWS SDK ir phpseclib
+             sukompiliuotas kodas (~72 MB) skaičiuojamas į atminties ribą. PHP numatytoji riba 128M netyčinė:
+             realios atminties smailė per S3 ZIP testą 128,2 MB (#61). 256M – kaip darbuotojų (compose).
+             Ši reikšmė nustatoma po komandinės eilutės -d, todėl kitai ribai keisk šį failą. -->
+        <ini name="memory_limit" value="256M"/>
         <env name="ADMIN_ENABLED" value="true"/>
         <env name="ALERTS_DRIVER" value="log"/>
         <env name="APP_ENV" value="testing"/>
