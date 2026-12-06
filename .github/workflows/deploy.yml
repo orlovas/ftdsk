@@ -4,13 +4,11 @@
 # Paslaptys (repozitorijos Secrets): TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS.
 name: Deploy
 
+# Išleidžiama tik main ir tik tas commit, kurio CI (checks, stack, prod) žalias. Paslaptys – aplinkoje „production“, kurią
+# GitHub duoda tik main šakai: workflow iš kitos šakos (pvz., pakeistas agento) jų negauna.
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Šaka arba commit (numatyta main)'
-        default: main
-        required: true
       rollback:
         description: 'Grąžinti ankstesnį išleidimą (nieko nerenka, ref nepaisomas)'
         type: boolean
@@ -23,17 +21,29 @@ concurrency:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    environment: production
 
     steps:
       - uses: actions/checkout@v4
         if: ${{ !inputs.rollback }}
-        with:
-          ref: ${{ inputs.ref }}
+
+      - name: CI of this commit is green
+        if: ${{ !inputs.rollback }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for check in checks stack prod; do
+            result=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?check_name=$check" --jq '[.check_runs[].conclusion] | first // "missing"')
+            echo "$check: $result"
+            test "$result" = success
+          done
 
       - name: Build images
         if: ${{ !inputs.rollback }}
@@ -44,7 +54,7 @@ jobs:
           docker build --target web -t "ftdsk-web:$tag" .
 
       - name: Join the tailnet as tag:ci
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3.3.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
