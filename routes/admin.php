@@ -5,8 +5,10 @@
 
 use App\Admin\Http\Controllers\ActionLogController;
 use App\Admin\Http\Controllers\AlbumsController;
+use App\Admin\Http\Controllers\PhotosController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'admin.home')->name('home');
 Route::get('/albums', AlbumsController::class)->name('albums');
+Route::get('/photos', PhotosController::class)->name('photos');
 Route::get('/log', ActionLogController::class)->name('log');
