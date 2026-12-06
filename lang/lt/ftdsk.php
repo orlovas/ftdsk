@@ -24,9 +24,9 @@ return [
         'updated' => 'Atnaujinta 2026-12-07. Paslaugą teikia MB Jodian.',
         'sections' => [
             ['title' => 'Kas yra beta', 'text' => 'ftdsk dar kuriamas. Beta metu paslauga nemokama, gali keistis ir kartais neveikti. Apie svarbius pakeitimus pranešime el. paštu.'],
-            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. Jų neparduodame, nerodome reklamai ir niekam neperduodame, išskyrus šiuos saugojimo tiekėjus.'],
+            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
             ['title' => 'Tavo atsakomybė', 'text' => 'Keli tik nuotraukas, kurias turi teisę skelbti, ir dalinkis galerijomis su tais, kuriems jos skirtos. Už slaptažodžius ir nuorodas, kurias siunti klientams, atsakai tu.'],
-            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tavo el. paštą, įrenginių sąrašą, albumų pavadinimus ir failų vardus, kiek reikia paslaugai teikti. Beta metu niekas neištrinama automatiškai; jei nori, kad ištrintume paskyrą ir nuotraukas, parašyk mums.'],
+            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Laiškus (prisijungimo nuorodas) siunčia Brevo. Beta metu niekas neištrinama automatiškai; jei nori, kad ištrintume paskyrą ir nuotraukas, parašyk mums – ištrinsime rankiniu būdu.'],
             ['title' => 'Atsakomybės riba', 'text' => 'Darome viską, kad nuotraukos nedingtų: dvi kopijos pas skirtingus tiekėjus, kasdienė duomenų bazės kopija. Vis dėlto beta metu laikyk ir savo kopiją.'],
             ['title' => 'Kontaktai', 'text' => 'Klausimai, prašymai ir pranešimai apie saugumo spragas: hello@jodians.com.'],
         ],

@@ -32,7 +32,25 @@ class BetaTermsTest extends TestCase
 
         $this->get(route('invite.show', ['token' => $issued['token']]))
             ->assertOk()
-            ->assertSee('href="'.route('beta.terms').'"', false);
+            ->assertSeeInOrder(['href="'.route('beta.terms').'"', '<button'], false);
+    }
+
+    public function test_the_terms_address_cannot_become_a_photographer_address(): void
+    {
+        $this->assertContains('salygos', config('ftdsk.account.reserved_slugs'));
+    }
+
+    public function test_the_reply_to_address_comes_from_the_environment(): void
+    {
+        $_ENV['MAIL_REPLY_TO_ADDRESS'] = 'hello@jodians.com';
+
+        try {
+            $mail = require config_path('mail.php');
+        } finally {
+            unset($_ENV['MAIL_REPLY_TO_ADDRESS']);
+        }
+
+        $this->assertSame('hello@jodians.com', $mail['reply_to']['address']);
     }
 
     public function test_letters_carry_the_reply_to_address(): void
@@ -47,7 +65,7 @@ class BetaTermsTest extends TestCase
         $this->assertSame('hello@jodians.com', $sent->getReplyTo()[0]->getAddress());
     }
 
-    public function test_security_txt_names_a_contact_that_receives_mail(): void
+    public function test_security_txt_names_the_contact_address(): void
     {
         $text = (string) file_get_contents(public_path('.well-known/security.txt'));
 
