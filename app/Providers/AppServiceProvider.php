@@ -6,6 +6,7 @@ use App\Alerts\AlertChannel;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
 use App\Processing\PreviewRenderer;
+use App\Services\GalleryAccess;
 use App\Storage\ArchiveStore;
 use App\Storage\BunnyPreviewStore;
 use App\Storage\FolderPreviewStore;
@@ -13,6 +14,9 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\SftpArchiveStore;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
@@ -59,7 +63,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
+        foreach (['signed-links' => 'signed_links_per_minute', 'upload-links' => 'upload_links_per_minute'] as $name => $setting) {
+            RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.'.$setting))
+                ->by($name.':'.app(GalleryAccess::class)->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'))));
+        }
     }
 
     /**

@@ -289,6 +289,14 @@ return [
     |
     */
 
+    // Užklausų ribos adresams, kurie išduoda pasirašytas saugyklos nuorodas (PR 7). Skaičiuojama vienam IP (IPv6 – tinklui
+    // login.ipv6_prefix) per minutę. Svečiai: originalo ir ZIP dalies atsisiuntimas; riba didelė, nes vestuvių svečiai gali
+    // sėdėti už vieno IP (vienas Wi-Fi). Fotografas: įkėlimo nuorodų porcijos (po 50, D-026) – 453 failams reikia ~10 užklausų.
+    'rate_limits' => [
+        'signed_links_per_minute' => 120,
+        'upload_links_per_minute' => 60,
+    ],
+
     'gallery_access' => [
         'max_attempts' => 10,
         'decay_seconds' => 15 * 60,
