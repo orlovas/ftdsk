@@ -523,6 +523,9 @@ return [
         // Trumpiausias administratoriaus slaptažodis. Antras veiksnys (TOTP) privalomas, bet slaptažodis vis tiek
         // turi atlaikyti perrinkimą, jei nutekėtų duomenų bazė su maiša.
         'min_password_length' => 12,
+        // Peržiūra view_* rašoma į action_log ne dažniau kaip kartą per tiek minučių tam pačiam administratoriui,
+        // veiksmui ir taikiniui (D-205).
+        'view_log_every_minutes' => 60,
     ],
 
 ];

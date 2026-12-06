@@ -13,4 +13,14 @@ enum LoggedAction: string
     case AdminCreated = 'admin_created';
     case AdminDisabled = 'admin_disabled';
     case AdminTotpReset = 'admin_totp_reset';
+
+    // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
+    case ViewAccount = 'view_account';
+    case ViewAlbum = 'view_album';
+    case ViewPhotos = 'view_photos';
+
+    public function isView(): bool
+    {
+        return str_starts_with($this->value, 'view_');
+    }
 }

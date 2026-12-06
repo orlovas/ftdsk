@@ -9,8 +9,11 @@ use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use LogicException;
+use Throwable;
 
 /**
  * Vienintelė vieta, kuri rašo į action_log (D-205). Eilutės tik prirašomos: keitimo ir trynimo kodo nėra
@@ -35,6 +38,49 @@ final class ActionLog
     }
 
     /**
+     * Administratorius atidarė fotografo duomenis (D-205). Kviečiama viena eilute iš ekrano valdiklio (docs/admin/BRIEF.md);
+     * view_* rašomi tik čia: record() juos atmeta, kad riba nebūtų apeinama.
+     * Eilutė rašoma ne dažniau kaip kas admin.view_log_every_minutes porai administratorius + taikinys (D-205: pora, todėl
+     * view_account ir view_photos to paties taikinio per tą valandą – viena eilutė). Riba laikoma talpykloje (add – vienas
+     * iš lygiagrečių): ją nuvalius gali atsirasti viena papildoma eilutė.
+     */
+    public function viewed(Request $request, LoggedAction $view, Model $target): void
+    {
+        if (! $view->isView()) {
+            throw new InvalidArgumentException('Not a view action: '.$view->value);
+        }
+
+        $admin = $request->user('admin');
+
+        if (! $admin instanceof Admin) {
+            // Ekranas be AuthenticateAdmin – programuotojo klaida, ne tyli praleista eilutė.
+            throw new LogicException('A view is logged only for a signed-in admin.');
+        }
+
+        $targetId = $target->getKey();
+
+        if ($targetId === null || $targetId === '') {
+            // Be id visi taikiniai gautų vieną ribą, o žurnale liktų eilutė be taikinio.
+            throw new LogicException('A view needs a loaded target id (select the id column).');
+        }
+
+        $key = 'action-log:view:'.$admin->getKey().':'.$this->targetType($target).':'.$targetId;
+
+        if (! Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
+            return;
+        }
+
+        try {
+            $this->write(ActorType::Admin, $admin->getKey(), $view, $target, [], $request);
+        } catch (Throwable $exception) {
+            // Neįrašyta peržiūra neturi uždaryti ribos visai valandai.
+            Cache::forget($key);
+
+            throw $exception;
+        }
+    }
+
+    /**
      * Komanda serveryje (php artisan ...): kas ją paleido, programa nežino.
      *
      * @param  array<string, int|bool|string|null>  $meta
@@ -49,19 +95,39 @@ final class ActionLog
      */
     public function record(ActorType $actorType, ?string $actorId, LoggedAction $action, ?Model $target, array $meta, ?Request $request): void
     {
+        if ($action->isView()) {
+            throw new InvalidArgumentException('View actions are logged through viewed(): '.$action->value);
+        }
+
+        $this->write($actorType, $actorId, $action, $target, $meta, $request);
+    }
+
+    /**
+     * @param  array<string, int|bool|string|null>  $meta
+     */
+    private function write(ActorType $actorType, ?string $actorId, LoggedAction $action, ?Model $target, array $meta, ?Request $request): void
+    {
         $this->assertSafeMeta($meta);
 
         $entry = new ActionLogEntry;
         $entry->actor_type = $actorType;
         $entry->actor_id = $actorId;
         $entry->action = $action->value;
-        $entry->target_type = $target !== null ? Str::snake(class_basename($target)) : null;
+        $entry->target_type = $target !== null ? $this->targetType($target) : null;
         $entry->target_id = $target?->getKey();
         $entry->meta = $meta === [] ? null : $meta;
         $entry->ip = $request?->ip();
         $userAgent = mb_substr((string) $request?->userAgent(), 0, self::USER_AGENT_LENGTH);
         $entry->user_agent = $userAgent !== '' ? $userAgent : null;
         $entry->save();
+    }
+
+    /**
+     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album).
+     */
+    private function targetType(Model $target): string
+    {
+        return Str::snake(class_basename($target));
     }
 
     /**
