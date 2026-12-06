@@ -1,11 +1,13 @@
 <?php
 
+use App\Alerts\Heartbeat;
 use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
+use App\Console\Commands\ServerStarted;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -49,11 +51,25 @@ Schedule::command(ArchiveOriginals::class)
 Schedule::command(CheckSecondCopy::class)
     ->cron('*/'.(int) config('ftdsk.alerts.second_copy.check_every_minutes').' * * * *')
     ->withoutOverlapping(10)
-    ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'));
+    ->when(fn (): bool => (bool) config('ftdsk.archive.copy.enabled'))
+    ->onSuccess(fn () => Heartbeat::ping('second_copy_url'));
 
 // Duomenų bazės iškrova į antrą saugyklą (D-147). Fone, kad nelaikytų kitų komandų. Tik su DATABASE_DUMP_ENABLED=true.
 Schedule::command(DumpDatabase::class)
     ->dailyAt((string) config('ftdsk.database_dump.daily_at'))
     ->withoutOverlapping(60)
     ->runInBackground()
-    ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'));
+    ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'))
+    ->onSuccess(fn () => Heartbeat::ping('database_dump_url'));
+
+// Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas, healthchecks.io gauna pingą. Sustojus tvarkaraščiui ar visam serveriui
+// pingai nutrūksta, ir perspėja pats healthchecks.io (vidinis perspėjimas tada nieko nebesiųstų).
+Schedule::call(fn (): null => null)
+    ->name('heartbeat')
+    ->cron('*/'.(int) config('ftdsk.heartbeat.every_minutes').' * * * *')
+    ->onSuccess(fn () => Heartbeat::ping('scheduler_url'));
+
+// Žinutė, kad serveris buvo perkrautas ir vėl veikia (automatinis atnaujinimas 04:00, gedimas, rankinis perkrovimas).
+Schedule::command(ServerStarted::class)
+    ->cron('*/'.(int) config('ftdsk.alerts.server_started.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);

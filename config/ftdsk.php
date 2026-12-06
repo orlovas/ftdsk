@@ -495,6 +495,13 @@ return [
             'mismatch_lock_wait_seconds' => 3,
         ],
 
+        // Serverio paleidimas (PR 7): žinutė, kai sistema veikia trumpiau nei tiek minučių ir apie šį paleidimą dar nepranešta.
+        // Tikrinama kas check_every_minutes; laukiama, kol pakils tvarkaraštis, todėl žinutė reiškia „vėl veikia“.
+        'server_started' => [
+            'within_minutes' => 30,
+            'check_every_minutes' => 5,
+        ],
+
         // Nepavykę administratoriaus prisijungimai (D-206): perspėjama ne apie kiekvieną, o apie seriją. Serija baigiasi,
         // kai tiek minučių nebuvo nė vienos nesėkmės; kol ji tęsiasi, primenama ne dažniau kaip kas reminder_every_minutes.
         'admin_login' => [
@@ -503,6 +510,19 @@ return [
             // Neišsiųstą žinutę bandoma siųsti ne dažniau kaip kas tiek sekundžių (Telegram laukiama iki 10 s).
             'retry_after_seconds' => 60,
         ],
+    ],
+
+    // Išorinis heartbeat (Q-076): healthchecks.io adresai, kuriuos tvarkaraštis „pingina“ po sėkmingos komandos. Jei pingų
+    // neateina, healthchecks.io rašo į Telegram: taip pastebima, kad sustojo pats tvarkaraštis ar visas serveris. Tuščia – nepinginama.
+    'heartbeat' => [
+        // Kas every_minutes, kol veikia tvarkaraštis (healthchecks.io: periodas 5 min., grace 10 min.).
+        'scheduler_url' => env('HEARTBEAT_SCHEDULER_URL') ?: null,
+        'every_minutes' => 5,
+        // Po sėkmingos ftdsk:dump-database (kartą per parą; periodas 1 d., grace 2 val.).
+        'database_dump_url' => env('HEARTBEAT_DATABASE_DUMP_URL') ?: null,
+        // Po sėkmingos ftdsk:check-second-copy (kas 15 min., tik su ARCHIVE_COPY_ENABLED; periodas 15 min., grace 30 min.).
+        'second_copy_url' => env('HEARTBEAT_SECOND_COPY_URL') ?: null,
+        'timeout_seconds' => 10,
     ],
 
     // Paslaugos savininko administravimas (ADR-B17).

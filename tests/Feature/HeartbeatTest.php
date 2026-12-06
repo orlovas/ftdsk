@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Alerts\AlertChannel;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\FakeAlertChannel;
+use Tests\TestCase;
+
+/**
+ * Išorinis heartbeat (Q-076) ir žinutė apie serverio paleidimą (PR 7).
+ */
+class HeartbeatTest extends TestCase
+{
+    private FakeAlertChannel $channel;
+
+    private string $uptime;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->channel = new FakeAlertChannel;
+        $this->app->instance(AlertChannel::class, $this->channel);
+        $this->uptime = (string) tempnam(sys_get_temp_dir(), 'uptime');
+    }
+
+    protected function tearDown(): void
+    {
+        unlink($this->uptime);
+
+        parent::tearDown();
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function pingedEvents(): array
+    {
+        return [
+            'scheduler' => ['heartbeat', 'scheduler_url'],
+            'database dump' => ['ftdsk:dump-database', 'database_dump_url'],
+            'second copy check' => ['ftdsk:check-second-copy', 'second_copy_url'],
+        ];
+    }
+
+    #[DataProvider('pingedEvents')]
+    public function test_a_successful_run_pings_its_url_and_a_failed_one_does_not(string $event, string $setting): void
+    {
+        Http::fake(['*' => Http::response('OK')]);
+        config(['ftdsk.heartbeat.'.$setting => 'https://hc-ping.com/'.$setting]);
+
+        $this->event($event)->callAfterCallbacksWithExitCode($this->app, 1);
+        Http::assertNothingSent();
+
+        $this->event($event)->callAfterCallbacksWithExitCode($this->app, 0);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://hc-ping.com/'.$setting && $request->method() === 'GET');
+    }
+
+    public function test_the_scheduler_heartbeat_runs_every_five_minutes_and_without_a_url_nothing_is_sent(): void
+    {
+        Http::fake();
+        config(['ftdsk.heartbeat.scheduler_url' => null]);
+
+        $this->assertSame('*/5 * * * *', $this->event('heartbeat')->expression);
+        $this->event('heartbeat')->callAfterCallbacksWithExitCode($this->app, 0);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_an_unreachable_healthchecks_is_logged_without_the_secret_url(): void
+    {
+        Http::fake(['*' => Http::response('down', 500)]);
+        config(['ftdsk.heartbeat.scheduler_url' => 'https://hc-ping.com/secret-uuid']);
+        Log::spy();
+
+        $this->event('heartbeat')->callAfterCallbacksWithExitCode($this->app, 0);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context) => ! str_contains((string) json_encode($context), 'secret-uuid') && $context['heartbeat'] === 'scheduler_url'
+        );
+    }
+
+    public function test_a_recent_start_is_reported_once_and_an_old_one_never(): void
+    {
+        $this->travelTo('2026-12-07 04:10:00 UTC');
+
+        file_put_contents($this->uptime, '7200.50 100.00');
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->assertSuccessful();
+        $this->assertSame([], $this->channel->messages);
+
+        file_put_contents($this->uptime, '480.20 10.00');
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->expectsOutput('reported')->assertSuccessful();
+        $this->assertSame(['ftdsk: the server started at 2026-12-07 04:02 UTC and runs again (scheduler is up).'], $this->channel->messages);
+
+        // Po 5 min. tas pats paleidimas (uptime išaugo tiek pat) – antros žinutės nėra.
+        $this->travel(5)->minutes();
+        file_put_contents($this->uptime, '781.90 10.00');
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->expectsOutput('this start is already reported');
+        $this->assertCount(1, $this->channel->messages);
+
+        // Kitas perkrovimas – nauja žinutė.
+        file_put_contents($this->uptime, '60.00 1.00');
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->expectsOutput('reported');
+        $this->assertCount(2, $this->channel->messages);
+    }
+
+    public function test_an_unsent_start_message_is_tried_again_on_the_next_run(): void
+    {
+        file_put_contents($this->uptime, '300.00 1.00');
+        $this->channel->down = true;
+
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->assertFailed();
+        $this->assertNull(Cache::get('alerts:server-started'));
+
+        $this->channel->down = false;
+        $this->artisan('ftdsk:server-started', ['--uptime-file' => $this->uptime])->expectsOutput('reported');
+        $this->assertCount(1, $this->channel->messages);
+    }
+
+    public function test_the_start_check_is_scheduled(): void
+    {
+        $this->assertSame('*/5 * * * *', $this->event('ftdsk:server-started')->expression);
+    }
+
+    private function event(string $name): Event
+    {
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn (Event $event) => $event->description === $name || str_contains((string) $event->command, $name));
+
+        $this->assertInstanceOf(Event::class, $event, $name);
+
+        return $event;
+    }
+}
