@@ -62,6 +62,13 @@ if [ "$current" != "$new" ]; then
     ln -sfn "releases/$new" current
 fi
 
+# Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true. Nepavykus išleidimas lieka veikti,
+# o GitHub Actions parodo įspėjimą.
+if [ "$(sed -n 's/^ENV_BACKUP_ENABLED=//p' .env)" = true ]; then
+    compose "$new" run --rm -T --no-deps app php artisan ftdsk:backup-env < .env \
+        || echo "::warning::.env kopija neįrašyta (žr. išvestį aukščiau)."
+fi
+
 # Laikomi penki naujausi išleidimai ir jų atvaizdai; current ir previous niekada netrinami.
 keep=$(ls -1t releases | head -n 5; release current; release previous)
 for dir in $(ls -1 releases); do

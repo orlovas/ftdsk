@@ -14,6 +14,7 @@ use RuntimeException;
  * Duomenų bazės iškrova į antrą saugyklą (D-147, B-02 PR 6): pg_dump -Fc, iškart šifruojamas age viešuoju raktu.
  * Neužšifruota iškrova į diską nepatenka. Į saugyklą rašo tik per ArchiveStore (6 invariantas), kuris perskaito
  * įrašytą failą ir sutikrina SHA-256. Nieko netrina.
+ * Ta pačia grandine į „env/“ keliauja ir serverio .env kopija (D-051): ją išleidimas paduoda per stdin.
  */
 final class DatabaseDump
 {
@@ -30,6 +31,36 @@ final class DatabaseDump
      */
     public function create(): array
     {
+        $key = config('ftdsk.database_dump.directory').'/ftdsk-'.Carbon::now('UTC')->format('Ymd\THis\Z').'.dump.age';
+
+        return $this->encryptToArchive($key, 'pg_dump --format=custom | age --encrypt --recipient "$AGE_RECIPIENT" > "$DUMP_FILE"');
+    }
+
+    /**
+     * Serverio .env kopija (D-051), užšifruota tuo pačiu viešuoju raktu. Turinys eina tik į age stdin: neužšifruotas
+     * į diską, komandos eilutę ir žurnalą nepatenka.
+     *
+     * @return array{key: string, bytes: int}
+     *
+     * @throws InvalidArgumentException kai trūksta nustatymo arba turinys tuščias
+     * @throws RuntimeException kai age nepavyko arba antra saugykla kopijos nepriėmė
+     */
+    public function backupEnvironment(string $contents): array
+    {
+        if (trim($contents) === '') {
+            throw new InvalidArgumentException('The environment file is empty.');
+        }
+
+        $key = config('ftdsk.database_dump.env_directory').'/ftdsk-'.Carbon::now('UTC')->format('Ymd\THis\Z').'.env.age';
+
+        return $this->encryptToArchive($key, 'age --encrypt --recipient "$AGE_RECIPIENT" > "$DUMP_FILE"', $contents);
+    }
+
+    /**
+     * @return array{key: string, bytes: int}
+     */
+    private function encryptToArchive(string $key, string $script, ?string $input = null): array
+    {
         $recipient = config('ftdsk.database_dump.recipient');
 
         if (blank($recipient)) {
@@ -41,7 +72,6 @@ final class DatabaseDump
             throw new InvalidArgumentException('DATABASE_DUMP_RECIPIENT is not an age public key (it must start with "age1").');
         }
 
-        $key = config('ftdsk.database_dump.directory').'/ftdsk-'.Carbon::now('UTC')->format('Ymd\THis\Z').'.dump.age';
         $temporary = tmpfile();
 
         if ($temporary === false) {
@@ -51,10 +81,10 @@ final class DatabaseDump
         try {
             $path = stream_get_meta_data($temporary)['uri'];
 
-            $this->shell('pg_dump --format=custom | age --encrypt --recipient "$AGE_RECIPIENT" > "$DUMP_FILE"', [
+            $this->shell($script, [
                 'AGE_RECIPIENT' => (string) $recipient,
                 'DUMP_FILE' => $path,
-            ]);
+            ], $input);
 
             $bytes = fstat($temporary)['size'] ?? 0;
             $sha256 = hash_file('sha256', $path);
@@ -182,13 +212,14 @@ final class DatabaseDump
      *
      * @param  array<string, string>  $environment
      */
-    private function shell(string $script, array $environment): void
+    private function shell(string $script, array $environment, ?string $input = null): void
     {
         $seconds = (int) config('ftdsk.database_dump.timeout_seconds');
 
         $result = Process::env($environment + $this->postgresEnvironment())
             // Atsarga virš „timeout“ ribos: PHP nutraukia tik jei ir šis nesuveiktų.
             ->timeout($seconds + 60)
+            ->input($input)
             ->run(['timeout', '--kill-after=10', (string) $seconds, 'bash', '-o', 'pipefail', '-c', $script]);
 
         if ($result->failed()) {
