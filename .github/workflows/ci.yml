@@ -129,6 +129,7 @@ jobs:
           {
             echo "FTDSK_TAG=ci"
             echo "SITE_DOMAIN=localhost"
+            echo "ACME_EMAIL=ci@example.com"
             echo "APP_ENV=production"
             echo "APP_DEBUG=false"
             echo "APP_KEY=base64:$(openssl rand -base64 32)"
@@ -202,6 +203,7 @@ jobs:
           for r in a b c; do mkdir -p "/srv/ftdsk/releases/$r" && cp compose.prod.yaml docker/prod/deploy.sh "/srv/ftdsk/releases/$r/"; done
           {
             echo "SITE_DOMAIN=localhost"
+            echo "ACME_EMAIL=ci@example.com"
             echo "APP_ENV=production"
             echo "APP_KEY=base64:$(openssl rand -base64 32)"
             echo "APP_URL=https://localhost"
