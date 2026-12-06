@@ -8,8 +8,12 @@
 set -eu
 
 cd /srv/ftdsk
+# Vienas scenarijus vienu metu (mygtukas ir rankinis --restart per SSH).
+exec 9> /srv/ftdsk/.deploy.lock
+flock -n 9 || { echo "Kitas išleidimas dar vyksta."; exit 1; }
 test -f .env || { echo "Nėra /srv/ftdsk/.env (pavyzdys .env.production.example)."; exit 1; }
-domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
+setting() { sed -n "s/^$1=//p" .env | tr -d '\r"'; }
+domain=$(setting SITE_DOMAIN)
 # CI išleidimą tikrina su SITE_DOMAIN=localhost: sertifikatą tada išduoda vidinis Caddy CA, kuriuo curl nepasitiki.
 insecure=
 [ "$domain" != localhost ] || insecure=-k
@@ -21,10 +25,12 @@ compose() {
 }
 
 # Paleidžia išleidimą ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas (pirmas sertifikatas
-# gali užtrukti, todėl kartojama iki minutės). Grandinė per &&:
-# funkcija kviečiama „if !“ viduje, kur set -e neveikia, o nepavykusi migracija turi sustabdyti viską.
+# gali užtrukti, todėl kartojama iki ~3 min.). Prieš migracijas – duomenų bazės iškrova, jei ji įjungta: atsukus
+# kodą schema lieka nauja, o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“
+# viduje, kur set -e neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
 start() {
     compose "$1" up -d --wait postgres \
+        && { [ "$(setting DATABASE_DUMP_ENABLED)" != true ] || compose "$1" run --rm --no-deps app php artisan ftdsk:dump-database; } \
         && compose "$1" run --rm --no-deps app php artisan migrate --force \
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans \
         && curl -fsS $insecure --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
@@ -37,9 +43,11 @@ current=$(release current)
 previous=$(release previous)
 
 if [ "${1:-}" = "--restart" ]; then
-    test "$current" != none || { echo "Dar nėra nė vieno išleidimo."; exit 1; }
-    compose "$current" up -d --force-recreate --wait --wait-timeout 300
-    start "$current"
+    test "$current" != none || { echo "Dar nėra nė vieno išleidimo: paleisk išleidimą mygtuku."; exit 1; }
+    if ! { compose "$current" up -d --force-recreate --wait --wait-timeout 300 && start "$current"; }; then
+        echo "::error::$current po .env pakeitimo nepakilo. Patikrink .env ir: docker compose -p ftdsk ps"
+        exit 1
+    fi
     echo "OK: $current paleistas iš naujo."
     exit 0
 fi
@@ -47,7 +55,10 @@ fi
 if [ "${1:-}" = "--rollback" ]; then
     test "$previous" != none || { echo "Nėra ankstesnio išleidimo."; exit 1; }
     echo "Grąžinamas $previous (dabar $current)."
-    start "$previous"
+    if ! start "$previous"; then
+        echo "::error::Grąžinti $previous nepavyko; nuorodos nepakeistos (current – $current). Svetainė gali neveikti: rašyk Claude."
+        exit 1
+    fi
     ln -sfn "releases/$previous" current
     ln -sfn "releases/$current" previous
     echo "OK: veikia $previous."
@@ -61,7 +72,7 @@ if ! start "$new"; then
     echo "Išleidimas $new nepavyko."
     if [ "$current" != none ] && [ "$current" != "$new" ]; then
         echo "Grąžinamas $current."
-        start "$current"
+        start "$current" || echo "::error::Grąžinti $current irgi nepavyko. Svetainė gali neveikti: rašyk Claude."
     fi
     exit 1
 fi
