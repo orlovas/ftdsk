@@ -26,7 +26,7 @@ services:
         image: ftdsk-web:${FTDSK_TAG:?FTDSK_TAG}
         environment:
             SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN}
-            ACME_EMAIL: ${ACME_EMAIL:-}
+            ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL}
         ports:
             - '80:80'
             - '443:443'
