@@ -85,6 +85,22 @@ return [
             'expires' => 'Galioja iki', // RU: Действует до
             'created' => 'Sukurta', // RU: Создано
         ],
+        'new' => 'Naujas kvietimas', // RU: Новое приглашение
+    ],
+    // W3: kvietimo išdavimas (D-209), kaip komanda ftdsk:invite.
+    'issue' => [
+        'title' => 'Naujas kvietimas', // RU: Новое приглашение
+        'plan' => 'Planas', // RU: План
+        'days' => 'Galioja dienų', // RU: Действует дней
+        'days_hint' => 'Tuščia – :default d. Daugiausia :max d.', // RU: Пусто – :default дн. Максимум :max дн.
+        'slug' => 'Adreso dalis', // RU: Часть адреса (slug)
+        'slug_hint' => 'ftd.sk/{adreso dalis}/… Vėliau pakeisti negalima. Be jos paskyra negalės skelbti galerijų.', // RU: ftd.sk/{slug}/… Позже изменить нельзя. Без неё аккаунт не сможет публиковать галереи.
+        'submit' => 'Išduoti kvietimą', // RU: Выдать приглашение
+        'done' => 'Kvietimas išduotas', // RU: Приглашение выдано
+        'link' => 'Nuoroda', // RU: Ссылка
+        'link_once' => 'Nuoroda rodoma tik dabar: niekur nesaugoma ir vėliau jos parodyti nebus galima. Nukopijuokite ir išsiųskite fotografui.', // RU: Ссылка показана только сейчас: нигде не хранится и позже её показать будет нельзя. Скопируйте и отправьте фотографу.
+        'expires' => 'Galioja iki', // RU: Действует до
+        'back' => 'Į kvietimų sąrašą', // RU: К списку приглашений
     ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
@@ -160,6 +176,8 @@ return [
     ],
     'logout' => 'Atsijungti', // RU: Выйти
     'step_up' => [
+        // Rašymo veiksmo formos laukas (D-203): kiekvienam veiksmui – naujas kodas.
+        'code' => 'Naujas kodas iš programėlės', // RU: Новый код из приложения
         // Viena klaida neteisingam, tuščiam kodui ir viršytai ribai (D-203).
         'failed' => 'Veiksmas neatliktas: kodas netinka arba bandymų per daug. Įveskite naują kodą iš programėlės arba pabandykite vėliau.', // RU: Действие не выполнено: код не подходит или слишком много попыток. Введите новый код из приложения или попробуйте позже.
     ],

@@ -6,6 +6,7 @@ use App\Enums\ActorType;
 use App\Enums\AdminAction;
 use App\Enums\AdminRole;
 use App\Enums\LoggedAction;
+use App\Enums\Plan;
 use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use Illuminate\Database\Eloquent\Model;
@@ -153,6 +154,9 @@ final class ActionLog
             'locked' => is_bool($value),
             // Administratoriaus veiksmas (D-204): tik AdminAction reikšmė, ne laisvas tekstas.
             'action' => is_string($value) && AdminAction::tryFrom($value) !== null,
+            // Išduoto kvietimo tarifas ir galiojimas dienomis (W3, D-209).
+            'plan' => is_string($value) && Plan::tryFrom($value) !== null,
+            'valid_days' => is_int($value) && $value > 0,
             default => false,
         };
     }

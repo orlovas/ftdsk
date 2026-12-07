@@ -574,6 +574,9 @@ return [
         // Peržiūra view_* rašoma į action_log ne dažniau kaip kartą per tiek minučių tam pačiam administratoriui,
         // veiksmui ir taikiniui (D-205).
         'view_log_every_minutes' => 60,
+        // Ilgiausias kvietimo galiojimas dienomis, kurį leidžia administravimo forma (W3). Komanda ftdsk:invite jo
+        // netikrina; riba tik saugo nuo atsitiktinio „7000“ vietoj „7“.
+        'invite_max_days' => 365,
     ],
 
 ];

@@ -187,15 +187,55 @@ class ArchitectureTest extends TestCase
         $this->assertSame([], $violations, 'Sąsajos tekstai – tik lang/lt/*.php.');
     }
 
-    public function test_admin_screens_only_read(): void
+    public function test_admin_screens_only_read_and_write_only_through_admin_actions(): void
     {
-        // D-198, D-211: routes/admin.php – tik GET; rašymo veiksmai bus atskiru baltuoju sąrašu (W2).
-        $source = file_get_contents($this->repoPath('routes/admin.php'));
+        // D-198, D-211: routes/admin.php – GET ekranai. Taisyklė, ne sąrašas (Sergej, 2026-12-07, W3): post( leidžiamas tik
+        // eilutėje su AuthorizeAdminAction::for( – rašymo veiksmas (D-204); kiti metodai ir withoutMiddleware – niekada.
+        // Ar tas middleware tikrai veikia (AuthenticateAdmin anksčiau, vienas maršrutas veiksmui), tikrina AdminActionRoutesTest.
         $this->assertSame(
             [],
-            $this->findAll('/\b(post|put|patch|delete|options|any|match|resource|apiResource|withoutMiddleware)\s*\(/i', $source),
-            'routes/admin.php: tik GET maršrutai ir be withoutMiddleware.',
+            $this->adminRouteWriteViolations((string) file_get_contents($this->repoPath('routes/admin.php'))),
+            'routes/admin.php: GET ir post() tik su AuthorizeAdminAction::for(), be withoutMiddleware.',
         );
+    }
+
+    public function test_the_admin_route_rule_catches_writes_outside_admin_actions(): void
+    {
+        // Kad patikra nėra tuščia: jai paduodamos blogos eilutės.
+        $source = implode("\n", [
+            "Route::get('/a', A::class)->name('a');",
+            "Route::post('/b', B::class)->middleware(AuthorizeAdminAction::for(AdminAction::IssueInvite))->name('b');",
+            "Route::post('/c', C::class)->name('c');",
+            "Route::delete('/d', D::class)->middleware(AuthorizeAdminAction::for(AdminAction::ChangeEmail));",
+            "Route::post('/e', E::class)->middleware(AuthorizeAdminAction::for(AdminAction::ChangeEmail))->withoutMiddleware(X::class);",
+            "Route::match(['post'], '/f', F::class);",
+        ]);
+
+        $this->assertSame([
+            'line 3: post(',
+            'line 4: delete(',
+            'line 5: withoutMiddleware(',
+            'line 6: match(',
+        ], $this->adminRouteWriteViolations($source));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function adminRouteWriteViolations(string $source): array
+    {
+        $violations = [];
+        foreach (explode("\n", $source) as $number => $line) {
+            foreach ($this->findAll('/\b(post|put|patch|delete|options|any|match|resource|apiResource|withoutMiddleware)\s*\(/i', $line) as $hit) {
+                if (preg_match('/^post\b/i', $hit) === 1 && str_contains($line, 'AuthorizeAdminAction::for(')) {
+                    continue;
+                }
+
+                $violations[] = 'line '.($number + 1).": $hit";
+            }
+        }
+
+        return $violations;
     }
 
     public function test_admin_code_sees_no_storage_and_no_secrets(): void

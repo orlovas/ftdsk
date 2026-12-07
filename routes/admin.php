@@ -1,7 +1,8 @@
 <?php
 
 // Administravimo ekranai (ADR-B17). Šis failas įjungiamas iš routes/web.php jau su AuthenticateAdmin ir priešdėliu
-// /admin, vardai su „admin.“. Čia – tik GET (D-198, D-211): rašymo maršrutus tikrina tests/Architecture.
+// /admin, vardai su „admin.“. Čia – GET (D-198, D-211) ir veiksmų POST maršrutai (W3+, D-204), kiekvienas vienoje eilutėje su
+// AuthorizeAdminAction::for(AdminAction::...) – tai tikrina tests/Architecture ir AdminActionRoutesTest.
 
 use App\Admin\Http\Controllers\AccountController;
 use App\Admin\Http\Controllers\AccountsController;
@@ -9,15 +10,20 @@ use App\Admin\Http\Controllers\ActionLogController;
 use App\Admin\Http\Controllers\AlbumsController;
 use App\Admin\Http\Controllers\HomeController;
 use App\Admin\Http\Controllers\InvitesController;
+use App\Admin\Http\Controllers\IssueInviteController;
 use App\Admin\Http\Controllers\JobsController;
 use App\Admin\Http\Controllers\PhotosController;
 use App\Admin\Http\Controllers\ZipPartsController;
+use App\Enums\AdminAction;
+use App\Http\Middleware\AuthorizeAdminAction;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('/accounts', AccountsController::class)->name('accounts');
 Route::get('/accounts/{id}', AccountController::class)->name('accounts.show');
 Route::get('/invites', InvitesController::class)->name('invites');
+Route::get('/invites/new', [IssueInviteController::class, 'create'])->name('invites.create');
+Route::post('/invites', [IssueInviteController::class, 'store'])->middleware(AuthorizeAdminAction::for(AdminAction::IssueInvite))->name('invites.store');
 Route::get('/albums', AlbumsController::class)->name('albums');
 Route::get('/jobs', JobsController::class)->name('jobs');
 Route::get('/photos', PhotosController::class)->name('photos');

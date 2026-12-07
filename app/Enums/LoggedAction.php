@@ -15,6 +15,8 @@ enum LoggedAction: string
     case AdminTotpReset = 'admin_totp_reset';
     // Rašymo veiksmo patvirtinimo kodas netiko (D-203); meta: action, locked.
     case StepUpFailed = 'step_up_failed';
+    // Administratorius išdavė kvietimą (W3, D-209); taikinys – kvietimas, meta: plan, valid_days. Nuoroda nerašoma.
+    case InviteIssued = 'invite_issued';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
