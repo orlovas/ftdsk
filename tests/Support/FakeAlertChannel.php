@@ -4,8 +4,10 @@ namespace Tests\Support;
 
 use App\Alerts\AlertChannel;
 use App\Alerts\AlertChannelUnavailable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PDOException;
 use PHPUnit\Framework\Assert;
 
 /**
@@ -63,6 +65,13 @@ final class FakeAlertChannel implements AlertChannel
     public static function privateValues(): array
     {
         $values = [];
+
+        try {
+            DB::connection()->getPdo();
+        } catch (QueryException|PDOException) {
+            // Testas sąmoningai nutraukė ryšį su baze (pvz., DumpDatabaseTest: host db.example): tikrinamas tik el. pašto pavidalas.
+            return [];
+        }
 
         foreach (self::PRIVATE_COLUMNS as $table => $columns) {
             if (! Schema::hasTable($table)) {

@@ -8,7 +8,6 @@ use App\Alerts\AlertChannel;
 use App\Alerts\Heartbeat;
 use App\Enums\AdminAction;
 use App\Enums\PhotoStatus;
-use App\Models\Admin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
