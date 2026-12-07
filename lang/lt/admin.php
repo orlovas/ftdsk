@@ -82,6 +82,19 @@ return [
     // Tuščia reikšmė C1 ekranuose: nėra laiko, adreso ar įrenginio. Reikšmė ta pati kaip albums.none,
     // bet raktas atskiras: albums.none naudoja C2 ekranas ir jo testas, o esamų testų keisti negalima.
     'none' => '—', // RU: — (прочерк)
+    'jobs' => [
+        'title' => 'Užduotys', // RU: Задачи
+        'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи
+        'queues' => 'Eilės', // RU: Очереди
+        'column' => [
+            'id' => 'ID', // RU: ID
+            'queue' => 'Eilė', // RU: Очередь
+            'job' => 'Užduotis', // RU: Задача (класс)
+            'error' => 'Klaida', // RU: Ошибка (первая строка)
+            'failed' => 'Nepavyko', // RU: Время сбоя
+            'depth' => 'Užduočių', // RU: Задач в очереди
+        ],
+    ],
     'photos' => [
         'title' => 'Nuotraukos', // RU: Фото
         'filter' => 'Būsena', // RU: Статус
@@ -110,6 +123,8 @@ return [
     ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
+        // Bendras tuščios langelės žymuo visoms administravimo lentelėms.
+        'none' => '—', // RU: — (прочерк)
         'pages' => 'Puslapiai', // RU: Страницы
         'previous' => 'Ankstesnis puslapis', // RU: Предыдущая страница
         'next' => 'Kitas puslapis', // RU: Следующая страница
