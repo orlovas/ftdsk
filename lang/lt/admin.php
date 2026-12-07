@@ -45,6 +45,43 @@ return [
         // Tuščia reikšmė: dar nėra laiko, slug ar būsenos.
         'none' => '—', // RU: — (прочерк)
     ],
+    'accounts' => [
+        'title' => 'Paskyros', // RU: Аккаунты
+        'column' => [
+            'slug' => 'Adresas', // RU: Адрес (slug)
+            'email' => 'El. paštas', // RU: Эл. почта
+            'plan' => 'Planas', // RU: План
+            'size' => 'Originalai, GB', // RU: Оригиналы, ГБ
+            'albums' => 'Albumai', // RU: Число альбомов
+            'devices' => 'Įrenginiai', // RU: Активные устройства
+            'last_visit' => 'Paskutinis apsilankymas', // RU: Последний визит
+        ],
+    ],
+    'account' => [
+        'title' => 'Paskyra', // RU: Аккаунт
+        'albums' => 'Albumai', // RU: Альбомы
+        'invites' => 'Kvietimai', // RU: Приглашения
+        'devices' => 'Įrenginiai', // RU: Устройства
+        'device' => [
+            'agent' => 'Įrenginys', // RU: Устройство (user agent)
+            'last_seen' => 'Paskutinį kartą matytas', // RU: Последний визит
+            'revoked' => 'Atšauktas', // RU: Отозван
+        ],
+    ],
+    'invites' => [
+        'title' => 'Kvietimai', // RU: Приглашения
+        'column' => [
+            'account' => 'Paskyra', // RU: Аккаунт
+            'plan' => 'Planas', // RU: План
+            'status' => 'Būsena', // RU: Статус
+            'devices' => 'Įrenginiai užimta / daugiausia', // RU: Устройства занято/максимум
+            'expires' => 'Galioja iki', // RU: Действует до
+            'created' => 'Sukurta', // RU: Создано
+        ],
+    ],
+    // Tuščia reikšmė C1 ekranuose: nėra laiko, adreso ar įrenginio. Reikšmė ta pati kaip albums.none,
+    // bet raktas atskiras: albums.none naudoja C2 ekranas ir jo testas, o esamų testų keisti negalima.
+    'none' => '—', // RU: — (прочерк)
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
         'pages' => 'Puslapiai', // RU: Страницы
