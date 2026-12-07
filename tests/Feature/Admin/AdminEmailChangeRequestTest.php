@@ -105,7 +105,7 @@ class AdminEmailChangeRequestTest extends TestCase
 
             return $mail->hasTo('naujas@example.lt') && ! $mail->hasTo('jonas@example.lt') && str_contains($mail->render(), $mail->url);
         });
-        $this->assertStringStartsWith(rtrim((string) config('app.url'), '/').'/email/', (string) $url);
+        $this->assertStringStartsWith(rtrim((string) config('app.url'), '/').'/login/email/', (string) $url);
         $token = substr((string) $url, strrpos((string) $url, '/') + 1);
         $this->assertSame(SecretToken::hash($token), $first->token_hash);
 
