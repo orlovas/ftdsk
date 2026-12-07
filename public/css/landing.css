@@ -23,7 +23,7 @@
 
 .landing a:focus-visible {
     outline: var(--line-strong) solid var(--color-text);
-    outline-offset: 3px;
+    outline-offset: var(--landing-focus-offset);
 }
 
 .landing-display {
@@ -44,7 +44,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 76px;
+    min-height: var(--landing-header-h);
+    padding-block: var(--space-3);
     flex-wrap: wrap;
 }
 
@@ -62,7 +63,7 @@
 .landing-nav {
     display: flex;
     align-items: center;
-    gap: 28px;
+    gap: var(--landing-nav-gap);
     flex-wrap: wrap;
     font-size: var(--text-body);
 }
@@ -75,7 +76,7 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--landing-btn-lg);
-    padding: 0 28px;
+    padding: 0 var(--landing-btn-pad);
     border-radius: var(--radius);
     font-size: var(--text-large);
     font-weight: 600;
@@ -94,13 +95,13 @@
 
 .landing-btn--sm {
     min-height: var(--touch-min);
-    padding: 0 20px;
+    padding: 0 var(--landing-pad-m);
     font-size: var(--text-body);
 }
 
 .landing-hero {
-    padding-top: 72px;
-    padding-bottom: 56px;
+    padding-top: var(--landing-hero-top);
+    padding-bottom: var(--landing-hero-bottom);
 }
 
 .landing-hero__title {
@@ -116,13 +117,13 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-end;
-    gap: 32px;
-    margin-top: 44px;
+    gap: var(--landing-hero-gap);
+    margin-top: var(--landing-hero-row-top);
 }
 
 .landing-hero__lead {
     margin: 0;
-    max-width: 46ch;
+    max-width: var(--landing-lead-max);
     font-size: var(--landing-text-lead);
     line-height: 1.5;
     color: var(--color-body);
@@ -131,13 +132,13 @@
 .landing-hero__actions {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--landing-stack-gap);
     align-items: flex-start;
 }
 
 .landing-hero__buttons {
     display: flex;
-    gap: 12px;
+    gap: var(--landing-stack-gap);
     flex-wrap: wrap;
 }
 
@@ -159,7 +160,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-4);
-    padding-top: 32px;
+    padding-top: var(--landing-footer-top);
     padding-bottom: var(--landing-pad);
     font-size: var(--landing-text-note);
     color: var(--color-subtle);

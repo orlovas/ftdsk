@@ -64,6 +64,17 @@
     --landing-text-lead: 19px;
     --landing-text-brand: 22px;
     --landing-text-footer-brand: 18px;
+    --landing-header-h: 76px;
+    --landing-nav-gap: 28px;
+    --landing-btn-pad: 28px;
+    --landing-hero-top: 72px;
+    --landing-hero-bottom: 56px;
+    --landing-hero-gap: 32px;
+    --landing-hero-row-top: 44px;
+    --landing-lead-max: 46ch;
+    --landing-stack-gap: 12px;
+    --landing-footer-top: 32px;
+    --landing-focus-offset: 3px;
 }
 
 *,

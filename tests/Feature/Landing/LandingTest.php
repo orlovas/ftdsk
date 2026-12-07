@@ -2,10 +2,16 @@
 
 namespace Tests\Feature\Landing;
 
+use App\Enums\Plan;
+use App\Models\Account;
+use App\Services\AlbumCreator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_when_disabled_home_keeps_stub_with_noindex_and_en_returns_404(): void
     {
         config(['ftdsk.landing.enabled' => false]);
@@ -102,7 +108,17 @@ class LandingTest extends TestCase
     {
         config(['ftdsk.landing.enabled' => true]);
 
-        $this->assertSame(route('home'), url('/'));
-        $this->assertSame(route('home.en'), url('/en'));
+        $account = new Account(['plan' => Plan::Free]);
+        $account->slug = 'jonas';
+        $account->email = 'jonas@example.com';
+        $account->save();
+        $album = app(AlbumCreator::class)->createDraft($account, 'Vestuvės');
+        $album->forceFill(['published_at' => now()])->save();
+
+        $this->get(route('gallery.show', ['photographer' => $account->slug, 'gallery' => $album->slug]))
+            ->assertOk()
+            ->assertSeeText('Vestuvės');
+
+        $this->get('/en/'.$album->slug)->assertNotFound();
     }
 }
