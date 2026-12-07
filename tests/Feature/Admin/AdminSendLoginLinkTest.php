@@ -13,6 +13,7 @@ use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use App\Models\LoginToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -201,7 +202,7 @@ class AdminSendLoginLinkTest extends TestCase
         $account = $this->account('jonas');
         $this->signInAs();
         // Eilė neprieinama jau po to, kai žurnalo eilutė įrašyta: transakcija turi ją atšaukti.
-        config(['queue.connections.broken' => ['driver' => 'no-such-driver'], 'queue.default' => 'broken']);
+        Bus::shouldReceive('dispatch')->once()->andThrow(new RuntimeException('queue is down'));
 
         $this->send($account)->assertServerError();
 
