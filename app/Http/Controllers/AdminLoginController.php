@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
+use function Illuminate\Support\defer;
+
 /**
  * Administratoriaus prisijungimas (ADR-B17, D-202): slaptažodis ir TOTP kodas vienoje formoje.
  * Bet koks atsisakymas (neteisingi duomenys, išjungtas, per daug bandymų, užrakinta) duoda tą pačią klaidą:
@@ -28,6 +30,8 @@ use Throwable;
  * Prisijungimas, nepavykęs bandymas ir atsijungimas rašomi į action_log; perspėjama apie kiekvieną prisijungimą ir nesėkmių seriją (D-205, D-206).
  * Bandymai, atmesti dėl ribų, slaptažodžio netikrina: nei žurnalo eilutės, nei perspėjimo (antplūdis neturi nei prirašyti
  * lentelės, nei kiekvienai užklausai laukti Telegram).
+ * Perspėjimai siunčiami po atsakymo (defer, php-fpm jau atidavė puslapį): Telegram gali atsakyti iki
+ * alerts.telegram.timeout_seconds, ir to administratorius neturi laukti.
  */
 class AdminLoginController extends Controller
 {
@@ -61,7 +65,7 @@ class AdminLoginController extends Controller
                 $guard = Auth::guard('admin');
                 $claimed = $guard->getLastAttempted();
                 $log->record(ActorType::Admin, null, LoggedAction::LoginFailed, $claimed instanceof Admin ? $claimed : null, $locked ? ['locked' => true] : [], $request);
-                $alerts->failed();
+                defer(fn () => $alerts->failed(), always: true);
             }
 
             throw ValidationException::withMessages(['email' => __('admin.login.failed')]);
@@ -86,7 +90,7 @@ class AdminLoginController extends Controller
         $admin->last_login_at = now();
         $admin->save();
 
-        $alerts->succeeded($admin);
+        defer(fn () => $alerts->succeeded($admin), always: true);
 
         return redirect()->route('admin.home');
     }

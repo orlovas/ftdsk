@@ -289,6 +289,16 @@ return [
     |
     */
 
+    // Užklausų ribos adresams, kurie išduoda pasirašytas saugyklos nuorodas (PR 7), per minutę. Svečiai: originalo ir ZIP
+    // dalies atsisiuntimas, skaičiuojama vienam IP (IPv6 – vienam /64: operatoriai įrenginiams duoda /64 iš bendro /48); riba
+    // didelė, nes vestuvių svečiai gali sėdėti už vieno IP (vienas Wi-Fi). Fotografas: įkėlimo nuorodų porcijos (po 50,
+    // D-026) – 453 failams reikia ~10 užklausų; skaičiuojama vienai paskyrai, nesvarbu, iš kurio tinklo.
+    'rate_limits' => [
+        'signed_links_per_minute' => 120,
+        'guest_ipv6_prefix' => 64,
+        'upload_links_per_minute' => 60,
+    ],
+
     'gallery_access' => [
         'max_attempts' => 10,
         'decay_seconds' => 15 * 60,
@@ -497,6 +507,15 @@ return [
             'mismatch_lock_wait_seconds' => 3,
         ],
 
+        // Serverio paleidimas (PR 7): žinutė, kai sistema veikia trumpiau nei tiek minučių ir apie šį paleidimą dar nepranešta.
+        // Tikrinama kas check_every_minutes; laukiama, kol pakils tvarkaraštis, todėl žinutė reiškia „vėl veikia“.
+        'server_started' => [
+            'within_minutes' => 30,
+            'check_every_minutes' => 5,
+            // Paleidimo laikas, skaičiuojamas iš uptime, kas kartą kiek kitoks: tiek sekundžių skirtumo – tas pats paleidimas.
+            'same_boot_seconds' => 120,
+        ],
+
         // Nepavykę administratoriaus prisijungimai (D-206): perspėjama ne apie kiekvieną, o apie seriją. Serija baigiasi,
         // kai tiek minučių nebuvo nė vienos nesėkmės; kol ji tęsiasi, primenama ne dažniau kaip kas reminder_every_minutes.
         'admin_login' => [
@@ -505,6 +524,19 @@ return [
             // Neišsiųstą žinutę bandoma siųsti ne dažniau kaip kas tiek sekundžių (Telegram laukiama iki 10 s).
             'retry_after_seconds' => 60,
         ],
+    ],
+
+    // Išorinis heartbeat (Q-076): healthchecks.io adresai, kuriuos tvarkaraštis „pingina“ po sėkmingos komandos. Jei pingų
+    // neateina, healthchecks.io rašo į Telegram: taip pastebima, kad sustojo pats tvarkaraštis ar visas serveris. Tuščia – nepinginama.
+    'heartbeat' => [
+        // Kas every_minutes, kol veikia tvarkaraštis (healthchecks.io: periodas 5 min., grace 10 min.).
+        'scheduler_url' => env('HEARTBEAT_SCHEDULER_URL') ?: null,
+        'every_minutes' => 5,
+        // Po sėkmingos ftdsk:dump-database (kartą per parą; periodas 1 d., grace 2 val.).
+        'database_dump_url' => env('HEARTBEAT_DATABASE_DUMP_URL') ?: null,
+        // Po sėkmingos ftdsk:check-second-copy (kas 15 min., tik su ARCHIVE_COPY_ENABLED; periodas 15 min., grace 30 min.).
+        'second_copy_url' => env('HEARTBEAT_SECOND_COPY_URL') ?: null,
+        'timeout_seconds' => 10,
     ],
 
     // Paslaugos savininko administravimas (ADR-B17).
