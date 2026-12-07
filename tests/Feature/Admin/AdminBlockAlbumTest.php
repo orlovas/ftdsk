@@ -94,7 +94,7 @@ class AdminBlockAlbumTest extends TestCase
         $other = $this->report($this->album($this->account('petras'), 'Kita'));
 
         $this->signInAs(AdminRole::Support);
-        $this->block($album, 'Priežastis', null)->assertSessionHasErrors('code');
+        $this->block($album, 'Priežastis', null)->assertForbidden();
         $this->post('/admin/logout');
         $this->app['auth']->forgetGuards();
 

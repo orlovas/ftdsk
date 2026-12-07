@@ -36,7 +36,7 @@ class GalleryBlockedTest extends TestCase
         $photo = $this->ready('a.jpg');
         $this->album->forceFill(['access_mode' => 'open', 'blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
 
-                $responses = [
+        $responses = [
             $this->asNewBrowser()->get($this->urlOf($this->album)),
             $this->asNewBrowser()->get($this->photoUrlOf($photo)),
             $this->asNewBrowser()->get($this->downloadUrlOf($photo)),

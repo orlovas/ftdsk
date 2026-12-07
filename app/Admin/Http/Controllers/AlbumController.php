@@ -7,7 +7,6 @@ use App\Admin\ReportTable;
 use App\Enums\AdminAction;
 use App\Enums\LoggedAction;
 use App\Models\Admin;
-use App\Models\Album;
 use App\Services\ActionLog;
 use App\Support\DisplayTime;
 use Illuminate\Contracts\View\View;
