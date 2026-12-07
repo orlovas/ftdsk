@@ -1,0 +1,189 @@
+/*
+ * Pradinis puslapis ftd.sk (DESIGN.md).
+ * Visos spalvos, šriftai ir pagrindiniai matmenys imami iš :root kintamųjų faile ftdsk.css.
+ */
+
+.landing {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+}
+
+.landing-main {
+    flex: 1;
+}
+
+.landing a:not(.landing-btn--primary):hover {
+    color: var(--color-muted);
+}
+
+.landing a:focus-visible {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--landing-focus-offset);
+}
+
+.landing-display {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-variation-settings: 'wdth' 125;
+}
+
+.landing-wrap {
+    width: 100%;
+    max-width: var(--landing-max);
+    margin: 0 auto;
+    padding-inline: var(--landing-pad);
+}
+
+.landing-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: var(--landing-header-h);
+    padding-block: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.landing-header a,
+.landing-btn {
+    text-decoration: none;
+}
+
+.landing-brand {
+    font-size: var(--landing-text-brand);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.landing-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--landing-nav-gap);
+    flex-wrap: wrap;
+    font-size: var(--text-body);
+}
+
+.landing-nav__lang {
+    color: var(--color-muted);
+}
+
+.landing-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--landing-btn-lg);
+    padding: 0 var(--landing-btn-pad);
+    border-radius: var(--radius);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.landing-btn--primary {
+    background: var(--color-text);
+    color: var(--color-bg);
+}
+
+.landing-btn--secondary {
+    padding: 0 var(--space-4);
+    border: var(--line) solid var(--color-text);
+    font-weight: 400;
+}
+
+.landing-btn--sm {
+    min-height: var(--touch-min);
+    padding: 0 var(--landing-pad-m);
+    font-size: var(--text-body);
+}
+
+.landing-hero {
+    padding-top: var(--landing-hero-top);
+    padding-bottom: var(--landing-hero-bottom);
+}
+
+.landing-hero__title {
+    margin: 0;
+    font-size: var(--landing-h1);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    font-weight: 640;
+}
+
+.landing-hero__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--landing-hero-gap);
+    margin-top: var(--landing-hero-row-top);
+}
+
+.landing-hero__lead {
+    margin: 0;
+    max-width: var(--landing-lead-max);
+    font-size: var(--landing-text-lead);
+    line-height: 1.5;
+    color: var(--color-body);
+}
+
+.landing-hero__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--landing-stack-gap);
+    align-items: flex-start;
+}
+
+.landing-hero__buttons {
+    display: flex;
+    gap: var(--landing-stack-gap);
+    flex-wrap: wrap;
+}
+
+.landing-hero__note {
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+.landing-footer {
+    border-top: var(--line) solid var(--color-text);
+}
+
+.landing-footer a {
+    color: var(--color-text);
+}
+
+.landing-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-top: var(--landing-footer-top);
+    padding-bottom: var(--landing-pad);
+    font-size: var(--landing-text-note);
+    color: var(--color-subtle);
+}
+
+.landing-footer__col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.landing-footer__brand {
+    font-size: var(--landing-text-footer-brand);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+@media (max-width: 860px) {
+    .landing-wrap {
+        padding-inline: var(--landing-pad-m);
+    }
+
+    .landing-hide-m {
+        display: none;
+    }
+}

@@ -8,6 +8,7 @@ use App\Http\Controllers\AlbumCoverController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\UploadController;
@@ -16,7 +17,8 @@ use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->name('home');
+Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
 Route::view('/salygos', 'legal.beta')->name('beta.terms');
 
