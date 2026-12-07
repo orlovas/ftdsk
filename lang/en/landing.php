@@ -25,6 +25,7 @@ return [
     'hero' => [
         'title_line_1' => 'Unlimited gallery storage.',
         'title_line_2' => ':price a month.',
+        'unlimited_note' => 'For photos you deliver to clients.',
         'lead' => 'Galleries for your clients: favorites, slideshows, and downloads with a PIN. Upload the whole shoot without counting gigabytes.',
         'cta_secondary' => 'Sample gallery',
         'note' => ':free free, no card required',
@@ -33,6 +34,7 @@ return [
     'footer' => [
         'company_country' => ':company, Lithuania',
         'terms' => 'Terms',
+        'report' => 'Report',
     ],
 
 ];

@@ -645,10 +645,14 @@ a {
     margin: 0;
 }
 
+.display-font,
 .gallery__author {
     font-family: var(--font-display);
     font-stretch: 125%;
     font-variation-settings: 'wdth' 125;
+}
+
+.gallery__author {
     font-size: var(--text-title);
     line-height: 1.2;
 }

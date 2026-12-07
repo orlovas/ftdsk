@@ -26,12 +26,6 @@
     outline-offset: var(--landing-focus-offset);
 }
 
-.landing-display {
-    font-family: var(--font-display);
-    font-stretch: 125%;
-    font-variation-settings: 'wdth' 125;
-}
-
 .landing-wrap {
     width: 100%;
     max-width: var(--landing-max);
@@ -110,6 +104,16 @@
     line-height: 0.98;
     letter-spacing: -0.03em;
     font-weight: 640;
+}
+
+.landing-hero__clarify {
+    margin: var(--space-3) 0 0;
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+.landing-hero__clarify a {
+    color: var(--color-text);
 }
 
 .landing-hero__row {

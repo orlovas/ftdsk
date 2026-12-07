@@ -2,7 +2,7 @@
 
 @section('content')
     <header class="landing-wrap landing-header">
-        <a href="{{ $canonicalUrl }}" class="landing-display landing-brand">{{ __('ftdsk.brand') }}</a>
+        <a href="{{ $canonicalUrl }}" class="display-font landing-brand">{{ __('ftdsk.brand') }}</a>
         <nav aria-label="{{ __('landing.nav.label') }}" class="landing-nav">
             <a href="#pavyzdys" class="landing-hide-m">{{ __('landing.nav.sample') }}</a>
             <a href="#galimybes" class="landing-hide-m">{{ __('landing.nav.features') }}</a>
@@ -15,7 +15,8 @@
 
     <main class="landing-main">
         <section class="landing-wrap landing-hero">
-            <h1 class="landing-display landing-hero__title">{{ __('landing.hero.title_line_1') }}<br>{{ __('landing.hero.title_line_2', ['price' => $priceMonthly]) }}</h1>
+            <h1 class="display-font landing-hero__title">{{ __('landing.hero.title_line_1') }}<br>{{ __('landing.hero.title_line_2', ['price' => $priceMonthly]) }}</h1>
+            <p class="landing-hero__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a></p>
             <div class="landing-hero__row">
                 <p class="landing-hero__lead">{{ __('landing.hero.lead') }}</p>
                 <div class="landing-hero__actions">
@@ -32,7 +33,7 @@
     <footer class="landing-footer">
         <div class="landing-wrap landing-footer__inner">
             <div class="landing-footer__col">
-                <span class="landing-display landing-footer__brand">{{ __('ftdsk.brand') }}</span>
+                <span class="display-font landing-footer__brand">{{ __('ftdsk.brand') }}</span>
                 @if ($companyName !== null)
                     <span>{{ __('landing.footer.company_country', ['company' => $companyName]) }}</span>
                 @endif
@@ -55,6 +56,9 @@
 
             <div class="landing-footer__col">
                 <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a>
+                @if ($reportUrl !== null)
+                    <a href="{{ $reportUrl }}">{{ __('landing.footer.report') }}</a>
+                @endif
             </div>
         </div>
     </footer>
