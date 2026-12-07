@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Account;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Paskyros el. pašto patikra (D-073, D-208) vienoje vietoje: fotografo pirmas adresas (AccountController::email) ir
@@ -20,7 +21,7 @@ final class AccountEmail
     /**
      * @return string sutvarkytas, patikrintas adresas
      *
-     * @throws \Illuminate\Validation\ValidationException klaida lauke $field
+     * @throws ValidationException klaida lauke $field
      */
     public static function validate(mixed $input, string $field = 'email'): string
     {
