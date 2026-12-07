@@ -150,4 +150,8 @@ return [
         ],
     ],
     'logout' => 'Atsijungti', // RU: Выйти
+    'step_up' => [
+        // Viena klaida neteisingam, tuščiam kodui ir viršytai ribai (D-203).
+        'failed' => 'Veiksmas neatliktas: kodas netinka arba bandymų per daug. Įveskite naują kodą iš programėlės arba pabandykite vėliau.', // RU: Действие не выполнено: код не подходит или слишком много попыток. Введите новый код из приложения или попробуйте позже.
+    ],
 ];

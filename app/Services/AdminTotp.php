@@ -45,6 +45,15 @@ class AdminTotp
     }
 
     /**
+     * Kodas iš formos lauko: tarpai pašalinami (programėlės rodo „123 456“), ne eilutė – tuščias kodas (atmetamas).
+     * Vienoje vietoje prisijungimui ir veiksmo patvirtinimui (step-up).
+     */
+    public static function codeFrom(mixed $input): string
+    {
+        return is_string($input) ? (string) preg_replace('/\s+/', '', $input) : '';
+    }
+
+    /**
      * Priima kodą, jei jis tinka dabartiniam arba admin.totp_drift_steps ankstesniam žingsniui ir tas žingsnis
      * naujesnis už paskutinį priimtą (D-202, D-203). Žingsnis įrašomas sąlyginiu UPDATE: dvi lygiagrečios užklausos
      * su tuo pačiu kodu negali abi praeiti.

@@ -44,8 +44,7 @@ class AdminLoginController extends Controller
     {
         $email = Account::normalizeEmail($request->input('email'));
         $password = $request->input('password');
-        $code = $request->input('code');
-        $code = is_string($code) ? (string) preg_replace('/\s+/', '', $code) : '';
+        $code = AdminTotp::codeFrom($request->input('code'));
         // Kaip LoginController: IPv6 skaičiuojamas pagal tinklą, kad ribos neapeitum keisdamas adresą savo /64.
         $ipKey = 'admin-login:ip:'.$networks->loginNetwork($request);
         $emailKey = hash('sha256', $email);
