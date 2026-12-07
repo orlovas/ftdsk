@@ -8,6 +8,7 @@ use App\Enums\ReportStatus;
 use App\Jobs\SendReportReceipt;
 use App\Mail\ReportReceived;
 use App\Models\ContentReport;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Mail;
@@ -159,29 +160,36 @@ class ReportFormTest extends TestCase
     public function test_the_receipt_goes_to_the_reporter_with_the_reported_address(): void
     {
         Mail::fake();
-        $this->submit(['reporter_email' => 'ona@example.lt']);
+        $this->submit(['reporter_email' => 'ona@example.lt', 'url' => 'https://example.com/x?a=1&b=2']);
         $report = ContentReport::query()->sole();
 
         (new SendReportReceipt($report->id))->handle();
 
         Mail::assertSent(ReportReceived::class, function (ReportReceived $mail) use ($report): bool {
             return $mail->hasTo('ona@example.lt')
-                && str_contains($mail->render(), 'Gavome jūsų pranešimą dėl turinio adresu '.$report->url);
+                && str_contains($mail->render(), 'Gavome jūsų pranešimą dėl turinio adresu https://example.com/x?a=1&b=2 (');
         });
     }
 
     public function test_old_reports_are_deleted_after_three_years_from_the_decision_or_from_receipt(): void
     {
-        $this->submit();
-        $this->submit();
-        $this->submit();
-        [$undecidedOld, $decidedRecently, $fresh] = ContentReport::query()->orderBy('id')->get()->all();
+        foreach (range(1, 4) as $i) {
+            $this->submit();
+        }
+        [$undecidedOld, $decidedRecently, $fresh, $decidedOld] = ContentReport::query()->orderBy('id')->get()->all();
         $undecidedOld->forceFill(['created_at' => now()->subYears(3)->subDay()])->save();
         $decidedRecently->forceFill(['created_at' => now()->subYears(4), 'decided_at' => now()->subYears(2)])->save();
+        $decidedOld->forceFill(['created_at' => now()->subYears(4), 'decided_at' => now()->subYears(3)->subDay()])->save();
 
-        $this->artisan('ftdsk:prune-reports')->expectsOutput('deleted 1 report(s)')->assertSuccessful();
+        $this->artisan('ftdsk:prune-reports --dry-run')->expectsOutput('would delete 2 report(s)')->assertSuccessful();
+        $this->assertSame(4, ContentReport::query()->count());
+        $this->artisan('ftdsk:prune-reports')->expectsOutput('deleted 2 report(s)')->assertSuccessful();
 
         $this->assertEqualsCanonicalizing([$decidedRecently->id, $fresh->id], ContentReport::query()->pluck('id')->all());
+
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'ftdsk:prune-reports'));
+        $this->assertNotNull($event);
+        $this->assertSame('30 2 * * *', $event->expression);
     }
 
     /**
