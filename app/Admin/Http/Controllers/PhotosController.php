@@ -37,7 +37,7 @@ final class PhotosController
             ->cursorPaginate(PageSize::ROWS)
             ->withQueryString();
 
-        $none = (string) __('admin.photos.none');
+        $none = (string) __('admin.table.none');
 
         // Filtrui – tie patys žodžiai kaip lentelėje: ftdsk.status failed/rejected neturi.
         $statuses = [];

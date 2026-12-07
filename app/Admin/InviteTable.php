@@ -35,7 +35,7 @@ final class InviteTable
      */
     public static function rows(iterable $invites): array
     {
-        $none = (string) __('admin.none');
+        $none = (string) __('admin.table.none');
 
         $rows = [];
         foreach ($invites as $invite) {

@@ -53,7 +53,7 @@ final class AccountController
             ->orderByDesc('id')
             ->get();
 
-        $none = (string) __('admin.none');
+        $none = (string) __('admin.table.none');
         $lastSeen = $devices->max('last_seen_at');
 
         return view('admin.account', [

@@ -61,7 +61,7 @@ class AdminAccountsTest extends TestCase
 
         $this->get('/admin/accounts')
             ->assertOk()
-            ->assertSeeInOrder(['tyli', '0.00', '0', '0', __('admin.none')]);
+            ->assertSeeInOrder(['tyli', '0.00', '0', '0', __('admin.table.none')]);
     }
 
     public function test_newest_accounts_come_first(): void
