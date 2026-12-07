@@ -71,6 +71,34 @@ class AdminJobsTest extends TestCase
         $response->assertDontSee('Antra eilutė');
     }
 
+    public function test_a_secret_in_the_error_is_hidden_before_the_cut(): void
+    {
+        // Be kaukės apkarpymas ties 200-u simboliu paliktų „bot123456“: žetonas prasideda 191-ame simbolyje.
+        $this->failedJob('default', 'App\\Jobs\\SendTelegram', str_repeat('x', 165).' https://api.telegram.org/bot123456:AAH-fake_Token9/sendMessage?chat_id=77');
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $response = $this->get('/admin/jobs')->assertOk();
+
+        $response->assertSee('api.telegram.org/bot***/se');
+        $response->assertDontSee('123456');
+        $response->assertDontSee('AAH-fake');
+        $response->assertDontSee('chat_id=77');
+    }
+
+    public function test_an_ordinary_error_is_shown_unchanged(): void
+    {
+        $this->failedJob('zip', 'App\Jobs\BuildZipPart', 'Client error: `GET https://example.com/api/photos` resulted in a `500`');
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $this->get('/admin/jobs')
+            ->assertOk()
+            ->assertSee('Client error: `GET https://example.com/api/photos` resulted in a `500`', false);
+    }
+
     public function test_queue_depths_count_job_rows_per_queue(): void
     {
         $this->queuedJob('archive');
