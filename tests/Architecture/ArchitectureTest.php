@@ -23,6 +23,12 @@ class ArchitectureTest extends TestCase
         'jpg', 'jpeg', 'heic', 'heif', 'webp', 'tif', 'tiff', 'cr2', 'cr3', 'arw', 'nef', 'dng',
     ];
 
+    /** Pradinio puslapio ir maketo nuotraukos (Unsplash licencija, Sergej sprendimas PR #81). */
+    private const ALLOWED_IMAGE_PREFIXES = [
+        'docs/landing/mockup/img/',
+        'public/img/landing/',
+    ];
+
     public function test_storage_sdks_are_reachable_only_through_the_store_classes(): void
     {
         // 6 invariantas ir 9 taisyklė: S3 / Storage fasadas tik app/Storage viduje.
@@ -236,6 +242,9 @@ class ArchitectureTest extends TestCase
         foreach ($iterator as $info) {
             $relative = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
             if (in_array(explode('/', $relative)[0], $skip, true)) {
+                continue;
+            }
+            if (array_any(self::ALLOWED_IMAGE_PREFIXES, fn (string $prefix): bool => str_starts_with($relative, $prefix))) {
                 continue;
             }
             if ($info->isFile() && in_array(strtolower($info->getExtension()), self::FORBIDDEN_IMAGE_EXTENSIONS, true)) {
