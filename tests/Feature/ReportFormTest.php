@@ -101,7 +101,7 @@ class ReportFormTest extends TestCase
 
     public function test_a_csam_report_needs_no_email_sends_no_receipt_and_the_alert_is_urgent(): void
     {
-        $this->submit(['url' => $this->urlOf($this->album), 'category' => 'csam', 'explanation' => 'Vaikai.'])
+        $this->submit(['url' => $this->urlOf($this->album), 'category' => 'csam', 'explanation' => 'Vaikai.', 'reporter_email' => null])
             ->assertRedirect(route('report'))
             ->assertSessionHasNoErrors();
 

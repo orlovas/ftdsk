@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\LoggedAction;
+use App\Enums\ReportStatus;
+use App\Jobs\SendAlbumBlockedNotice;
+use App\Jobs\SendReportDecision;
+use App\Models\Admin;
+use App\Models\Album;
+use App\Models\ContentReport;
+use App\Zip\ZipPartTransitions;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Operatoriaus blokavimas (D-272, D-305) – vienintelė vieta, kuri keičia albums.blocked_* ir pranešimo sprendimą
+ * (content_reports.status, decided_*). Galerija svečiams tampa neprieinama (GalleryController), ZIP dalys atšaukiamos ir
+ * nebestatomos (Album::published()), niekas netrinama. Fotografas gauna motyvus (DSA 17 str.), pranešėjas – sprendimą.
+ *
+ * Viskas vienoje transakcijoje su albumo eilutės užraktu: du operatoriai (ar dvi kortelės) neužblokuos dukart ir neišsiųs
+ * dviejų laiškų. Laiškai statomi į eilę tik po COMMIT; eilėje – tik id.
+ *
+ * Pranešimo būsena keičiama per setAttribute(): tests/Architecture nuotraukos būsenos taisyklė atpažįsta „->status =“ bet
+ * kuriam modeliui (žr. PR R2 aprašą).
+ */
+final class AlbumBlocker
+{
+    public function __construct(
+        private readonly ActionLog $log,
+        private readonly ZipPartTransitions $zipParts,
+    ) {}
+
+    /**
+     * @return bool ar užblokuota dabar (false – jau buvo užblokuota, nieko nekeista)
+     */
+    public function block(Request $request, Admin $admin, Album $album, string $reason, ?ContentReport $report): bool
+    {
+        return DB::transaction(function () use ($request, $admin, $album, $reason, $report): bool {
+            $locked = Album::query()->lockForUpdate()->findOrFail($album->id);
+
+            if ($locked->blocked_at !== null) {
+                return false;
+            }
+
+            $now = Carbon::now();
+            $locked->forceFill([
+                'blocked_at' => $now,
+                'blocked_reason' => $reason,
+                'blocked_report_id' => $report?->id,
+            ])->save();
+
+            // Epocha +1 ir visos dalys „deleted“ (kaip išsaugojus slaptažodį, D-129): jau išduotos nuorodos nebetinka.
+            $this->zipParts->revoke($locked);
+
+            if ($report !== null) {
+                $this->decide($report, ReportStatus::Actioned, $admin, $reason, $now);
+            }
+
+            $this->log->admin($request, $admin, LoggedAction::AlbumBlocked, $locked, $report === null ? [] : ['report_id' => $report->id]);
+
+            SendAlbumBlockedNotice::dispatch($locked->id)->afterCommit();
+
+            if ($report?->reporter_email !== null) {
+                SendReportDecision::dispatch($report->id)->afterCommit();
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Nuėmimas: laukai į null, ZIP dalis vėl sudarys ftdsk:reconcile-zips (nauja epocha). Pranešimo sprendimas nekeičiamas –
+     * istorija žurnale. Laiškų nėra: D-272 jų nereikalauja.
+     *
+     * @return bool ar nuimta dabar (false – nebuvo užblokuota)
+     */
+    public function unblock(Request $request, Admin $admin, Album $album): bool
+    {
+        return DB::transaction(function () use ($request, $admin, $album): bool {
+            $locked = Album::query()->lockForUpdate()->findOrFail($album->id);
+
+            if ($locked->blocked_at === null) {
+                return false;
+            }
+
+            $reportId = $locked->blocked_report_id;
+            $locked->forceFill(['blocked_at' => null, 'blocked_reason' => null, 'blocked_report_id' => null])->save();
+
+            $this->log->admin($request, $admin, LoggedAction::AlbumUnblocked, $locked, $reportId === null ? [] : ['report_id' => $reportId]);
+
+            return true;
+        });
+    }
+
+    private function decide(ContentReport $report, ReportStatus $status, Admin $admin, string $note, Carbon $at): void
+    {
+        $report->setAttribute('status', $status);
+        $report->setAttribute('decided_at', $at);
+        $report->setAttribute('decided_by_admin_id', $admin->id);
+        $report->setAttribute('decision_note', $note);
+        $report->save();
+    }
+}

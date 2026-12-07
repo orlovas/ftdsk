@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+use function Illuminate\Support\defer;
+
 /**
  * Viešas pranešimas apie neteisėtą turinį ftd.sk/pranesti (DSA 16 str., D-273). Laukai – 10-LEGAL-PACKAGE 6.2.
  *
