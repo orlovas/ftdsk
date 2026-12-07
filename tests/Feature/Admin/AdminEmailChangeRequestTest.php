@@ -76,7 +76,7 @@ class AdminEmailChangeRequestTest extends TestCase
         $this->account('petras');
 
         $this->signInAs(AdminRole::Support, 'help@example.lt');
-        $this->request($account, 'naujas@example.lt')->assertSessionHasErrors('code');
+        $this->request($account, 'naujas@example.lt')->assertForbidden();
         $this->post('/admin/logout');
         $this->app['auth']->forgetGuards();
 
