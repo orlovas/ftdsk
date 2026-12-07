@@ -5,6 +5,7 @@ use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ProcessPending;
+use App\Console\Commands\PruneReports;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
 use App\Console\Commands\ServerStarted;
@@ -78,4 +79,9 @@ Schedule::call(function (): void {
 // Žinutė, kad serveris buvo perkrautas ir vėl veikia (automatinis atnaujinimas 04:00, gedimas, rankinis perkrovimas).
 Schedule::command(ServerStarted::class)
     ->cron('*/'.(int) config('ftdsk.alerts.server_started.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);
+
+// Pranešimai apie turinį ištrinami po reports.keep_years (D-304).
+Schedule::command(PruneReports::class)
+    ->dailyAt((string) config('ftdsk.reports.prune_at'))
     ->withoutOverlapping(10);
