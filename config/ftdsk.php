@@ -537,6 +537,16 @@ return [
         'timeout_seconds' => 10,
     ],
 
+    // Dūmų patikra po išleidimo (ftdsk:smoke, PR 7).
+    'smoke' => [
+        'timeout_seconds' => 60,
+        // Apdorojimas ir paskelbimas (tvarkaraštis kas minutę) – keli darbuotojų ciklai.
+        'wait_seconds' => 600,
+        // Antra kopija statoma kas 15 min. (archive.copy.check_every_minutes), todėl laukiama ilgiau.
+        'archive_wait_seconds' => 1500,
+        'poll_seconds' => 5,
+    ],
+
     // Paslaugos savininko administravimas (ADR-B17).
     'admin' => [
         // Be ADMIN_ENABLED=true maršrutai /admin neregistruojami (D-200). Produkcijoje įjungti tik po W1 (D-206).

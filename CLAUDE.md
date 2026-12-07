@@ -52,7 +52,7 @@ PR apraše „Где смотреть код“ nurodyk tik čia patenkančius p
 - Duomenų schema: `database/migrations/*`.
 - Serverio atvaizdas (PR 7): `Dockerfile` tikslas `prod` (kas patenka į atvaizdą, USER www-data, opcache), `docker/prod/*`, `.dockerignore` (paslaptys ir testai į atvaizdą nepatenka). `compose.prod.yaml` (prievadus į išorę skelbia tik caddy; darbuotojų skaičius ir ribos) ir `docker/prod/Caddyfile` (`php_fastcgi` duoda tikrą kliento IP ribotuvams ir action_log; X-Forwarded-For nepasitikima; tik A įrašas DNS – be AAAA, kol Docker tinklas be IPv6).
 - Patikrų silpninimas: `.github/workflows/*`, `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*`.
-- Adresai (po pirmos nuorodos klientui nekeičiami): `app/Rules/PhotographerSlug.php`, `app/Services/AlbumCreator.php`, `app/Services/InviteIssuer.php` ir `app/Console/Commands/CreateInvite.php` (`--slug`), `app/Enums/AccessMode.php`, `Album::access_mode`.
+- Adresai (po pirmos nuorodos klientui nekeičiami): `app/Rules/PhotographerSlug.php`, `app/Services/AlbumCreator.php`, `app/Services/InviteIssuer.php` ir `app/Console/Commands/CreateInvite.php` (`--slug`), `app/Console/Commands/SmokeCheck.php` (dūmų patikra serveryje: kuria paskyras smoke-…, pabaigoje albumą uždaro, nieko netrina), `app/Enums/AccessMode.php`, `Album::access_mode`.
 
 Naujas failas, kuris patenka į vieną iš šių sričių, rašomas į šį sąrašą tame pačiame PR.
 
