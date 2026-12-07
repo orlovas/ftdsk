@@ -53,8 +53,11 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'lt'),
+                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('beta.terms').'">'.__('landing.footer.terms', [], 'lt').'</a>',
+                __('landing.hero.lead', [], 'lt'),
+                '<footer',
                 'href="'.route('beta.terms').'"',
+                '</footer>',
             ], false)
             ->assertSee('href="'.route('home.en').'"', false)
             ->assertSee('href="'.route('login').'"', false)
@@ -90,8 +93,11 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'en'),
+                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('beta.terms').'">'.__('landing.footer.terms', [], 'en').'</a>',
+                __('landing.hero.lead', [], 'en'),
+                '<footer',
                 'href="'.route('beta.terms').'"',
+                '</footer>',
             ], false)
             ->assertSee('href="'.route('home').'"', false)
             ->assertSeeText(__('landing.hero.title_line_1', [], 'en'))
@@ -103,18 +109,19 @@ class LandingTest extends TestCase
     {
         config(['ftdsk.landing.enabled' => true]);
 
+        $this->get('/')->assertOk()->assertDontSee(__('landing.footer.report', [], 'lt'));
+        $this->get('/en')->assertOk()->assertDontSee(__('landing.footer.report', [], 'en'));
+
         Route::get('/pranesti', fn () => '')->name('report');
         app('router')->getRoutes()->refreshNameLookups();
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('href="'.route('report').'"', false)
-            ->assertSeeText(__('landing.footer.report', [], 'lt'));
+            ->assertSeeInOrder(['<footer', 'href="'.route('report').'"', __('landing.footer.report', [], 'lt'), '</footer>'], false);
 
         $this->get('/en')
             ->assertOk()
-            ->assertSee('href="'.route('report').'"', false)
-            ->assertSeeText(__('landing.footer.report', [], 'en'));
+            ->assertSeeInOrder(['<footer', 'href="'.route('report').'"', __('landing.footer.report', [], 'en'), '</footer>'], false);
     }
 
     public function test_custom_signup_demo_phone_and_empty_company_settings(): void
