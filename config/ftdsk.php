@@ -199,7 +199,14 @@ return [
         'variants' => [
             'thumb' => ['size' => 400, 'format' => 'webp', 'quality' => 80],
             'view' => ['size' => 1600, 'format' => 'jpg', 'quality' => 85],
+            // Web size svečiui atsisiųsti (D-133, D-283): 2048 px, JPEG, be metaduomenų. Ne į fotografo limitą (Quota skaičiuoja
+            // tik originalus). Senoms nuotraukoms – ftdsk:backfill-previews web (eilė backfill_queue).
+            'web' => ['size' => 2048, 'format' => 'jpg', 'quality' => 85],
         ],
+
+        // Trūkstamų variantų (pvz., web prieš D-283 apdorotoms nuotraukoms) eilė. Darbuotojas ją ima paskutinę
+        // (compose: --queue=mail,previews,backfill), todėl įkėlimų apdorojimo nestabdo.
+        'backfill_queue' => 'backfill',
     ],
 
     /*

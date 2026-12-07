@@ -90,6 +90,10 @@ class GalleryController extends Controller
             'download' => $access->canDownload()
                 ? route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
+            // Web size (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
+            'webSize' => $access->canDownload() && $tiles[$index]['web']
+                ? route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
+                : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),
@@ -98,6 +102,28 @@ class GalleryController extends Controller
                 'lockMs' => (int) config('ftdsk.download.share_lock_ms'),
             ],
         ]));
+    }
+
+    /**
+     * Web size (D-283, D-133): 2048 px JPEG be metaduomenų iš peržiūrų saugyklos. Teisė ta pati kaip originalui
+     * (laikinas slaptažodis – tik peržiūra), nuotrauka – tik matoma puslapyje. Nukreipimas: programa baitų nemato.
+     */
+    public function webSize(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $key = $album->visiblePhotos()->whereKey($photo)->first()?->previews()->where('variant', 'web')->value('key');
+
+        if ($key === null) {
+            abort(404);
+        }
+
+        return redirect()->away($previews->url((string) $key));
     }
 
     /**
@@ -312,7 +338,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
@@ -333,6 +359,7 @@ class GalleryController extends Controller
             'url' => route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'view' => $previews->url($photo->variantKey('view')),
+            'web' => $photo->previews->contains('variant', 'web'),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,

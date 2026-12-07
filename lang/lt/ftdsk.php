@@ -289,6 +289,8 @@ return [
         'next' => 'Kita →',
         'neighbours' => 'Kitos nuotraukos',
         'save' => 'Išsaugoti nuotrauką',
+        // D-283: sumažinta kopija 2048 px socialiniams tinklams ir žinutėms. Juodraštis (Q-055).
+        'save_web' => 'Web size', // RU: Web size (2048 px)
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
         'zip' => [

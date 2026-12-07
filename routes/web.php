@@ -110,6 +110,11 @@ Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'phot
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
     ->name('gallery.photo');
 
+// Web size atsisiuntimas (D-283): ta pati teisė kaip originalui, nukreipimas į peržiūrų saugyklą (variantas „web“).
+Route::get('/{photographer}/{gallery}/{photo}/web', [GalleryController::class, 'webSize'])
+    ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+    ->name('gallery.photo.web');
+
 // Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
 Route::get('/{photographer}/{gallery}/{photo}/download', [GalleryController::class, 'download'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])

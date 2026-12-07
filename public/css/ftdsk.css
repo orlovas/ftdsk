@@ -695,6 +695,15 @@ a {
     grid-column: 2;
 }
 
+/* D-283: originalas ir web size vienas šalia kito vidurinėje kolonoje. */
+.viewer__downloads {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
 .viewer__next {
     grid-column: 3;
     justify-self: end;
