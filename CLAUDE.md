@@ -50,7 +50,7 @@ PR apraše „Где смотреть код“ nurodyk tik čia patenkančius p
 - Būsenos ir trynimas: `app/Services/PhotoTransitions.php`, `app/Console/Commands/SweepUploads.php`.
 - Pinigai ir limitai: `app/Services/Quota.php`, `app/Enums/Plan.php`, `config/ftdsk.php`.
 - Duomenų schema: `database/migrations/*`.
-- Serverio atvaizdas (PR 7): `Dockerfile` tikslas `prod` (kas patenka į atvaizdą, USER www-data, opcache), `docker/prod/*`, `.dockerignore` (paslaptys ir testai į atvaizdą nepatenka).
+- Serverio atvaizdas (PR 7): `Dockerfile` tikslas `prod` (kas patenka į atvaizdą, USER www-data, opcache), `docker/prod/*`, `.dockerignore` (paslaptys ir testai į atvaizdą nepatenka). `compose.prod.yaml` (prievadus į išorę skelbia tik caddy; darbuotojų skaičius ir ribos) ir `docker/prod/Caddyfile` (`php_fastcgi` duoda tikrą kliento IP ribotuvams ir action_log; X-Forwarded-For nepasitikima; tik A įrašas DNS – be AAAA, kol Docker tinklas be IPv6).
 - Patikrų silpninimas: `.github/workflows/*`, `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*`.
 - Adresai (po pirmos nuorodos klientui nekeičiami): `app/Rules/PhotographerSlug.php`, `app/Services/AlbumCreator.php`, `app/Services/InviteIssuer.php` ir `app/Console/Commands/CreateInvite.php` (`--slug`), `app/Enums/AccessMode.php`, `Album::access_mode`.
 

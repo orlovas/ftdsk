@@ -1,0 +1,59 @@
+# Serverio Caddy: HTTPS (Let's Encrypt) adresui SITE_DOMAIN, www → be www, PHP užklausos – php-fpm paslaugai „app“.
+# SITE_DOMAIN ir ACME_EMAIL ateina iš serverio .env (compose.prod.yaml). CI ir vietoje SITE_DOMAIN=localhost:
+# tada sertifikatą išduoda vidinis Caddy CA.
+{
+	email {$ACME_EMAIL}
+	skip_install_trust
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+{$SITE_DOMAIN} {
+	root * /srv/public
+	encode zstd gzip
+
+	header {
+		# Be includeSubDomains: fotografų subdomenai (D-095) dar neegzistuoja.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+
+	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4).
+	request_body {
+		max_size 10MB
+	}
+
+	# JSON žurnalas CrowdSec'ui (serverio /var/log/caddy, acquis.d/caddy.yaml).
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+	}
+
+	# FastCGI perduoda tikrą kliento adresą kaip REMOTE_ADDR, todėl Laravel'iui patikimų tarpinių serverių nereikia,
+	# o iš interneto atsiųstas X-Forwarded-For nepaisomas. Tik IPv4: compose tinklas be IPv6, todėl IPv6 jungtis
+	# perimtų docker-proxy ir visi IPv6 klientai atrodytų kaip Docker šliuzas. DNS – tik A įrašai, be AAAA.
+	php_fastcgi app:9000 {
+		root /app/public
+	}
+	file_server
+}
+
+# Vidinis adresas sveikatos patikrai (compose healthcheck ir išleidimas): tik /up, jokio prievado į išorę.
+:8080 {
+	root * /srv/public
+	@up path /up
+	handle @up {
+		php_fastcgi app:9000 {
+			root /app/public
+		}
+	}
+	respond 404
+}

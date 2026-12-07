@@ -84,16 +84,19 @@ jobs:
             echo "::warning title=PR per didelis::${changed} pakeistų eilučių be testų ir lock failų. Riba ~300: skaldyk į du PR."
           fi
 
-  # Serverio atvaizdas (Dockerfile tikslas „prod“): be dev paketų, opcache php-fpm ir CLI, bibliotekos vaizdams.
+  # Serverio atvaizdai (Dockerfile tikslai „prod“ ir „web“) ir compose.prod.yaml su SITE_DOMAIN=localhost (vidinis Caddy
+  # sertifikatas): be dev paketų, opcache php-fpm ir CLI, HTTPS, prievadai tik Caddy, ribos, paleidimas iš naujo.
   prod:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the server image
-        run: docker build --target prod -t ftdsk-app:ci .
+      - name: Build the server images (prod, web)
+        run: |
+          docker build --target prod -t ftdsk-app:ci .
+          docker build --target web -t ftdsk-web:ci .
 
       - name: No dev packages, no secrets or tests in the image
         run: |
@@ -136,6 +139,74 @@ jobs:
           docker exec fpm sh -c 'ls bootstrap/cache/ && test -f bootstrap/cache/config.php && test -f bootstrap/cache/routes-v7.php'
           docker exec fpm php -r 'error_reporting(0); exit(fsockopen("127.0.0.1", 9000) === false ? 1 : 0);' && echo "php-fpm listens on 9000"
           docker rm -f fpm
+
+      - name: Start compose.prod.yaml
+        run: |
+          {
+            echo "FTDSK_TAG=ci"
+            echo "SITE_DOMAIN=localhost"
+            echo "ACME_EMAIL=ci@example.com"
+            echo "APP_ENV=production"
+            echo "APP_DEBUG=false"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "APP_URL=https://localhost"
+            echo "LOG_CHANNEL=stderr"
+            echo "DB_CONNECTION=pgsql"
+            echo "DB_HOST=postgres"
+            echo "DB_DATABASE=ftdsk"
+            echo "DB_USERNAME=ftdsk"
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "SESSION_DRIVER=database"
+            echo "CACHE_STORE=database"
+            echo "QUEUE_CONNECTION=database"
+          } > .env
+          docker compose -f compose.prod.yaml run --rm app php artisan migrate --force
+          docker compose -f compose.prod.yaml up -d --wait --wait-timeout 300
+
+      - name: HTTPS, www redirect, health
+        run: |
+          set -o pipefail
+          curl -kfsS https://localhost/up -o /dev/null -w 'https://localhost/up %{http_code}\n'
+          curl -ksS -o /dev/null -w 'www %{http_code} -> %{redirect_url}\n' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login
+          test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
+          headers=$(curl -ksSI https://localhost/login)
+          for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
+            echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
+          done
+          if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
+          curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
+
+      - name: Only Caddy publishes ports; memory and CPU limits; restart policy; workers
+        run: |
+          docker compose -f compose.prod.yaml ps --format '{{.Service}} {{.Publishers}}'
+          test -z "$(docker compose -f compose.prod.yaml ps --format '{{.Service}} {{.Ports}}' | grep -v '^caddy ' | grep -- '->' || true)"
+          for id in $(docker compose -f compose.prod.yaml ps -q); do
+            docker inspect "$id" --format '{{.Name}} memory={{.HostConfig.Memory}} nanocpus={{.HostConfig.NanoCpus}} restart={{.HostConfig.RestartPolicy.Name}}'
+            test "$(docker inspect "$id" --format '{{.HostConfig.Memory}}')" != 0
+            test "$(docker inspect "$id" --format '{{.HostConfig.NanoCpus}}')" != 0
+            test "$(docker inspect "$id" --format '{{.HostConfig.RestartPolicy.Name}}')" = unless-stopped
+          done
+          test "$(docker compose -f compose.prod.yaml ps --status running -q worker | wc -l)" = 2
+          docker compose -f compose.prod.yaml exec -T app php artisan schedule:list
+
+      # Kaip serverio perkrovimas: Docker paleidžiamas iš naujo, compose niekas nekviečia – viską pakelia restart politika.
+      - name: Docker restart brings everything back by itself
+        run: |
+          sudo systemctl restart docker
+          for i in $(seq 1 60); do
+            curl -kfsS https://localhost/up -o /dev/null 2>/dev/null && break
+            sleep 5
+          done
+          curl -kfsS https://localhost/up -o /dev/null -w 'after docker restart %{http_code}\n'
+          docker compose -f compose.prod.yaml ps
+          test "$(docker compose -f compose.prod.yaml ps --status running -q | wc -l)" = 8
+
+      - name: Logs
+        if: ${{ !cancelled() }}
+        run: |
+          export FTDSK_TAG=ci SITE_DOMAIN=localhost ACME_EMAIL=ci@example.com DB_USERNAME=ftdsk DB_PASSWORD=x DB_DATABASE=ftdsk
+          docker compose -f compose.prod.yaml ps
+          docker compose -f compose.prod.yaml logs --tail=80
 
   # Vietinė aplinka tokia, kokią paleidžia „make up“: programa, PostgreSQL ir S3 konteineris.
   stack:

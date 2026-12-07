@@ -1,5 +1,5 @@
 # Vienas failas, keli tikslai (target): „base“ – bendros bibliotekos, „prod“ – serverio programa (php-fpm, be dev
-# priklausomybių), „dev“ – vietinė aplinka. compose.yaml renkasi „dev“ aiškiai.
+# priklausomybių), „web“ – Caddy su viešais failais, „dev“ – vietinė aplinka. compose.yaml renkasi „dev“ aiškiai.
 FROM php:8.4-fpm AS base
 
 # Vaizdų apdorojimas (PR 3): php-vips kalba su libvips per FFI. HEIC skaito libheif su libde265 (dekoduoti).
@@ -37,6 +37,11 @@ RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction \
 USER www-data
 ENTRYPOINT ["sh", "docker/prod/entrypoint.sh"]
 CMD ["php-fpm"]
+
+# Caddy (HTTPS) su viešais failais (css, js, uppy). PHP užklausas perduoda paslaugai „app“ (docker/prod/Caddyfile).
+FROM caddy:2.10 AS web
+COPY --from=prod /app/public /srv/public
+COPY docker/prod/Caddyfile /etc/caddy/Caddyfile
 
 # Vietinė kūrimo aplinka: git ir composer priklausomybėms, x265 – tik testams, kurie sugeneruoja HEIC failą.
 FROM base AS dev
