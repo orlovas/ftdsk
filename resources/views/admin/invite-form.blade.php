@@ -32,11 +32,7 @@
             <p class="error" role="alert">{{ $message }}</p>
         @enderror
 
-        <label class="label" for="invite-code">{{ __('admin.step_up.code') }}</label>
-        <input class="field" id="invite-code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" required autocomplete="one-time-code">
-        @error('code')
-            <p class="error" role="alert">{{ $message }}</p>
-        @enderror
+        @include('admin._step_up', ['id' => 'invite-code'])
 
         <button class="button" type="submit">{{ __('admin.issue.submit') }}</button>
     </form>

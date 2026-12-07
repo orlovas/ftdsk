@@ -100,6 +100,15 @@ return [
         'link_once' => 'Nuoroda rodoma tik dabar: niekur nesaugoma ir vėliau jos parodyti nebus galima. Nukopijuokite ir išsiųskite fotografui.', // RU: Ссылка показана только сейчас: нигде не хранится и позже её показать будет нельзя. Скопируйте и отправьте фотографу.
         'back' => 'Į kvietimų sąrašą', // RU: К списку приглашений
     ],
+    // W4: prisijungimo nuoroda į išsaugotą paskyros el. paštą (D-204).
+    'login_link' => [
+        'title' => 'Prisijungimo nuoroda', // RU: Ссылка для входа
+        'hint' => 'Laiškas su nuoroda išeis paskyros el. paštu. Nuoroda galioja :minutes min.', // RU: Письмо со ссылкой уйдёт на эл. почту аккаунта. Ссылка действует :minutes мин.
+        'submit' => 'Išsiųsti nuorodą', // RU: Выслать ссылку
+        'sent' => 'Laiškas su prisijungimo nuoroda įdėtas į siuntimo eilę.', // RU: Письмо со ссылкой для входа поставлено в очередь отправки.
+        'no_email' => 'Paskyra neturi el. pašto: nuorodos siųsti nėra kur.', // RU: У аккаунта нет эл. почты: ссылку отправить некуда.
+        'too_many' => 'Šiai paskyrai nuorodų per daug. Pabandykite po :minutes min.', // RU: Для этого аккаунта слишком много ссылок. Попробуйте через :minutes мин.
+    ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи

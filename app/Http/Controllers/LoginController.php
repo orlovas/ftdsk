@@ -9,6 +9,7 @@ use App\Models\LoginToken;
 use App\Services\GalleryAccess;
 use App\Services\LoginLinkActivator;
 use App\Support\InAppBrowser;
+use App\Support\LimitWait;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -49,7 +50,7 @@ class LoginController extends Controller
 
         if (RateLimiter::tooManyAttempts($ipLimit, (int) config('ftdsk.login.max_requests_per_ip'))) {
             throw ValidationException::withMessages(['email' => __('ftdsk.gallery.locked.too_many', [
-                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($ipLimit) / 60)),
+                'minutes' => LimitWait::minutes($ipLimit),
             ])]);
         }
 

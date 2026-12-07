@@ -17,6 +17,8 @@ enum LoggedAction: string
     case StepUpFailed = 'step_up_failed';
     // Administratorius išdavė kvietimą (W3, D-209); taikinys – kvietimas, meta: plan, valid_days. Nuoroda nerašoma.
     case InviteIssued = 'invite_issued';
+    // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
+    case LoginLinkSent = 'login_link_sent';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';

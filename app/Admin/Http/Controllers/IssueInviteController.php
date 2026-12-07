@@ -14,7 +14,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use LogicException;
 
 use function Illuminate\Support\defer;
 
@@ -30,7 +29,7 @@ final class IssueInviteController
 {
     public function create(Request $request): View
     {
-        abort_unless(AdminAction::IssueInvite->allows($this->admin($request)->role), 403);
+        abort_unless(AdminAction::IssueInvite->allows(Admin::signedIn($request)->role), 403);
 
         return view('admin.invite-form', [
             'plans' => array_map(fn (Plan $plan): string => $plan->value, Plan::cases()),
@@ -41,7 +40,7 @@ final class IssueInviteController
 
     public function store(Request $request, InviteIssuer $issuer, ActionLog $log, AdminActionAlerts $alerts): View
     {
-        $admin = $this->admin($request);
+        $admin = Admin::signedIn($request);
         $input = $request->validate([
             'plan' => ['required', Rule::enum(Plan::class)],
             'days' => ['nullable', 'integer', 'min:1', 'max:'.(int) config('ftdsk.admin.invite_max_days')],
@@ -71,16 +70,5 @@ final class IssueInviteController
             'expires' => DisplayTime::format($invite->expires_at),
             'slug' => $slug,
         ]);
-    }
-
-    private function admin(Request $request): Admin
-    {
-        $admin = $request->user('admin');
-
-        if (! $admin instanceof Admin) {
-            throw new LogicException('Issuing an invite needs a signed-in admin.');
-        }
-
-        return $admin;
     }
 }

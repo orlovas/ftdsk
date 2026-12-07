@@ -6,8 +6,10 @@ use App\Admin\AccountTable;
 use App\Admin\AlbumTable;
 use App\Admin\InviteTable;
 use App\Admin\PageSize;
+use App\Enums\AdminAction;
 use App\Enums\LoggedAction;
 use App\Models\Account;
+use App\Models\Admin;
 use App\Models\DeviceSession;
 use App\Services\ActionLog;
 use App\Support\DisplayTime;
@@ -73,6 +75,10 @@ final class AccountController
             'inviteColumns' => InviteTable::columns(),
             'inviteRows' => InviteTable::rows($invites),
             'invites' => $invites,
+            // W4: forma rodoma, kai yra kur siųsti ir vaidmuo gali; tikrai tikrina SendLoginLinkController ir AuthorizeAdminAction.
+            'accountId' => $account->id,
+            'canSendLoginLink' => $account->email !== null && AdminAction::SendLoginLink->allows(Admin::signedIn($request)->role),
+            'loginLinkMinutes' => (int) config('ftdsk.login.link_ttl_minutes'),
             'deviceColumns' => [
                 __('admin.account.device.agent'),
                 __('admin.account.device.last_seen'),
