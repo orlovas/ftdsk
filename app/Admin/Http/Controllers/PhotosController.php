@@ -3,6 +3,7 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Admin\PageSize;
+use App\Admin\StuckPhotos;
 use App\Enums\PhotoStatus;
 use App\Models\Photo;
 use App\Support\DisplayTime;
@@ -10,7 +11,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 /**
  * C3: nuotraukų sąrašas administravimui (ADR-B17, D-198). Tik skaito, failų nerodo ir neduoda.
@@ -32,7 +32,7 @@ final class PhotosController
             ->select(['id', 'album_id', 'original_name', 'bytes', 'status', 'sha256', 'archived_at', 'deleted_at', 'created_at'])
             ->with(['album' => fn (BelongsTo $album) => $album->select(['id', 'title'])])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->when($stuck, fn ($query) => $this->whereStuck($query))
+            ->when($stuck, fn (Builder $query) => StuckPhotos::apply($query))
             ->orderByDesc('id')
             ->cursorPaginate(PageSize::ROWS)
             ->withQueryString();
@@ -89,21 +89,5 @@ final class PhotosController
             PhotoStatus::Rejected => (string) __('admin.photos.status.rejected'),
             default => (string) __('ftdsk.status.'.$status->value),
         };
-    }
-
-    /**
-     * „Užstrigo“: uploading su pasibaigusiu įkėlimo laiku arba processing per senai paskutinį kartą
-     * pajudinta (updated_at). Ribos – iš esamų operacinių komandų, ne naujas skaičius.
-     *
-     * @param  Builder<Photo>  $query
-     */
-    private function whereStuck(Builder $query): void
-    {
-        $minutes = (int) config('ftdsk.processing.stuck_after_minutes');
-
-        $query->whereNull('deleted_at')->where(function ($inner) use ($minutes): void {
-            $inner->where(fn ($q) => $q->where('status', PhotoStatus::Uploading)->where('upload_expires_at', '<=', Carbon::now()))
-                ->orWhere(fn ($q) => $q->where('status', PhotoStatus::Processing)->where('updated_at', '<=', Carbon::now()->subMinutes($minutes)));
-        });
     }
 }

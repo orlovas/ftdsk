@@ -7,13 +7,14 @@ use App\Admin\Http\Controllers\AccountController;
 use App\Admin\Http\Controllers\AccountsController;
 use App\Admin\Http\Controllers\ActionLogController;
 use App\Admin\Http\Controllers\AlbumsController;
+use App\Admin\Http\Controllers\HomeController;
 use App\Admin\Http\Controllers\InvitesController;
 use App\Admin\Http\Controllers\JobsController;
 use App\Admin\Http\Controllers\PhotosController;
 use App\Admin\Http\Controllers\ZipPartsController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'admin.home')->name('home');
+Route::get('/', HomeController::class)->name('home');
 Route::get('/accounts', AccountsController::class)->name('accounts');
 Route::get('/accounts/{id}', AccountController::class)->name('accounts.show');
 Route::get('/invites', InvitesController::class)->name('invites');
