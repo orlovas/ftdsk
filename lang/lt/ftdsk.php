@@ -32,6 +32,16 @@ return [
         ],
     ],
 
+    // Paskyros el. pašto keitimas (D-208). Juodraštis (Q-055).
+    'email_change' => [
+        'mail' => [
+            'subject' => 'Patvirtink naują ftdsk el. paštą', // RU: Подтверди новый email в ftdsk
+            'lead' => 'ftdsk paskyros el. paštą prašoma pakeisti į šį adresą. Kad patvirtintum, atidaryk nuorodą:', // RU: Email аккаунта ftdsk просят сменить на этот адрес. Чтобы подтвердить, открой ссылку:
+            'expires' => 'Nuoroda galioja :hours val. ir tinka vieną kartą.', // RU: Ссылка действует :hours ч и одноразовая.
+            'ignore' => 'Jei to neprašei, nieko daryti nereikia: be patvirtinimo el. paštas nepasikeis.', // RU: Если не просил — ничего делать не нужно: без подтверждения email не сменится.
+        ],
+    ],
+
     'invite' => [
         'title' => 'Pakvietimas į ftdsk',
         'lead' => 'Paspausk mygtuką, ir šis įrenginys bus prijungtas prie tavo paskyros. Registracijos formos nėra.',

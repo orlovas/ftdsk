@@ -584,6 +584,14 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Paskyros el. pašto keitimas iš administravimo (D-208, D-306): nuoroda naujam adresui galioja link_ttl_hours, prašymai
+    // senesni nei keep_days ištrinami kasdien prune_at (UTC).
+    'email_change' => [
+        'link_ttl_hours' => 24,
+        'keep_days' => 30,
+        'prune_at' => '02:45',
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),

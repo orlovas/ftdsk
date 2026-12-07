@@ -109,6 +109,14 @@ return [
         'no_email' => 'Paskyra neturi el. pašto: nuorodos siųsti nėra kur.', // RU: У аккаунта нет эл. почты: ссылку отправить некуда.
         'too_many' => 'Šiai paskyrai nuorodų per daug. Pabandykite po :minutes min.', // RU: Для этого аккаунта слишком много ссылок. Попробуйте через :minutes мин.
     ],
+    // W5a: el. pašto keitimas (D-208).
+    'email_change' => [
+        'title' => 'Pakeisti el. paštą', // RU: Сменить email
+        'hint' => 'Nuoroda bus išsiųsta tik naujam adresui ir galios :hours val. El. paštas pasikeis, kai fotografas ją atidarys ir patvirtins; tada visi įrenginiai bus atjungti, o senas adresas gaus pranešimą.', // RU: Ссылка уйдёт только на новый адрес и действует :hours ч. Email сменится, когда фотограф откроет и подтвердит; все устройства будут отключены, старый адрес получит уведомление.
+        'new_email' => 'Naujas el. paštas', // RU: Новый email
+        'submit' => 'Siųsti patvirtinimo nuorodą', // RU: Отправить ссылку подтверждения
+        'sent' => 'Patvirtinimo nuoroda išsiųsta naujam adresui. Ankstesnė nuoroda nebegalioja.', // RU: Ссылка отправлена на новый адрес. Прежняя ссылка больше не действует.
+    ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\CurrentDevice;
 use App\Models\Account;
 use App\Services\AlbumPublisher;
+use App\Support\AccountEmail;
 use App\Support\PublicLink;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -12,7 +13,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
@@ -27,22 +27,13 @@ class AccountController extends Controller
 
         abort_if($account->email !== null, 409);
 
-        $request->merge(['email' => Account::normalizeEmail($request->input('email'))]);
-
-        $validated = $request->validate(
-            ['email' => ['required', 'email:rfc', 'max:255', Rule::unique('accounts', 'email')]],
-            [
-                'email.required' => __('ftdsk.email.invalid'),
-                'email.email' => __('ftdsk.email.invalid'),
-                'email.max' => __('ftdsk.email.invalid'),
-                'email.unique' => __('ftdsk.email.taken'),
-            ],
-        );
+        // Tos pačios patikros kaip administratoriaus el. pašto keitimui (W5a): AccountEmail.
+        $email = AccountEmail::validate($request->input('email'));
 
         // Atominis įrašas: du vienalaikiai pateikimai negali vienas kito perrašyti, o to paties pašto kitai paskyrai
         // neleidžia unikalus indeksas (tikrinimas aukščiau tik gražesniam pranešimui).
         try {
-            $saved = Account::query()->whereKey($account->id)->whereNull('email')->update(['email' => $validated['email']]);
+            $saved = Account::query()->whereKey($account->id)->whereNull('email')->update(['email' => $email]);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => __('ftdsk.email.taken')]);
         }

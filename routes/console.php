@@ -5,6 +5,7 @@ use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ProcessPending;
+use App\Console\Commands\PruneEmailChanges;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
 use App\Console\Commands\ServerStarted;
@@ -78,4 +79,9 @@ Schedule::call(function (): void {
 // Žinutė, kad serveris buvo perkrautas ir vėl veikia (automatinis atnaujinimas 04:00, gedimas, rankinis perkrovimas).
 Schedule::command(ServerStarted::class)
     ->cron('*/'.(int) config('ftdsk.alerts.server_started.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);
+
+// Seni el. pašto keitimo prašymai (D-306).
+Schedule::command(PruneEmailChanges::class)
+    ->dailyAt((string) config('ftdsk.email_change.prune_at'))
     ->withoutOverlapping(10);
