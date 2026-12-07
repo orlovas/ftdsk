@@ -40,7 +40,7 @@ final class EmailChangeIssuer
         });
 
         // Adresas – iš APP_URL, ne iš užklausos (kaip LoginLinkIssuer).
-        $url = rtrim((string) config('app.url'), '/').'/email/'.$token;
+        $url = rtrim((string) config('app.url'), '/').'/login/email/'.$token;
 
         Mail::to($newEmail)->send(new EmailChangeLink($url, $hours));
     }
