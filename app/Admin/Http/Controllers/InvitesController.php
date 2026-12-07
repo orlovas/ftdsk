@@ -17,8 +17,6 @@ final class InvitesController
 {
     public function __invoke(Request $request): View
     {
-        $admin = $request->user('admin');
-
         $invites = InviteTable::query()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -29,7 +27,7 @@ final class InvitesController
             'rows' => InviteTable::rows($invites),
             'paginator' => $invites,
             // Tik nuoroda į W3 formą; teisę iš tikrųjų tikrina AuthorizeAdminAction ant POST.
-            'canIssue' => $admin instanceof Admin && AdminAction::IssueInvite->allows($admin->role),
+            'canIssue' => AdminAction::IssueInvite->allows(Admin::signedIn($request)->role),
         ]);
     }
 }

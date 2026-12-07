@@ -9,12 +9,12 @@ use App\Jobs\SendLoginLink;
 use App\Models\Account;
 use App\Models\Admin;
 use App\Services\ActionLog;
+use App\Support\LimitWait;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 use function Illuminate\Support\defer;
 
@@ -31,11 +31,7 @@ final class SendLoginLinkController
 {
     public function __invoke(Request $request, ActionLog $log, AdminActionAlerts $alerts, string $id): RedirectResponse
     {
-        $admin = $request->user('admin');
-
-        if (! $admin instanceof Admin) {
-            throw new LogicException('Sending a login link needs a signed-in admin.');
-        }
+        $admin = Admin::signedIn($request);
 
         $account = Account::query()->select(['id', 'email'])->findOrFail($id);
         $email = $account->email;
@@ -48,7 +44,7 @@ final class SendLoginLinkController
 
         if (RateLimiter::tooManyAttempts($limit, (int) config('ftdsk.admin.login_links_per_account'))) {
             throw ValidationException::withMessages(['login_link' => __('admin.login_link.too_many', [
-                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($limit) / 60)),
+                'minutes' => LimitWait::minutes($limit),
             ])]);
         }
 

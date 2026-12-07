@@ -9,6 +9,7 @@ use App\Models\Photo;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\LimitWait;
 use App\Support\PublicLink;
 use App\Zip\ZipOffer;
 use Illuminate\Http\RedirectResponse;
@@ -221,7 +222,7 @@ class GalleryController extends Controller
 
         if ($attempts > (int) config('ftdsk.gallery_access.max_attempts')) {
             throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.too_many', [
-                'minutes' => max(1, (int) ceil(RateLimiter::availableIn($limit) / 60)),
+                'minutes' => LimitWait::minutes($limit),
             ])])->redirectTo($back);
         }
 

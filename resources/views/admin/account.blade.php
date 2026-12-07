@@ -19,11 +19,7 @@
         <form class="form-contents" method="post" action="{{ route('admin.accounts.login-link', ['id' => $accountId]) }}">
             @csrf
             <p class="muted small">{{ __('admin.login_link.hint', ['minutes' => $loginLinkMinutes]) }}</p>
-            <label class="label" for="login-link-code">{{ __('admin.step_up.code') }}</label>
-            <input class="field" id="login-link-code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" required autocomplete="one-time-code">
-            @error('code')
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
+            @include('admin._step_up', ['id' => 'login-link-code'])
             <button class="button" type="submit">{{ __('admin.login_link.submit') }}</button>
         </form>
     @endif

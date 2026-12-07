@@ -56,7 +56,6 @@ final class AccountController
             ->get();
 
         $none = (string) __('admin.table.none');
-        $admin = $request->user('admin');
         $lastSeen = $devices->max('last_seen_at');
 
         return view('admin.account', [
@@ -78,7 +77,7 @@ final class AccountController
             'invites' => $invites,
             // W4: forma rodoma, kai yra kur siųsti ir vaidmuo gali; tikrai tikrina SendLoginLinkController ir AuthorizeAdminAction.
             'accountId' => $account->id,
-            'canSendLoginLink' => $account->email !== null && $admin instanceof Admin && AdminAction::SendLoginLink->allows($admin->role),
+            'canSendLoginLink' => $account->email !== null && AdminAction::SendLoginLink->allows(Admin::signedIn($request)->role),
             'loginLinkMinutes' => (int) config('ftdsk.login.link_ttl_minutes'),
             'deviceColumns' => [
                 __('admin.account.device.agent'),

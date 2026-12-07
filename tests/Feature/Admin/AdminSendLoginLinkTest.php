@@ -15,6 +15,7 @@ use App\Models\LoginToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OTPHP\TOTP;
@@ -69,6 +70,7 @@ class AdminSendLoginLinkTest extends TestCase
 
     public function test_support_sends_the_link_to_the_saved_email_through_the_same_path_as_the_public_form(): void
     {
+        Queue::fake();
         Mail::fake();
         $account = $this->account('jonas');
         $support = $this->signInAs(AdminRole::Support);
@@ -77,7 +79,12 @@ class AdminSendLoginLinkTest extends TestCase
             ->assertRedirect('/admin/accounts/'.$account->id)
             ->assertSessionHas('admin_login_link_sent', true);
 
-        // Eilė teste sinchroninė: užduotis jau sukūrė žetoną ir išsiuntė laišką į paskyros adresą.
+        // Ta pati užduotis kaip viešos formos: eilėje – tik adresas; ją įvykdžius žetonas sukuriamas ir laiškas
+        // išeina į paskyros adresą. Užduotis paimama iš netikros eilės ir įvykdoma čia, aiškiai.
+        $job = Queue::pushed(SendLoginLink::class)->sole();
+        $this->assertSame('jonas@example.lt', $job->email);
+        $this->assertSame((string) config('ftdsk.login.mail_queue'), $job->queue);
+        $this->app->call([$job, 'handle']);
         Mail::assertSent(LoginLink::class, fn (LoginLink $mail): bool => $mail->hasTo('jonas@example.lt'));
         Mail::assertSentCount(1);
         $this->assertSame(1, LoginToken::query()->where('account_id', $account->id)->count());
@@ -187,6 +194,31 @@ class AdminSendLoginLinkTest extends TestCase
 
         Queue::assertNothingPushed();
         $this->assertCount($alerts, $this->channel->messages);
+    }
+
+    public function test_when_the_job_cannot_be_queued_the_log_row_is_rolled_back(): void
+    {
+        $account = $this->account('jonas');
+        $this->signInAs();
+        // Eilė neprieinama jau po to, kai žurnalo eilutė įrašyta: transakcija turi ją atšaukti.
+        config(['queue.connections.broken' => ['driver' => 'no-such-driver'], 'queue.default' => 'broken']);
+
+        $this->send($account)->assertServerError();
+
+        $this->assertFalse(ActionLogEntry::query()->where('action', 'login_link_sent')->exists());
+    }
+
+    public function test_admin_letters_do_not_use_up_the_public_form_limits(): void
+    {
+        Queue::fake();
+        $account = $this->account('jonas');
+        $this->signInAs();
+
+        $this->send($account)->assertSessionHasNoErrors();
+
+        // Viešos formos ribos (LoginController::send) skaičiuoja tinklą ir adresą; administravimo laiškas jų nekeičia.
+        $this->assertSame(0, RateLimiter::attempts('login-email-day:'.hash('sha256', 'jonas@example.lt')));
+        $this->assertSame(1, RateLimiter::attempts('admin-login-link:'.$account->id));
     }
 
     private function accountWithoutEmail(string $slug): Account

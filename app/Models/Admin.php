@@ -7,7 +7,9 @@ use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * Paslaugos savininko administratorius (ADR-B17, D-201). Kuriamas tik komanda ftdsk:admin-create.
@@ -60,6 +62,21 @@ class Admin extends Model implements AuthenticatableContract
     public static function findByEmail(string $email): ?self
     {
         return self::query()->where('email', Account::normalizeEmail($email))->first();
+    }
+
+    /**
+     * Prisijungęs administratorius iš guard „admin“ (ne numatytojo guard, D-200) – administravimo valdikliams po
+     * AuthenticateAdmin. Be jo – programuotojo klaida (maršrutas be AuthenticateAdmin), ne tyliai praleista patikra.
+     */
+    public static function signedIn(Request $request): self
+    {
+        $admin = $request->user('admin');
+
+        if (! $admin instanceof self) {
+            throw new LogicException('This admin screen or action runs only after AuthenticateAdmin.');
+        }
+
+        return $admin;
     }
 
     /**
