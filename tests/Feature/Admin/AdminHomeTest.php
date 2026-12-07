@@ -52,14 +52,17 @@ class AdminHomeTest extends TestCase
     }
 
     /**
-     * E1 šį testą pakeičia suvestinės testu.
+     * E1: suvestinė pakeitė B1 žymeklį.
      */
-    public function test_home_shows_the_stub_until_the_summary_comes(): void
+    public function test_home_shows_the_attention_summary(): void
     {
         $this->createAdmin();
         $this->loginAsAdmin();
 
-        $this->get('/admin')->assertOk()->assertSee(__('admin.home.stub'));
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee(__('admin.home.attention'))
+            ->assertSee(__('admin.home.queues'));
     }
 
     public function test_navigation_links_exactly_the_screens_whose_route_exists(): void

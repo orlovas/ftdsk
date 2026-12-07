@@ -3,6 +3,7 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Admin\PageSize;
+use App\Admin\QueueDepths;
 use App\Admin\SecretMask;
 use App\Support\DisplayTime;
 use Illuminate\Contracts\View\View;
@@ -39,18 +40,9 @@ final class JobsController
             ];
         }
 
-        // Eilių gylis: kiek užduočių yra kiekvienoje eilėje (visos jobs eilutės, taip pat vykdomos ir atidėtos).
-        // Tik skaičiai, be payload.
-        $depths = DB::table('jobs')
-            ->select(['queue'])
-            ->selectRaw('count(*) as depth')
-            ->groupBy('queue')
-            ->orderBy('queue')
-            ->get();
-
         $queueRows = [];
-        foreach ($depths as $queue) {
-            $queueRows[] = [(string) $queue->queue, (string) $queue->depth];
+        foreach (QueueDepths::counts() as $queue => $depth) {
+            $queueRows[] = [$queue, (string) $depth];
         }
 
         return view('admin.jobs', [

@@ -24,7 +24,16 @@ return [
     ],
     'home' => [
         'title' => 'Administravimas', // RU: Администрирование
-        'stub' => 'Čia bus suvestinė.', // RU: Здесь будет сводка.
+        'attention' => 'Reikia dėmesio', // RU: Требует внимания
+        'failed_jobs' => 'Nepavykusios užduotys', // RU: Сбойные задачи
+        'photos_failed' => 'Nepavykusios nuotraukos', // RU: Фото со статусом failed
+        'photos_rejected' => 'Atmestos nuotraukos', // RU: Отклонённые фото (rejected)
+        'photos_stuck' => 'Užstrigusios nuotraukos', // RU: Застрявшие фото
+        'zip_building_long' => 'Ilgai statomos ZIP dalys', // RU: Долго собираемые ZIP-части
+        'zip_stale' => 'Pasenusios ZIP dalys', // RU: Устаревшие ZIP-части (stale)
+        'invites_expiring' => 'Greitai besibaigiantys kvietimai', // RU: Приглашения, истекающие в ближайшие 7 дней
+        'queues' => 'Eilių gylis', // RU: Глубина очередей
+        'queues_empty' => 'Tuščios eilės', // RU: Очереди пусты
     ],
     'albums' => [
         'title' => 'Albumai', // RU: Альбомы
