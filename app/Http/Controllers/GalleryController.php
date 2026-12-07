@@ -215,6 +215,7 @@ class GalleryController extends Controller
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $back = route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
+        // Tyčia network() su numatytuoju /64, o ne guestNetwork(): slaptažodžio riba nepriklauso nuo pasirašytų nuorodų nustatymo.
         $limit = 'gallery-password:'.$album->id.'|'.$guests->network((string) $request->ip());
         $attempts = RateLimiter::hit($limit, (int) config('ftdsk.gallery_access.decay_seconds'));
 
