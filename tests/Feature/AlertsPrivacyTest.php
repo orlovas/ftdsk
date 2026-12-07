@@ -42,10 +42,11 @@ class AlertsPrivacyTest extends TestCase
     public function test_the_rule_catches_an_email_a_name_and_an_album_title(): void
     {
         $account = $this->account('jonas');
-        $account->forceFill(['display_name' => 'Jonas Žėrutis'])->save();
+        $account->forceFill(['display_name' => 'Ona Žėrutė', 'instagram' => 'zerute.foto'])->save();
         $this->photo($this->album($account, 'Rūtos ir Mariaus vestuvės'), PhotoStatus::Ready);
 
-        foreach (['to JONAS@example.lt', 'by Jonas Žėrutis', 'album Rūtos ir Mariaus vestuvės', 'file nuotrauka.jpg'] as $leak) {
+        // Kiekviena reikšmė – iš savo kolonos ir nesutampa su paskyros adresu „jonas“.
+        foreach (['to ona@pastas.lt', 'by ONA ŽĖRUTĖ', 'ig zerute.foto', 'album Rūtos ir Mariaus vestuvės', 'file nuotrauka.jpg'] as $leak) {
             try {
                 $this->channel->send($leak);
                 $this->fail('Not caught: '.$leak);

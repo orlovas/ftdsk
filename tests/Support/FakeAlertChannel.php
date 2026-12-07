@@ -11,9 +11,10 @@ use PHPUnit\Framework\Assert;
 /**
  * Kanalas testams: žinutės renkamos atmintyje, niekur nesiunčiamos.
  *
- * Q-091, D-259: kiekviena žinutė, kurią bet kuris testas „išsiunčia“, tikrinama taisykle, o ne sąrašu – joje negali būti
- * nė vienos asmens duomenų ar pavadinimo reikšmės, kuri tuo metu yra testo duomenų bazėje (PRIVATE_COLUMNS). Naujas
- * perspėjimas su el. paštu, vardu ar albumo pavadinimu krenta bet kuriame teste, kuris jį sukelia.
+ * Q-091, D-259: tests/TestCase šį kanalą įdeda visiems testams, todėl kiekviena „išsiųsta“ žinutė tikrinama taisykle: nė vieno
+ * el. pašto pavidalo teksto ir nė vienos asmens duomenų ar pavadinimo reikšmės, kuri tuo metu yra testo duomenų bazėje
+ * (PRIVATE_COLUMNS). Ribos: nauja asmens duomenų kolonka turi būti įrašyta į PRIVATE_COLUMNS; reikšmė, kurios bazėje
+ * nėra (išskyrus el. paštą), nepastebima; trumpesnės nei 4 ženklų reikšmės netikrinamos.
  */
 final class FakeAlertChannel implements AlertChannel
 {
@@ -42,6 +43,9 @@ final class FakeAlertChannel implements AlertChannel
 
     public function send(string $message): void
     {
+        // El. pašto pavidalo tekstas – niekada, net jei tokios reikšmės duomenų bazėje nėra (įvestas, bet neišsaugotas adresas).
+        Assert::assertDoesNotMatchRegularExpression('/[^\s@]+@[^\s@]+\.[^\s@]+/', $message, 'Perspėjime – el. pašto adresas (Q-091, D-259).');
+
         foreach (self::privateValues() as $value) {
             Assert::assertStringNotContainsStringIgnoringCase($value, $message, 'Perspėjime – asmens duomenys ar pavadinimas (Q-091, D-259).');
         }
