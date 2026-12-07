@@ -162,10 +162,11 @@ class ReportFormTest extends TestCase
         Mail::fake();
         $this->submit(['reporter_email' => 'ona@example.lt', 'url' => 'https://example.com/x?a=1&b=2']);
         $report = ContentReport::query()->sole();
+        $this->assertSame('https://example.com/x?a=1&b=2', $report->url);
 
         (new SendReportReceipt($report->id))->handle();
 
-        Mail::assertSent(ReportReceived::class, function (ReportReceived $mail) use ($report): bool {
+        Mail::assertSent(ReportReceived::class, function (ReportReceived $mail): bool {
             return $mail->hasTo('ona@example.lt')
                 && str_contains($mail->render(), 'Gavome jūsų pranešimą dėl turinio adresu https://example.com/x?a=1&b=2 (');
         });
@@ -173,9 +174,10 @@ class ReportFormTest extends TestCase
 
     public function test_old_reports_are_deleted_after_three_years_from_the_decision_or_from_receipt(): void
     {
-        foreach (range(1, 4) as $i) {
-            $this->submit();
-        }
+        $this->submit();
+        $this->submit();
+        $this->submit();
+        $this->submit();
         [$undecidedOld, $decidedRecently, $fresh, $decidedOld] = ContentReport::query()->orderBy('id')->get()->all();
         $undecidedOld->forceFill(['created_at' => now()->subYears(3)->subDay()])->save();
         $decidedRecently->forceFill(['created_at' => now()->subYears(4), 'decided_at' => now()->subYears(2)])->save();
