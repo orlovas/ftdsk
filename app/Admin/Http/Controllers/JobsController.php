@@ -3,6 +3,7 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Admin\PageSize;
+use App\Admin\SecretMask;
 use App\Support\DisplayTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -79,7 +80,10 @@ final class JobsController
         return is_string($name) && $name !== '' ? $name : (string) __('admin.table.none');
     }
 
-    /** Pirmoji exception eilutė, apkarpyta iki EXCEPTION_CHARS; stack trace nerodomas. */
+    /**
+     * Pirmoji exception eilutė, apkarpyta iki EXCEPTION_CHARS; stack trace nerodomas. Paslaptys
+     * (žetonai, užklausos eilutė, user:pass@) slepiamos prieš apkarpymą: apkarpytas žetonas vis tiek būtų nutekėjimas.
+     */
     private function errorLine(string $exception): string
     {
         $line = Str::before($exception, "\n");
@@ -88,6 +92,6 @@ final class JobsController
             return (string) __('admin.table.none');
         }
 
-        return mb_substr($line, 0, self::EXCEPTION_CHARS);
+        return mb_substr(SecretMask::apply($line), 0, self::EXCEPTION_CHARS);
     }
 }
