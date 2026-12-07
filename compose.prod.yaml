@@ -1,0 +1,131 @@
+# Serveris (ftd.sk): tik produkcija, /srv/ftdsk. Atvaizdus ftdsk-app ir ftdsk-web atveža išleidimas (FTDSK_TAG – git
+# commit), kintamieji – iš .env šalia šio failo (pavyzdys .env.production.example). Paleidžiama:
+#   docker compose -f compose.prod.yaml up -d
+# Saugumo taisyklė: Docker prievadus atidaro aplenkdamas ufw, todėl į išorę prievadus skelbia tik „caddy“ (80, 443).
+# Postgres ir kitos paslaugos prievadų neskelbia niekada.
+
+name: ftdsk
+
+# Bendra visoms PHP paslaugoms: tas pats atvaizdas, aplinka iš .env, savaiminis paleidimas po perkrovimo.
+x-php: &php
+    image: ftdsk-app:${FTDSK_TAG:?FTDSK_TAG}
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+        postgres:
+            condition: service_healthy
+
+# Darbuotojams: baigti einamą užduotį prieš sustabdant (išleidimas, perkrovimas). Ilgesnė užduotis (ZIP dalis)
+# nutraukiama ir pakartojama pagal savo eilės retry_after.
+x-worker: &worker
+    <<: *php
+    stop_grace_period: 60s
+
+services:
+    caddy:
+        image: ftdsk-web:${FTDSK_TAG:?FTDSK_TAG}
+        environment:
+            SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN}
+            ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL}
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - caddy_data:/data
+            - caddy_config:/config
+            - /var/log/caddy:/var/log/caddy
+        restart: unless-stopped
+        mem_limit: 256m
+        cpus: 1
+        depends_on:
+            app:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/up']
+            interval: 10s
+            timeout: 5s
+            retries: 6
+
+    app:
+        <<: *php
+        mem_limit: 1536m
+        cpus: 2
+        healthcheck:
+            test: ['CMD', 'php', '-r', 'error_reporting(0); exit(fsockopen("127.0.0.1", 9000) === false ? 1 : 0);']
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 60s
+
+    # Tvarkaraštis (routes/console.php): šlavėjas, apdorojimo, skelbimo, ZIP, antros kopijos ir iškrovos komandos.
+    scheduler:
+        <<: *php
+        command: ['php', 'artisan', 'schedule:work']
+        mem_limit: 512m
+        cpus: 1
+
+    # Apdorojimo darbuotojai (D-028): du, po vieną libvips giją, PHP riba mažesnė už konteinerio. Kaip compose.yaml.
+    worker:
+        <<: *worker
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews', '--sleep=3', '--max-time=3600', '--memory=200']
+        environment:
+            VIPS_CONCURRENCY: 1
+        deploy:
+            replicas: 2
+        mem_limit: 768m
+        cpus: 1
+
+    # ZIP dalių darbuotojas: lygiai vienas (config/queue.php jungtis „zip“).
+    zip-worker:
+        <<: *worker
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'zip', '--sleep=3', '--max-time=3600', '--memory=200']
+        deploy:
+            replicas: 1
+        mem_limit: 512m
+        cpus: 1
+
+    # Antros kopijos darbuotojas: lygiai vienas, vienas SFTP ryšys (D-153, ftdsk.archive.connections).
+    archive-worker:
+        <<: *worker
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'archive', '--sleep=3', '--max-time=3600', '--memory=200']
+        deploy:
+            replicas: 1
+        mem_limit: 512m
+        cpus: 1
+
+    # 12 GB serveris: Postgres gauna ~4 GB, likę – PHP paslaugoms, Caddy ir sistemai.
+    postgres:
+        image: postgres:17
+        command:
+            - postgres
+            - -c
+            - shared_buffers=1GB
+            - -c
+            - effective_cache_size=3GB
+            - -c
+            - work_mem=16MB
+            - -c
+            - maintenance_work_mem=256MB
+            - -c
+            - max_connections=100
+        environment:
+            POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD}
+            POSTGRES_DB: ${DB_DATABASE:?DB_DATABASE}
+        volumes:
+            - postgres:/var/lib/postgresql/data
+        restart: unless-stopped
+        mem_limit: 4g
+        cpus: 2
+        shm_size: 256m
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    postgres:
+    caddy_data:
+    caddy_config:

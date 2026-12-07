@@ -62,7 +62,7 @@ Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
         Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
         Route::post('/cover', [AlbumCoverController::class, 'update'])->name('app.albums.cover.update');
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
-        Route::post('/uploads', [UploadController::class, 'open'])->name('app.albums.uploads.open');
+        Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
     });
 
@@ -99,6 +99,7 @@ Route::get('/{photographer}/{gallery}/zip', [GalleryController::class, 'zip'])
 
 Route::get('/{photographer}/{gallery}/zip/{part}', [GalleryController::class, 'zipPart'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'part' => '[0-9a-z]{26}'])
+    ->middleware('throttle:signed-links')
     ->name('gallery.zip.download');
 
 // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
@@ -109,4 +110,5 @@ Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'phot
 // Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
 Route::get('/{photographer}/{gallery}/{photo}/download', [GalleryController::class, 'download'])
     ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+    ->middleware('throttle:signed-links')
     ->name('gallery.photo.download');
