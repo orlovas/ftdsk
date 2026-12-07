@@ -6,6 +6,7 @@ use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LandingController;
@@ -34,6 +35,15 @@ Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show
 Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('login.activate');
+
+// El. pašto keitimo patvirtinimas (W5b, D-208): GET parodo, POST pritaiko. Trys dalys, žetonas 64 ženklai – su galerijos
+// nuotraukos adresu (26 ženklai) nesikerta, o „login“ – rezervuotas žodis.
+Route::get('/login/email/{token}', [EmailChangeController::class, 'show'])
+    ->middleware('throttle:10,1')
+    ->name('email-change.show');
+Route::post('/login/email/{token}', [EmailChangeController::class, 'apply'])
+    ->middleware('throttle:10,1')
+    ->name('email-change.apply');
 
 // Paslaugos savininko administravimas (ADR-B17, D-200): tik su ADMIN_ENABLED=true ir būtinai prieš galerijos
 // maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia;
