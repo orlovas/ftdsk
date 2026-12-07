@@ -5,7 +5,9 @@ namespace Tests\Feature\Admin;
 use App\Alerts\AlertChannel;
 use App\Enums\ActorType;
 use App\Models\ActionLogEntry;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Mockery;
@@ -48,6 +50,47 @@ class AdminLoginLogTest extends TestCase
         $this->assertSame('TestBrowser/1.0', $entry->user_agent);
 
         $this->assertSame(['ftdsk admin: login, admin '.$admin->id.'.'], $this->channel->messages);
+    }
+
+    public function test_alerts_are_sent_after_the_response_and_do_not_hold_the_login(): void
+    {
+        // Telegram gali atsakyti tik po alerts.telegram.timeout_seconds: perspėjimas siunčiamas po atsakymo (PR 7).
+        $deferred = new class extends DeferredCallbackCollection
+        {
+            public bool $hold = true;
+
+            public function invokeWhen(?Closure $when = null): void
+            {
+                if (! $this->hold) {
+                    parent::invokeWhen($when);
+                }
+            }
+        };
+        $this->app->instance(DeferredCallbackCollection::class, $deferred);
+        $admin = $this->createAdmin();
+
+        $this->loginAsAdmin()->assertRedirect('/admin');
+        $this->failLogin('nobody@example.lt', '10.0.1.2');
+
+        $this->assertSame([], $this->channel->messages);
+        $this->assertCount(2, $deferred);
+
+        $deferred->hold = false;
+        $deferred->invoke();
+
+        $this->assertSame('ftdsk admin: login, admin '.$admin->id.'.', $this->channel->messages[0]);
+        $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed admin login attempt(s)', $this->channel->messages[1]);
+    }
+
+    public function test_a_failed_json_login_is_alerted_after_its_422_response(): void
+    {
+        // Atidėti veiksmai po atsakymo ≥ 400 vykdomi tik su always: true.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.3'])
+            ->postJson('/admin/login', ['email' => 'nobody@example.lt', 'password' => 'wrong password!', 'code' => '000000'])
+            ->assertStatus(422);
+
+        $this->assertCount(1, $this->channel->messages);
+        $this->assertStringStartsWith('ftdsk admin ALERT: 1 failed admin login attempt(s)', $this->channel->messages[0]);
     }
 
     public function test_a_failed_login_names_the_claimed_admin_by_id_only(): void
