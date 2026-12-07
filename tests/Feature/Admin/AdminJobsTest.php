@@ -24,13 +24,14 @@ class AdminJobsTest extends TestCase
     public function test_the_row_shows_queue_job_class_error_and_failed_time(): void
     {
         // Laikas žinomas: 10:00 UTC žiemą Vilniuje yra 12:00 (DisplayTime, ftdsk.display_timezone).
-        $this->failedJob('zip', 'App\Jobs\BuildZipPart', "RuntimeException: nepavyko sudėti\nStack trace: #0 ...", '2026-12-01 10:00:00');
+        $id = $this->failedJob('zip', 'App\Jobs\BuildZipPart', "RuntimeException: nepavyko sudėti\nStack trace: #0 ...", '2026-12-01 10:00:00');
 
         $this->createAdmin();
         $this->loginAsAdmin();
 
         $this->get('/admin/jobs')
             ->assertOk()
+            ->assertSee('<td>'.$id.'</td>', false)
             ->assertSeeInOrder([
                 'zip',
                 'App\Jobs\BuildZipPart',
@@ -70,20 +71,60 @@ class AdminJobsTest extends TestCase
         $response->assertDontSee('Antra eilutė');
     }
 
-    public function test_queue_depths_count_waiting_jobs_per_queue(): void
+    public function test_queue_depths_count_job_rows_per_queue(): void
     {
         $this->queuedJob('archive');
         $this->queuedJob('zip');
         $this->queuedJob('zip');
+        // Skaičiuojamos visos jobs eilutės: vykdoma (reserved_at) ir atidėta (available_at ateityje) irgi.
+        $this->queuedJob('zip', ['reserved_at' => now()->getTimestamp()]);
+        $this->queuedJob('zip', ['available_at' => now()->addHour()->getTimestamp()]);
 
         $this->createAdmin();
         $this->loginAsAdmin();
 
         $this->get('/admin/jobs')
             ->assertOk()
-            ->assertSeeInOrder(['archive', '1', 'zip', '2'])
-            // Laukiančių užduočių payload į ekraną irgi neina.
+            ->assertSeeInOrder(['archive', '1', 'zip', '4'])
+            // Užduočių eilėje payload į ekraną irgi neina.
             ->assertDontSee('App\Jobs\BuildZipPart');
+    }
+
+    public function test_a_missing_job_class_or_error_shows_a_dash(): void
+    {
+        // Payload be displayName ir tuščia exception: abi langelės – bendras lentelių žymuo „—“.
+        DB::table('failed_jobs')->insert([
+            'uuid' => (string) Str::uuid(),
+            'connection' => 'database',
+            'queue' => 'zip',
+            'payload' => '{"data":{}}',
+            'exception' => '',
+            'failed_at' => '2026-12-01 10:00:00',
+        ]);
+        // Sugadintas payload (ne JSON): klasės vardo nėra, ekranas vis tiek rodo eilutę.
+        DB::table('failed_jobs')->insert([
+            'uuid' => (string) Str::uuid(),
+            'connection' => 'database',
+            'queue' => 'archive',
+            'payload' => 'ne-json',
+            'exception' => 'RuntimeException: klaida',
+            'failed_at' => '2026-12-01 11:00:00',
+        ]);
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $this->get('/admin/jobs')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'archive',
+                __('admin.table.none'),
+                'RuntimeException: klaida',
+                'zip',
+                __('admin.table.none'),
+                __('admin.table.none'),
+            ])
+            ->assertDontSee('ne-json');
     }
 
     public function test_newest_failures_come_first(): void
@@ -183,9 +224,9 @@ class AdminJobsTest extends TestCase
      *
      * @param  array<string, mixed>  $extra
      */
-    private function failedJob(string $queue, string $displayName, string $exception, string $failedAt = '2026-12-01 10:00:00', array $extra = []): void
+    private function failedJob(string $queue, string $displayName, string $exception, string $failedAt = '2026-12-01 10:00:00', array $extra = []): int
     {
-        DB::table('failed_jobs')->insert([
+        return DB::table('failed_jobs')->insertGetId([
             'uuid' => (string) Str::uuid(),
             'connection' => 'database',
             'queue' => $queue,
@@ -198,15 +239,18 @@ class AdminJobsTest extends TestCase
         ]);
     }
 
-    private function queuedJob(string $queue): void
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function queuedJob(string $queue, array $extra = []): void
     {
-        DB::table('jobs')->insert([
+        DB::table('jobs')->insert(array_merge([
             'queue' => $queue,
             'payload' => '{"displayName":"App\Jobs\BuildZipPart"}',
             'attempts' => 0,
             'reserved_at' => null,
             'available_at' => now()->getTimestamp(),
             'created_at' => now()->getTimestamp(),
-        ]);
+        ], $extra));
     }
 }

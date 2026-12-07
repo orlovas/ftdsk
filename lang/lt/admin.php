@@ -57,11 +57,11 @@ return [
             'failed' => 'Nepavyko', // RU: Время сбоя
             'depth' => 'Užduočių', // RU: Задач в очереди
         ],
-        // Tuščia reikšmė: nėra klasės vardo ar klaidos eilutės.
-        'none' => '—', // RU: — (прочерк)
     ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
+        // Bendras tuščios langelės žymuo visoms administravimo lentelėms.
+        'none' => '—', // RU: — (прочерк)
         'pages' => 'Puslapiai', // RU: Страницы
         'previous' => 'Ankstesnis puslapis', // RU: Предыдущая страница
         'next' => 'Kitas puslapis', // RU: Следующая страница

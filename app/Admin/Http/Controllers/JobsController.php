@@ -34,11 +34,12 @@ final class JobsController
                 (string) $job->queue,
                 $this->jobName((string) $job->payload),
                 $this->errorLine((string) $job->exception),
-                DisplayTime::format(Carbon::parse((string) $job->failed_at)) ?? (string) __('admin.jobs.none'),
+                DisplayTime::format(Carbon::parse((string) $job->failed_at)),
             ];
         }
 
-        // Eilių gylis: kiek užduočių laukia kiekvienoje eilėje. Tik skaičiai, be payload.
+        // Eilių gylis: kiek užduočių yra kiekvienoje eilėje (visos jobs eilutės, taip pat vykdomos ir atidėtos).
+        // Tik skaičiai, be payload.
         $depths = DB::table('jobs')
             ->select(['queue'])
             ->selectRaw('count(*) as depth')
@@ -75,7 +76,7 @@ final class JobsController
         $decoded = json_decode($payload, true);
         $name = is_array($decoded) ? ($decoded['displayName'] ?? null) : null;
 
-        return is_string($name) && $name !== '' ? $name : (string) __('admin.jobs.none');
+        return is_string($name) && $name !== '' ? $name : (string) __('admin.table.none');
     }
 
     /** Pirmoji exception eilutė, apkarpyta iki EXCEPTION_CHARS; stack trace nerodomas. */
@@ -84,7 +85,7 @@ final class JobsController
         $line = Str::before($exception, "\n");
 
         if ($line === '') {
-            return (string) __('admin.jobs.none');
+            return (string) __('admin.table.none');
         }
 
         return mb_substr($line, 0, self::EXCEPTION_CHARS);
