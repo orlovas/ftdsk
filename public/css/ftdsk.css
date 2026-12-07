@@ -51,6 +51,19 @@
     /* Galerijos eilės aukštis prieš ištempiant. Telefone žemesnis: į eilę telpa trys vertikalūs kadrai, o vertikalus
        šalia horizontalaus nelieka vienas ir neišsitempia per visą ekraną (D-121). */
     --grid-row: clamp(110px, 34vw, 230px);
+
+    /* Pradinio puslapio ftd.sk kintamieji (DESIGN.md). */
+    --color-body: #333333;
+    --color-subtle: #444444;
+    --landing-max: 1360px;
+    --landing-pad: 40px;
+    --landing-pad-m: 20px;
+    --landing-h1: clamp(38px, 6.2vw, 94px);
+    --landing-btn-lg: 52px;
+    --landing-text-note: 14px;
+    --landing-text-lead: 19px;
+    --landing-text-brand: 22px;
+    --landing-text-footer-brand: 18px;
 }
 
 *,

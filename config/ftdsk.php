@@ -584,4 +584,22 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
+    'landing' => [
+        'enabled' => (bool) env('LANDING_ENABLED', false),
+        'price_monthly_cents' => 1990,
+        'price_yearly_cents' => 19900,
+        'yearly_savings_cents' => 3980,
+        'free_until' => '2028-03-31',
+        'credit_months' => 12,
+        'shutdown_notice_days' => 90,
+        'signup_url' => env('LANDING_SIGNUP_URL') ?: null,
+        'demo_url' => env('LANDING_DEMO_URL') ?: null,
+        'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,
+        'company_code' => env('LANDING_COMPANY_CODE') ?: null,
+        'contact_name' => env('LANDING_CONTACT_NAME') ?: null,
+        'contact_phone' => env('LANDING_CONTACT_PHONE') ?: null,
+        'contact_email' => env('LANDING_CONTACT_EMAIL', 'hello@jodians.com') ?: null,
+    ],
+
 ];
