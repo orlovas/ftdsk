@@ -21,9 +21,29 @@ class BetaTermsTest extends TestCase
     {
         $response = $this->get('/salygos')->assertOk()->assertSeeText(__('ftdsk.beta_terms.title'));
 
+        // Skyriaus tekste „:report“ – nuoroda į /pranesti (R3), todėl lyginama tik dalis iki jos.
         foreach ((array) __('ftdsk.beta_terms.sections') as $section) {
-            $response->assertSeeText($section['title'])->assertSeeText($section['text']);
+            $response->assertSeeText($section['title'])->assertSeeText(explode(':report', $section['text'])[0]);
         }
+
+        $this->assertCount(9, (array) __('ftdsk.beta_terms.sections'));
+    }
+
+    public function test_the_report_address_is_a_link_to_the_form_and_the_company_code_comes_only_from_the_environment(): void
+    {
+        config(['ftdsk.landing.company_code' => null]);
+
+        $this->get('/salygos')
+            ->assertOk()
+            ->assertSee('<a class="link" href="'.route('report').'">ftd.sk/pranesti</a>. Pranešimą išnagrinėjame', false)
+            ->assertSeeText('Paslaugą teikia MB Jodian, Lietuva.')
+            ->assertDontSee('įmonės kodas')
+            ->assertDontSee(':report')
+            ->assertDontSee('Reikia gimtakalbio');
+
+        config(['ftdsk.landing.company_code' => '123456789']);
+
+        $this->get('/salygos')->assertOk()->assertSeeText('Paslaugą teikia MB Jodian (įmonės kodas 123456789), Lietuva.');
     }
 
     public function test_the_invite_page_links_to_the_terms_before_the_button(): void
