@@ -85,7 +85,7 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos'],
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
