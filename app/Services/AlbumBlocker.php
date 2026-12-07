@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * dviejų laiškų. Laiškai statomi į eilę tik po COMMIT; eilėje – tik id.
  *
  * Pranešimo būsena keičiama per setAttribute(): tests/Architecture nuotraukos būsenos taisyklė atpažįsta „->status =“ bet
- * kuriam modeliui (žr. PR R2 aprašą).
+ * kuriam modeliui, o testo keisti be Sergej negalima (15 taisyklė) – klausimas PR R2 apraše. Kitur šio būdo nenaudoti.
  */
 final class AlbumBlocker
 {
@@ -35,9 +35,16 @@ final class AlbumBlocker
     /**
      * @return bool ar užblokuota dabar (false – jau buvo užblokuota, nieko nekeista)
      */
-    public function block(Request $request, Admin $admin, Album $album, string $reason, ?ContentReport $report): bool
+    /**
+     * @param  string  $facts  faktai ir aplinkybės (DSA 17 str. 3 d. b p.)
+     * @param  string  $basis  pagrindas: neteisėtas turinys pagal … ar sąlygų punktas (17 str. 3 d. d–e p.)
+     */
+    public function block(Request $request, Admin $admin, Album $album, string $facts, string $basis, ?ContentReport $report): bool
     {
-        return DB::transaction(function () use ($request, $admin, $album, $reason, $report): bool {
+        // Laukas vienas (D-305): fotografas laiške ir kabinete mato abu, pranešėjas – tik pagrindą (šablonas B „trumpai“).
+        $reason = (string) __('ftdsk.blocked.reason', ['facts' => $facts, 'basis' => $basis]);
+
+        return DB::transaction(function () use ($request, $admin, $album, $reason, $basis, $report): bool {
             $locked = Album::query()->lockForUpdate()->findOrFail($album->id);
 
             if ($locked->blocked_at !== null) {
@@ -55,7 +62,7 @@ final class AlbumBlocker
             $this->zipParts->revoke($locked);
 
             if ($report !== null) {
-                $this->decide($report, ReportStatus::Actioned, $admin, $reason, $now);
+                $this->decide($report, ReportStatus::Actioned, $admin, $basis, $now);
             }
 
             $this->log->admin($request, $admin, LoggedAction::AlbumBlocked, $locked, $report === null ? [] : ['report_id' => $report->id]);

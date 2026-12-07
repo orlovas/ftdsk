@@ -14,7 +14,8 @@ return new class extends Migration
             $table->timestamp('blocked_at')->nullable();
             // Matomas fotografui kabinete ir įrašomas į laišką pagal DSA 17 str.
             $table->text('blocked_reason')->nullable();
-            $table->foreignUlid('blocked_report_id')->nullable()->constrained('content_reports');
+            // Pranešimas po 3 m. ištrinamas (ftdsk:prune-reports, D-304): ryšys tampa null, blokavimas lieka, istorija – action_log.
+            $table->foreignUlid('blocked_report_id')->nullable()->constrained('content_reports')->nullOnDelete();
         });
     }
 

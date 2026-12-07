@@ -119,9 +119,11 @@ return [
     // Operatoriaus blokavimas (D-272). Priežastis eina fotografui (DSA 17 str.) ir pranešėjui.
     'block' => [
         'title' => 'Blokavimas', // RU: Блокировка
-        'hint' => 'Galerija taps svečiams neprieinama, niekas neištrinama. Fotografas ir pranešėjas gaus laišką su šia priežastimi.', // RU: Галерея станет недоступна гостям, ничего не удаляется. Фотограф и заявитель получат письмо с этой причиной.
-        'reason' => 'Priežastis: faktai, aplinkybės ir pagrindas', // RU: Причина: факты, обстоятельства и основание
-        'reason_required' => 'Įrašykite priežastį (iki :max ženklų).', // RU: Укажите причину (до :max знаков).
+        'hint' => 'Galerija taps svečiams neprieinama, niekas neištrinama. Fotografas gaus laišką su faktais ir pagrindu, pranešėjas – tik su pagrindu.', // RU: Галерея станет недоступна гостям, ничего не удаляется. Фотограф и заявитель получат письмо с этой причиной.
+        'facts' => 'Faktai ir aplinkybės', // RU: Факты и обстоятельства
+        'basis' => 'Pagrindas (pvz., neteisėtas turinys pagal … arba sąlygų skyrius „Kas negalima“)', // RU: Основание (незаконный контент по … или раздел условий «Kas negalima»)
+        'facts_required' => 'Įrašykite faktus ir aplinkybes (iki :max ženklų).', // RU: Укажите факты и обстоятельства (до :max знаков).
+        'basis_required' => 'Įrašykite pagrindą (iki :max ženklų).', // RU: Укажите основание (до :max знаков).
         'submit' => 'Užblokuoti galeriją', // RU: Заблокировать галерею
         'blocked_since' => 'Užblokuota nuo :date.', // RU: Заблокировано с :date.
         'unblock' => 'Nuimti blokavimą', // RU: Снять блокировку

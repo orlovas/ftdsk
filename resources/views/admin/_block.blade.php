@@ -18,9 +18,14 @@
             <input type="hidden" name="report_id" value="{{ $reportId }}">
         @endif
         <p class="muted small">{{ __('admin.block.hint') }}</p>
-        <label class="label" for="block-reason">{{ __('admin.block.reason') }}</label>
-        <textarea class="field stack__field stack__field--text" id="block-reason" name="reason" rows="5" required>{{ old('reason') }}</textarea>
-        @error('reason')
+        <label class="label" for="block-facts">{{ __('admin.block.facts') }}</label>
+        <textarea class="field stack__field stack__field--text" id="block-facts" name="facts" rows="5" required>{{ old('facts') }}</textarea>
+        @error('facts')
+            <p class="error" role="alert">{{ $message }}</p>
+        @enderror
+        <label class="label" for="block-basis">{{ __('admin.block.basis') }}</label>
+        <textarea class="field stack__field stack__field--text" id="block-basis" name="basis" rows="2" required>{{ old('basis') }}</textarea>
+        @error('basis')
             <p class="error" role="alert">{{ $message }}</p>
         @enderror
         @include('admin._step_up', ['id' => 'block-code'])
