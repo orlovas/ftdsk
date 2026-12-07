@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Admin\Http\Controllers;
+
+use App\Admin\AccountTable;
+use App\Admin\AlbumTable;
+use App\Admin\InviteTable;
+use App\Admin\PageSize;
+use App\Enums\LoggedAction;
+use App\Models\Account;
+use App\Models\DeviceSession;
+use App\Services\ActionLog;
+use App\Support\DisplayTime;
+use Carbon\CarbonInterface;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+
+/**
+ * C1: vienos paskyros ekranas (ADR-B17, D-198). Tik skaito: laukai, albumai (kaip C2), kvietimai, įrenginiai.
+ * Įrenginių sąrašas mažas (ribojamas paskyros įrenginių limito), todėl skaičiai ir paskutinis apsilankymas
+ * imami iš jo, ne atskiromis užklausomis.
+ */
+final class AccountController
+{
+    public function __invoke(Request $request, ActionLog $log, string $id): View
+    {
+        $account = Account::query()
+            ->select(['id', 'slug', 'email', 'plan', 'bytes_originals'])
+            ->findOrFail($id);
+
+        // Peržiūra – iškart po taikinio užkrovimo, prieš kitus duomenis (brifo 12 taisyklė, D-205).
+        // Ribą (ne dažniau kaip kartą per valandą porai administratorius + taikinys) laiko pats viewed().
+        $log->viewed($request, LoggedAction::ViewAccount, $account);
+
+        $albums = AlbumTable::query()
+            ->where('account_id', $account->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(PageSize::ROWS);
+
+        // Kvietimų istorija neribojama, todėl ir ji puslapiuojama po 50; savo puslapio vardas,
+        // kad albumų ?page= jos nekeistų. Stulpeliai jau InviteTable::query() select().
+        $invites = InviteTable::query()
+            ->where('account_id', $account->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(PageSize::ROWS, ['*'], 'invites_page');
+
+        $devices = DeviceSession::query()
+            ->select(['id', 'user_agent', 'last_seen_at', 'revoked_at'])
+            ->where('account_id', $account->id)
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $none = (string) __('admin.none');
+        $lastSeen = $devices->max('last_seen_at');
+
+        return view('admin.account', [
+            'columns' => AccountTable::columns(),
+            'rows' => [[
+                $account->slug ?? $none,
+                $account->email ?? $none,
+                $account->plan->value,
+                AccountTable::gigabytes($account->bytes_originals),
+                (string) $albums->total(),
+                (string) $devices->whereNull('revoked_at')->count(),
+                DisplayTime::format($lastSeen instanceof CarbonInterface ? $lastSeen : null) ?? $none,
+            ]],
+            'albumColumns' => AlbumTable::columns(),
+            'albumRows' => AlbumTable::rows($albums),
+            'albums' => $albums,
+            'inviteColumns' => InviteTable::columns(),
+            'inviteRows' => InviteTable::rows($invites),
+            'invites' => $invites,
+            'deviceColumns' => [
+                __('admin.account.device.agent'),
+                __('admin.account.device.last_seen'),
+                __('admin.account.device.revoked'),
+            ],
+            'deviceRows' => array_map(fn (DeviceSession $device): array => [
+                $device->user_agent ?? $none,
+                DisplayTime::format($device->last_seen_at) ?? $none,
+                DisplayTime::format($device->revoked_at) ?? $none,
+            ], $devices->all()),
+        ]);
+    }
+}
