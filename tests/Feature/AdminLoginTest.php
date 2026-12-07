@@ -12,10 +12,12 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use OTPHP\TOTP;
 use Symfony\Component\Clock\NativeClock;
+use Tests\Feature\Admin\ChecksAdminActionRoutes;
 use Tests\TestCase;
 
 class AdminLoginTest extends TestCase
 {
+    use ChecksAdminActionRoutes;
     use RefreshDatabase;
 
     private const EMAIL = 'owner@example.lt';
@@ -284,8 +286,10 @@ class AdminLoginTest extends TestCase
         $this->get('/admin')->assertRedirect('/admin/login');
     }
 
-    public function test_the_only_admin_routes_that_write_are_login_and_logout(): void
+    public function test_admin_routes_that_write_are_login_logout_or_admin_actions(): void
     {
+        // Taisyklė, ne sąrašas (Sergej, 2026-12-07, W3): rašyti gali prisijungimas, atsijungimas ir maršrutai, kurie
+        // praeina veiksmų patikrą (AuthenticateAdmin anksčiau, vienas AuthorizeAdminAction, vienas maršrutas veiksmui).
         $writing = [];
 
         foreach (Route::getRoutes() as $route) {
@@ -296,8 +300,9 @@ class AdminLoginTest extends TestCase
             }
         }
 
-        sort($writing);
-        $this->assertSame(['admin.login.store', 'admin.logout'], $writing);
+        $this->assertContains('admin.login.store', $writing);
+        $this->assertContains('admin.logout', $writing);
+        $this->assertSame([], $this->adminActionRouteViolations(Route::getRoutes()->getRoutes()));
     }
 
     public function test_without_admin_enabled_there_are_no_admin_routes(): void

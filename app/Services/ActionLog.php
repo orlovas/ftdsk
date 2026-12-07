@@ -6,6 +6,7 @@ use App\Enums\ActorType;
 use App\Enums\AdminAction;
 use App\Enums\AdminRole;
 use App\Enums\LoggedAction;
+use App\Enums\Plan;
 use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use Illuminate\Database\Eloquent\Model;
@@ -65,7 +66,7 @@ final class ActionLog
             throw new LogicException('A view needs a loaded target id (select the id column).');
         }
 
-        $key = 'action-log:view:'.$admin->getKey().':'.$this->targetType($target).':'.$targetId;
+        $key = 'action-log:view:'.$admin->getKey().':'.self::targetType($target).':'.$targetId;
 
         if (! Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
             return;
@@ -114,7 +115,7 @@ final class ActionLog
         $entry->actor_type = $actorType;
         $entry->actor_id = $actorId;
         $entry->action = $action->value;
-        $entry->target_type = $target !== null ? $this->targetType($target) : null;
+        $entry->target_type = $target !== null ? self::targetType($target) : null;
         $entry->target_id = $target?->getKey();
         $entry->meta = $meta === [] ? null : $meta;
         $entry->ip = $request?->ip();
@@ -124,9 +125,10 @@ final class ActionLog
     }
 
     /**
-     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album).
+     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album). Tas pats žodis – ir perspėjimuose
+     * (AdminActionAlerts), kad žinutę būtų galima sutapatinti su žurnalo eilute.
      */
-    private function targetType(Model $target): string
+    public static function targetType(Model $target): string
     {
         return Str::snake(class_basename($target));
     }
@@ -153,6 +155,9 @@ final class ActionLog
             'locked' => is_bool($value),
             // Administratoriaus veiksmas (D-204): tik AdminAction reikšmė, ne laisvas tekstas.
             'action' => is_string($value) && AdminAction::tryFrom($value) !== null,
+            // Išduoto kvietimo tarifas ir galiojimas dienomis (W3, D-209).
+            'plan' => is_string($value) && Plan::tryFrom($value) !== null,
+            'valid_days' => is_int($value) && $value > 0,
             default => false,
         };
     }
