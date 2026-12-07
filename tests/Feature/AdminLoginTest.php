@@ -167,6 +167,22 @@ class AdminLoginTest extends TestCase
         $this->login()->assertRedirect('/admin');
     }
 
+    public function test_ipv6_addresses_of_one_48_network_share_the_per_address_limit(): void
+    {
+        config(['ftdsk.login.ipv6_prefix' => 48, 'ftdsk.rate_limits.guest_ipv6_prefix' => 64]);
+        $this->createAdmin();
+
+        // Kiekvienas bandymas iš kito /64, bet to paties /48: riba skaičiuojama pagal login.ipv6_prefix, ne pagal svečių /64.
+        for ($i = 1; $i <= 5; $i++) {
+            $this->login('wrong password!', "2001:db8:1:{$i}::1");
+        }
+
+        $this->login(self::PASSWORD, '2001:db8:1:ff::1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+        $this->assertGuest('admin');
+
+        $this->login(self::PASSWORD, '2001:db8:2::1')->assertRedirect('/admin');
+    }
+
     public function test_ten_failures_lock_the_email_for_fifteen_minutes_after_the_last_one_from_any_address(): void
     {
         $this->createAdmin();
