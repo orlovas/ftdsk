@@ -67,6 +67,7 @@ class Album extends Model
             'published_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'trashed_at' => 'datetime',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -167,13 +168,13 @@ class Album extends Model
     }
 
     /**
-     * Paskelbtas ir ne šiukšlinėje: tik tokiam albumui sudaromos ZIP dalys.
+     * Paskelbtas, ne šiukšlinėje ir neužblokuotas operatoriaus (D-272): tik tokiam albumui sudaromos ZIP dalys.
      *
      * @param  Builder<Album>  $query
      */
     public function scopePublished(Builder $query): void
     {
-        $query->whereNotNull('published_at')->whereNull('trashed_at');
+        $query->whereNotNull('published_at')->whereNull('trashed_at')->whereNull('blocked_at');
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Services\GalleryShare;
 use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
 use App\Storage\OriginalStoreUnavailable;
+use App\Support\DisplayTime;
 use App\Uploads\DeclaredFile;
 use App\Uploads\Verdict;
 use Illuminate\Contracts\View\View;
@@ -120,6 +121,12 @@ class UploadController extends Controller
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
+            // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
+            'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
+                'date' => DisplayTime::format($album->blocked_at),
+                'reason' => (string) $album->blocked_reason,
+                'email' => (string) config('ftdsk.landing.contact_email'),
+            ]),
             // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [
                 'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],

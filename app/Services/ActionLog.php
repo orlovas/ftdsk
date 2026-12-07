@@ -158,6 +158,8 @@ final class ActionLog
             // Išduoto kvietimo tarifas ir galiojimas dienomis (W3, D-209).
             'plan' => is_string($value) && Plan::tryFrom($value) !== null,
             'valid_days' => is_int($value) && $value > 0,
+            // Pranešimas apie turinį, pagal kurį užblokuota galerija (D-272): tik jo ULID.
+            'report_id' => is_string($value) && Str::isUlid($value),
             default => false,
         };
     }

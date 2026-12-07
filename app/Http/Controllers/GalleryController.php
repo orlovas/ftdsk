@@ -12,6 +12,7 @@ use App\Storage\PreviewStore;
 use App\Support\LimitWait;
 use App\Support\PublicLink;
 use App\Zip\ZipOffer;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
 /**
  * Viešas galerijos puslapis ftd.sk/{fotografas}/{galerija} ir vienos nuotraukos peržiūra
  * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo ir ZIP dalių atsisiuntimas. Randamas tik
- * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404.
+ * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404; užblokuotas
+ * operatoriaus (D-272) – 451 „galerija neprieinama“.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
  * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
  */
@@ -306,6 +308,12 @@ class GalleryController extends Controller
 
         if ($album === null) {
             abort(404);
+        }
+
+        // Užblokuota operatoriaus (D-272): visiems galerijos adresams (puslapis, slaptažodis, nuotrauka, originalas, ZIP) –
+        // tas pats puslapis be pavadinimo ir be jokio peržiūros adreso. Niekas netrinama.
+        if ($album->blocked_at !== null) {
+            throw new HttpResponseException($this->noindex(response()->view('gallery.blocked', [], 451)));
         }
 
         return $album;
