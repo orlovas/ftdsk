@@ -301,4 +301,12 @@ return [
         'revoke' => 'Atšaukti',
     ],
 
+    // Juodraštis (Q-055). Užklausų riba (429): pasirašytų nuorodų, kvietimo ir prisijungimo adresai.
+    'errors' => [
+        'too_many_requests' => [
+            'title' => 'Per daug užklausų',
+            'text' => 'Palauk minutę ir bandyk dar kartą.',
+        ],
+    ],
+
 ];
