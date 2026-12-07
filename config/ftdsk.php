@@ -85,7 +85,7 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage'],
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
@@ -455,6 +455,8 @@ return [
         'connection' => 'pgsql',
         // Katalogas antroje saugykloje (originalai guli po „o/“).
         'directory' => 'db',
+        // Serverio .env kopijos (D-051): ftdsk:backup-env, paleidžia išleidimas su ENV_BACKUP_ENABLED=true.
+        'env_directory' => 'env',
         // Kada kasdien (UTC).
         'daily_at' => '01:30',
         // pg_dump ir šifravimo riba (ir atkūrimo patikros).
@@ -535,6 +537,16 @@ return [
         // Po sėkmingos ftdsk:check-second-copy (kas 15 min., tik su ARCHIVE_COPY_ENABLED; periodas 15 min., grace 30 min.).
         'second_copy_url' => env('HEARTBEAT_SECOND_COPY_URL') ?: null,
         'timeout_seconds' => 10,
+    ],
+
+    // Dūmų patikra po išleidimo (ftdsk:smoke, PR 7).
+    'smoke' => [
+        'timeout_seconds' => 60,
+        // Apdorojimas ir paskelbimas (tvarkaraštis kas minutę) – keli darbuotojų ciklai.
+        'wait_seconds' => 600,
+        // Antra kopija statoma kas 15 min. (archive.copy.check_every_minutes), todėl laukiama ilgiau.
+        'archive_wait_seconds' => 1500,
+        'poll_seconds' => 5,
     ],
 
     // Paslaugos savininko administravimas (ADR-B17).

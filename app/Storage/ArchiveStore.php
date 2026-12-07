@@ -8,7 +8,7 @@ use InvalidArgumentException;
  * Antroji originalų kopija kitame tiekėjui (D-110, D-167): Hetzner Storage Box per SFTP. Vienintelis kelias prie jos
  * iš programos kodo (B-02, 0.4, 6 invariantas). Metodų, kurie trina ar perrašo objektą, čia nėra tyčia
  * (1 ir 2 invariantai). Originalo raktas tas pats, kaip OriginalStore (5 invariantas). Čia pat, po „db/“, guli ir
- * užšifruotos duomenų bazės iškrovos (D-147).
+ * užšifruotos duomenų bazės iškrovos (D-147), o po „env/“ – užšifruotos serverio .env kopijos (D-051).
  */
 interface ArchiveStore
 {
