@@ -172,12 +172,12 @@ class AdminLoginTest extends TestCase
         config(['ftdsk.login.ipv6_prefix' => 48, 'ftdsk.rate_limits.guest_ipv6_prefix' => 64]);
         $this->createAdmin();
 
-        // Kiekvienas bandymas iš kito /64, bet to paties /48: riba skaičiuojama pagal login.ipv6_prefix, ne pagal svečių /64.
+        // Kiekvienas bandymas iš kito /56 (taigi ir kito /64), bet to paties /48: riba skaičiuojama pagal login.ipv6_prefix.
         for ($i = 1; $i <= 5; $i++) {
-            $this->login('wrong password!', "2001:db8:1:{$i}::1");
+            $this->login('wrong password!', "2001:db8:1:{$i}00::1");
         }
 
-        $this->login(self::PASSWORD, '2001:db8:1:ff::1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+        $this->login(self::PASSWORD, '2001:db8:1:ff00::1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
         $this->assertGuest('admin');
 
         $this->login(self::PASSWORD, '2001:db8:2::1')->assertRedirect('/admin');
