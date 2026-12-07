@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use App\Models\Account;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
@@ -25,17 +26,18 @@ class LandingTest extends TestCase
         $this->get('/en')->assertNotFound();
     }
 
-    public function test_lt_landing_renders_meta_config_price_quota_and_links(): void
+    public function test_lt_landing_renders_meta_config_price_quota_d291_and_links(): void
     {
         config([
             'ftdsk.landing.enabled' => true,
-            'ftdsk.landing.price_monthly_cents' => 2490,
             'ftdsk.landing.signup_url' => null,
             'ftdsk.landing.demo_url' => null,
             'ftdsk.landing.contact_phone' => null,
             'ftdsk.landing.contact_email' => 'hello@jodians.com',
             'ftdsk.landing.company_name' => 'MB Jodian',
         ]);
+
+        $this->assertArrayNotHasKey('yearly_savings_cents', config('ftdsk.landing'));
 
         $response = $this->get('/');
 
@@ -47,22 +49,30 @@ class LandingTest extends TestCase
             ->assertSee('<link rel="alternate" hreflang="en" href="'.route('home.en').'">', false)
             ->assertSee('<link rel="alternate" hreflang="x-default" href="'.route('home').'">', false)
             ->assertSee('<link rel="preload" href="'.asset('fonts/archivo-var.woff2').'" as="font" type="font/woff2" crossorigin>', false)
-            ->assertSeeText('24,90 €')
+            ->assertSee("19,90\u{00A0}€", false)
             ->assertSeeText('15 GB')
+            ->assertSeeInOrder([
+                '<h1',
+                __('landing.hero.unlimited_note', [], 'lt'),
+                'href="'.route('beta.terms').'"',
+            ], false)
             ->assertSee('href="'.route('home.en').'"', false)
             ->assertSee('href="'.route('login').'"', false)
             ->assertSee('href="#pavyzdys"', false)
-            ->assertSee('href="'.route('beta.terms').'"', false)
             ->assertSee('mailto:hello@jodians.com', false)
             ->assertSeeText('MB Jodian')
             ->assertDontSee('tel:', false)
             ->assertDontSee('Privatumas')
             ->assertDontSee('security@ftd.sk')
+            ->assertDontSee(__('landing.footer.report', [], 'lt'))
             ->assertDontSee('<script', false)
             ->assertDontSee('fonts.googleapis.com', false);
+
+        config(['ftdsk.landing.price_monthly_cents' => 2490]);
+        $this->get('/')->assertOk()->assertSee("24,90\u{00A0}€", false);
     }
 
-    public function test_en_landing_renders_english_locale_and_price_format(): void
+    public function test_en_landing_renders_english_locale_price_format_and_d291(): void
     {
         config([
             'ftdsk.landing.enabled' => true,
@@ -78,9 +88,33 @@ class LandingTest extends TestCase
             ->assertSee('<link rel="alternate" hreflang="lt" href="'.route('home').'">', false)
             ->assertSeeText('€24.90')
             ->assertSeeText('15 GB')
+            ->assertSeeInOrder([
+                '<h1',
+                __('landing.hero.unlimited_note', [], 'en'),
+                'href="'.route('beta.terms').'"',
+            ], false)
             ->assertSee('href="'.route('home').'"', false)
             ->assertSeeText(__('landing.hero.title_line_1', [], 'en'))
-            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'));
+            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'))
+            ->assertDontSee(__('landing.footer.report', [], 'en'));
+    }
+
+    public function test_report_link_appears_in_footer_only_when_report_route_exists(): void
+    {
+        config(['ftdsk.landing.enabled' => true]);
+
+        Route::get('/pranesti', fn () => '')->name('report');
+        app('router')->getRoutes()->refreshNameLookups();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="'.route('report').'"', false)
+            ->assertSeeText(__('landing.footer.report', [], 'lt'));
+
+        $this->get('/en')
+            ->assertOk()
+            ->assertSee('href="'.route('report').'"', false)
+            ->assertSeeText(__('landing.footer.report', [], 'en'));
     }
 
     public function test_custom_signup_demo_phone_and_empty_company_settings(): void

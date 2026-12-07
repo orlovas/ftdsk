@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Number;
 
 /**
@@ -41,6 +42,7 @@ final class LandingController extends Controller
             'contactEmail' => $this->nonEmpty(config('ftdsk.landing.contact_email')),
             'contactPhone' => $phone,
             'contactPhoneHref' => $phoneDigits !== '' ? 'tel:'.$phoneDigits : null,
+            'reportUrl' => Route::has('report') ? route('report') : null,
         ]);
     }
 
@@ -50,7 +52,7 @@ final class LandingController extends Controller
             ? (string) intdiv($cents, 100)
             : number_format($cents / 100, 2, $locale === 'en' ? '.' : ',', '');
 
-        return $locale === 'en' ? '€'.$amount : $amount.' €';
+        return $locale === 'en' ? '€'.$amount : $amount."\u{00A0}€";
     }
 
     private function nonEmpty(mixed $value): ?string

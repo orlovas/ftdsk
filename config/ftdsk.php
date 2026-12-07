@@ -589,7 +589,6 @@ return [
         'enabled' => (bool) env('LANDING_ENABLED', false),
         'price_monthly_cents' => 1990,
         'price_yearly_cents' => 19900,
-        'yearly_savings_cents' => 3980,
         'free_until' => '2028-03-31',
         'credit_months' => 12,
         'shutdown_notice_days' => 90,

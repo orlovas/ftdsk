@@ -26,6 +26,7 @@ return [
     'hero' => [
         'title_line_1' => 'Neribota vieta galerijoms.', // RU: Неограниченное место для галерей.
         'title_line_2' => ':price per mėnesį.', // RU: :price в месяц.
+        'unlimited_note' => 'Nuotraukoms, kurias perduodate klientams.', // RU: Для фотографий, которые вы передаёте клиентам.
         'lead' => 'Galerijos jūsų klientams: atranka širdelėmis, skaidrės ir atsisiuntimas su PIN kodu. Įkeliate visą fotosesiją ir neskaičiuojate gigabaitų.', // RU: Галереи для ваших клиентов: отбор сердечками, слайдшоу и скачивание с PIN-кодом. Загружаете всю съёмку и не считаете гигабайты.
         'cta_secondary' => 'Pavyzdinė galerija', // RU: Пример галереи
         'note' => ':free nemokamai, mokėjimo kortelės nereikia', // RU: :free бесплатно, банковская карта не нужна
@@ -34,6 +35,7 @@ return [
     'footer' => [
         'company_country' => ':company, Lietuva', // RU: :company, Литва
         'terms' => 'Taisyklės', // RU: Условия
+        'report' => 'Pranešti', // RU: Сообщить о нарушении
     ],
 
 ];
