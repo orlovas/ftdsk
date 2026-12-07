@@ -113,6 +113,20 @@ return [
             'rejected' => 'Atmesta', // RU: Отклонена
         ],
     ],
+    'zip_parts' => [
+        'title' => 'ZIP dalys', // RU: ZIP-части
+        'long' => 'Ilgai', // RU: Долго
+        'column' => [
+            'album' => 'Albumas', // RU: Альбом
+            'number' => 'Dalies nr.', // RU: Номер части
+            'state' => 'Būsena', // RU: Состояние
+            'bytes' => 'Baitai', // RU: Байты
+            'files' => 'Failai', // RU: Файлы
+            'epoch' => 'Epocha', // RU: Эпоха
+            'created' => 'Sukurta', // RU: Создана
+            'updated' => 'Atnaujinta', // RU: Обновлена
+        ],
+    ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
         // Vienintelis tuščios langelės žymuo visoms administravimo lentelėms ir ekranams.
