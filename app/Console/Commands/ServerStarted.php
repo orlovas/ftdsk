@@ -2,13 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Alerts\AlertChannel;
-use App\Alerts\AlertChannelUnavailable;
+use App\Alerts\AlertSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 
 /**
  * Pranešimas operatoriui, kad serveris buvo paleistas iš naujo ir vėl veikia (PR 7). Paleidžia tvarkaraštis, todėl žinutė
@@ -43,12 +40,9 @@ class ServerStarted extends Command
             return self::SUCCESS;
         }
 
-        try {
-            app(AlertChannel::class)->send('ftdsk: the server started at '.$bootedAt->format('Y-m-d H:i').' UTC and runs again (scheduler is up).');
-        } catch (AlertChannelUnavailable|InvalidArgumentException $exception) {
-            // Neįsimenama: kitas paleidimas po check_every_minutes bandys dar kartą.
-            Log::error('Server start alert not sent.', ['error' => $exception->getMessage()]);
-            $this->error('not sent: '.$exception->getMessage());
+        // Neįsimenama, jei nepavyko: kitas paleidimas po check_every_minutes bandys dar kartą.
+        if (! app(AlertSender::class)->send('ftdsk: the server started at '.$bootedAt->format('Y-m-d H:i').' UTC and runs again (scheduler is up).', 'Server start alert not sent.')) {
+            $this->error('not sent, see the log');
 
             return self::FAILURE;
         }

@@ -4,10 +4,7 @@ namespace App\Alerts;
 
 use App\Models\Admin;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 
 /**
  * Perspėjimai apie administratoriaus prisijungimus (D-206). Žinutėse tik veiksmo tipas, administratoriaus id ir skaičiai:
@@ -26,14 +23,16 @@ final class AdminLoginAlerts
 {
     private const EPISODE = 'alerts:admin-login-failures';
 
+    private const NOT_DELIVERED = 'Admin login alert not delivered.';
+
     /**
-     * Kanalas imamas tik siunčiant, kaip SecondCopyMonitor: blogai sukonfigūruotas kanalas neturi sulaužyti prisijungimo.
+     * Kanalas imamas tik siunčiant (AlertSender): blogai sukonfigūruotas kanalas neturi sulaužyti prisijungimo.
      */
-    public function __construct(private readonly Container $container) {}
+    public function __construct(private readonly AlertSender $sender) {}
 
     public function succeeded(Admin $admin): void
     {
-        $this->deliver('ftdsk admin: login, admin '.$admin->getKey().'.');
+        $this->sender->send('ftdsk admin: login, admin '.$admin->getKey().'.', self::NOT_DELIVERED);
     }
 
     public function failed(): void
@@ -62,7 +61,7 @@ final class AdminLoginAlerts
                 ? $this->startMessage((int) $state['count'], $since)
                 : 'ftdsk admin REMINDER: '.$state['count'].' failed admin login attempt(s) since '.$since.', still going on.';
 
-            if ($this->deliver($message)) {
+            if ($this->sender->send($message, self::NOT_DELIVERED)) {
                 $state['last_sent'] = $now->toIso8601String();
             }
         }
@@ -76,26 +75,5 @@ final class AdminLoginAlerts
             .'Further failures are not reported one by one until there have been none for '.(int) config('ftdsk.alerts.admin_login.quiet_minutes').' min;'
             .' a reminder with the count comes every '.(int) config('ftdsk.alerts.admin_login.reminder_every_minutes').' min while they go on.'."\n"
             .'Every attempt is in the action log (login_failed).';
-    }
-
-    private function deliver(string $message): bool
-    {
-        try {
-            $this->channel()->send($message);
-        } catch (AlertChannelUnavailable|InvalidArgumentException $exception) {
-            Log::error('Admin login alert not delivered.', ['error' => $exception->getMessage()]);
-
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Atskiras metodas be „throws“ žymos, kaip SecondCopyMonitor::channel().
-     */
-    private function channel(): AlertChannel
-    {
-        return $this->container->make(AlertChannel::class);
     }
 }

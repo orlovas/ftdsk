@@ -2,12 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Alerts\AlertChannel;
-use App\Alerts\AlertChannelUnavailable;
+use App\Alerts\AlertSender;
 use App\Services\DatabaseDump;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -54,10 +52,6 @@ class DumpDatabase extends Command
             return;
         }
 
-        try {
-            app(AlertChannel::class)->send('ftdsk: the daily database dump failed. See the log, then run: php artisan ftdsk:dump-database');
-        } catch (AlertChannelUnavailable|InvalidArgumentException $exception) {
-            Log::error('Database dump alert not sent.', ['error' => $exception->getMessage()]);
-        }
+        app(AlertSender::class)->send('ftdsk: the daily database dump failed. See the log, then run: php artisan ftdsk:dump-database', 'Database dump alert not sent.');
     }
 }
