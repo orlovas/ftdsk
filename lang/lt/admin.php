@@ -88,9 +88,8 @@ return [
         'new' => 'Naujas kvietimas', // RU: Новое приглашение
     ],
     // W3: kvietimo išdavimas (D-209), kaip komanda ftdsk:invite.
+    // Antraštė – invites.new, plano ir galiojimo žodžiai – invites.column.*.
     'issue' => [
-        'title' => 'Naujas kvietimas', // RU: Новое приглашение
-        'plan' => 'Planas', // RU: План
         'days' => 'Galioja dienų', // RU: Действует дней
         'days_hint' => 'Tuščia – :default d. Daugiausia :max d.', // RU: Пусто – :default дн. Максимум :max дн.
         'slug' => 'Adreso dalis', // RU: Часть адреса (slug)
@@ -99,7 +98,6 @@ return [
         'done' => 'Kvietimas išduotas', // RU: Приглашение выдано
         'link' => 'Nuoroda', // RU: Ссылка
         'link_once' => 'Nuoroda rodoma tik dabar: niekur nesaugoma ir vėliau jos parodyti nebus galima. Nukopijuokite ir išsiųskite fotografui.', // RU: Ссылка показана только сейчас: нигде не хранится и позже её показать будет нельзя. Скопируйте и отправьте фотографу.
-        'expires' => 'Galioja iki', // RU: Действует до
         'back' => 'Į kvietimų sąrašą', // RU: К списку приглашений
     ],
     'jobs' => [

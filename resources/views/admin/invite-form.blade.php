@@ -1,14 +1,14 @@
 {{-- W3: kvietimo išdavimo forma (D-209). Laukai kaip komandos ftdsk:invite; kodas – šviežias, kiekvienam veiksmui (D-203). --}}
 @extends('admin.layout')
 
-@section('title', __('admin.issue.title'))
+@section('title', __('admin.invites.new'))
 
 @section('content')
-    <h1 class="title">{{ __('admin.issue.title') }}</h1>
+    <h1 class="title">{{ __('admin.invites.new') }}</h1>
 
     <form class="form-contents" method="post" action="{{ route('admin.invites.store') }}">
         @csrf
-        <label class="label" for="invite-plan">{{ __('admin.issue.plan') }}</label>
+        <label class="label" for="invite-plan">{{ __('admin.invites.column.plan') }}</label>
         <select class="field" id="invite-plan" name="plan" required>
             @foreach ($plans as $plan)
                 <option value="{{ $plan }}" @selected(old('plan', $plans[0]) === $plan)>{{ $plan }}</option>

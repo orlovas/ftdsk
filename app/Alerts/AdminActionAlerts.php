@@ -4,8 +4,8 @@ namespace App\Alerts;
 
 use App\Enums\AdminAction;
 use App\Models\Admin;
+use App\Services\ActionLog;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 /**
  * Perspėjimas apie kiekvieną atliktą administratoriaus rašymo veiksmą (D-206). Žinutėje tik veiksmas, administratoriaus
@@ -20,7 +20,7 @@ final class AdminActionAlerts
     public function performed(Admin $admin, AdminAction $action, Model $target): void
     {
         $this->sender->send(
-            'ftdsk admin: '.$action->value.' by admin '.$admin->getKey().', '.Str::snake(class_basename($target)).' '.$target->getKey().'.',
+            'ftdsk admin: '.$action->value.' by admin '.$admin->getKey().', '.ActionLog::targetType($target).' '.$target->getKey().'.',
             'Admin action alert not delivered.',
         );
     }

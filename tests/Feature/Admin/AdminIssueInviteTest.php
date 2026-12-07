@@ -13,6 +13,7 @@ use App\Models\Invite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use OTPHP\TOTP;
+use RuntimeException;
 use Symfony\Component\Clock\NativeClock;
 use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
@@ -42,12 +43,12 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_an_owner_sees_the_form_and_a_link_to_it(): void
     {
-        $this->signIn();
+        $this->signInAs();
 
         $this->get('/admin/invites')->assertOk()->assertSee(route('admin.invites.create'));
         $this->get('/admin/invites/new')
             ->assertOk()
-            ->assertSee(__('admin.issue.title'))
+            ->assertSee(__('admin.invites.new'))
             ->assertSee('name="plan"', false)
             ->assertSee('name="days"', false)
             ->assertSee('name="slug"', false)
@@ -56,7 +57,7 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_support_gets_neither_the_form_nor_the_action_and_keeps_the_code(): void
     {
-        $support = $this->signIn(AdminRole::Support);
+        $support = $this->signInAs(AdminRole::Support);
         $step = $support->refresh()->totp_last_step;
 
         $this->get('/admin/invites')->assertOk()->assertDontSee(route('admin.invites.create'));
@@ -71,7 +72,7 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_an_owner_issues_an_invite_and_sees_the_link_once(): void
     {
-        $admin = $this->signIn();
+        $admin = $this->signInAs();
 
         $response = $this->issue(['plan' => 'plus', 'days' => '14', 'slug' => 'jonas'])
             ->assertOk()
@@ -111,7 +112,7 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_empty_days_and_slug_mean_the_defaults_like_the_command(): void
     {
-        $this->signIn();
+        $this->signInAs();
 
         $token = $this->tokenFrom($this->issue(['plan' => 'free', 'days' => '', 'slug' => ''])->assertOk());
 
@@ -128,7 +129,7 @@ class AdminIssueInviteTest extends TestCase
     public function test_a_taken_or_bad_slug_issues_nothing_and_logs_nothing(): void
     {
         $this->account('jonas');
-        $this->signIn();
+        $this->signInAs();
 
         // Kodas sunaudojamas prieš formos patikrą (vartai – middleware): kiekvienam bandymui – naujas žingsnis.
         foreach (['jonas' => __('ftdsk.slug.taken'), 'Jonas!' => __('ftdsk.slug.format'), 'admin' => __('ftdsk.slug.reserved')] as $slug => $error) {
@@ -145,7 +146,7 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_bad_plan_or_days_issue_nothing(): void
     {
-        $this->signIn();
+        $this->signInAs();
         $max = (int) config('ftdsk.admin.invite_max_days');
 
         foreach ([['plan' => 'gold'], ['plan' => 'free', 'days' => '0'], ['plan' => 'free', 'days' => (string) ($max + 1)], ['plan' => 'free', 'days' => 'x']] as $input) {
@@ -161,7 +162,7 @@ class AdminIssueInviteTest extends TestCase
 
     public function test_a_wrong_or_reused_code_issues_nothing(): void
     {
-        $this->signIn();
+        $this->signInAs();
 
         // Kodas, kuriuo ką tik prisijungta (tas pats žingsnis), ir neteisingas – ta pati klaida.
         $this->travel(-30)->seconds();
@@ -174,10 +175,42 @@ class AdminIssueInviteTest extends TestCase
         $this->assertSame(2, ActionLogEntry::query()->where('action', 'step_up_failed')->count());
     }
 
+    public function test_sending_the_form_again_with_the_same_code_issues_nothing_more_and_the_page_is_not_stored(): void
+    {
+        $this->signInAs();
+        $code = $this->code();
+
+        $response = $this->issue(['plan' => 'free'], $code)->assertOk();
+        // Nuoroda rodoma vieną kartą: puslapio naršyklė nesaugo (AuthenticateAdmin).
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        // Atnaujintas puslapis = ta pati forma su tuo pačiu kodu tame pačiame žingsnyje.
+        $this->issue(['plan' => 'free'], $code)->assertSessionHasErrors(['code' => __('admin.step_up.failed')]);
+
+        $this->assertSame(1, Invite::query()->count());
+        $this->assertSame(1, ActionLogEntry::query()->where('action', 'invite_issued')->count());
+    }
+
+    public function test_when_the_log_row_cannot_be_written_no_invite_and_no_account_remain(): void
+    {
+        $this->signInAs();
+        $alerts = count($this->channel->messages);
+        // Žurnalo eilutė krenta jau po to, kai InviteIssuer įrašė kvietimą ir paskyrą: transakcija turi atšaukti abu.
+        ActionLogEntry::creating(fn (ActionLogEntry $entry) => $entry->action === 'invite_issued'
+            ? throw new RuntimeException('action_log is down')
+            : null);
+
+        $this->issue(['plan' => 'plus', 'slug' => 'jonas'])->assertServerError();
+
+        $this->assertSame(0, Invite::query()->count());
+        $this->assertSame(0, Account::query()->count());
+        $this->assertCount($alerts, $this->channel->messages);
+    }
+
     /**
      * Prisijungia ir pastumia laiką vienu žingsniu: prisijungimo kodas sunaudotas, veiksmui reikia naujo.
      */
-    private function signIn(AdminRole $role = AdminRole::Owner): Admin
+    private function signInAs(AdminRole $role = AdminRole::Owner): Admin
     {
         $admin = $this->createAdmin();
         $admin->role = $role;

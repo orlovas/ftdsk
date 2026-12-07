@@ -66,7 +66,7 @@ final class ActionLog
             throw new LogicException('A view needs a loaded target id (select the id column).');
         }
 
-        $key = 'action-log:view:'.$admin->getKey().':'.$this->targetType($target).':'.$targetId;
+        $key = 'action-log:view:'.$admin->getKey().':'.self::targetType($target).':'.$targetId;
 
         if (! Cache::add($key, true, 60 * (int) config('ftdsk.admin.view_log_every_minutes'))) {
             return;
@@ -115,7 +115,7 @@ final class ActionLog
         $entry->actor_type = $actorType;
         $entry->actor_id = $actorId;
         $entry->action = $action->value;
-        $entry->target_type = $target !== null ? $this->targetType($target) : null;
+        $entry->target_type = $target !== null ? self::targetType($target) : null;
         $entry->target_id = $target?->getKey();
         $entry->meta = $meta === [] ? null : $meta;
         $entry->ip = $request?->ip();
@@ -125,9 +125,10 @@ final class ActionLog
     }
 
     /**
-     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album).
+     * Taikinio tipas žurnale: modelio vardas mažosiomis (admin, account, album). Tas pats žodis – ir perspėjimuose
+     * (AdminActionAlerts), kad žinutę būtų galima sutapatinti su žurnalo eilute.
      */
-    private function targetType(Model $target): string
+    public static function targetType(Model $target): string
     {
         return Str::snake(class_basename($target));
     }
