@@ -14,7 +14,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\ComposeFiles;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -24,6 +26,7 @@ use UnexpectedValueException;
  */
 class BuildZipPartTest extends TestCase
 {
+    use ComposeFiles;
     use GalleryFixtures;
     use RefreshDatabase;
 
@@ -61,10 +64,11 @@ class BuildZipPartTest extends TestCase
         $this->assertNotContains($connection['queue'], [config('ftdsk.processing.queue'), config('ftdsk.login.mail_queue')]);
     }
 
-    public function test_exactly_one_worker_builds_zip_parts(): void
+    #[DataProvider('composeFiles')]
+    public function test_exactly_one_worker_builds_zip_parts(string $file): void
     {
         // Du darbuotojai vienu metu siųstų dvi iki 3,5 GiB dalis.
-        $compose = (string) file_get_contents(base_path('compose.yaml'));
+        $compose = (string) file_get_contents(base_path($file));
 
         $this->assertSame(1, preg_match_all('/^\s+command:.*\'queue:work\', \''.BuildZipPart::CONNECTION.'\'/m', $compose));
         $this->assertMatchesRegularExpression('/^    zip-worker:\n(?:        .*\n|\n)*?        deploy:\n            replicas: 1\n/m', $compose);

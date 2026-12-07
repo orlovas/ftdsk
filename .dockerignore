@@ -1,0 +1,26 @@
+# Atvaizdo kontekste nėra paslapčių, git istorijos, vietinių priklausomybių ir sugeneruotų testų nuotraukų.
+.git
+.github
+.claude
+.env
+.env.*
+vendor
+node_modules
+tests
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/previews
+bootstrap/cache/*.php
+docs
+*.md
+auth.json
+storage/*.key
+storage/framework/testing/*
+storage/framework/cache/locks/*
+storage/app/private/*
+storage/app/public/*
+.phpunit.cache
+.idea
+.vscode

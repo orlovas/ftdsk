@@ -1,8 +1,13 @@
-# Vietinė aplinka. Tikri raktai čia nenaudojami.
+# Vietinė aplinka. Tikri raktai čia nenaudojami. Serveris – compose.prod.yaml.
+
+# Dockerfile turi kelis tikslus; vietoje – „dev“.
+x-dev-build: &dev-build
+    context: .
+    target: dev
 
 services:
     app:
-        build: .
+        build: *dev-build
         ports:
             - '8000:8000'
         volumes:
@@ -25,7 +30,7 @@ services:
     # ftdsk:process-pending pastato iš naujo užstrigusias apdorojimo užduotis, o kas minutę ftdsk:publish-albums
     # paskelbia baigtus albumus. Kas 5 minutes ftdsk:reconcile-zips pastato ZIP dalių sudarymo užduotis.
     scheduler:
-        build: .
+        build: *dev-build
         command: ['php', 'artisan', 'schedule:work']
         volumes:
             - .:/app
@@ -37,7 +42,7 @@ services:
     # peržiūras rašo į aplanką storage/app/previews. PHP riba mažesnė už konteinerio, kad PHP nutrūktų pirmas.
     # Pirmiau ima laiškus iš eilės „mail“ (prisijungimo nuorodos, D-073), kad jų nelaikytų ilga apdorojimo eilė.
     worker:
-        build: .
+        build: *dev-build
         command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews', '--sleep=3', '--max-time=3600', '--memory=200']
         environment:
             VIPS_CONCURRENCY: 1
@@ -54,7 +59,7 @@ services:
     # ZIP dalių darbuotojas: lygiai vienas, kad vienu metu iš saugyklos ir į ją keliautų tik viena dalis. Eilės
     # jungtis „zip“ ir jos retry_after – config/queue.php, laiko riba – ftdsk.zip.build.timeout_seconds.
     zip-worker:
-        build: .
+        build: *dev-build
         command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'zip', '--sleep=3', '--max-time=3600', '--memory=200']
         deploy:
             replicas: 1
@@ -70,7 +75,7 @@ services:
     # laiko vieną SFTP ryšį, o jų riba ir skaičius – ftdsk.archive.connections (tai tikrina ArchiveQueueConfigTest). Savo
     # eilės jungtis „archive“ (config/queue.php), todėl ZIP ir apdorojimo eilių neliečia.
     archive-worker:
-        build: .
+        build: *dev-build
         command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', 'archive', '--sleep=3', '--max-time=3600', '--memory=200']
         deploy:
             replicas: 1
