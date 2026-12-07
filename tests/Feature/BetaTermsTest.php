@@ -31,7 +31,7 @@ class BetaTermsTest extends TestCase
 
     public function test_the_report_address_is_a_link_to_the_form_and_the_company_code_comes_only_from_the_environment(): void
     {
-        config(['ftdsk.landing.company_code' => null]);
+        config(['ftdsk.landing.company_name' => 'MB Jodian', 'ftdsk.landing.company_code' => null]);
 
         $this->get('/salygos')
             ->assertOk()

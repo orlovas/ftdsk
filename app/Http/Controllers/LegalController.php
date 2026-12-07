@@ -12,7 +12,8 @@ final class LegalController extends Controller
 {
     public function betaTerms(): View
     {
-        $company = (string) config('ftdsk.landing.company_name');
+        // Tuščias LANDING_COMPANY_NAME neturi palikti „Paslaugą teikia , Lietuva“: tada – sąlygų juodraščio pavadinimas.
+        $company = (string) config('ftdsk.landing.company_name') ?: 'MB Jodian';
         $code = (string) config('ftdsk.landing.company_code');
 
         return view('legal.beta', [
