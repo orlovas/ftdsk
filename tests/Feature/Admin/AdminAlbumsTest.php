@@ -56,7 +56,7 @@ class AdminAlbumsTest extends TestCase
                 __('admin.albums.unarchived').' 1',
                 __('admin.albums.problem').' 0',
                 '2026-12-01 12:00',
-                __('admin.albums.none'),
+                __('admin.table.none'),
                 __('ftdsk.access.mode.password'),
                 '7',
                 '2026-11-30 11:00',

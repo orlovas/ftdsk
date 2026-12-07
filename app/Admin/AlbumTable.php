@@ -39,7 +39,7 @@ final class AlbumTable
      */
     public static function rows(iterable $albums): array
     {
-        $none = (string) __('admin.albums.none');
+        $none = (string) __('admin.table.none');
 
         $rows = [];
         foreach ($albums as $album) {

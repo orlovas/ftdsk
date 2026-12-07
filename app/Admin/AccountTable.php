@@ -39,7 +39,7 @@ final class AccountTable
      */
     public static function rows(iterable $accounts): array
     {
-        $none = (string) __('admin.none');
+        $none = (string) __('admin.table.none');
 
         $rows = [];
         foreach ($accounts as $account) {

@@ -51,7 +51,7 @@ class AdminPhotosTest extends TestCase
                 __('ftdsk.status.ready'),
                 'abcdef123456',
                 '2026-12-01 12:00',
-                __('admin.photos.none'),
+                __('admin.table.none'),
                 '2026-11-30 11:00',
             ])
             // Rodomi tik pirmi 12 maišos simbolių, ne visa maiša.

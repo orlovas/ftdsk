@@ -42,8 +42,6 @@ return [
         // Nuotraukų skaičių eilutė: paruoštos be antros kopijos ir nepavykusios/atmestos.
         'unarchived' => 'Be kopijos', // RU: Без копии
         'problem' => 'Problemos', // RU: Проблемы
-        // Tuščia reikšmė: dar nėra laiko, slug ar būsenos.
-        'none' => '—', // RU: — (прочерк)
     ],
     'accounts' => [
         'title' => 'Paskyros', // RU: Аккаунты
@@ -79,9 +77,6 @@ return [
             'created' => 'Sukurta', // RU: Создано
         ],
     ],
-    // Tuščia reikšmė C1 ekranuose: nėra laiko, adreso ar įrenginio. Reikšmė ta pati kaip albums.none,
-    // bet raktas atskiras: albums.none naudoja C2 ekranas ir jo testas, o esamų testų keisti negalima.
-    'none' => '—', // RU: — (прочерк)
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи
@@ -117,13 +112,10 @@ return [
             'failed' => 'Nepavyko', // RU: Не удалось
             'rejected' => 'Atmesta', // RU: Отклонена
         ],
-        // Tuščia reikšmė: dar nėra baitų, maišos ar laiko. Reikšmė ta pati kaip albums.none,
-        // bet raktas atskiras, kad C3 nepriklausytų nuo C2 skyriaus.
-        'none' => '—', // RU: — (прочерк)
     ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
-        // Bendras tuščios langelės žymuo visoms administravimo lentelėms.
+        // Vienintelis tuščios langelės žymuo visoms administravimo lentelėms ir ekranams.
         'none' => '—', // RU: — (прочерк)
         'pages' => 'Puslapiai', // RU: Страницы
         'previous' => 'Ankstesnis puslapis', // RU: Предыдущая страница

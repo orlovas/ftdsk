@@ -86,7 +86,7 @@ class AdminInvitesTest extends TestCase
 
         $this->get('/admin/invites')
             ->assertOk()
-            ->assertSeeInOrder([__('admin.none'), 'plus', 'active', '0 / 3']);
+            ->assertSeeInOrder([__('admin.table.none'), 'plus', 'active', '0 / 3']);
     }
 
     public function test_newest_invites_come_first(): void
