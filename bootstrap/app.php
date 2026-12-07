@@ -17,7 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).
-        $exceptions->dontFlash(['temporary_password']);
+        // Administratoriaus TOTP kodas (prisijungimas, veiksmo patvirtinimas) – taip pat.
+        $exceptions->dontFlash(['temporary_password', 'code']);
 
         // 429 JSON užklausoms (įkėlimas, nuotraukos išsaugojimas) – lietuviškai, kaip errors/429 puslapis.
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->expectsJson()

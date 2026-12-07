@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * Baltasis administravimo rašymo maršrutų sąrašas (D-204, D-211): kiekvienas ne GET maršrutas admin.*, išskyrus
- * prisijungimą ir atsijungimą, eina per AuthenticateAdmin ir AuthorizeAdminAction su AdminAction atveju, o kiekvienas
+ * prisijungimą ir atsijungimą, eina per AuthenticateAdmin (ne atmestą ir anksčiau) ir AuthorizeAdminAction su AdminAction atveju, o kiekvienas
  * atvejis turi ne daugiau kaip vieną maršrutą. W2 tokių maršrutų dar nėra (AdminLoginTest „rašo tik login ir logout“
  * lieka žalias); kad patikra nėra tuščia, antras testas paduoda jai blogų maršrutų.
  */
@@ -37,15 +37,24 @@ class AdminActionRoutesTest extends TestCase
                 Route::get('/x/read', fn () => 'x')->name('read');
             });
             Route::post('/x/open', fn () => 'x')->middleware(AuthorizeAdminAction::for(AdminAction::SendLoginLink))->name('bad.open');
+            Route::middleware(AuthenticateAdmin::class)->group(function () {
+                Route::post('/x/excluded', fn () => 'x')->middleware(AuthorizeAdminAction::for(AdminAction::SendLoginLink))
+                    ->withoutMiddleware(AuthenticateAdmin::class)->name('bad.excluded');
+            });
+            Route::post('/x/order', fn () => 'x')
+                ->middleware([AuthorizeAdminAction::for(AdminAction::SendLoginLink), AuthenticateAdmin::class])->name('bad.order');
         });
         Route::getRoutes()->refreshNameLookups();
 
         $this->assertSame([
             'admin.bad.delete: no AdminAction',
+            'admin.bad.excluded: without AuthenticateAdmin',
             'admin.bad.open: without AuthenticateAdmin',
+            'admin.bad.order: AuthenticateAdmin after AuthorizeAdminAction',
             'admin.bad.plain: no AdminAction',
             'admin.bad.unknown: no AdminAction',
             'issue_invite: more than one route (admin.bad.one, admin.bad.two)',
+            'send_login_link: more than one route (admin.bad.excluded, admin.bad.open, admin.bad.order)',
         ], $this->violations(Route::getRoutes()->getRoutes()));
     }
 
@@ -67,11 +76,14 @@ class AdminActionRoutesTest extends TestCase
                 continue;
             }
 
-            $middleware = $route->gatherMiddleware();
+            // gatherMiddleware() neatmeta withoutMiddleware(): atmestas AuthenticateAdmin laikomas nesančiu.
+            $middleware = array_values(array_diff(array_filter($route->gatherMiddleware(), 'is_string'), $route->excludedMiddleware()));
             $actions = [];
-            foreach ($middleware as $entry) {
-                if (is_string($entry) && str_starts_with($entry, AuthorizeAdminAction::class.':')) {
+            $actionAt = null;
+            foreach ($middleware as $position => $entry) {
+                if (str_starts_with($entry, AuthorizeAdminAction::class.':')) {
                     $actions[] = AdminAction::tryFrom(substr($entry, strlen(AuthorizeAdminAction::class) + 1));
+                    $actionAt = $position;
                 }
             }
 
@@ -81,8 +93,13 @@ class AdminActionRoutesTest extends TestCase
                 continue;
             }
 
-            if (! in_array(AuthenticateAdmin::class, $middleware, true)) {
+            $authenticateAt = array_search(AuthenticateAdmin::class, $middleware, true);
+
+            if ($authenticateAt === false) {
                 $violations[] = "$name: without AuthenticateAdmin";
+            } elseif ($authenticateAt > $actionAt) {
+                // Kitaip veiksmas paleidžiamas be sesijos ribų patikros (neveiklumas, absoliutus terminas, išjungtas).
+                $violations[] = "$name: AuthenticateAdmin after AuthorizeAdminAction";
             }
 
             $routesByAction[$actions[0]->value][] = $name;

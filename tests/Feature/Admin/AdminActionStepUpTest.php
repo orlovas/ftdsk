@@ -12,6 +12,7 @@ use App\Http\Middleware\AuthorizeAdminAction;
 use App\Models\ActionLogEntry;
 use App\Services\ActionLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
@@ -119,6 +120,10 @@ class AdminActionStepUpTest extends TestCase
             $this->act(AdminAction::IssueInvite, $code)
                 ->assertRedirect('/admin')
                 ->assertSessionHasErrors(['code' => __('admin.step_up.failed')]);
+            // Atmestas kodas negrįžta į formą (dontFlash).
+            $this->assertNull(session()->getOldInput('code'));
+            // Kiekvienas atvejis turi pasiekti consume(), ne ribą: atvejų daugiau nei step_up_failures.
+            RateLimiter::clear('admin-step-up:'.$admin->id);
         }
 
         $this->assertSame([], $this->performed);
@@ -176,9 +181,13 @@ class AdminActionStepUpTest extends TestCase
         $this->assertCount(2, $this->channel->messages);
         $this->assertSame([], $this->performed);
 
-        // Riba – vienam administratoriui, ne sesijai ir ne IP; pasibaigus užraktui šviežias kodas vėl tinka.
-        $this->travel((int) config('ftdsk.admin.step_up_lockout_minutes'))->minutes();
-        $this->travel(30)->seconds();
+        // Užraktas laikosi visą step_up_lockout_minutes nuo pirmos nesėkmės: minute anksčiau šviežias kodas vis dar atmetamas.
+        $this->travel((int) config('ftdsk.admin.step_up_lockout_minutes') - 1)->minutes();
+        $this->act(AdminAction::IssueInvite, $this->code())->assertSessionHasErrors(['code' => __('admin.step_up.failed')]);
+        $this->assertSame($step, $admin->refresh()->totp_last_step);
+
+        // Pasibaigus užraktui šviežias kodas vėl tinka.
+        $this->travel(90)->seconds();
         $this->act(AdminAction::IssueInvite, $this->code())->assertOk();
         $this->assertSame(['issue_invite'], $this->performed);
     }
