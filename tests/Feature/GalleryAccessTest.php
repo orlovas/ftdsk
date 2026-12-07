@@ -8,6 +8,7 @@ use App\Services\GalleryAccess;
 use App\Storage\PreviewStore;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GalleryFixtures;
@@ -189,6 +190,27 @@ class GalleryAccessTest extends TestCase
         $this->assertNotSame($guests->network('::ffff:1.2.3.4'), $guests->network('::ffff:5.6.7.8'));
         $this->assertSame($guests->network('2001:db8:1:2::a'), $guests->network('2001:db8:1:2:ffff::c'));
         $this->assertNotSame($guests->network('2001:db8:1:2::a'), $guests->network('2001:db8:1:3::a'));
+    }
+
+    public function test_login_and_guest_networks_use_their_own_ipv6_prefixes(): void
+    {
+        config(['ftdsk.login.ipv6_prefix' => 48, 'ftdsk.rate_limits.guest_ipv6_prefix' => 64]);
+        $guests = app(GalleryAccess::class);
+        $v6 = Request::create('/', 'GET', server: ['REMOTE_ADDR' => '2001:db8:1:2:3::a']);
+        $v4 = Request::create('/', 'GET', server: ['REMOTE_ADDR' => '203.0.113.7']);
+
+        $this->assertSame('20010db80001::/48', $guests->loginNetwork($v6));
+        $this->assertSame('20010db800010002::/64', $guests->guestNetwork($v6));
+        $this->assertSame($guests->network('2001:db8:1:2:3::a', 48), $guests->loginNetwork($v6));
+        $this->assertSame($guests->network('2001:db8:1:2:3::a', 64), $guests->guestNetwork($v6));
+        // IPv4 prefikso neturi: abu grąžina patį adresą.
+        $this->assertSame('203.0.113.7', $guests->loginNetwork($v4));
+        $this->assertSame('203.0.113.7', $guests->guestNetwork($v4));
+
+        // Prefiksas imamas iš konfigūracijos kiekvieną kartą, ne įsimenamas.
+        config(['ftdsk.login.ipv6_prefix' => 56, 'ftdsk.rate_limits.guest_ipv6_prefix' => 48]);
+        $this->assertSame('20010db8000100::/56', $guests->loginNetwork($v6));
+        $this->assertSame('20010db80001::/48', $guests->guestNetwork($v6));
     }
 
     public function test_a_password_mode_without_a_password_is_closed_not_open(): void

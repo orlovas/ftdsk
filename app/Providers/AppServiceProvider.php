@@ -75,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
 
     private function guestNetwork(Request $request): string
     {
-        return $this->app->make(GalleryAccess::class)->network((string) $request->ip(), (int) config('ftdsk.rate_limits.guest_ipv6_prefix'));
+        return $this->app->make(GalleryAccess::class)->guestNetwork($request);
     }
 
     /**

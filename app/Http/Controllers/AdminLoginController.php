@@ -47,7 +47,7 @@ class AdminLoginController extends Controller
         $code = $request->input('code');
         $code = is_string($code) ? (string) preg_replace('/\s+/', '', $code) : '';
         // Kaip LoginController: IPv6 skaičiuojamas pagal tinklą, kad ribos neapeitum keisdamas adresą savo /64.
-        $ipKey = 'admin-login:ip:'.$networks->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'));
+        $ipKey = 'admin-login:ip:'.$networks->loginNetwork($request);
         $emailKey = hash('sha256', $email);
         $failuresKey = 'admin-login:failures:'.$emailKey;
         $lockKey = 'admin-login:locked:'.$emailKey;

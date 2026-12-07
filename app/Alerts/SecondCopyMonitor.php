@@ -5,11 +5,8 @@ namespace App\Alerts;
 use App\Models\Photo;
 use App\Services\ArchiveProblems;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 
 /**
  * Antros kopijos perspėjimai operatoriui (D-036, D-172; 6c).
@@ -42,7 +39,7 @@ final class SecondCopyMonitor
      * kurioms jis nereikalingas, pirmiausia kopijavimo (ArchiveOriginals).
      */
     public function __construct(
-        private readonly Container $container,
+        private readonly AlertSender $sender,
         private readonly ArchiveProblems $problems,
     ) {}
 
@@ -167,28 +164,13 @@ final class SecondCopyMonitor
      */
     private function deliver(string $kind, string $message, callable $remember): ?string
     {
-        try {
-            $this->channel()->send($message);
-        } catch (AlertChannelUnavailable|InvalidArgumentException $exception) {
-            // InvalidArgumentException – kanalas sukonfigūruotas neteisingai (nėra žetono, nežinomas draiveris). Tai
-            // neturi nutraukti kito perspėjimo tikrinimo; komanda baigiasi klaida, o žurnale pasakyta kodėl.
-            Log::error('Alert not delivered, will try again at the next check.', ['kind' => $kind, 'error' => $exception->getMessage()]);
-
+        if (! $this->sender->send($message, 'Alert not delivered, will try again at the next check.', ['kind' => $kind])) {
             return 'failed';
         }
 
         $remember();
 
         return null;
-    }
-
-    /**
-     * Atskiras metodas be „throws“ žymos: neteisingai sukonfigūruotas kanalas meta InvalidArgumentException
-     * (AppServiceProvider, TelegramAlertChannel), o Container::make jos nedeklaruoja.
-     */
-    private function channel(): AlertChannel
-    {
-        return $this->container->make(AlertChannel::class);
     }
 
     /**

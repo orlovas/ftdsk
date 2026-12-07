@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Enums\GuestAccess;
 use App\Models\Album;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -72,6 +73,23 @@ class GalleryAccess
         }
 
         return bin2hex(substr($packed, 0, intdiv($ipv6Prefix, 8))).'::/'.$ipv6Prefix;
+    }
+
+    /**
+     * Užklausos tinklas prisijungimo ribotuvams (LoginController, AdminLoginController): IPv6 pagal ftdsk.login.ipv6_prefix.
+     */
+    public function loginNetwork(Request $request): string
+    {
+        return $this->network((string) $request->ip(), (int) config('ftdsk.login.ipv6_prefix'));
+    }
+
+    /**
+     * Svečio tinklas pasirašytų nuorodų ribotuvams (AppServiceProvider): IPv6 pagal ftdsk.rate_limits.guest_ipv6_prefix,
+     * ne pagal prisijungimo prefiksą.
+     */
+    public function guestNetwork(Request $request): string
+    {
+        return $this->network((string) $request->ip(), (int) config('ftdsk.rate_limits.guest_ipv6_prefix'));
     }
 
     /**
