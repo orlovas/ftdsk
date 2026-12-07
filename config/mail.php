@@ -110,6 +110,12 @@ return [
     |
     */
 
+    // Atsakymai į ftdsk laiškus (prisijungimo nuorodos) eina į šį adresą, ne į noreply@ (serverio sprendimai 2026-12-05).
+    'reply_to' => [
+        'address' => env('MAIL_REPLY_TO_ADDRESS'),
+        'name' => env('MAIL_REPLY_TO_NAME'),
+    ],
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),

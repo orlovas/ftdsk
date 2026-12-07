@@ -2,6 +2,8 @@
 
 namespace Tests\Integration;
 
+use App\Services\DatabaseDump;
+use App\Storage\ArchiveStore;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -45,6 +47,7 @@ class DatabaseDumpTest extends TestCase
             'database.connections.pgsql.database' => $this->source,
             'ftdsk.database_dump.recipient' => trim(Process::run(['age-keygen', '-y', $this->identity])->throw()->output()),
             'ftdsk.database_dump.directory' => 'db/test/'.$suffix,
+            'ftdsk.database_dump.env_directory' => 'env/test/'.$suffix,
         ]);
     }
 
@@ -75,6 +78,23 @@ class DatabaseDumpTest extends TestCase
         // Antrą kartą į tą pačią bazę – ne: ji nebetuščia.
         $this->assertSame(1, Artisan::call('ftdsk:check-database-dump', ['--identity' => $this->identity, '--into' => $this->target]));
         $this->assertStringContainsString('is not empty', Artisan::output());
+    }
+
+    public function test_the_environment_copy_opens_with_the_private_key_and_only_ciphertext_is_stored(): void
+    {
+        $contents = "APP_KEY=base64:test-only\nDB_PASSWORD=not-a-real-one\n";
+
+        $written = app(DatabaseDump::class)->backupEnvironment($contents);
+
+        $stored = (string) stream_get_contents(app(ArchiveStore::class)->read($written['key']));
+        $this->assertStringNotContainsString('not-a-real-one', $stored);
+
+        $file = sys_get_temp_dir().'/env-'.Str::ulid().'.age';
+        file_put_contents($file, $stored);
+        $decrypted = Process::run(['age', '--decrypt', '--identity', $this->identity, $file])->throw()->output();
+        unlink($file);
+
+        $this->assertSame($contents, $decrypted);
     }
 
     public function test_another_key_cannot_open_the_dump(): void

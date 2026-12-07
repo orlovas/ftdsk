@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Alerts\AlertChannel;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
+use App\Http\DeviceCookie;
 use App\Processing\PreviewRenderer;
+use App\Services\GalleryAccess;
 use App\Storage\ArchiveStore;
 use App\Storage\BunnyPreviewStore;
 use App\Storage\FolderPreviewStore;
@@ -13,6 +15,9 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\SftpArchiveStore;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
@@ -59,7 +64,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
+        // Svečiams – pagal tinklą; fotografui – pagal paskyrą. Laravel throttle paleidžia anksčiau už AuthenticateDevice
+        // (middleware prioritetas), todėl paskyra imama iš įrenginio slapuko; be jo – pagal tinklą, o AuthenticateDevice atmes.
+        RateLimiter::for('signed-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.signed_links_per_minute'))
+            ->by('signed-links:'.$this->guestNetwork($request)));
+        RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
+            ->by('upload-links:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
+    }
+
+    private function guestNetwork(Request $request): string
+    {
+        return $this->app->make(GalleryAccess::class)->network((string) $request->ip(), (int) config('ftdsk.rate_limits.guest_ipv6_prefix'));
     }
 
     /**

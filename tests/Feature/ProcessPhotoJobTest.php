@@ -12,7 +12,9 @@ use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\ComposeFiles;
 use Tests\TestCase;
 
 /**
@@ -20,6 +22,7 @@ use Tests\TestCase;
  */
 class ProcessPhotoJobTest extends TestCase
 {
+    use ComposeFiles;
     use RefreshDatabase;
 
     public function test_the_job_takes_the_queue_tries_and_pause_from_the_configuration(): void
@@ -53,7 +56,8 @@ class ProcessPhotoJobTest extends TestCase
         );
     }
 
-    public function test_the_worker_service_listens_to_the_configured_queues(): void
+    #[DataProvider('composeFiles')]
+    public function test_the_worker_service_listens_to_the_configured_queues(string $file): void
     {
         // Eilių pavadinimai yra config/ftdsk.php ir compose.yaml: jei jie išsiskiria, užduotys lieka be darbuotojo.
         // Ne komentaras ir ne panašus pavadinimas: tikslus argumentas darbuotojo komandoje. Laiškai pirmi, kad
@@ -62,7 +66,7 @@ class ProcessPhotoJobTest extends TestCase
 
         $this->assertMatchesRegularExpression(
             '/^\s+command:.*\'--queue='.preg_quote($queues, '/').'\'/m',
-            (string) file_get_contents(base_path('compose.yaml')),
+            (string) file_get_contents(base_path($file)),
         );
     }
 
