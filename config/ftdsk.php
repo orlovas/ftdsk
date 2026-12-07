@@ -577,6 +577,11 @@ return [
         // Ilgiausias kvietimo galiojimas dienomis, kurį leidžia administravimo forma (W3). Komanda ftdsk:invite jo
         // netikrina; riba tik saugo nuo atsitiktinio „7000“ vietoj „7“.
         'invite_max_days' => 365,
+        // Prisijungimo nuorodos iš administravimo (W4, D-204): savo riba vienai paskyrai, atskira nuo viešos formos ribų
+        // (login.*), kad nei administratorius, nei pavogta jo sesija neužverstų fotografo pašto. Skaičiuojama nuo pirmo
+        // laiško per login_links_decay_minutes.
+        'login_links_per_account' => 3,
+        'login_links_decay_minutes' => 60,
     ],
 
 ];
