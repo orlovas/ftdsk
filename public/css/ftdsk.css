@@ -1,20 +1,29 @@
 /*
- * ftdsk: dizaino kintamieji ir baziniai stiliai (ADR-B10, D-116…D-119).
+ * ftdsk: dizaino kintamieji ir baziniai stiliai (ADR-B10, D-116…D-119, D-250).
  * Vienintelė vieta, kur gyvena spalvos, šriftai ir tarpai.
  */
 
+@font-face {
+    font-family: 'Archivo';
+    src: url('../fonts/archivo-var.woff2') format('woff2');
+    font-weight: 400 700;
+    font-stretch: 125%;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     --color-bg: #ffffff;
-    --color-text: #111111;
-    --color-muted: #6b6b6b;
-    --color-line: #e5e5e5;
+    --color-text: #000000;
+    --color-muted: #5c5c5c;
+    --color-line: #d0d0d0;
     --color-ground: #f3f3f3;
     --color-dark: #0b0b0b;
     --color-viewer: #000000;
     --color-error: #b3261e;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    --font-display: 'Instrument Serif', Georgia, serif;
+    --font-display: 'Archivo', system-ui, sans-serif;
 
     --text-small: 13px;
     --text-body: 15px;
@@ -597,7 +606,7 @@ a {
     object-fit: cover;
 }
 
-/* Fotografo blokas galerijos pabaigoje: vardas antikva (D-117), nuorodos, mygtukas, apačioje smulkus „ftdsk“. */
+/* Fotografo blokas galerijos pabaigoje: vardas Archivo (D-117, D-250), nuorodos, mygtukas, apačioje smulkus „ftdsk“. */
 .gallery__footer {
     padding: var(--space-5) var(--space-4);
     display: flex;
@@ -614,6 +623,8 @@ a {
 
 .gallery__author {
     font-family: var(--font-display);
+    font-stretch: 125%;
+    font-variation-settings: 'wdth' 125;
     font-size: var(--text-title);
     line-height: 1.2;
 }
