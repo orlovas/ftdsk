@@ -455,6 +455,8 @@ return [
         'connection' => 'pgsql',
         // Katalogas antroje saugykloje (originalai guli po „o/“).
         'directory' => 'db',
+        // Serverio .env kopijos (D-051): ftdsk:backup-env, paleidžia išleidimas su ENV_BACKUP_ENABLED=true.
+        'env_directory' => 'env',
         // Kada kasdien (UTC).
         'daily_at' => '01:30',
         // pg_dump ir šifravimo riba (ir atkūrimo patikros).
