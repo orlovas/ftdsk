@@ -45,6 +45,21 @@ return [
         // Tuščia reikšmė: dar nėra laiko, slug ar būsenos.
         'none' => '—', // RU: — (прочерк)
     ],
+    'jobs' => [
+        'title' => 'Užduotys', // RU: Задачи
+        'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи
+        'queues' => 'Eilės', // RU: Очереди
+        'column' => [
+            'id' => 'ID', // RU: ID
+            'queue' => 'Eilė', // RU: Очередь
+            'job' => 'Užduotis', // RU: Задача (класс)
+            'error' => 'Klaida', // RU: Ошибка (первая строка)
+            'failed' => 'Nepavyko', // RU: Время сбоя
+            'depth' => 'Užduočių', // RU: Задач в очереди
+        ],
+        // Tuščia reikšmė: nėra klasės vardo ar klaidos eilutės.
+        'none' => '—', // RU: — (прочерк)
+    ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
         'pages' => 'Puslapiai', // RU: Страницы
