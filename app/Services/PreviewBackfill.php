@@ -5,9 +5,7 @@ namespace App\Services;
 use App\Enums\PhotoStatus;
 use App\Models\Photo;
 use App\Processing\PreviewRenderer;
-use App\Processing\StoredPreview;
 use App\Storage\OriginalCopy;
-use App\Storage\PreviewStore;
 use RuntimeException;
 use UnexpectedValueException;
 
@@ -21,7 +19,7 @@ final class PreviewBackfill
 {
     public function __construct(
         private readonly OriginalCopy $originals,
-        private readonly PreviewStore $previews,
+        private readonly PreviewWriter $writer,
         private readonly PreviewRenderer $renderer,
         private readonly PhotoTransitions $transitions,
     ) {}
@@ -45,11 +43,11 @@ final class PreviewBackfill
                 throw new UnexpectedValueException('The original does not match its SHA-256 in the database.');
             }
 
-            foreach ($this->renderer->render(stream_get_meta_data($temporary)['uri'], [$variant])->previews as $preview) {
-                $key = Photo::previewKey($photo->album_id, $photo->id, $preview->variant, substr(hash('sha256', $preview->contents), 0, 16), $preview->extension);
+            $rendered = $this->renderer->render(stream_get_meta_data($temporary)['uri'], [$variant]);
 
-                $this->previews->put($key, $preview->contents, $preview->contentType);
-                $this->transitions->addPreview($photo, new StoredPreview($preview->variant, $key, strlen($preview->contents)));
+            // Jei eilutę per tą laiką įrašė kita užduotis, šis objektas lieka saugykloje be eilutės (nieko netriname, 2 invariantas).
+            foreach ($this->writer->store($photo, $rendered->previews) as $stored) {
+                $this->transitions->addPreview($photo, $stored);
             }
         } finally {
             fclose($temporary);

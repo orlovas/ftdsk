@@ -288,7 +288,8 @@ return [
         'previous' => '← Ankstesnė',
         'next' => 'Kita →',
         'neighbours' => 'Kitos nuotraukos',
-        'save' => 'Išsaugoti nuotrauką',
+        // D-283: du atsisiuntimai – „Originalas“ ir „Web size“.
+        'save' => 'Originalas', // RU: Оригинал
         // D-283: sumažinta kopija 2048 px socialiniams tinklams ir žinutėms. Juodraštis (Q-055).
         'save_web' => 'Web size', // RU: Web size (2048 px)
         'saving' => 'Ruošiama…',

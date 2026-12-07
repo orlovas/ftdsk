@@ -123,7 +123,11 @@ class GalleryController extends Controller
             abort(404);
         }
 
-        return redirect()->away($previews->url((string) $key));
+        // Peržiūrų adresas viešas ir be galiojimo (kaip „view“ puslapyje), todėl atsakymas nelaikomas jokioje talpykloje.
+        $response = redirect()->away($previews->url((string) $key));
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $this->noindex($response);
     }
 
     /**
@@ -350,7 +354,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {

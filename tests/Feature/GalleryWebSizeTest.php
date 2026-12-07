@@ -43,10 +43,15 @@ class GalleryWebSizeTest extends TestCase
 
         $this->asNewBrowser()->get($this->photoUrlOf($photo))
             ->assertOk()
-            ->assertSeeInOrder(['id="photo-save"', 'href="'.$webUrl.'"', 'Web size'], false);
+            ->assertSeeInOrder(['id="photo-save"', 'Originalas', 'href="'.$webUrl.'"', 'Web size'], false);
 
         $this->asNewBrowser()->get($webUrl)
-            ->assertRedirect(app(PreviewStore::class)->url($photo->variantKey('web')));
+            ->assertRedirect(app(PreviewStore::class)->url($photo->variantKey('web')))
+            ->assertHeader('X-Robots-Tag', 'noindex');
+
+        // Nematoma nuotrauka (pažymėta deleted_at) – 404, nors „web“ eilutė yra.
+        $photo->forceFill(['deleted_at' => now()])->save();
+        $this->asNewBrowser()->get($webUrl)->assertNotFound();
     }
 
     public function test_a_photo_without_the_web_size_has_no_link_and_the_address_answers_not_found(): void
