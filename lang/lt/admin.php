@@ -95,6 +95,32 @@ return [
             'depth' => 'Užduočių', // RU: Задач в очереди
         ],
     ],
+    'photos' => [
+        'title' => 'Nuotraukos', // RU: Фото
+        'filter' => 'Būsena', // RU: Статус
+        'all' => 'Visi', // RU: Все
+        'stuck' => 'Užstrigo', // RU: Застрявшие
+        'apply' => 'Rodyti', // RU: Показать
+        'column' => [
+            'album' => 'Albumas', // RU: Альбом
+            'name' => 'Failas', // RU: Файл (original_name)
+            'bytes' => 'Baitai', // RU: Байты
+            'status' => 'Būsena', // RU: Статус
+            'sha256' => 'SHA-256', // RU: SHA-256 (первые 12 символов)
+            'archived' => 'Antra kopija', // RU: Вторая копия (archived_at)
+            'deleted' => 'Ištrinta', // RU: Удалена (deleted_at)
+            'created' => 'Sukurta', // RU: Создана
+        ],
+        // Failed ir rejected kabineete atskirų būsenos žodžių neturi (ten tai problemų sąrašas),
+        // todėl administravimo žodžiai savotiški. Keliama/Apdorojama/Paruošta – iš ftdsk.status.
+        'status' => [
+            'failed' => 'Nepavyko', // RU: Не удалось
+            'rejected' => 'Atmesta', // RU: Отклонена
+        ],
+        // Tuščia reikšmė: dar nėra baitų, maišos ar laiko. Reikšmė ta pati kaip albums.none,
+        // bet raktas atskiras, kad C3 nepriklausytų nuo C2 skyriaus.
+        'none' => '—', // RU: — (прочерк)
+    ],
     'table' => [
         'empty' => 'Nieko nėra', // RU: Ничего нет
         // Bendras tuščios langelės žymuo visoms administravimo lentelėms.
