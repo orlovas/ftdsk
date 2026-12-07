@@ -27,6 +27,9 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $temp_password_expires_at
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
+ * @property Carbon|null $blocked_at
+ * @property string|null $blocked_reason
+ * @property string|null $blocked_report_id
  * @property Carbon|null $created_at
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
