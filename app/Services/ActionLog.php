@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActorType;
+use App\Enums\AdminAction;
 use App\Enums\AdminRole;
 use App\Enums\LoggedAction;
 use App\Models\ActionLogEntry;
@@ -148,8 +149,10 @@ final class ActionLog
         return match ($key) {
             // Administratoriaus rolė (ftdsk:admin-create).
             'role' => is_string($value) && AdminRole::tryFrom($value) !== null,
-            // Ši nesėkmė užrakino el. paštą (D-202).
+            // Ši nesėkmė užrakino el. paštą (D-202) arba veiksmų patvirtinimą (D-203).
             'locked' => is_bool($value),
+            // Administratoriaus veiksmas (D-204): tik AdminAction reikšmė, ne laisvas tekstas.
+            'action' => is_string($value) && AdminAction::tryFrom($value) !== null,
             default => false,
         };
     }

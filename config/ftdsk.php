@@ -564,6 +564,10 @@ return [
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).
         'idle_minutes' => 30,
         'absolute_hours' => 8,
+        // Rašymo veiksmo patvirtinimas šviežiu TOTP kodu (D-203): po tiek neteisingų kodų vienam administratoriui
+        // patvirtinimai nepriimami, kol nuo pirmos nesėkmės praeis step_up_lockout_minutes. Sėkmė skaitiklį nuvalo.
+        'step_up_failures' => 5,
+        'step_up_lockout_minutes' => 15,
         // Trumpiausias administratoriaus slaptažodis. Antras veiksnys (TOTP) privalomas, bet slaptažodis vis tiek
         // turi atlaikyti perrinkimą, jei nutekėtų duomenų bazė su maiša.
         'min_password_length' => 12,

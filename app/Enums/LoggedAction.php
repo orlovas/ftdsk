@@ -13,6 +13,8 @@ enum LoggedAction: string
     case AdminCreated = 'admin_created';
     case AdminDisabled = 'admin_disabled';
     case AdminTotpReset = 'admin_totp_reset';
+    // Rašymo veiksmo patvirtinimo kodas netiko (D-203); meta: action, locked.
+    case StepUpFailed = 'step_up_failed';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
