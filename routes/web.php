@@ -10,6 +10,7 @@ use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ReportController;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->name('home');
 Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
-Route::view('/salygos', 'legal.beta')->name('beta.terms');
+Route::get('/salygos', [LegalController::class, 'betaTerms'])->name('beta.terms');
 // Pranešimas apie neteisėtą turinį (DSA 16 str., D-273). Riba vienam tinklui – throttle:reports (AppServiceProvider).
 Route::get('/pranesti', [ReportController::class, 'create'])->name('report');
 Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');

@@ -18,6 +18,9 @@ enum AdminAction: string
     case SendLoginLink = 'send_login_link';
     // W5: pakeisti paskyros el. paštą (D-208).
     case ChangeEmail = 'change_email';
+    // R2: užblokuoti galeriją pagal pagrįstą pranešimą ir nuimti blokavimą (D-272).
+    case BlockAlbum = 'block_album';
+    case UnblockAlbum = 'unblock_album';
 
     /**
      * owner gali viską, support – tik išsiųsti prisijungimo nuorodą (D-204).
@@ -27,7 +30,7 @@ enum AdminAction: string
         // Ir čia match be default: naujo atvejio teisės nustatomos aiškiai.
         return match ($this) {
             self::SendLoginLink => true,
-            self::IssueInvite, self::ChangeEmail => $role === AdminRole::Owner,
+            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum => $role === AdminRole::Owner,
         };
     }
 
@@ -38,7 +41,7 @@ enum AdminAction: string
     public function needsStepUp(): bool
     {
         return match ($this) {
-            self::IssueInvite, self::SendLoginLink, self::ChangeEmail => true,
+            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum => true,
         };
     }
 }
