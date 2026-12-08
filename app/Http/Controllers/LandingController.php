@@ -12,6 +12,74 @@ use Illuminate\Support\Number;
  */
 final class LandingController extends Controller
 {
+    /**
+     * Sugeneruotų WebP nuotraukų matmenys (plotis => [plotis, aukštis]).
+     *
+     * @var array<string, array<int, array{int, int}>>
+     */
+    private const IMAGE_VARIANTS = [
+        'cover' => [
+            640 => [640, 424],
+            1200 => [1200, 796],
+            1920 => [1920, 1273],
+        ],
+        'g-dip' => [
+            400 => [267, 400],
+            800 => [533, 800],
+            1200 => [800, 1200],
+        ],
+        'g-lift' => [
+            400 => [400, 267],
+            800 => [800, 533],
+        ],
+        'g-table' => [
+            400 => [400, 300],
+            800 => [800, 600],
+        ],
+        'g-champ' => [
+            400 => [400, 267],
+            800 => [800, 533],
+        ],
+        'g-shoe' => [
+            400 => [400, 300],
+            800 => [800, 600],
+        ],
+        'g-confetti' => [
+            400 => [400, 265],
+            800 => [800, 530],
+        ],
+        'g-hands' => [
+            400 => [400, 267],
+            800 => [800, 534],
+        ],
+        'g-walk' => [
+            400 => [400, 267],
+            800 => [800, 533],
+        ],
+        'cliff' => [
+            400 => [400, 266],
+            800 => [800, 533],
+            1200 => [1200, 800],
+        ],
+    ];
+
+    /**
+     * Pavyzdinės galerijos eilės: [failo vardas, proporcija --a, ar pažymėta širdele].
+     *
+     * @var list<array{name: string, ratio: string, favorite: bool}>
+     */
+    private const SAMPLE_GRID = [
+        ['name' => 'g-lift', 'ratio' => '1.5', 'favorite' => false],
+        ['name' => 'g-table', 'ratio' => '1.333', 'favorite' => true],
+        ['name' => 'g-champ', 'ratio' => '1.5', 'favorite' => false],
+        ['name' => 'g-dip', 'ratio' => '0.667', 'favorite' => true],
+        ['name' => 'g-shoe', 'ratio' => '1.333', 'favorite' => false],
+        ['name' => 'g-confetti', 'ratio' => '1.509', 'favorite' => false],
+        ['name' => 'g-hands', 'ratio' => '1.5', 'favorite' => false],
+        ['name' => 'g-walk', 'ratio' => '1.5', 'favorite' => false],
+        ['name' => 'cliff', 'ratio' => '1.5', 'favorite' => false],
+    ];
+
     public function show(string $locale): View
     {
         if (! config('ftdsk.landing.enabled')) {
@@ -27,13 +95,34 @@ final class LandingController extends Controller
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
         $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
 
+        $cover = $this->image('cover', 1200, '(max-width: 860px) calc(100vw - 40px), calc(100vw - 80px)');
+        $darkPhoto = $this->image('g-dip', 800, '(max-width: 860px) calc(100vw - 40px), 608px');
+        $samplePhotos = array_map(fn (array $item): array => [
+            ...$this->image(
+                $item['name'],
+                800,
+                '(max-width: 860px) 46vw, 320px',
+            ),
+            'key' => str_replace('-', '_', $item['name']),
+            'ratio' => $item['ratio'],
+            'favorite' => $item['favorite'],
+        ], self::SAMPLE_GRID);
+
         return view('landing.show', [
             'locale' => $locale,
             'ogLocale' => $locale === 'en' ? 'en_US' : 'lt_LT',
             'canonicalUrl' => route($locale === 'en' ? 'home.en' : 'home'),
             'switchLocaleUrl' => route($locale === 'en' ? 'home' : 'home.en'),
             'switchLocaleCode' => $locale === 'en' ? 'lt' : 'en',
-            'ogImage' => null,
+            'ogImage' => asset('img/landing/cover-1200.webp'),
+            'coverPreload' => [
+                'href' => $cover['src'],
+                'srcset' => $cover['srcset'],
+                'sizes' => $cover['sizes'],
+            ],
+            'coverImage' => $cover,
+            'samplePhotos' => $samplePhotos,
+            'darkPhoto' => $darkPhoto,
             'priceMonthly' => $this->formatPrice((int) config('ftdsk.landing.price_monthly_cents'), $locale),
             'freeQuota' => Number::fileSize((int) config('ftdsk.quota.free_bytes')),
             'signupUrl' => $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('login'),
@@ -44,6 +133,28 @@ final class LandingController extends Controller
             'contactPhoneHref' => $phoneDigits !== '' ? 'tel:'.$phoneDigits : null,
             'reportUrl' => Route::has('report') ? route('report') : null,
         ]);
+    }
+
+    /**
+     * @return array{src: string, srcset: string, sizes: string, width: int, height: int}
+     */
+    private function image(string $name, int $defaultKey, string $sizes): array
+    {
+        $variants = self::IMAGE_VARIANTS[$name];
+        [$width, $height] = $variants[$defaultKey];
+        $srcset = [];
+
+        foreach ($variants as $variantKey => [$variantWidth]) {
+            $srcset[] = asset("img/landing/{$name}-{$variantKey}.webp")." {$variantWidth}w";
+        }
+
+        return [
+            'src' => asset("img/landing/{$name}-{$defaultKey}.webp"),
+            'srcset' => implode(', ', $srcset),
+            'sizes' => $sizes,
+            'width' => $width,
+            'height' => $height,
+        ];
     }
 
     private function formatPrice(int $cents, string $locale): string

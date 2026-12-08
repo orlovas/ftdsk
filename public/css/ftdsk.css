@@ -75,6 +75,36 @@
     --landing-stack-gap: 12px;
     --landing-footer-top: 32px;
     --landing-focus-offset: 3px;
+    --landing-cover-bg: #222222;
+    --landing-dark-muted: #b3b3b3;
+    --landing-dark-line: #3a3a3a;
+    --landing-overlay-scrim: rgba(0, 0, 0, 0.62);
+    --landing-h2: clamp(28px, 3.4vw, 50px);
+    --landing-h2-sm: clamp(28px, 3.2vw, 46px);
+    --landing-cover-title: clamp(30px, 4vw, 56px);
+    --landing-text-md: 16px;
+    --landing-text-sub: 18px;
+    --landing-lead-sample-max: 52ch;
+    --landing-credits-max: 44ch;
+    --landing-section-top: 140px;
+    --landing-two-gap: 64px;
+    --landing-two-gap-m: 40px;
+    --landing-cover-h: 860px;
+    --landing-cover-h-m: 560px;
+    --landing-cover-pad-top: 120px;
+    --landing-cover-pad-x: 48px;
+    --landing-cover-pad-bottom: 44px;
+    --landing-caption-top: 14px;
+    --landing-bar-top: 56px;
+    --landing-bar-meta-gap: 14px;
+    --landing-btn-md-pad: 18px;
+    --landing-jr-gap: 6px;
+    --landing-jr-row: 200px;
+    --landing-jr-row-m: 130px;
+    --landing-dark-pad-y: 104px;
+    --landing-dark-photo-max: 720px;
+    --landing-mode-pad-y: 20px;
+    --landing-mode-gap: 6px;
 }
 
 *,

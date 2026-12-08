@@ -145,6 +145,114 @@ class LandingTest extends TestCase
             ->assertDontSee('Lietuva');
     }
 
+    public function test_l3_images_illustrations_demo_link_access_modes_and_translations(): void
+    {
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.demo_url' => null,
+        ]);
+
+        foreach (['/', '/en'] as $path) {
+            $locale = $path === '/en' ? 'en' : 'lt';
+            $html = $this->get($path)->assertOk()->getContent();
+
+            // Viršelis – og:image ir preload.
+            $this->assertStringContainsString('<meta property="og:image" content="'.asset('img/landing/cover-1200.webp').'">', $html);
+            $this->assertStringContainsString('<link rel="preload" as="image" href="'.asset('img/landing/cover-1200.webp').'"', $html);
+
+            // Jokių <button> ar <script> (11 ir 8 taisyklės).
+            $this->assertStringNotContainsString('<button', $html);
+            $this->assertStringNotContainsString('<script', $html);
+
+            // Kiekvienas <img> turi neprivalomai tuščią alt, width, height, sizes ir tikrą WebP failą.
+            preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
+            $this->assertCount(11, $imgMatches[0], "Expected 11 images on {$path}");
+
+            foreach ($imgMatches[0] as $index => $tag) {
+                $this->assertSame(1, preg_match('/\balt="([^"]+)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
+                $this->assertNotSame('', trim($alt[1]));
+                $this->assertSame(1, preg_match('/\bwidth="(\d+)"/', $tag), "Missing width on {$path}: {$tag}");
+                $this->assertSame(1, preg_match('/\bheight="(\d+)"/', $tag), "Missing height on {$path}: {$tag}");
+                $this->assertSame(1, preg_match('/\bsizes="([^"]+)"/', $tag), "Missing sizes on {$path}: {$tag}");
+                $this->assertSame(1, preg_match('/\bsrc="([^"]+)"/', $tag, $src), "Missing src on {$path}: {$tag}");
+                $this->assertSame(1, preg_match('/\bsrcset="([^"]+)"/', $tag, $srcset), "Missing srcset on {$path}: {$tag}");
+
+                $srcPath = parse_url($src[1], PHP_URL_PATH);
+                $this->assertIsString($srcPath);
+                $this->assertStringStartsWith('/img/landing/', $srcPath);
+                $this->assertStringEndsWith('.webp', $srcPath);
+                $this->assertFileExists(public_path(ltrim($srcPath, '/')));
+
+                foreach (explode(',', $srcset[1]) as $candidate) {
+                    $url = preg_split('/\s+/', trim($candidate))[0] ?? '';
+                    $candidatePath = parse_url($url, PHP_URL_PATH);
+                    $this->assertIsString($candidatePath);
+                    $this->assertFileExists(public_path(ltrim($candidatePath, '/')));
+                }
+
+                if ($index === 0) {
+                    $this->assertStringContainsString('fetchpriority="high"', $tag);
+                    $this->assertStringNotContainsString('loading="lazy"', $tag);
+                } else {
+                    $this->assertStringContainsString('loading="lazy"', $tag);
+                }
+            }
+
+            // Viršelio mygtukas veda į #pavyzdys, visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
+            $this->assertStringContainsString('href="#pavyzdys" class="landing-btn landing-btn--inverted">', $html);
+            foreach (__('landing.access.modes', [], $locale) as $mode) {
+                $this->assertStringContainsString($mode['title'], $html);
+                $this->assertStringContainsString($mode['text'], $html);
+            }
+            $this->assertStringContainsString(__('landing.footer.photo_credits', [], $locale), $html);
+        }
+
+        // Kai LANDING_DEMO_URL užduotas – abu mygtukai („Pavyzdinė galerija“ ir „Atidaryti galeriją“) veda į jį.
+        config(['ftdsk.landing.demo_url' => 'https://ftd.sk/demo/galerija']);
+        $customHtml = $this->get('/')->assertOk()->getContent();
+        $this->assertSame(2, substr_count($customHtml, 'href="https://ftd.sk/demo/galerija"'));
+
+        // LT ir EN vertimų raktų medis sutampa, o LT faile prie eilučių yra // RU: komentarai.
+        /** @var array<string, mixed> $lt */
+        $lt = require lang_path('lt/landing.php');
+        /** @var array<string, mixed> $en */
+        $en = require lang_path('en/landing.php');
+        $this->assertLandingKeysMatch($lt, $en, 'landing');
+
+        $ltSource = (string) file_get_contents(lang_path('lt/landing.php'));
+        foreach (explode("\n", $ltSource) as $lineNumber => $line) {
+            if (preg_match("/=>\s*'.*'/", $line) === 1) {
+                $this->assertStringContainsString('// RU:', $line, 'Missing // RU: comment on lang/lt/landing.php line '.($lineNumber + 1));
+            }
+        }
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $expected
+     * @param  array<string|int, mixed>  $actual
+     */
+    private function assertLandingKeysMatch(array $expected, array $actual, string $prefix): void
+    {
+        $expectedKeys = array_keys($expected);
+        $actualKeys = array_keys($actual);
+        sort($expectedKeys);
+        sort($actualKeys);
+        $this->assertSame($expectedKeys, $actualKeys, "Key mismatch at {$prefix}");
+
+        foreach ($expected as $key => $value) {
+            $path = "{$prefix}.{$key}";
+            if (is_array($value)) {
+                $this->assertIsArray($actual[$key], "Expected array at {$path}");
+                $this->assertLandingKeysMatch($value, $actual[$key], $path);
+
+                continue;
+            }
+            $this->assertIsString($value);
+            $this->assertIsString($actual[$key]);
+            $this->assertNotSame('', trim($actual[$key]));
+        }
+    }
+
     public function test_two_segment_gallery_routes_are_not_affected(): void
     {
         config(['ftdsk.landing.enabled' => true]);
