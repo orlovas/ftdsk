@@ -7,6 +7,7 @@
         <main class="gallery__empty">
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
+            <p class="muted small"><a class="link" href="{{ route('report', ['url' => rtrim((string) config('app.url'), '/').'/'.request()->path()]) }}" rel="nofollow">{{ __('ftdsk.report.link') }}</a></p>
         </main>
     @else
         <header class="cover" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
@@ -59,6 +60,8 @@
             @endif
 
             <p class="gallery__signature muted small">{{ __('ftdsk.brand') }}</p>
+            {{-- D-273: pranešimas apie turinį; galerijos adresas iš APP_URL, kad ReportTarget jį susietų su albumu. --}}
+            <p class="muted small"><a class="link" href="{{ route('report', ['url' => rtrim((string) config('app.url'), '/').'/'.request()->path()]) }}" rel="nofollow">{{ __('ftdsk.report.link') }}</a></p>
         </footer>
     @endif
 @endsection

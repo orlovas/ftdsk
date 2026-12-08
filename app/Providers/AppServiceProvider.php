@@ -71,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
             ->by('signed-links:'.$this->guestNetwork($request)));
         RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
             ->by('upload-links:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
+        // Pranešimai apie turinį (D-273): pateikimai iš vieno tinklo per valandą; IP niekur kitur nesaugomas (D-304).
+        RateLimiter::for('reports', fn (Request $request): Limit => Limit::perHour((int) config('ftdsk.reports.per_network_per_hour'))
+            ->by('reports:'.$this->guestNetwork($request)));
     }
 
     private function guestNetwork(Request $request): string
