@@ -143,6 +143,168 @@
                 </div>
             </div>
         </section>
+
+        <section id="galimybes" class="landing-wrap landing-section landing-two landing-two--center">
+            <div class="landing-phone-wrap" aria-hidden="true">
+                <div class="landing-phone">
+                    <div class="landing-phone__cover">
+                        <img
+                            src="{{ $phoneCover['src'] }}"
+                            srcset="{{ $phoneCover['srcset'] }}"
+                            sizes="{{ $phoneCover['sizes'] }}"
+                            width="{{ $phoneCover['width'] }}"
+                            height="{{ $phoneCover['height'] }}"
+                            alt="{{ __('landing.features.phone_photos.family') }}"
+                            loading="lazy"
+                        >
+                        <div class="landing-phone__overlay">
+                            <div class="display-font landing-phone__title">{{ __('landing.features.phone_title') }}</div>
+                            <div class="landing-phone__meta">{{ __('landing.features.phone_meta') }}</div>
+                        </div>
+                    </div>
+                    @foreach ($phoneThumbs as $rowIndex => $row)
+                        <div class="landing-phone__row {{ $rowIndex === 1 ? 'landing-phone__row--bottom' : '' }}">
+                            @foreach ($row as $thumb)
+                                <img
+                                    class="landing-phone__thumb {{ $thumb['portrait'] ? 'landing-phone__thumb--top' : '' }}"
+                                    style="--a: {{ $thumb['ratio'] }}"
+                                    src="{{ $thumb['photo']['src'] }}"
+                                    srcset="{{ $thumb['photo']['srcset'] }}"
+                                    sizes="{{ $thumb['photo']['sizes'] }}"
+                                    width="{{ $thumb['photo']['width'] }}"
+                                    height="{{ $thumb['photo']['height'] }}"
+                                    alt="{{ __('landing.features.phone_photos.'.$thumb['key']) }}"
+                                    loading="lazy"
+                                >
+                            @endforeach
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div>
+                <h2 class="display-font landing-h2 landing-h2--sm landing-features__title">{{ __('landing.features.title') }}</h2>
+                <dl class="landing-features">
+                    @foreach (['subdomain', 'lightroom', 'originals', 'languages'] as $key)
+                        <div>
+                            <dt class="landing-features__term">
+                                {{ __('landing.features.items.'.$key.'.title') }}
+                                @if (\Illuminate\Support\Facades\Lang::has('landing.features.items.'.$key.'.note'))
+                                    <span class="landing-features__tag">{{ __('landing.features.items.'.$key.'.note') }}</span>
+                                @endif
+                            </dt>
+                            <dd class="landing-features__desc">{{ __('landing.features.items.'.$key.'.text', ['mb' => $maxUploadMb]) }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        </section>
+
+        <section class="landing-wrap landing-section">
+            <h2 class="display-font landing-h2 landing-h2--sm landing-trust__title">{{ __('landing.trust.title') }}</h2>
+            <dl class="landing-trust">
+                <div class="landing-trust__row">
+                    <dt class="landing-trust__term">{{ __('landing.trust.rows.two_copies.title') }}</dt>
+                    <dd class="landing-trust__desc">{{ __('landing.trust.rows.two_copies.text') }}</dd>
+                </div>
+                <div class="landing-trust__row">
+                    <dt class="landing-trust__term">{{ __('landing.trust.rows.eu_only.title') }}</dt>
+                    <dd class="landing-trust__desc">{{ __('landing.trust.rows.eu_only.text') }}</dd>
+                </div>
+                <div class="landing-trust__row">
+                    <dt class="landing-trust__term">{{ __('landing.trust.rows.yours.title') }}</dt>
+                    <dd class="landing-trust__desc">{{ __('landing.trust.rows.yours.text', ['days' => $shutdownNoticeDays]) }}</dd>
+                </div>
+                <div class="landing-trust__row">
+                    <dt class="landing-trust__term">{{ __('landing.trust.rows.company.title') }}</dt>
+                    <dd class="landing-trust__desc">
+                        @if ($companyName !== null)
+                            <span>{{ $companyName }}</span>
+                        @endif
+                        @if ($companyCode !== null)
+                            <span>{{ __('landing.trust.rows.company.code', ['code' => $companyCode]) }}</span>
+                        @endif
+                        @if ($contactName !== null)
+                            <span>{{ $contactName }}</span>
+                        @endif
+                        @if ($contactPhone !== null)
+                            @if ($contactPhoneHref !== null)
+                                <a href="{{ $contactPhoneHref }}">{{ $contactPhone }}</a>
+                            @else
+                                <span>{{ $contactPhone }}</span>
+                            @endif
+                        @endif
+                        <span>{{ __('landing.trust.rows.company.invoice') }}</span>
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section id="kainos" class="landing-wrap landing-pricing">
+            <h2 class="display-font landing-h2 landing-pricing__title">{{ __('landing.pricing.title') }}</h2>
+            <div class="landing-two">
+                <div class="landing-plan">
+                    <div class="display-font landing-plan__name">{{ __('landing.pricing.free.name') }}</div>
+                    <div>
+                        <span class="display-font landing-plan__price">{{ $priceFree }}</span>
+                    </div>
+                    <ul class="landing-plan__list">
+                        @foreach (__('landing.pricing.free.items', ['free' => $freeQuota]) as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                    <a href="{{ $signupUrl }}" class="landing-btn landing-btn--secondary landing-plan__cta">{{ __('landing.pricing.free.cta') }}</a>
+                </div>
+
+                <div class="landing-plan">
+                    <div class="display-font landing-plan__name">{{ __('landing.pricing.plus.name') }}</div>
+                    <div class="landing-plan__price-wrap">
+                        <div class="landing-plan__price-row">
+                            <span class="display-font landing-plan__price">{{ $priceMonthly }}</span>
+                            <span class="landing-plan__period">{{ __('landing.pricing.plus.per_month') }}</span>
+                        </div>
+                        <span class="landing-plan__yearly">
+                            @if ($yearlySavings !== null)
+                                {{ __('landing.pricing.plus.yearly', ['yearly' => $priceYearly, 'savings' => $yearlySavings]) }}
+                            @else
+                                {{ __('landing.pricing.plus.yearly_only', ['yearly' => $priceYearly]) }}
+                            @endif
+                        </span>
+                    </div>
+                    <ul class="landing-plan__list">
+                        <li>
+                            <strong>{{ __('landing.pricing.plus.unlimited') }}</strong>
+                            <span class="landing-plan__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a></span>
+                        </li>
+                        <li>{{ __('landing.pricing.plus.includes_free') }}</li>
+                    </ul>
+                    <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
+                </div>
+            </div>
+
+            <div class="landing-two landing-pricing__notes">
+                <p class="landing-pricing__note"><strong>{{ __('landing.pricing.notes.migrate_title') }}</strong> {{ __('landing.pricing.notes.migrate_text', ['months' => $creditMonths]) }}</p>
+                <p class="landing-pricing__note"><strong>{{ __('landing.pricing.notes.invite_title') }}</strong> {{ __('landing.pricing.notes.invite_text', ['date' => $freeUntil]) }}</p>
+            </div>
+        </section>
+
+        <section class="landing-wrap landing-two landing-two--center landing-final">
+            <img
+                class="landing-final__img"
+                src="{{ $finalPhoto['src'] }}"
+                srcset="{{ $finalPhoto['srcset'] }}"
+                sizes="{{ $finalPhoto['sizes'] }}"
+                width="{{ $finalPhoto['width'] }}"
+                height="{{ $finalPhoto['height'] }}"
+                alt="{{ __('landing.features.phone_photos.photog') }}"
+                loading="lazy"
+            >
+            <div class="landing-final__body">
+                <h2 class="display-font landing-final__title">{{ __('landing.final.title') }}</h2>
+                <p class="landing-final__lead">{{ __('landing.final.lead', ['free' => $freeQuota]) }}</p>
+                <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary">{{ __('landing.final.cta') }}</a>
+            </div>
+        </section>
     </main>
 
     <footer class="landing-footer">

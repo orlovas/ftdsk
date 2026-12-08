@@ -441,6 +441,276 @@
     color: var(--landing-dark-muted);
 }
 
+/* Telefonas ir galimybių tinklelis 2x2 (L4) */
+
+.landing-phone-wrap {
+    display: flex;
+    justify-content: center;
+}
+
+.landing-phone {
+    width: var(--landing-phone-w);
+    border: var(--landing-phone-border) solid var(--color-text);
+    border-radius: var(--landing-phone-radius);
+    overflow: hidden;
+    background: var(--color-bg);
+}
+
+.landing-phone__cover {
+    position: relative;
+    height: var(--landing-phone-cover-h);
+}
+
+.landing-phone__cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.landing-phone__overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--landing-phone-overlay-top) var(--landing-phone-overlay-pad) var(--landing-phone-overlay-pad);
+    background: linear-gradient(to top, var(--landing-overlay-scrim), rgba(0, 0, 0, 0));
+    color: var(--color-bg);
+}
+
+.landing-phone__title {
+    font-size: var(--landing-text-brand);
+    font-weight: 560;
+    letter-spacing: -0.02em;
+}
+
+.landing-phone__meta {
+    font-size: var(--text-small);
+    margin-top: var(--space-1);
+}
+
+.landing-phone__row {
+    display: flex;
+    gap: var(--landing-phone-gap);
+    padding-top: var(--landing-phone-gap);
+}
+
+.landing-phone__row--bottom {
+    padding-bottom: var(--landing-phone-overlay-pad);
+}
+
+.landing-phone__thumb {
+    flex: var(--a) 1 0;
+    min-width: 0;
+    display: block;
+    height: auto;
+    aspect-ratio: var(--a);
+    object-fit: cover;
+}
+
+.landing-phone__thumb--top {
+    object-position: top;
+}
+
+.landing-features__title {
+    margin-bottom: var(--landing-features-title-gap);
+}
+
+.landing-features {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--landing-features-gap-y) var(--landing-features-gap-x);
+}
+
+.landing-features__term {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.landing-features__tag {
+    font-size: var(--text-small);
+    font-weight: 400;
+    color: var(--color-muted);
+}
+
+.landing-features__desc {
+    margin: var(--landing-mode-gap) 0 0;
+    font-size: var(--landing-text-md);
+    line-height: 1.5;
+    color: var(--color-subtle);
+}
+
+/* Pasitikėjimo blokas (L4, D-070, D-098) */
+
+.landing-trust__title {
+    margin-bottom: var(--landing-features-title-gap);
+}
+
+.landing-trust {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.landing-trust__row {
+    border-top: var(--line) solid var(--color-line);
+    padding-block: var(--landing-mode-pad-y);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--landing-two-gap);
+}
+
+.landing-trust__row:last-child {
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.landing-trust__term {
+    font-size: var(--landing-text-sub);
+    font-weight: 600;
+}
+
+.landing-trust__desc {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--landing-text-md);
+    line-height: 1.5;
+    color: var(--color-body);
+}
+
+/* Kainos (L4) */
+
+.landing-pricing {
+    padding-top: var(--landing-pricing-top);
+}
+
+.landing-pricing__title {
+    margin-bottom: var(--space-5);
+}
+
+.landing-plan {
+    border-top: var(--line-strong) solid var(--color-text);
+    padding-top: var(--landing-plan-pad-top);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.landing-plan__name {
+    font-size: var(--landing-text-brand);
+    font-weight: 600;
+}
+
+.landing-plan__price-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--landing-price-gap);
+}
+
+.landing-plan__price-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--landing-stack-gap);
+    flex-wrap: wrap;
+}
+
+.landing-plan__price {
+    font-size: var(--landing-plan-price);
+    font-weight: 640;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.landing-plan__period {
+    font-size: var(--text-large);
+    color: var(--color-subtle);
+}
+
+.landing-plan__yearly {
+    font-size: var(--landing-text-md);
+    color: var(--color-subtle);
+}
+
+.landing-plan__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--landing-stack-gap);
+    font-size: var(--text-large);
+}
+
+.landing-plan__clarify {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+.landing-plan__clarify a {
+    color: var(--color-text);
+}
+
+.landing-plan__cta {
+    align-self: flex-start;
+}
+
+.landing-pricing__notes {
+    margin-top: var(--landing-notes-top);
+    padding-top: var(--landing-plan-pad-top);
+    border-top: var(--line) solid var(--color-line);
+}
+
+.landing-pricing__note {
+    margin: 0;
+    font-size: var(--text-large);
+    line-height: 1.55;
+    max-width: var(--landing-note-max);
+}
+
+/* Finalas (L4) */
+
+.landing-final {
+    padding-top: var(--landing-pricing-top);
+    padding-bottom: var(--landing-section-top);
+}
+
+.landing-final__img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.landing-final__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: flex-start;
+}
+
+.landing-final__title {
+    margin: 0;
+    font-size: var(--landing-final-title);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 640;
+}
+
+.landing-final__lead {
+    margin: 0;
+    font-size: var(--landing-text-sub);
+    line-height: 1.55;
+    color: var(--color-body);
+    max-width: var(--landing-final-lead-max);
+}
+
 /* Poraštė */
 
 .landing-footer {
@@ -487,9 +757,15 @@
         padding-inline: var(--landing-pad-m);
     }
 
-    .landing-two {
+    .landing-two,
+    .landing-features,
+    .landing-trust__row {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--landing-two-gap-m);
+    }
+
+    .landing-trust__row {
+        gap: var(--space-2);
     }
 
     .landing-cover {

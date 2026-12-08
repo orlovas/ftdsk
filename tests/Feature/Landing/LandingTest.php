@@ -166,7 +166,7 @@ class LandingTest extends TestCase
 
             // Kiekvienas <img> turi neprivalomai tuščią alt, width, height, sizes ir tikrą WebP failą.
             preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
-            $this->assertCount(11, $imgMatches[0], "Expected 11 images on {$path}");
+            $this->assertCount(17, $imgMatches[0], "Expected 17 images on {$path}");
 
             foreach ($imgMatches[0] as $index => $tag) {
                 $this->assertSame(1, preg_match('/\balt="([^"]+)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
@@ -225,6 +225,122 @@ class LandingTest extends TestCase
                 $this->assertStringContainsString('// RU:', $line, 'Missing // RU: comment on lang/lt/landing.php line '.($lineNumber + 1));
             }
         }
+    }
+
+    public function test_l4_offer_trust_pricing_promises_and_no_forbidden_claims_or_external_urls(): void
+    {
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.signup_url' => null,
+            'ftdsk.landing.demo_url' => null,
+            'ftdsk.landing.price_monthly_cents' => 1990,
+            'ftdsk.landing.price_yearly_cents' => 19900,
+            'ftdsk.landing.free_until' => '2028-03-31',
+            'ftdsk.landing.credit_months' => 12,
+            'ftdsk.landing.shutdown_notice_days' => 90,
+            'ftdsk.landing.company_name' => 'MB Jodian',
+            'ftdsk.landing.company_code' => null,
+            'ftdsk.landing.contact_name' => null,
+            'ftdsk.landing.contact_phone' => null,
+            'ftdsk.landing.contact_email' => 'hello@jodians.com',
+        ]);
+
+        $cases = [
+            '/' => [
+                'locale' => 'lt',
+                'free' => "0\u{00A0}€",
+                'yearly' => "199\u{00A0}€",
+                'savings' => "39,80\u{00A0}€",
+                'date' => '2028 m. kovo 31 d.',
+                'lightroom_note' => 'ftdsk+ · netrukus',
+                'subdomain' => 'vardas.ftd.sk',
+                'features_title' => 'Ką gaunate su ftdsk',
+                'plus_cta' => 'Rinktis ftdsk+',
+                'code_prefix' => 'Įmonės kodas',
+            ],
+            '/en' => [
+                'locale' => 'en',
+                'free' => '€0',
+                'yearly' => '€199',
+                'savings' => '€39.80',
+                'date' => '31 March 2028',
+                'lightroom_note' => 'ftdsk+ · coming soon',
+                'subdomain' => 'name.ftd.sk',
+                'features_title' => 'What you get with ftdsk',
+                'plus_cta' => 'Choose ftdsk+',
+                'code_prefix' => 'Company code',
+            ],
+        ];
+
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        foreach ($cases as $path => $expected) {
+            $html = $this->get($path)->assertOk()->getContent();
+
+            // Jokių RAW pažadų ir jokio „Be ftdsk ženklo“.
+            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', $html);
+            $this->assertStringNotContainsString('ženkl', mb_strtolower($html));
+            $this->assertStringNotContainsString('branding', mb_strtolower($html));
+            $this->assertStringNotContainsString('watermark', mb_strtolower($html));
+
+            // Kainos, data, limitai, D-291 abiejose vietose ir D-279 tik galimybių tinklelyje.
+            $this->assertStringContainsString($expected['free'], $html);
+            $this->assertStringContainsString($expected['yearly'], $html);
+            $this->assertStringContainsString($expected['savings'], $html);
+            $this->assertStringContainsString($expected['date'], $html);
+            $this->assertStringContainsString($expected['features_title'], $html);
+            $this->assertStringContainsString($expected['lightroom_note'], $html);
+            $this->assertStringContainsString($expected['subdomain'], $html);
+            $this->assertStringContainsString('OVH', $html);
+            $this->assertStringContainsString('Hetzner', $html);
+            $this->assertStringContainsString('90', $html);
+            $this->assertStringContainsString('12', $html);
+            $this->assertStringContainsString('25 MB', $html);
+            $this->assertSame(2, substr_count($html, __('landing.hero.unlimited_note', [], $expected['locale'])));
+
+            // „Rinktis ftdsk+“ → mailto su tema.
+            $this->assertStringContainsString('href="mailto:hello@jodians.com?subject=ftdsk%2B"', $html);
+            $this->assertStringContainsString($expected['plus_cta'], $html);
+
+            // Tušti rekvizitai neišvedami.
+            $this->assertStringNotContainsString($expected['code_prefix'], $html);
+            $this->assertStringNotContainsString('href="tel:', $html);
+
+            // Jokio išorinio adreso src/srcset/href atributuose.
+            preg_match_all('/\b(?:src|href)="([^"]+)"/', $html, $attrMatches);
+            foreach ($attrMatches[1] as $url) {
+                if (str_starts_with($url, '#') || str_starts_with($url, 'mailto:') || str_starts_with($url, 'tel:')) {
+                    continue;
+                }
+                $host = parse_url($url, PHP_URL_HOST);
+                $this->assertTrue($host === null || $host === $appHost, "Unexpected external URL {$url} on {$path}");
+            }
+        }
+
+        // Dinaminis sutaupymo skaičiavimas (12 × mėnesinė − metinė) ir neprivalomų rekvizitų išvedimas.
+        config([
+            'ftdsk.landing.price_monthly_cents' => 2490,
+            'ftdsk.landing.price_yearly_cents' => 20000,
+            'ftdsk.landing.company_code' => '300000001',
+            'ftdsk.landing.contact_name' => 'Vardenis Pavardenis',
+            'ftdsk.landing.contact_phone' => '+370 600 12345',
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee("200\u{00A0}€", false)
+            ->assertSee("98,80\u{00A0}€", false)
+            ->assertSeeText('Įmonės kodas 300000001')
+            ->assertSeeText('Vardenis Pavardenis')
+            ->assertSee('href="tel:+37060012345"', false);
+
+        $this->get('/en')
+            ->assertOk()
+            ->assertSeeText('€200')
+            ->assertSeeText('€98.80')
+            ->assertSeeText('Company code 300000001')
+            ->assertSeeText('Vardenis Pavardenis')
+            ->assertSee('href="tel:+37060012345"', false);
     }
 
     /**

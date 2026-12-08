@@ -105,6 +105,24 @@
     --landing-dark-photo-max: 720px;
     --landing-mode-pad-y: 20px;
     --landing-mode-gap: 6px;
+    --landing-phone-w: 300px;
+    --landing-phone-border: 10px;
+    --landing-phone-radius: 44px;
+    --landing-phone-cover-h: 380px;
+    --landing-phone-overlay-top: 60px;
+    --landing-phone-overlay-pad: 18px;
+    --landing-phone-gap: 3px;
+    --landing-features-title-gap: 44px;
+    --landing-features-gap-y: 32px;
+    --landing-features-gap-x: 40px;
+    --landing-pricing-top: 160px;
+    --landing-plan-pad-top: 28px;
+    --landing-plan-price: clamp(56px, 6vw, 88px);
+    --landing-price-gap: 10px;
+    --landing-notes-top: 72px;
+    --landing-note-max: 48ch;
+    --landing-final-title: clamp(30px, 3.8vw, 56px);
+    --landing-final-lead-max: 40ch;
 }
 
 *,

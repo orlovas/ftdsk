@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Route;
@@ -13,7 +14,7 @@ use Illuminate\Support\Number;
 final class LandingController extends Controller
 {
     /**
-     * Sugeneruotų WebP nuotraukų matmenys (plotis => [plotis, aukštis]).
+     * Sugeneruotų WebP nuotraukų matmenys (variantas => [plotis, aukštis]).
      *
      * @var array<string, array<int, array{int, int}>>
      */
@@ -61,6 +62,35 @@ final class LandingController extends Controller
             800 => [800, 533],
             1200 => [1200, 800],
         ],
+        'family' => [
+            320 => [320, 479],
+            640 => [640, 959],
+        ],
+        'photog' => [
+            400 => [400, 266],
+            800 => [800, 531],
+            1200 => [1200, 797],
+        ],
+    ];
+
+    /**
+     * Lietuviški mėnesių kilmininkai datos formatui „2028 m. kovo 31 d.“.
+     *
+     * @var array<int, string>
+     */
+    private const LT_MONTHS_GENITIVE = [
+        1 => 'sausio',
+        2 => 'vasario',
+        3 => 'kovo',
+        4 => 'balandžio',
+        5 => 'gegužės',
+        6 => 'birželio',
+        7 => 'liepos',
+        8 => 'rugpjūčio',
+        9 => 'rugsėjo',
+        10 => 'spalio',
+        11 => 'lapkričio',
+        12 => 'gruodžio',
     ];
 
     /**
@@ -92,6 +122,12 @@ final class LandingController extends Controller
 
         App::setLocale($locale);
 
+        $monthlyCents = (int) config('ftdsk.landing.price_monthly_cents');
+        $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
+        $savingsCents = 12 * $monthlyCents - $yearlyCents;
+
+        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('login');
+        $contactEmail = $this->nonEmpty(config('ftdsk.landing.contact_email'));
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
         $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
 
@@ -108,6 +144,17 @@ final class LandingController extends Controller
             'favorite' => $item['favorite'],
         ], self::SAMPLE_GRID);
 
+        $phoneThumbs = [
+            [
+                ['photo' => $this->image('g-walk', 400, '150px'), 'ratio' => '1.5', 'key' => 'g_walk', 'portrait' => false],
+                ['photo' => $this->image('g-hands', 400, '150px'), 'ratio' => '1.5', 'key' => 'g_hands', 'portrait' => false],
+            ],
+            [
+                ['photo' => $this->image('photog', 400, '200px'), 'ratio' => '1.5', 'key' => 'photog', 'portrait' => false],
+                ['photo' => $this->image('family', 320, '100px'), 'ratio' => '0.75', 'key' => 'family', 'portrait' => true],
+            ],
+        ];
+
         return view('landing.show', [
             'locale' => $locale,
             'ogLocale' => $locale === 'en' ? 'en_US' : 'lt_LT',
@@ -123,12 +170,25 @@ final class LandingController extends Controller
             'coverImage' => $cover,
             'samplePhotos' => $samplePhotos,
             'darkPhoto' => $darkPhoto,
-            'priceMonthly' => $this->formatPrice((int) config('ftdsk.landing.price_monthly_cents'), $locale),
+            'phoneCover' => $this->image('family', 640, '300px'),
+            'phoneThumbs' => $phoneThumbs,
+            'finalPhoto' => $this->image('photog', 800, '(max-width: 860px) calc(100vw - 40px), 608px'),
+            'priceFree' => $this->formatPrice(0, $locale),
+            'priceMonthly' => $this->formatPrice($monthlyCents, $locale),
+            'priceYearly' => $this->formatPrice($yearlyCents, $locale),
+            'yearlySavings' => $savingsCents > 0 ? $this->formatPrice($savingsCents, $locale) : null,
+            'freeUntil' => $this->formatDate((string) config('ftdsk.landing.free_until'), $locale),
+            'creditMonths' => (int) config('ftdsk.landing.credit_months'),
+            'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
+            'maxUploadMb' => intdiv((int) config('ftdsk.upload.max_file_bytes'), 1024 * 1024),
             'freeQuota' => Number::fileSize((int) config('ftdsk.quota.free_bytes')),
-            'signupUrl' => $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('login'),
+            'signupUrl' => $signupUrl,
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
+            'plusUrl' => $contactEmail !== null ? 'mailto:'.$contactEmail.'?subject=ftdsk%2B' : $signupUrl,
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
-            'contactEmail' => $this->nonEmpty(config('ftdsk.landing.contact_email')),
+            'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
+            'contactName' => $this->nonEmpty(config('ftdsk.landing.contact_name')),
+            'contactEmail' => $contactEmail,
             'contactPhone' => $phone,
             'contactPhoneHref' => $phoneDigits !== '' ? 'tel:'.$phoneDigits : null,
             'reportUrl' => Route::has('report') ? route('report') : null,
@@ -164,6 +224,19 @@ final class LandingController extends Controller
             : number_format($cents / 100, 2, $locale === 'en' ? '.' : ',', '');
 
         return $locale === 'en' ? '€'.$amount : $amount."\u{00A0}€";
+    }
+
+    private function formatDate(string $isoDate, string $locale): string
+    {
+        $date = CarbonImmutable::parse($isoDate);
+
+        if ($locale === 'en') {
+            return $date->format('j F Y');
+        }
+
+        $month = self::LT_MONTHS_GENITIVE[(int) $date->format('n')];
+
+        return sprintf('%s m. %s %s d.', $date->format('Y'), $month, $date->format('j'));
     }
 
     private function nonEmpty(mixed $value): ?string
