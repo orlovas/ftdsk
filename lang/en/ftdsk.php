@@ -8,6 +8,33 @@ return [
 
     'report' => [
         'link' => 'Report',
+        'title' => 'Report illegal content',
+        'lead' => 'If you have seen illegal content in an ftdsk gallery, report it. We will review your report and write to the email address you provide with our decision.',
+        'url' => 'Link to the gallery or photo',
+        'category_label' => 'What kind of content is this',
+        'category' => [
+            'csam' => 'Child sexual exploitation',
+            'copyright' => 'Copyright infringement',
+            'privacy' => 'Privacy violation (e.g. intimate photos without consent)',
+            'other' => 'Other',
+        ],
+        'explanation' => 'Why this content is illegal',
+        'name' => 'Full name (optional)',
+        'email' => 'Email',
+        'email_hint' => 'Required, except for reports of child sexual exploitation.',
+        'good_faith' => 'I have a good-faith belief that the information in this report is accurate and complete.',
+        'submit' => 'Submit report',
+        'sent' => 'Thank you, we have received your report. If you provided an email address, we have sent a confirmation there.',
+        'contact' => 'For other inquiries: :email.',
+        'error' => [
+            'url' => 'Enter a link (up to 2048 characters).',
+            'category' => 'Select what kind of content this is.',
+            'explanation' => 'Explain why this content is illegal.',
+            'explanation_max' => 'Explanation is too long: no more than :max characters.',
+            'name' => 'Name is too long: no more than 200 characters.',
+            'email' => 'Enter a valid email address.',
+            'good_faith' => 'Confirm that the information is accurate and complete.',
+        ],
     ],
 
     'blocked' => [

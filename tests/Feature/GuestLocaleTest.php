@@ -2,18 +2,30 @@
 
 namespace Tests\Feature;
 
+use App\Alerts\AlertChannel;
 use App\Enums\AccessMode;
+use App\Enums\ReportCategory;
+use App\Enums\ReportStatus;
 use App\Http\GuestLocale;
+use App\Jobs\SendReportReceipt;
+use App\Mail\ReportReceived;
+use App\Models\ContentReport;
 use App\Models\Invite;
 use App\Models\Photo;
 use App\Models\Preview;
 use App\Zip\ZipPartBuilder;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Tests\Support\FakeAlertChannel;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
@@ -421,6 +433,160 @@ class GuestLocaleTest extends TestCase
         $this->assertSame(1, Invite::query()->whereKey($invite['invite']->id)->count());
     }
 
+    public function test_report_form_uses_guest_locale_cookie_and_accept_language_header(): void
+    {
+        $reportUrl = route('report', ['url' => $this->urlOf($this->album)]);
+
+        // Numatytoji kalba – lietuvių.
+        $this->get($reportUrl)
+            ->assertOk()
+            ->assertSee('<html lang="lt">', false)
+            ->assertSeeText(__('ftdsk.report.title', [], 'lt'))
+            ->assertSeeText(__('ftdsk.report.category_label', [], 'lt'))
+            ->assertSeeText(__('ftdsk.report.good_faith', [], 'lt'))
+            ->assertSeeText(__('ftdsk.report.submit', [], 'lt'));
+
+        // Pirmas užėjimas su Accept-Language: en – anglų kalba.
+        $enResponse = $this->withHeader('Accept-Language', 'en-US,en;q=0.9')
+            ->get($reportUrl)
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.report.title', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.lead', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.url', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.category_label', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.explanation', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.name', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.email', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.email_hint', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.good_faith', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.submit', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.contact', ['email' => (string) config('ftdsk.landing.contact_email')], 'en'));
+
+        foreach (ReportCategory::cases() as $category) {
+            $enResponse->assertSeeText(__('ftdsk.report.category.'.$category->value, [], 'en'));
+        }
+
+        // Slapukas „en“ stipresnis už Accept-Language: lt.
+        $this->withHeader('Accept-Language', 'lt-LT,lt;q=0.9')
+            ->withCookie(GuestLocale::cookieName(), 'en')
+            ->get($reportUrl)
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.report.title', [], 'en'));
+    }
+
+    public function test_report_form_validation_errors_follow_english_guest_locale(): void
+    {
+        $started = Crypt::encryptString((string) Carbon::now()->subSeconds(10)->getTimestamp());
+
+        $this->withCookie(GuestLocale::cookieName(), 'en')
+            ->from(route('report'))
+            ->followingRedirects()
+            ->post(route('report.store'), [
+                'url' => '',
+                'category' => 'invalid',
+                'explanation' => '',
+                'reporter_email' => 'not-an-email',
+                'started' => $started,
+            ])
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.report.error.url', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.error.category', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.error.explanation', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.error.email', [], 'en'))
+            ->assertSeeText(__('ftdsk.report.error.good_faith', [], 'en'));
+
+        $maxExplanation = (int) config('ftdsk.reports.explanation_max_length');
+
+        $this->withCookie(GuestLocale::cookieName(), 'en')
+            ->from(route('report'))
+            ->followingRedirects()
+            ->post(route('report.store'), [
+                'url' => 'https://example.com/item',
+                'category' => ReportCategory::Other->value,
+                'explanation' => str_repeat('a', $maxExplanation + 1),
+                'reporter_name' => str_repeat('b', 201),
+                'reporter_email' => 'reporter@example.com',
+                'good_faith' => '1',
+                'started' => $started,
+            ])
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.report.error.explanation_max', ['max' => $maxExplanation], 'en'))
+            ->assertSeeText(__('ftdsk.report.error.name', [], 'en'));
+    }
+
+    public function test_report_form_submission_with_english_cookie_stores_identical_report_and_sends_lithuanian_mail(): void
+    {
+        $this->app->instance(AlertChannel::class, new FakeAlertChannel);
+        Queue::fake();
+        Mail::fake();
+
+        $photo = $this->ready('a.jpg');
+        $targetUrl = $this->photoUrlOf($photo);
+        $started = Crypt::encryptString((string) Carbon::now()->subSeconds(10)->getTimestamp());
+
+        $payload = [
+            'url' => $targetUrl,
+            'category' => ReportCategory::Copyright->value,
+            'explanation' => 'Unauthorized photo publication.',
+            'reporter_name' => 'Ona Žėrutė',
+            'reporter_email' => 'ona@example.lt',
+            'good_faith' => '1',
+            'started' => $started,
+        ];
+
+        $this->from(route('report'))
+            ->post(route('report.store'), $payload)
+            ->assertRedirect(route('report'));
+
+        $this->withCookie(GuestLocale::cookieName(), 'en')
+            ->from(route('report'))
+            ->post(route('report.store'), $payload)
+            ->assertRedirect(route('report'));
+
+        $this->withCookie(GuestLocale::cookieName(), 'en')
+            ->get(route('report'))
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.report.sent', [], 'en'))
+            ->assertDontSee('name="good_faith"', false);
+
+        [$ltReport, $enReport] = ContentReport::query()->orderBy('id')->get()->all();
+
+        $this->assertSame($ltReport->url, $enReport->url);
+        $this->assertSame($ltReport->album_id, $enReport->album_id);
+        $this->assertSame($ltReport->photo_id, $enReport->photo_id);
+        $this->assertSame($ltReport->category, $enReport->category);
+        $this->assertSame($ltReport->explanation, $enReport->explanation);
+        $this->assertSame($ltReport->reporter_name, $enReport->reporter_name);
+        $this->assertSame($ltReport->reporter_email, $enReport->reporter_email);
+        $this->assertSame(ReportStatus::New, $enReport->status);
+        $this->assertNotNull($enReport->good_faith_at);
+
+        Queue::assertPushed(SendReportReceipt::class, fn (SendReportReceipt $job): bool => $job->reportId === $enReport->id);
+
+        App::setLocale('en');
+        try {
+            (new SendReportReceipt($enReport->id))->handle();
+        } finally {
+            App::setLocale('lt');
+        }
+
+        Mail::assertSentCount(1);
+        Mail::assertSent(ReportReceived::class, function (ReportReceived $mail): bool {
+            $rendered = $mail->render();
+
+            return $mail->hasTo('ona@example.lt')
+                && $mail->locale === 'lt'
+                && $mail->envelope()->subject === __('ftdsk.report.mail.subject', [], 'lt')
+                && str_contains($rendered, 'Gavome jūsų pranešimą dėl turinio adresu')
+                && str_contains($rendered, __('ftdsk.report.mail.signature', [], 'lt'));
+        });
+    }
+
     public function test_lithuanian_and_english_guest_translation_trees_and_placeholders_match(): void
     {
         /** @var array<string, mixed> $lt */
@@ -429,7 +595,26 @@ class GuestLocaleTest extends TestCase
         $en = require lang_path('en/ftdsk.php');
 
         $guestLt = array_intersect_key($lt, array_flip(['brand', 'gallery', 'errors']));
-        $guestLt['report'] = ['link' => $lt['report']['link'] ?? null];
+        $guestLt['report'] = array_intersect_key(
+            $lt['report'] ?? [],
+            array_flip([
+                'link',
+                'title',
+                'lead',
+                'url',
+                'category_label',
+                'category',
+                'explanation',
+                'name',
+                'email',
+                'email_hint',
+                'good_faith',
+                'submit',
+                'sent',
+                'contact',
+                'error',
+            ]),
+        );
         $guestLt['blocked'] = [
             'title' => $lt['blocked']['title'] ?? null,
             'guest' => $lt['blocked']['guest'] ?? null,
@@ -437,9 +622,18 @@ class GuestLocaleTest extends TestCase
 
         $this->assertTranslationTreesMatch($guestLt, $en, 'ftdsk');
 
-        // Kiekvienas vertimo raktas svečio šablonuose, klaidose ir valdiklyje turi būti tik iš guest šakų ar leidžiamų raktų.
-        $files = [base_path('app/Http/Controllers/GalleryController.php')];
-        foreach ([resource_path('views/gallery'), resource_path('views/errors')] as $dir) {
+        foreach (ReportCategory::cases() as $category) {
+            $key = 'ftdsk.report.category.'.$category->value;
+            $this->assertNotSame($key, __($key, [], 'lt'));
+            $this->assertNotSame($key, __($key, [], 'en'));
+        }
+
+        // Kiekvienas vertimo raktas svečio ir /pranesti šablonuose, klaidose bei valdikliuose turi būti tik iš leidžiamų raktų.
+        $files = [
+            base_path('app/Http/Controllers/GalleryController.php'),
+            base_path('app/Http/Controllers/ReportController.php'),
+        ];
+        foreach ([resource_path('views/gallery'), resource_path('views/report'), resource_path('views/errors')] as $dir) {
             $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir));
             foreach ($iterator as $file) {
                 if ($file->isFile() && $file->getExtension() === 'php') {
@@ -448,7 +642,7 @@ class GuestLocaleTest extends TestCase
             }
         }
 
-        $allowedExtraKeys = ['ftdsk.report.link', 'ftdsk.blocked.title', 'ftdsk.blocked.guest'];
+        $allowedExtraKeys = ['ftdsk.blocked.title', 'ftdsk.blocked.guest'];
 
         foreach ($files as $path) {
             $contents = (string) file_get_contents($path);
@@ -459,7 +653,7 @@ class GuestLocaleTest extends TestCase
                 }
                 if (! in_array($key, $allowedExtraKeys, true)) {
                     $this->assertMatchesRegularExpression(
-                        '/^ftdsk\.(brand|gallery|errors)(\.|$)/',
+                        '/^ftdsk\.(brand|gallery|errors|report\.(?!mail\.|decision\.))/',
                         $key,
                         "Unexpected translation key {$key} in {$path}",
                     );

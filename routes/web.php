@@ -26,9 +26,11 @@ Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->n
 Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
 Route::get('/salygos', [LegalController::class, 'betaTerms'])->name('beta.terms');
-// Pranešimas apie neteisėtą turinį (DSA 16 str., D-273). Riba vienam tinklui – throttle:reports (AppServiceProvider).
-Route::get('/pranesti', [ReportController::class, 'create'])->name('report');
-Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
+// Pranešimas apie neteisėtą turinį (DSA 16 str., D-273, D-320). Riba vienam tinklui – throttle:reports (AppServiceProvider).
+Route::middleware(SetGuestLocale::class)->group(function () {
+    Route::get('/pranesti', [ReportController::class, 'create'])->name('report');
+    Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
+});
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
