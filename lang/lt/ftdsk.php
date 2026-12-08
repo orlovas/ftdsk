@@ -74,6 +74,27 @@ return [
 
     // Paskyros el. pašto keitimas (D-208). Juodraštis (Q-055).
     'email_change' => [
+        'confirm' => [
+            'title' => 'Pakeisti el. paštą?', // RU: Сменить email?
+            'lead' => 'Paskyros el. paštas bus pakeistas į :email. Tuo adresu jungsiesi prie ftdsk.', // RU: Email аккаунта сменится на :email. По нему будешь входить в ftdsk.
+            'devices' => 'Visi prijungti įrenginiai bus atjungti: prisijunk iš naujo nauju el. paštu.', // RU: Все устройства будут отключены: войди заново по новому email.
+            'button' => 'Pakeisti el. paštą', // RU: Сменить email
+        ],
+        'done' => [
+            'title' => 'El. paštas pakeistas', // RU: Email изменён
+            'text' => 'Visi įrenginiai atjungti. Prisijunk nauju el. paštu.', // RU: Все устройства отключены. Войди по новому email.
+        ],
+        'unusable' => [
+            'title' => 'Nuoroda negalioja', // RU: Ссылка недействительна
+            'not_found' => 'Tokios nuorodos nėra. Patikrink, ar ji nukopijuota visa.', // RU: Такой ссылки нет.
+            'expired' => 'Nuoroda jau panaudota, pakeista naujesne arba baigėsi jos galiojimas.', // RU: Ссылка использована, заменена новой или истекла.
+            'taken' => 'Šis el. paštas jau naudojamas, todėl jo nustatyti negalima.', // RU: Этот email уже используется, установить его нельзя.
+        ],
+        'changed_mail' => [
+            'subject' => 'ftdsk paskyros el. paštas pakeistas', // RU: Email аккаунта ftdsk изменён
+            'text' => 'Tavo ftdsk paskyros el. paštas pakeistas į kitą adresą, o visi prijungti įrenginiai atjungti.', // RU: Email твоего аккаунта ftdsk изменён на другой адрес, все устройства отключены.
+            'help' => 'Jei to nedarei, nedelsdamas atsakyk į šį laišką.', // RU: Если это не ты — сразу ответь на это письмо.
+        ],
         'mail' => [
             'subject' => 'Patvirtink naują ftdsk el. paštą', // RU: Подтверди новый email в ftdsk
             'lead' => 'ftdsk paskyros el. paštą prašoma pakeisti į šį adresą. Kad patvirtintum, atidaryk nuorodą:', // RU: Email аккаунта ftdsk просят сменить на этот адрес. Чтобы подтвердить, открой ссылку:

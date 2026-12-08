@@ -21,6 +21,8 @@ enum LoggedAction: string
     case LoginLinkSent = 'login_link_sent';
     // Administratorius paprašė pakeisti paskyros el. paštą (W5a, D-208); taikinys – paskyra, be meta (adresas nerašomas).
     case EmailChangeRequested = 'email_change_requested';
+    // Fotografas patvirtino nuorodą ir el. paštas pakeistas (W5b, D-208); veikėjas – sistema, taikinys – paskyra, be meta.
+    case EmailChanged = 'email_changed';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
