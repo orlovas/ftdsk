@@ -76,6 +76,17 @@ final class ReportTarget
         return ['album_id' => (string) $albumId, 'photo_id' => $photoId === null ? null : (string) $photoId];
     }
 
+    /**
+     * Ar sutvarkytas adresas veda į ftdsk (APP_URL domeną). Svetimas adresas į laišką pranešėjui nerašomas: kitaip forma
+     * leistų siųsti ftdsk vardu laiškus su bet kokia nuoroda bet kokiam adresui (Sergej 2026-12-08, Q-098).
+     */
+    public static function pointsHere(string $normalized): bool
+    {
+        $host = parse_url($normalized, PHP_URL_HOST);
+
+        return is_string($host) && self::isOurs($host);
+    }
+
     private static function isOurs(string $host): bool
     {
         $ours = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));

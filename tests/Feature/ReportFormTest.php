@@ -157,19 +157,24 @@ class ReportFormTest extends TestCase
         $this->assertSame(2, ContentReport::query()->count());
     }
 
-    public function test_the_receipt_goes_to_the_reporter_with_the_reported_address(): void
+    public function test_the_receipt_names_an_ftdsk_address_but_never_a_foreign_one(): void
     {
         Mail::fake();
-        $this->submit(['reporter_email' => 'ona@example.lt', 'url' => 'https://example.com/x?a=1&b=2']);
-        $report = ContentReport::query()->sole();
-        $this->assertSame('https://example.com/x?a=1&b=2', $report->url);
+        $ours = $this->urlOf($this->album).'/x?a=1&b=2';
+        $this->submit(['reporter_email' => 'ona@example.lt', 'url' => $ours]);
+        $this->submit(['reporter_email' => 'kitas@example.lt', 'url' => 'https://spam.example/pirk?a=1&b=2']);
+        [$ftdsk, $foreign] = ContentReport::query()->orderBy('id')->get()->all();
+        $this->assertSame('https://spam.example/pirk?a=1&b=2', $foreign->url);
 
-        (new SendReportReceipt($report->id))->handle();
+        (new SendReportReceipt($ftdsk->id))->handle();
+        (new SendReportReceipt($foreign->id))->handle();
 
-        Mail::assertSent(ReportReceived::class, function (ReportReceived $mail): bool {
-            return $mail->hasTo('ona@example.lt')
-                && str_contains($mail->render(), 'Gavome jūsų pranešimą dėl turinio adresu https://example.com/x?a=1&b=2 (');
-        });
+        // Tekstinis laiškas be HTML pakeitimų: „&“ lieka „&“.
+        Mail::assertSent(ReportReceived::class, fn (ReportReceived $mail): bool => $mail->hasTo('ona@example.lt')
+            && str_contains($mail->render(), 'Gavome jūsų pranešimą dėl turinio adresu '.$this->urlOf($this->album).'/x ('));
+        Mail::assertSent(ReportReceived::class, fn (ReportReceived $mail): bool => $mail->hasTo('kitas@example.lt')
+            && str_contains($mail->render(), 'dėl jūsų nurodyto turinio')
+            && ! str_contains($mail->render(), 'spam.example'));
     }
 
     public function test_old_reports_are_deleted_after_three_years_from_the_decision_or_from_receipt(): void

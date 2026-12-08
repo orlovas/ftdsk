@@ -75,6 +75,8 @@ return [
         'mail' => [
             'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
             'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
+            // Q-098: adresas ne ftd.sk – laiške be nuorodos.
+            'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
             'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
         ],
     ],
