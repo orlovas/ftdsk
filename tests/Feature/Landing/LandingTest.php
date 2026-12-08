@@ -4,8 +4,10 @@ namespace Tests\Feature\Landing;
 
 use App\Enums\Plan;
 use App\Models\Account;
+use App\Providers\AppServiceProvider;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
@@ -365,6 +367,77 @@ class LandingTest extends TestCase
             ->assertSeeText('Company code 300000001')
             ->assertSeeText('Vardenis Pavardenis')
             ->assertSee('href="tel:+37060012345"', false);
+    }
+
+    public function test_empty_contact_email_hides_plus_button_and_blocks_boot_when_landing_enabled(): void
+    {
+        foreach ([null, '', '   '] as $emptyEmail) {
+            config([
+                'ftdsk.landing.enabled' => true,
+                'ftdsk.landing.signup_url' => null,
+                'ftdsk.landing.contact_email' => $emptyEmail,
+            ]);
+
+            foreach (['/' => 'lt', '/en' => 'en'] as $path => $locale) {
+                $html = $this->get($path)->assertOk()->getContent();
+                $cta = __('landing.pricing.plus.cta', [], $locale);
+
+                $this->assertStringNotContainsString($cta, $html);
+                $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
+                $this->assertSame(1, substr_count($pricingSection[0], 'landing-plan__cta'));
+                $this->assertStringNotContainsString('mailto:', $pricingSection[0]);
+
+                // Antroje plano kortelėje (ftdsk+) neturi būti jokios CTA nuorodos į /login ar kitur.
+                preg_match_all('/<div class="landing-plan">.*?<\/ul>\s*(.*?)\s*<\/div>/s', $pricingSection[0], $planMatches);
+                $this->assertCount(2, $planMatches[1]);
+                $this->assertSame('', trim($planMatches[1][1]));
+            }
+
+            // Net ir kai LANDING_SIGNUP_URL nurodytas, #kainos sekcijoje nėra nuorodos į /login.
+            config(['ftdsk.landing.signup_url' => 'https://ftd.sk/register']);
+            $customHtml = $this->get('/')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $customHtml, $customPricing));
+            $this->assertStringNotContainsString('href="'.route('login').'"', $customPricing[0]);
+            $this->assertSame(1, substr_count($customPricing[0], 'landing-plan__cta'));
+        }
+
+        // Kai el. paštas užduotas – mygtukas rodomas ir veda į mailto:.
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.contact_email' => 'hello@jodians.com',
+        ]);
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="mailto:hello@jodians.com?subject=ftdsk%2B" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.pricing.plus.cta', [], 'lt').'</a>', false);
+
+        // Konfigūracijos patikra paleidžiant programą (D-322).
+        foreach ([null, '', '   '] as $emptyEmail) {
+            config([
+                'ftdsk.landing.enabled' => true,
+                'ftdsk.landing.contact_email' => $emptyEmail,
+            ]);
+
+            try {
+                (new AppServiceProvider($this->app))->boot();
+                $this->fail('Expected InvalidArgumentException when LANDING_ENABLED=true and contact_email is empty.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('LANDING_CONTACT_EMAIL', $e->getMessage());
+            }
+        }
+
+        foreach ([
+            ['enabled' => false, 'email' => null],
+            ['enabled' => false, 'email' => 'hello@jodians.com'],
+            ['enabled' => true, 'email' => 'hello@jodians.com'],
+        ] as $valid) {
+            config([
+                'ftdsk.landing.enabled' => $valid['enabled'],
+                'ftdsk.landing.contact_email' => $valid['email'],
+            ]);
+
+            (new AppServiceProvider($this->app))->boot();
+            $this->addToAssertionCount(1);
+        }
     }
 
     /**

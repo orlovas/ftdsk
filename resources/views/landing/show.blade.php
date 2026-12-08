@@ -278,7 +278,9 @@
                         </li>
                         <li>{{ __('landing.pricing.plus.includes_free') }}</li>
                     </ul>
-                    <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
+                    @if ($plusUrl !== null)
+                        <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
+                    @endif
                 </div>
             </div>
 

@@ -159,7 +159,7 @@ final class LandingController extends Controller
             'freeQuota' => Number::fileSize((int) config('ftdsk.quota.free_bytes')),
             'signupUrl' => $signupUrl,
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
-            'plusUrl' => $contactEmail !== null ? 'mailto:'.$contactEmail.'?subject=ftdsk%2B' : $signupUrl,
+            'plusUrl' => $contactEmail !== null ? 'mailto:'.$contactEmail.'?subject=ftdsk%2B' : null,
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
             'contactName' => $this->nonEmpty(config('ftdsk.landing.contact_name')),
