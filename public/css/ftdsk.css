@@ -242,6 +242,24 @@ a {
     align-items: center;
 }
 
+/* Įrašo kortelė administravime (pranešimas apie turinį): pavadinimas virš reikšmės; laisvas tekstas – su eilučių lūžiais. */
+
+.facts {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-4);
+}
+
+.facts dd {
+    margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.prewrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 /* Albumų sąrašas (D-123): eilutės, be plytelių. */
 
 .table-scroll {
