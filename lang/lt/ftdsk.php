@@ -18,17 +18,26 @@ return [
     ],
 
     // Trumpos beta sąlygos (D-111). Juodraštis (Q-055): teisinį tekstą tikrina Sergej su teisininku prieš pirmą išorinį fotografą (Q-080).
+    // /salygos pagal 20-DRAFT-beta-salygos.md (D-255…D-274). Juodraštis (Q-055), teisininko nepatikrinta (D-253).
+    // „updated“ – data, kurią Sergej įrašo prieš sujungimą. Įmonės kodas – iš LANDING_COMPANY_CODE (repozitorijoje jo nėra);
+    // tuščias – eilutė be kodo. „:report“ tekste – nuoroda į formą /pranesti.
     'beta_terms' => [
         'link' => 'beta sąlygomis',
         'title' => 'ftdsk beta sąlygos',
-        'updated' => 'Atnaujinta 2026-12-07. Paslaugą teikia MB Jodian.',
+        'updated' => 'Atnaujinta 2027-01-__.', // TODO Sergej: data prieš sujungimą
+        'provider' => 'Paslaugą teikia :company, Lietuva.',
+        'provider_with_code' => 'Paslaugą teikia :company (įmonės kodas :code), Lietuva.',
+        'report_label' => 'ftd.sk/pranesti',
         'sections' => [
-            ['title' => 'Kas yra beta', 'text' => 'ftdsk dar kuriamas. Beta metu paslauga nemokama, gali keistis ir kartais neveikti. Apie svarbius pakeitimus pranešime el. paštu.'],
-            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
-            ['title' => 'Tavo atsakomybė', 'text' => 'Keli tik nuotraukas, kurias turi teisę skelbti, ir dalinkis galerijomis su tais, kuriems jos skirtos. Už slaptažodžius ir nuorodas, kurias siunti klientams, atsakai tu.'],
-            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Laiškus (prisijungimo nuorodas) siunčia Brevo. Beta metu niekas neištrinama automatiškai; jei nori, kad ištrintume paskyrą ir nuotraukas, parašyk mums – ištrinsime rankiniu būdu.'],
-            ['title' => 'Atsakomybės riba', 'text' => 'Darome viską, kad nuotraukos nedingtų: dvi kopijos pas skirtingus tiekėjus, kasdienė duomenų bazės kopija. Vis dėlto beta metu laikyk ir savo kopiją.'],
-            ['title' => 'Kontaktai', 'text' => 'Klausimai, prašymai ir pranešimai apie saugumo spragas: hello@jodians.com.'],
+            ['title' => 'Kas yra beta', 'text' => 'ftdsk dar kuriamas. Beta metu paslauga nemokama, gali keistis ir kartais neveikti. Apie svarbius pakeitimus pranešime el. paštu. Prieš pradėdami imti mokestį, paskelbsime naujas sąlygas ir paprašysime su jomis sutikti.'],
+            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN tik iš Europos Ekonominės Erdvės serverių. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
+            ['title' => 'Tavo atsakomybė', 'text' => 'Keli tik nuotraukas, kurias turi teisę skelbti, ir dalinkis galerijomis su tais, kuriems jos skirtos. Už slaptažodžius ir nuorodas, kurias siunti klientams, atsakai tu. Už nuotraukose esančių žmonių duomenis atsakai tu kaip duomenų valdytojas, o mes juos tvarkome tik tam, kad veiktų tavo galerijos.'],
+            ['title' => 'Kas negalima', 'text' => 'Negalima kelti turinio, kuris pažeidžia kitų teises ar įstatymus: svetimų nuotraukų be leidimo, intymių nuotraukų be juose esančių žmonių sutikimo, bet kokio vaikų seksualinio išnaudojimo turinio, smurto ar neapykantos kurstymo. Negalima naudoti ftdsk kaip failų archyvo ne nuotraukoms.'],
+            ['title' => 'Pranešimai apie turinį', 'text' => 'Jei galerijoje pamatei neteisėtą turinį, pranešk per formą :report. Pranešimą išnagrinėjame per 2 darbo dienas, akivaizdžiai sunkius atvejus – tą pačią dieną. Jei pranešimas pagrįstas, galeriją užblokuojame, bet nieko neištriname. Apie tai, kodėl užblokavome, galerijos savininkui parašome el. paštu, ir jis gali paprieštarauti.'],
+            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Serverio žurnalus su IP adresais saugome 30 dienų. Laiškus (prisijungimo nuorodas) siunčia Brevo. Paslaugą prižiūrintis žmogus mato paskyros duomenis (el. paštą, albumų ir failų pavadinimus, dydžius), bet ne nuotraukas; kiekviena tokia peržiūra įrašoma į žurnalą. Beta metu niekas neištrinama automatiškai; jei nori, kad ištrintume paskyrą ir nuotraukas, parašyk mums – ištrinsime rankiniu būdu per mėnesį.'],
+            ['title' => 'Atsakomybės riba', 'text' => 'Darome viską, kad nuotraukos nedingtų: dvi kopijos pas skirtingus tiekėjus, kasdienė duomenų bazės kopija. Vis dėlto ftdsk skirtas darbams perduoti klientams, o ne archyvui saugoti, todėl laikyk ir savo kopiją. Beta metu, kai paslauga nemokama, mūsų atsakomybė ribojama 100 €, išskyrus tyčią ir didelį neatsargumą, o vartotojams – tiek, kiek leidžia įstatymas.'],
+            ['title' => 'Taikoma teisė', 'text' => 'Taikoma Lietuvos Respublikos teisė, ginčai sprendžiami Lietuvos teismuose. Jei esi vartotojas, išlieki apsaugotas savo šalies įstatymų.'],
+            ['title' => 'Kontaktai', 'text' => 'Klausimai, prašymai, pranešimai apie saugumo spragas ir kreipimaisi institucijų: hello@jodians.com (lietuvių ir anglų kalbomis).'],
         ],
     ],
 
@@ -63,12 +72,32 @@ return [
             'email' => 'Įrašykite tinkamą el. pašto adresą.', // RU: Укажите корректный email.
             'good_faith' => 'Pažymėkite, kad informacija tiksli ir išsami.', // RU: Отметьте, что информация точна и полна.
         ],
+        // Šablonas B (10-LEGAL-PACKAGE 6.5).
+        'decision' => [
+            'subject' => 'Sprendimas dėl jūsų pranešimo', // RU: Решение по вашему сообщению
+            'actioned' => 'galerija užblokuota', // RU: галерея заблокирована
+            'rejected' => 'veiksmų nesiimta', // RU: меры не приняты
+            'text' => 'Išnagrinėjome jūsų pranešimą dėl :url. Sprendimas: :decision. Priežastis: :reason. Jei nesutinkate, galite kreiptis į Ryšių reguliavimo tarnybą (skaitmeninių paslaugų koordinatorių) arba į teismą.', // RU: шаблон B
+        ],
         'mail' => [
             'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
             'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
             // Q-098: adresas ne ftd.sk – laiške be nuorodos.
             'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
             'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
+        ],
+    ],
+
+    // Operatoriaus blokavimas (D-272). Laiškas – 10-LEGAL-PACKAGE 6.5, šablonas C; „jūs“, kaip šablone.
+    'blocked' => [
+        'title' => 'Galerija neprieinama', // RU: Галерея недоступна
+        'guest' => 'Ši galerija šiuo metu neprieinama.', // RU: Эта галерея сейчас недоступна.
+        'owner' => 'Galerija užblokuota :date: svečiai jos nemato, failai neištrinti. Priežastis: :reason. Jei nesutinkate, atsakykite į laišką, kurį gavote, arba parašykite :email.', // RU: Галерея заблокирована :date: гости её не видят, файлы не удалены. Причина: … Если не согласны — ответьте на письмо или напишите на :email.
+        'label' => 'Užblokuota', // RU: Заблокировано
+        'reason' => ':facts; pagrindas – :basis', // RU: :facts; основание – :basis (шаблон C)
+        'mail' => [
+            'subject' => 'Jūsų galerija užblokuota', // RU: Ваша галерея заблокирована
+            'text' => 'Jūsų galerija „:title“ (:url) užblokuota :date. Ką apribojome: galerija svečiams neprieinama, failai neištrinti. Kodėl: :reason. Sprendimą priėmė žmogus, automatinių priemonių nenaudojome. Jei nesutinkate, atsakykite į šį laišką – peržiūrėsime. Taip pat galite kreiptis į Ryšių reguliavimo tarnybą arba į teismą.', // RU: шаблон C
         ],
     ],
 

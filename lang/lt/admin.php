@@ -111,11 +111,30 @@ return [
         'no_email' => 'Paskyra neturi el. pašto: nuorodos siųsti nėra kur.', // RU: У аккаунта нет эл. почты: ссылку отправить некуда.
         'too_many' => 'Šiai paskyrai nuorodų per daug. Pabandykite po :minutes min.', // RU: Для этого аккаунта слишком много ссылок. Попробуйте через :minutes мин.
     ],
+    // Albumo kortelė (R2).
+    'album' => [
+        'title' => 'Albumas', // RU: Альбом
+        'reports' => 'Pranešimai apie šį albumą', // RU: Жалобы на этот альбом
+    ],
+    // Operatoriaus blokavimas (D-272). Priežastis eina fotografui (DSA 17 str.) ir pranešėjui.
+    'block' => [
+        'title' => 'Blokavimas', // RU: Блокировка
+        'hint' => 'Galerija taps svečiams neprieinama, niekas neištrinama. Fotografas gaus laišką su faktais ir pagrindu, pranešėjas – tik su pagrindu.', // RU: Галерея станет недоступна гостям, ничего не удаляется. Фотограф и заявитель получат письмо с этой причиной.
+        'facts' => 'Faktai ir aplinkybės', // RU: Факты и обстоятельства
+        'basis' => 'Pagrindas (pvz., neteisėtas turinys pagal … arba sąlygų skyrius „Kas negalima“)', // RU: Основание (незаконный контент по … или раздел условий «Kas negalima»)
+        'facts_required' => 'Įrašykite faktus ir aplinkybes (iki :max ženklų).', // RU: Укажите факты и обстоятельства (до :max знаков).
+        'basis_required' => 'Įrašykite pagrindą (iki :max ženklų).', // RU: Укажите основание (до :max знаков).
+        'submit' => 'Užblokuoti galeriją', // RU: Заблокировать галерею
+        'blocked_since' => 'Užblokuota nuo :date.', // RU: Заблокировано с :date.
+        'unblock' => 'Nuimti blokavimą', // RU: Снять блокировку
+        'not_blocked' => 'Neužblokuota.', // RU: Не заблокировано.
+    ],
     // Pranešimai apie turinį (DSA, D-273).
     'reports' => [
         'title' => 'Pranešimai apie turinį', // RU: Жалобы на контент
         'card_title' => 'Pranešimas apie turinį', // RU: Жалоба на контент
         'urgent' => 'skubu', // RU: срочно
+        'open_album' => 'Atidaryti albumą', // RU: Открыть альбом
         'column' => [
             'received' => 'Gautas', // RU: Получено
             'category' => 'Kategorija', // RU: Категория
