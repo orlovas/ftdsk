@@ -17,7 +17,7 @@
     flex: 1;
 }
 
-.landing a:not(.landing-btn--primary):hover {
+.landing a:not(.landing-btn--primary):not(.landing-btn--inverted):hover {
     color: var(--color-muted);
 }
 
@@ -26,11 +26,47 @@
     outline-offset: var(--landing-focus-offset);
 }
 
+.landing-dark a:focus-visible {
+    outline-color: var(--color-bg);
+}
+
 .landing-wrap {
     width: 100%;
     max-width: var(--landing-max);
     margin: 0 auto;
     padding-inline: var(--landing-pad);
+}
+
+.landing-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+}
+
+.landing-two--end {
+    align-items: end;
+}
+
+.landing-two--center {
+    align-items: center;
+}
+
+.landing-section {
+    padding-top: var(--landing-section-top);
+}
+
+.landing-h2 {
+    margin: 0;
+    font-size: var(--landing-h2);
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    font-weight: 620;
+}
+
+.landing-h2--sm {
+    font-size: var(--landing-h2-sm);
+    line-height: 1.05;
+    font-weight: 600;
 }
 
 .landing-header {
@@ -85,6 +121,14 @@
     padding: 0 var(--space-4);
     border: var(--line) solid var(--color-text);
     font-weight: 400;
+}
+
+.landing-btn--inverted {
+    min-height: var(--control-height);
+    padding: 0 var(--space-4);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-body);
 }
 
 .landing-btn--sm {
@@ -151,6 +195,254 @@
     color: var(--color-muted);
 }
 
+/* Viršelis (L3) */
+
+.landing-cover-wrap {
+    margin: 0;
+    padding-inline: var(--landing-pad);
+}
+
+.landing-cover {
+    position: relative;
+    height: var(--landing-cover-h);
+    overflow: hidden;
+    background: var(--landing-cover-bg);
+}
+
+.landing-cover__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 35%;
+}
+
+.landing-cover__overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--space-8) var(--space-5) var(--landing-hero-row-top);
+    background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
+    color: var(--color-bg);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.landing-cover__meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.landing-cover__photographer {
+    font-size: var(--text-body);
+    opacity: 0.85;
+}
+
+.landing-cover__title {
+    font-size: var(--landing-cover-title);
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.landing-cover__date {
+    font-size: var(--landing-text-md);
+}
+
+.landing-cover__caption {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    padding-top: var(--landing-gap-sm);
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+/* Pavyzdinė galerija ir tinklelis (L3) */
+
+.landing-sample__lead {
+    margin: 0;
+    max-width: var(--landing-lead-sample-max);
+    font-size: var(--landing-text-sub);
+    line-height: 1.55;
+    color: var(--color-body);
+}
+
+.landing-gallery-bar {
+    margin-top: var(--landing-hero-bottom);
+    border-top: var(--line) solid var(--color-text);
+    padding: var(--space-3) 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.landing-gallery-bar__meta {
+    display: flex;
+    gap: var(--landing-gap-sm);
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+
+.landing-gallery-bar__meta strong {
+    font-size: var(--text-large);
+}
+
+.landing-gallery-bar__meta span {
+    font-size: var(--text-body);
+    color: var(--color-muted);
+}
+
+.landing-gallery-bar__chips {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.landing-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-min);
+    padding: 0 var(--space-3);
+    border: var(--line) solid var(--color-line);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--text-body);
+}
+
+.landing-chip--solid {
+    padding: 0 var(--landing-btn-md-pad);
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-bg);
+    font-weight: 600;
+}
+
+.landing-jr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--landing-gap-xs);
+}
+
+.landing-jr::after {
+    content: '';
+    flex-grow: 2;
+}
+
+.landing-jr__item {
+    margin: 0;
+    position: relative;
+    flex-grow: var(--a);
+    flex-basis: calc(var(--a) * var(--landing-jr-row));
+}
+
+.landing-jr__item img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.landing-heart {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    width: var(--touch-min);
+    height: var(--touch-min);
+    background: var(--color-bg);
+    color: var(--color-text);
+    display: grid;
+    place-items: center;
+}
+
+/* Juodas prieigos režimų blokas (L3) */
+
+.landing-dark {
+    background: var(--color-text);
+    color: var(--color-bg);
+    margin-top: var(--landing-section-top);
+    padding-block: var(--landing-dark-pad-y);
+}
+
+.landing-dark__figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.landing-dark__img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: var(--landing-dark-photo-max);
+    object-fit: contain;
+    align-self: center;
+}
+
+.landing-dark__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--text-body);
+    color: var(--landing-dark-muted);
+}
+
+.landing-dark__icons {
+    display: flex;
+    gap: var(--space-1);
+    color: var(--color-bg);
+}
+
+.landing-dark__icon {
+    width: var(--touch-min);
+    height: var(--touch-min);
+    display: grid;
+    place-items: center;
+}
+
+.landing-dark__title {
+    margin-bottom: var(--landing-pad);
+}
+
+.landing-modes {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.landing-modes__row {
+    border-top: var(--line) solid var(--landing-dark-line);
+    padding-block: var(--landing-pad-m);
+}
+
+.landing-modes__row:last-child {
+    border-bottom: var(--line) solid var(--landing-dark-line);
+}
+
+.landing-modes__term {
+    font-size: var(--landing-text-sub);
+    font-weight: 600;
+}
+
+.landing-modes__desc {
+    margin: var(--landing-gap-xs) 0 0;
+    font-size: var(--landing-text-md);
+    line-height: 1.5;
+    color: var(--landing-dark-muted);
+}
+
+/* Poraštė */
+
 .landing-footer {
     border-top: var(--line) solid var(--color-text);
 }
@@ -177,14 +469,39 @@
 }
 
 .landing-footer__brand {
-    font-size: var(--landing-text-footer-brand);
+    font-size: var(--landing-text-sub);
     font-weight: 700;
     color: var(--color-text);
 }
 
+.landing-footer__credits {
+    margin: 0;
+    max-width: var(--landing-credits-max);
+    line-height: 1.5;
+    color: var(--color-muted);
+}
+
 @media (max-width: 860px) {
-    .landing-wrap {
+    .landing-wrap,
+    .landing-cover-wrap {
         padding-inline: var(--landing-pad-m);
+    }
+
+    .landing-two {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--landing-pad);
+    }
+
+    .landing-cover {
+        height: var(--landing-cover-h-m);
+    }
+
+    .landing-cover__overlay {
+        padding-inline: var(--landing-pad-m);
+    }
+
+    .landing-jr__item {
+        flex-basis: calc(var(--a) * var(--landing-jr-row-m));
     }
 
     .landing-hide-m {

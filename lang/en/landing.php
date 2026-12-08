@@ -31,10 +31,53 @@ return [
         'note' => ':free free, no card required',
     ],
 
+    'cover' => [
+        'alt' => 'Guests lifting the newlyweds in the air surrounded by photographer flashes',
+        'photographer' => 'Photographer Austėja Kairė',
+        'album' => 'Rūta and Mantas',
+        'meta' => '14 June 2026, Trakai',
+        'cta' => 'Open gallery',
+        'caption' => 'How clients see the gallery cover on phone and desktop.',
+        'credit' => 'Photo: Ruben Mavarez, Unsplash',
+    ],
+
+    'sample' => [
+        'title' => 'Clients select and download on their own.',
+        'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as ZIP files using the PIN you share.',
+        'album' => 'Rūta and Mantas',
+        'count' => '312 photos',
+        'favorites' => 'Favorites 24',
+        'slideshow' => 'Slideshow',
+        'download_all' => 'Download all',
+        'photos' => [
+            'g_lift' => 'Bride lifted up in the middle of the dance circle, black and white',
+            'g_table' => 'Friends laughing at the dinner table',
+            'g_champ' => 'Newlyweds opening champagne beside a stone wall',
+            'g_dip' => 'Groom kissing the bride in a meadow, black and white',
+            'g_shoe' => 'Guest holding a shoe up above the crowd, black and white',
+            'g_confetti' => 'Confetti falling over wedding guests',
+            'g_hands' => 'Holding hands in the wind by the sea',
+            'g_walk' => 'Couple walking through tall grass',
+            'cliff' => 'Newlyweds on a cliff with the photographer in the foreground',
+        ],
+    ],
+
+    'access' => [
+        'title' => 'You decide who sees each gallery.',
+        'counter' => '14 of 312',
+        'modes' => [
+            ['title' => 'Public', 'text' => 'Anyone with the link can open it. Convenient for wedding guests.'],
+            ['title' => 'Password protected', 'text' => 'Only those who have the password you shared.'],
+            ['title' => 'Closed', 'text' => 'Visible only to you while the gallery is being prepared.'],
+            ['title' => 'Temporary password', 'text' => 'Show your work to a prospective client and revoke access once the conversation ends.'],
+        ],
+    ],
+
     'footer' => [
         'company_country' => ':company, Lithuania',
         'terms' => 'Terms',
         'report' => 'Report',
+        'photo_credits' => 'Sample photos from Unsplash: Ruben Mavarez, Pedro Pulido, Ben Atkins, Diogo Ferrer, Leonardo Iribe, Pablo Heimplatz, Priscilla Du Preez, Hana El Zohiry, Mariah Krafft.',
     ],
 
 ];

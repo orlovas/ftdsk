@@ -18,6 +18,9 @@
         <meta property="og:image" content="{{ $ogImage }}">
     @endif
     <link rel="preload" href="{{ asset('fonts/archivo-var.woff2') }}" as="font" type="font/woff2" crossorigin>
+    @if (! empty($coverPreload))
+        <link rel="preload" as="image" href="{{ $coverPreload['href'] }}" imagesrcset="{{ $coverPreload['srcset'] }}" imagesizes="{{ $coverPreload['sizes'] }}" type="image/webp" fetchpriority="high">
+    @endif
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 </head>

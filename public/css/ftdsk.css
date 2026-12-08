@@ -63,7 +63,7 @@
     --landing-text-note: 14px;
     --landing-text-lead: 19px;
     --landing-text-brand: 22px;
-    --landing-text-footer-brand: 18px;
+    --landing-text-sub: 18px;
     --landing-header-h: 76px;
     --landing-nav-gap: 28px;
     --landing-btn-pad: 28px;
@@ -75,6 +75,26 @@
     --landing-stack-gap: 12px;
     --landing-footer-top: 32px;
     --landing-focus-offset: 3px;
+    --landing-cover-bg: #222222;
+    --landing-dark-muted: #b3b3b3;
+    --landing-dark-line: #3a3a3a;
+    --landing-overlay-scrim: rgba(0, 0, 0, 0.62);
+    --landing-h2: clamp(28px, 3.4vw, 50px);
+    --landing-h2-sm: clamp(28px, 3.2vw, 46px);
+    --landing-cover-title: clamp(30px, 4vw, 56px);
+    --landing-text-md: 16px;
+    --landing-lead-sample-max: 52ch;
+    --landing-credits-max: 44ch;
+    --landing-section-top: 140px;
+    --landing-cover-h: 860px;
+    --landing-cover-h-m: 560px;
+    --landing-gap-sm: 14px;
+    --landing-gap-xs: 6px;
+    --landing-btn-md-pad: 18px;
+    --landing-jr-row: 200px;
+    --landing-jr-row-m: 130px;
+    --landing-dark-pad-y: 104px;
+    --landing-dark-photo-max: 720px;
 }
 
 *,
