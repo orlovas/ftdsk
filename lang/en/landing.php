@@ -43,7 +43,7 @@ return [
 
     'sample' => [
         'title' => 'Clients select and download on their own.',
-        'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as a ZIP file using the PIN you share.',
+        'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as ZIP files using the PIN you share.',
         'album' => 'Rūta and Mantas',
         'count' => '312 photos',
         'favorites' => 'Favorites 24',
