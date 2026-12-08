@@ -668,6 +668,23 @@ a {
     margin-top: var(--space-5);
 }
 
+.gallery__lang {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+}
+
+.gallery__lang-option {
+    color: var(--color-muted);
+}
+
+.gallery__lang-option[aria-current='true'] {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
 /* Vienos nuotraukos peržiūra (D-121): juodas fonas, kadras telpa į ekraną tarp dviejų juostų (.bar), be JS. */
 
 .viewer {

@@ -8,6 +8,9 @@
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
         </main>
+        <footer class="gallery__footer">
+            @include('gallery.partials.locale')
+        </footer>
     @else
         <header class="cover" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
@@ -17,7 +20,7 @@
             <div class="gallery__head">
                 <h1 class="title">{{ $album->title }}</h1>
                 <div class="gallery__meta">
-                    <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => $tiles->count()]) }}</span>
+                    <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</span>
                     @if ($zip !== null)
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
@@ -29,7 +32,7 @@
                     <li class="grid__item" id="{{ $tile['id'] }}" style="{{ $tile['style'] }}">
                         <a class="grid__link" href="{{ $tile['url'] }}">
                             <i class="grid__ratio"></i>
-                            <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $loop->iteration]) }}" loading="lazy">
+                            <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($loop->iteration)]) }}" loading="lazy">
                         </a>
                     </li>
                 @endforeach
@@ -59,6 +62,7 @@
             @endif
 
             <p class="gallery__signature muted small">{{ __('ftdsk.brand') }}</p>
+            @include('gallery.partials.locale')
         </footer>
     @endif
 @endsection

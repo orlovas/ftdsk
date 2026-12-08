@@ -584,6 +584,14 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
+    'guest_locale' => [
+        'cookie' => 'ftdsk_guest_locale',
+        'lifetime_minutes' => 60 * 24 * 365,
+        'supported' => ['lt', 'en'],
+        'default' => 'lt',
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),

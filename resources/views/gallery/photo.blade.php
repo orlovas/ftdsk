@@ -13,11 +13,11 @@
 @section('content')
     <header class="bar">
         <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
-        <span>{{ __('ftdsk.gallery.position', ['number' => $number, 'count' => $count]) }}</span>
+        <span>{{ __('ftdsk.gallery.position', ['number' => \Illuminate\Support\Number::format($number), 'count' => \Illuminate\Support\Number::format($count)]) }}</span>
     </header>
 
     <main class="viewer__frame">
-        <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="{{ $tile['style'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $number]) }}">
+        <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="{{ $tile['style'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($number)]) }}">
     </main>
 
     <nav class="bar viewer__nav" aria-label="{{ __('ftdsk.gallery.neighbours') }}">

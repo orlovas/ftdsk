@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Middleware\SetGuestLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,7 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Svečio kalba nustatoma po slapukų iššifravimo, bet prieš throttle:signed-links,
+        // kad 429 atsakymai galerijoje išeitų pasirinkta kalba.
+        $middleware->prependToPriorityList(ThrottleRequests::class, SetGuestLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).
