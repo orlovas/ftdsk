@@ -32,6 +32,46 @@ return [
         ],
     ],
 
+    // Pranešimas apie neteisėtą turinį /pranesti (DSA 16 str., D-273). Juodraštis (Q-055); laiško tekstas –
+    // 10-LEGAL-PACKAGE 6.5, šablonas A. Kreipiamasi „jūs“, kaip šablonuose: pranešėjas – ne fotografas.
+    'report' => [
+        'link' => 'Pranešti', // RU: Сообщить о нарушении
+        'title' => 'Pranešimas apie neteisėtą turinį', // RU: Сообщение о незаконном контенте
+        'lead' => 'Jei ftdsk galerijoje pamatėte neteisėtą turinį, praneškite. Pranešimą išnagrinėsime ir apie sprendimą parašysime nurodytu el. paštu.', // RU: Если увидели в галерее ftdsk незаконный контент — сообщите. Рассмотрим и напишем о решении на указанный email.
+        'url' => 'Galerijos ar nuotraukos nuoroda', // RU: Ссылка на галерею или фото
+        'category_label' => 'Kas tai per turinys', // RU: Что это за контент
+        'category' => [
+            'csam' => 'Vaikų seksualinis išnaudojimas', // RU: Сексуальная эксплуатация детей
+            'copyright' => 'Pažeistos autorių teisės', // RU: Нарушены авторские права
+            'privacy' => 'Pažeistas privatumas (pvz., intymios nuotraukos be sutikimo)', // RU: Нарушена приватность (например, интимные фото без согласия)
+            'other' => 'Kita', // RU: Другое
+        ],
+        'explanation' => 'Kodėl šis turinys neteisėtas', // RU: Почему этот контент незаконен
+        'name' => 'Vardas ir pavardė (neprivaloma)', // RU: Имя и фамилия (необязательно)
+        'email' => 'El. paštas', // RU: Email
+        'email_hint' => 'Privalomas, išskyrus pranešimus apie vaikų seksualinį išnaudojimą.', // RU: Обязателен, кроме сообщений о сексуальной эксплуатации детей.
+        'good_faith' => 'Sąžiningai tikiu, kad pranešimo informacija tiksli ir išsami.', // RU: Добросовестно считаю, что информация в сообщении точна и полна.
+        'submit' => 'Siųsti pranešimą', // RU: Отправить сообщение
+        'sent' => 'Ačiū, pranešimą gavome. Jei nurodėte el. paštą, ten išsiuntėme patvirtinimą.', // RU: Спасибо, сообщение получено. Если указали email — туда отправлено подтверждение.
+        'contact' => 'Kitais klausimais: :email.', // RU: По другим вопросам: :email.
+        'error' => [
+            'url' => 'Įrašykite nuorodą (iki 2048 ženklų).', // RU: Укажите ссылку (до 2048 знаков).
+            'category' => 'Pasirinkite, kas tai per turinys.', // RU: Выберите, что это за контент.
+            'explanation' => 'Parašykite, kodėl turinys neteisėtas.', // RU: Напишите, почему контент незаконен.
+            'explanation_max' => 'Paaiškinimas per ilgas: ne daugiau :max ženklų.', // RU: Объяснение слишком длинное: не больше :max знаков.
+            'name' => 'Vardas per ilgas: ne daugiau 200 ženklų.', // RU: Имя слишком длинное: не больше 200 знаков.
+            'email' => 'Įrašykite tinkamą el. pašto adresą.', // RU: Укажите корректный email.
+            'good_faith' => 'Pažymėkite, kad informacija tiksli ir išsami.', // RU: Отметьте, что информация точна и полна.
+        ],
+        'mail' => [
+            'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
+            'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
+            // Q-098: adresas ne ftd.sk – laiške be nuorodos.
+            'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
+            'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
+        ],
+    ],
+
     // Paskyros el. pašto keitimas (D-208). Juodraštis (Q-055).
     'email_change' => [
         'confirm' => [
