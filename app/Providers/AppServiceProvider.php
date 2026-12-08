@@ -64,6 +64,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ((bool) config('ftdsk.landing.enabled') && blank(config('ftdsk.landing.contact_email'))) {
+            throw new InvalidArgumentException('LANDING_CONTACT_EMAIL is required when LANDING_ENABLED=true.');
+        }
+
         // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
         // Svečiams – pagal tinklą; fotografui – pagal paskyrą. Laravel throttle paleidžia anksčiau už AuthenticateDevice
         // (middleware prioritetas), todėl paskyra imama iš įrenginio slapuko; be jo – pagal tinklą, o AuthenticateDevice atmes.

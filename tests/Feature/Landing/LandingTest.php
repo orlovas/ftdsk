@@ -4,8 +4,10 @@ namespace Tests\Feature\Landing;
 
 use App\Enums\Plan;
 use App\Models\Account;
+use App\Providers\AppServiceProvider;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
@@ -156,13 +158,29 @@ class LandingTest extends TestCase
             $this->assertStringNotContainsString('<button', $html);
             $this->assertStringNotContainsString('<script', $html);
 
-            // Kiekvienas <img> turi neprivalomai tuščią alt, width, height, sizes ir tikrą WebP failą.
-            preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
-            $this->assertCount(11, $imgMatches[0], "Expected 11 images on {$path}");
+            // Telefono maketas turi role="img" ir aria-label, o jo viduje esantys 5 <img> dekoratyvūs (alt="").
+            $phoneLabel = __('landing.features.phone_label', [], $locale);
+            $this->assertStringContainsString('<div class="landing-phone" role="img" aria-label="'.$phoneLabel.'">', $html);
+            $this->assertSame(1, preg_match('/<div class="landing-phone-wrap">\s*<div class="landing-phone" role="img".*?<\/div>\s*<div>/s', $html, $phoneMatch));
+            preg_match_all('/<img\b[^>]*>/s', $phoneMatch[0], $phoneImgs);
+            $this->assertCount(5, $phoneImgs[0]);
+            foreach ($phoneImgs[0] as $phoneImg) {
+                $this->assertSame(1, preg_match('/\balt=""/', $phoneImg), "Expected empty alt on phone image on {$path}: {$phoneImg}");
+            }
 
+            // Kiekvienas <img> turi alt (12 – netuščią, 5 telefono maketo – alt=""), width, height, sizes ir tikrą WebP failą.
+            preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
+            $this->assertCount(17, $imgMatches[0], "Expected 17 images on {$path}");
+
+            $nonEmptyAlts = 0;
+            $emptyAlts = 0;
             foreach ($imgMatches[0] as $index => $tag) {
-                $this->assertSame(1, preg_match('/\balt="([^"]+)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
-                $this->assertNotSame('', trim($alt[1]));
+                $this->assertSame(1, preg_match('/\balt="([^"]*)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
+                if (trim($alt[1]) === '') {
+                    $emptyAlts++;
+                } else {
+                    $nonEmptyAlts++;
+                }
                 $this->assertSame(1, preg_match('/\bwidth="(\d+)"/', $tag), "Missing width on {$path}: {$tag}");
                 $this->assertSame(1, preg_match('/\bheight="(\d+)"/', $tag), "Missing height on {$path}: {$tag}");
                 $this->assertSame(1, preg_match('/\bsizes="([^"]+)"/', $tag), "Missing sizes on {$path}: {$tag}");
@@ -189,6 +207,8 @@ class LandingTest extends TestCase
                     $this->assertStringContainsString('loading="lazy"', $tag);
                 }
             }
+            $this->assertSame(12, $nonEmptyAlts, "Expected 12 non-empty alts on {$path}");
+            $this->assertSame(5, $emptyAlts, "Expected 5 empty phone alts on {$path}");
 
             // Viršelio mygtukas veda į #pavyzdys, visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
             $this->assertStringContainsString('href="#pavyzdys" class="landing-btn landing-btn--inverted">', $html);
@@ -216,6 +236,207 @@ class LandingTest extends TestCase
             if (preg_match("/=>\s*'.*'/", $line) === 1) {
                 $this->assertStringContainsString('// RU:', $line, 'Missing // RU: comment on lang/lt/landing.php line '.($lineNumber + 1));
             }
+        }
+    }
+
+    public function test_l4_offer_trust_pricing_promises_and_no_forbidden_claims_or_external_urls(): void
+    {
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.signup_url' => null,
+            'ftdsk.landing.demo_url' => null,
+            'ftdsk.landing.price_monthly_cents' => 1990,
+            'ftdsk.landing.price_yearly_cents' => 19900,
+            'ftdsk.landing.free_until' => '2028-03-31',
+            'ftdsk.landing.credit_months' => 12,
+            'ftdsk.landing.shutdown_notice_days' => 90,
+            'ftdsk.landing.company_name' => 'MB Jodian',
+            'ftdsk.landing.company_code' => null,
+            'ftdsk.landing.contact_name' => null,
+            'ftdsk.landing.contact_phone' => null,
+            'ftdsk.landing.contact_email' => 'hello@jodians.com',
+        ]);
+
+        $cases = [
+            '/' => [
+                'locale' => 'lt',
+                'free' => "0\u{00A0}€",
+                'yearly' => "199\u{00A0}€",
+                'savings' => "39,80\u{00A0}€",
+                'date' => '2028 m. kovo 31 d.',
+                'lightroom_note' => 'ftdsk+ · netrukus',
+                'subdomain' => 'vardas.ftd.sk',
+                'features_title' => 'Ką gaunate su ftdsk',
+                'plus_cta' => 'Rinktis ftdsk+',
+                'code_prefix' => 'Įmonės kodas',
+            ],
+            '/en' => [
+                'locale' => 'en',
+                'free' => '€0',
+                'yearly' => '€199',
+                'savings' => '€39.80',
+                'date' => '31 March 2028',
+                'lightroom_note' => 'ftdsk+ · coming soon',
+                'subdomain' => 'name.ftd.sk',
+                'features_title' => 'What you get with ftdsk',
+                'plus_cta' => 'Choose ftdsk+',
+                'code_prefix' => 'Company code',
+            ],
+        ];
+
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        foreach ($cases as $path => $expected) {
+            $html = $this->get($path)->assertOk()->getContent();
+
+            // Jokių RAW pažadų ir jokio „Be ftdsk ženklo“.
+            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', $html);
+            $this->assertStringNotContainsString('ženkl', mb_strtolower($html));
+            $this->assertStringNotContainsString('branding', mb_strtolower($html));
+            $this->assertStringNotContainsString('watermark', mb_strtolower($html));
+
+            // Kainos, data, limitai, D-291 abiejose vietose ir D-279 tik galimybių tinklelyje.
+            $this->assertStringContainsString($expected['free'], $html);
+            $this->assertStringContainsString($expected['yearly'], $html);
+            $this->assertStringContainsString($expected['savings'], $html);
+            $this->assertStringContainsString($expected['date'], $html);
+            $this->assertStringContainsString($expected['features_title'], $html);
+            $this->assertStringContainsString($expected['lightroom_note'], $html);
+            $this->assertStringContainsString($expected['subdomain'], $html);
+            $this->assertStringContainsString('OVH', $html);
+            $this->assertStringContainsString('Hetzner', $html);
+            $this->assertStringContainsString(__('landing.trust.rows.yours.text', ['days' => 90], $expected['locale']), $html);
+            $this->assertStringContainsString(__('landing.pricing.notes.migrate_text', ['months' => 12], $expected['locale']), $html);
+            $this->assertStringContainsString('25 MB', $html);
+            $this->assertSame(2, substr_count($html, __('landing.hero.unlimited_note', [], $expected['locale'])));
+
+            // D-279: kainų sekcijoje Lightroom neminimas (jis tik galimybių tinklelyje).
+            $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
+            $this->assertDoesNotMatchRegularExpression('/lightroom/i', $pricingSection[0]);
+
+            // „Rinktis ftdsk+“ → mailto su tema.
+            $this->assertStringContainsString('href="mailto:hello@jodians.com?subject=ftdsk%2B"', $html);
+            $this->assertStringContainsString($expected['plus_cta'], $html);
+
+            // Tušti rekvizitai neišvedami.
+            $this->assertStringNotContainsString($expected['code_prefix'], $html);
+            $this->assertStringNotContainsString('href="tel:', $html);
+
+            // Jokio išorinio adreso src/srcset/imagesrcset/href atributuose.
+            preg_match_all('/\b(?:src|href)="([^"]+)"/', $html, $attrMatches);
+            $urlsToCheck = $attrMatches[1];
+            preg_match_all('/\b(?:srcset|imagesrcset)="([^"]+)"/', $html, $srcsetMatches);
+            foreach ($srcsetMatches[1] as $srcsetValue) {
+                foreach (explode(',', $srcsetValue) as $candidate) {
+                    $candidateUrl = preg_split('/\s+/', trim($candidate))[0] ?? '';
+                    if ($candidateUrl !== '') {
+                        $urlsToCheck[] = $candidateUrl;
+                    }
+                }
+            }
+            foreach ($urlsToCheck as $url) {
+                if (str_starts_with($url, '#') || str_starts_with($url, 'mailto:') || str_starts_with($url, 'tel:')) {
+                    continue;
+                }
+                $host = parse_url($url, PHP_URL_HOST);
+                $this->assertTrue($host === null || $host === $appHost, "Unexpected external URL {$url} on {$path}");
+            }
+        }
+
+        // Dinaminis sutaupymo skaičiavimas (12 × mėnesinė − metinė) ir neprivalomų rekvizitų išvedimas.
+        config([
+            'ftdsk.landing.price_monthly_cents' => 2490,
+            'ftdsk.landing.price_yearly_cents' => 20000,
+            'ftdsk.landing.company_code' => '300000001',
+            'ftdsk.landing.contact_name' => 'Vardenis Pavardenis',
+            'ftdsk.landing.contact_phone' => '+370 600 12345',
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee("200\u{00A0}€", false)
+            ->assertSee("98,80\u{00A0}€", false)
+            ->assertSeeText('Įmonės kodas 300000001')
+            ->assertSeeText('Vardenis Pavardenis')
+            ->assertSee('href="tel:+37060012345"', false);
+
+        $this->get('/en')
+            ->assertOk()
+            ->assertSeeText('€200')
+            ->assertSeeText('€98.80')
+            ->assertSeeText('Company code 300000001')
+            ->assertSeeText('Vardenis Pavardenis')
+            ->assertSee('href="tel:+37060012345"', false);
+    }
+
+    public function test_empty_contact_email_hides_plus_button_and_blocks_boot_when_landing_enabled(): void
+    {
+        foreach ([null, '', '   '] as $emptyEmail) {
+            config([
+                'ftdsk.landing.enabled' => true,
+                'ftdsk.landing.signup_url' => null,
+                'ftdsk.landing.contact_email' => $emptyEmail,
+            ]);
+
+            foreach (['/' => 'lt', '/en' => 'en'] as $path => $locale) {
+                $html = $this->get($path)->assertOk()->getContent();
+                $cta = __('landing.pricing.plus.cta', [], $locale);
+
+                $this->assertStringNotContainsString($cta, $html);
+                $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
+                $this->assertSame(1, substr_count($pricingSection[0], 'landing-plan__cta'));
+                $this->assertStringNotContainsString('mailto:', $pricingSection[0]);
+
+                // Antroje plano kortelėje (ftdsk+) neturi būti jokios CTA nuorodos į /login ar kitur.
+                preg_match_all('/<div class="landing-plan">.*?<\/ul>\s*(.*?)\s*<\/div>/s', $pricingSection[0], $planMatches);
+                $this->assertCount(2, $planMatches[1]);
+                $this->assertSame('', trim($planMatches[1][1]));
+            }
+
+            // Net ir kai LANDING_SIGNUP_URL nurodytas, #kainos sekcijoje nėra nuorodos į /login.
+            config(['ftdsk.landing.signup_url' => 'https://ftd.sk/register']);
+            $customHtml = $this->get('/')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $customHtml, $customPricing));
+            $this->assertStringNotContainsString('href="'.route('login').'"', $customPricing[0]);
+            $this->assertSame(1, substr_count($customPricing[0], 'landing-plan__cta'));
+        }
+
+        // Kai el. paštas užduotas – mygtukas rodomas ir veda į mailto:.
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.contact_email' => 'hello@jodians.com',
+        ]);
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="mailto:hello@jodians.com?subject=ftdsk%2B" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.pricing.plus.cta', [], 'lt').'</a>', false);
+
+        // Konfigūracijos patikra paleidžiant programą (D-322).
+        foreach ([null, '', '   '] as $emptyEmail) {
+            config([
+                'ftdsk.landing.enabled' => true,
+                'ftdsk.landing.contact_email' => $emptyEmail,
+            ]);
+
+            try {
+                (new AppServiceProvider($this->app))->boot();
+                $this->fail('Expected InvalidArgumentException when LANDING_ENABLED=true and contact_email is empty.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('LANDING_CONTACT_EMAIL', $e->getMessage());
+            }
+        }
+
+        foreach ([
+            ['enabled' => false, 'email' => null],
+            ['enabled' => false, 'email' => 'hello@jodians.com'],
+            ['enabled' => true, 'email' => 'hello@jodians.com'],
+        ] as $valid) {
+            config([
+                'ftdsk.landing.enabled' => $valid['enabled'],
+                'ftdsk.landing.contact_email' => $valid['email'],
+            ]);
+
+            (new AppServiceProvider($this->app))->boot();
+            $this->addToAssertionCount(1);
         }
     }
 

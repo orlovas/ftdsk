@@ -6,7 +6,7 @@
 return [
 
     'meta' => [
-        'title' => 'ftdsk — Nuotraukų galerijos fotografams', // RU: ftdsk — Фотогалереи для фотографов
+        'title' => 'ftdsk – Nuotraukų galerijos fotografams', // RU: ftdsk — Фотогалереи для фотографов
         'description' => 'Neribota vieta galerijoms už :price per mėnesį. Atranka širdelėmis, skaidrės ir atsisiuntimas su PIN kodu.', // RU: Неограниченное место для галерей за :price в месяц. Отбор сердечками, слайдшоу и скачивание с PIN-кодом.
     ],
 
@@ -72,6 +72,91 @@ return [
             ['title' => 'Uždara', 'text' => 'Matote tik jūs, kol galerija ruošiama.'], // RU: Закрытая — видите только вы, пока галерея готовится.
             ['title' => 'Laikinas slaptažodis', 'text' => 'Parodote darbus būsimam klientui ir atšaukiate prieigą, kai pokalbis baigtas.'], // RU: Временный пароль — показываете работы будущему клиенту и отзываете доступ, когда разговор окончен.
         ],
+    ],
+
+    'features' => [
+        'title' => 'Ką gaunate su ftdsk', // RU: Что вы получаете с ftdsk
+        'phone_label' => 'Galerija telefone', // RU: Галерея на телефоне
+        'phone_title' => 'Gintarės šeima', // RU: Семья Гинтаре
+        'phone_meta' => 'Rugsėjis, Kauno marios', // RU: Сентябрь, Каунасское море
+        'items' => [
+            'subdomain' => [
+                'title' => 'Savas adresas', // RU: Свой адрес
+                'text' => 'Galerijos atsidaro jūsų vardu: vardas.ftd.sk.', // RU: Галереи открываются под вашим именем: imya.ftd.sk.
+            ],
+            'lightroom' => [
+                'title' => 'Įkėlimas iš Lightroom', // RU: Загрузка из Lightroom
+                'note' => 'ftdsk+ · netrukus', // RU: ftdsk+ · скоро
+                'text' => 'Eksportuojate tiesiai į galeriją, be tarpinių aplankų.', // RU: Экспортируете прямо в галерею, без промежуточных папок.
+            ],
+            'originals' => [
+                'title' => 'Originalai nekeičiami', // RU: Оригиналы не изменяются
+                'text' => 'JPEG, HEIC, PNG ir TIFF iki :mb MB. Failas lieka toks, kokį įkėlėte, su metaduomenimis.', // RU: JPEG, HEIC, PNG и TIFF до :mb МБ. Файл остаётся таким, каким вы его загрузили, с метаданными.
+            ],
+            'languages' => [
+                'title' => 'Lietuviškai ir angliškai', // RU: На литовском и английском
+                'text' => 'Svečiai mato galeriją savo kalba.', // RU: Гости видят галерею на своём языке.
+            ],
+        ],
+    ],
+
+    'trust' => [
+        'title' => 'Kaip saugomos jūsų nuotraukos', // RU: Как хранятся ваши фотографии
+        'rows' => [
+            'two_copies' => [
+                'title' => 'Dvi kopijos', // RU: Две копии
+                'text' => 'Kiekvienas originalas laikomas pas du skirtingus tiekėjus, kopija tikrinama pagal kontrolinę sumą.', // RU: Каждый оригинал хранится у двух разных провайдеров, копия проверяется по контрольной сумме.
+            ],
+            'eu_only' => [
+                'title' => 'Tik ES', // RU: Только ЕС
+                'text' => 'Originalai laikomi Europos Sąjungoje – OVH (Varšuva, Lenkija) ir Hetzner (Vokietija).', // RU: Оригиналы хранятся в Евросоюзе — OVH (Варшава, Польша) и Hetzner (Германия).
+            ],
+            'yours' => [
+                'title' => 'Jūsų originalai', // RU: Ваши оригиналы
+                'text' => 'Failai nekeičiami, visus albumus galima parsisiųsti vienu mygtuku; jei paslauga užsidarytų – :days d. atsisiuntimui.', // RU: Файлы не изменяются, все альбомы можно скачать одной кнопкой; если сервис закроется — :days дней на скачивание.
+            ],
+            'company' => [
+                'title' => 'Lietuvos įmonė', // RU: Литовская компания
+                'code' => 'Įmonės kodas :code', // RU: Код компании :code
+                'invoice' => 'Sąskaita lietuvių kalba.', // RU: Счёт на литовском языке.
+            ],
+        ],
+    ],
+
+    'pricing' => [
+        'title' => 'Kainos', // RU: Цены
+        'free' => [
+            'name' => 'Nemokamai', // RU: Бесплатно
+            'items' => [
+                ':free vietos', // RU: :free места
+                'Neriboti albumai', // RU: Неограниченные альбомы
+                'Galerijos adresas vardas.ftd.sk', // RU: Адрес галереи imya.ftd.sk
+                'Įkėlimas per naršyklę', // RU: Загрузка через браузер
+            ],
+            'cta' => 'Pradėti nemokamai', // RU: Начать бесплатно
+        ],
+        'plus' => [
+            'name' => 'ftdsk+', // RU: ftdsk+
+            'per_month' => 'per mėnesį', // RU: в месяц
+            'yearly' => 'arba :yearly metams, sutaupote :savings', // RU: или :yearly в год, экономите :savings
+            'yearly_only' => 'arba :yearly metams', // RU: или :yearly в год
+            'unlimited' => 'Neribota vieta nuotraukoms', // RU: Неограниченное место для фотографий
+            'includes_free' => 'Viskas, kas yra nemokamame plane', // RU: Всё, что есть в бесплатном плане
+            'cta' => 'Rinktis ftdsk+', // RU: Выбрать ftdsk+
+        ],
+        'notes' => [
+            'migrate_title' => 'Dabar naudojate Pixieset ar Pic-Time?', // RU: Сейчас пользуетесь Pixieset или Pic-Time?
+            'migrate_text' => 'Įskaitysime iki :months mėnesių, kuriuos ten jau apmokėjote, ir padėsime perkelti galerijas.', // RU: Зачтём до :months месяцев, которые вы там уже оплатили, и поможем перенести галереи.
+            'invite_title' => 'Gavote kvietimą?', // RU: Получили приглашение?
+            'invite_text' => 'ftdsk+ jums nemokamas iki :date.', // RU: ftdsk+ для вас бесплатен до :date.
+        ],
+    ],
+
+    'final' => [
+        'title' => 'Pirmą galeriją galite įkelti šiandien.', // RU: Первую галерею можно загрузить сегодня.
+        'lead' => ':free nemokamai. Mokėjimo kortelės nereikia.', // RU: :free бесплатно. Банковская карта не нужна.
+        'cta' => 'Pradėti nemokamai', // RU: Начать бесплатно
+        'photo_alt' => 'Fotografė su kuprine fotografuoja šokančius jaunavedžius parke', // RU: Фотограф с рюкзаком снимает танцующих молодожёнов в парке
     ],
 
     'footer' => [
