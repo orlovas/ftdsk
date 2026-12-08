@@ -12,6 +12,7 @@ use App\Storage\PreviewStore;
 use App\Support\LimitWait;
 use App\Support\PublicLink;
 use App\Zip\ZipOffer;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
 /**
  * Viešas galerijos puslapis ftd.sk/{fotografas}/{galerija} ir vienos nuotraukos peržiūra
  * ftd.sk/{fotografas}/{galerija}/{nuotrauka} (B-02, 0.5; D-121), taip pat originalo ir ZIP dalių atsisiuntimas. Randamas tik
- * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404.
+ * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404; užblokuotas
+ * operatoriaus (D-272) – 451 „galerija neprieinama“.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
  * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
  */
@@ -90,6 +92,10 @@ class GalleryController extends Controller
             'download' => $access->canDownload()
                 ? route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
+            // Web size (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
+            'webSize' => $access->canDownload() && $tiles[$index]['web']
+                ? route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
+                : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),
@@ -98,6 +104,32 @@ class GalleryController extends Controller
                 'lockMs' => (int) config('ftdsk.download.share_lock_ms'),
             ],
         ]));
+    }
+
+    /**
+     * Web size (D-283, D-133): 2048 px JPEG be metaduomenų iš peržiūrų saugyklos. Teisė ta pati kaip originalui
+     * (laikinas slaptažodis – tik peržiūra), nuotrauka – tik matoma puslapyje. Nukreipimas: programa baitų nemato.
+     */
+    public function webSize(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $key = $album->visiblePhotos()->whereKey($photo)->first()?->previews()->where('variant', 'web')->value('key');
+
+        if ($key === null) {
+            abort(404);
+        }
+
+        // Peržiūrų adresas viešas ir be galiojimo (kaip „view“ puslapyje), todėl atsakymas nelaikomas jokioje talpykloje.
+        $response = redirect()->away($previews->url((string) $key));
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $this->noindex($response);
     }
 
     /**
@@ -308,11 +340,17 @@ class GalleryController extends Controller
             abort(404);
         }
 
+        // Užblokuota operatoriaus (D-272): visiems galerijos adresams (puslapis, slaptažodis, nuotrauka, originalas, ZIP) –
+        // tas pats puslapis be pavadinimo ir be jokio peržiūros adreso. Niekas netrinama.
+        if ($album->blocked_at !== null) {
+            throw new HttpResponseException($this->noindex(response()->view('gallery.blocked', [], 451)));
+        }
+
         return $album;
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
@@ -324,7 +362,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, width: int, height: int, color: string|null, style: string}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -333,6 +371,7 @@ class GalleryController extends Controller
             'url' => route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'view' => $previews->url($photo->variantKey('view')),
+            'web' => $photo->previews->contains('variant', 'web'),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,

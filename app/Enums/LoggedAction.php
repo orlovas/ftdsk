@@ -19,11 +19,21 @@ enum LoggedAction: string
     case InviteIssued = 'invite_issued';
     // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
     case LoginLinkSent = 'login_link_sent';
+    // Administratorius paprašė pakeisti paskyros el. paštą (W5a, D-208); taikinys – paskyra, be meta (adresas nerašomas).
+    case EmailChangeRequested = 'email_change_requested';
+    // Fotografas patvirtino nuorodą ir el. paštas pakeistas (W5b, D-208); veikėjas – sistema, taikinys – paskyra, be meta.
+    case EmailChanged = 'email_changed';
+    // Operatorius užblokavo galeriją (D-272) ir nuėmė blokavimą; taikinys – albumas, meta: report_id (jei pagal pranešimą).
+    // Priežastis į žurnalą nerašoma (laisvas tekstas, WP-10): ji albume ir pranešime.
+    case AlbumBlocked = 'album_blocked';
+    case AlbumUnblocked = 'album_unblocked';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
     case ViewAlbum = 'view_album';
     case ViewPhotos = 'view_photos';
+    // Pranešimo apie turinį kortelė (D-273): joje pranešėjo vardas ir el. paštas.
+    case ViewReport = 'view_report';
 
     public function isView(): bool
     {

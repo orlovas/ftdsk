@@ -20,6 +20,9 @@ use Tests\TestCase;
  */
 class AlertChannelTest extends TestCase
 {
+    // Šis testas tikrina tikrų kanalų parinkimą, todėl bendro FakeAlertChannel (Q-091, TestCase) nenaudoja.
+    protected bool $usesRealAlertChannel = true;
+
     private const TOKEN = '123456:TEST-token_value';
 
     private const CHAT = '-1001234567890';

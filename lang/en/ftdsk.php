@@ -1,10 +1,19 @@
 <?php
 
-// Guest-facing gallery copy in English (D-062, D-096). Key tree matches guest subtrees of lang/lt/ftdsk.php.
+// Guest-facing gallery copy in English (D-062, D-096). Key tree matches guest subtrees and keys of lang/lt/ftdsk.php.
 
 return [
 
     'brand' => 'ftdsk',
+
+    'report' => [
+        'link' => 'Report',
+    ],
+
+    'blocked' => [
+        'title' => 'Gallery unavailable',
+        'guest' => 'This gallery is currently unavailable.',
+    ],
 
     'gallery' => [
         'empty' => 'There are no photos in this gallery yet.',
@@ -18,7 +27,8 @@ return [
         'previous' => '← Previous',
         'next' => 'Next →',
         'neighbours' => 'Other photos',
-        'save' => 'Save photo',
+        'save' => 'Original',
+        'save_web' => 'Web size',
         'saving' => 'Preparing…',
         'save_ready' => 'Ready. Tap again',
         'zip' => [
@@ -52,10 +62,6 @@ return [
         'not_found' => [
             'title' => 'Page not found',
             'text' => 'This address does not exist or the gallery is no longer available.',
-        ],
-        'gone' => [
-            'title' => 'No longer available',
-            'text' => 'This link is no longer valid.',
         ],
         'too_many_requests' => [
             'title' => 'Too many requests',

@@ -25,7 +25,13 @@
             <a class="link viewer__prev" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
         @endif
         @if ($download !== null)
-            <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
+            {{-- D-283: du atsisiuntimai – originalas (photo.js: telefono meniu „Pasidalinti“) ir web size (paprasta nuoroda). --}}
+            <span class="viewer__downloads">
+                <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
+                @if ($webSize !== null)
+                    <a class="link" href="{{ $webSize }}" rel="nofollow">{{ __('ftdsk.gallery.save_web') }}</a>
+                @endif
+            </span>
         @endif
         @if ($next !== null)
             <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>

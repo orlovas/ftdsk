@@ -85,7 +85,7 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos'],
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
@@ -199,7 +199,14 @@ return [
         'variants' => [
             'thumb' => ['size' => 400, 'format' => 'webp', 'quality' => 80],
             'view' => ['size' => 1600, 'format' => 'jpg', 'quality' => 85],
+            // Web size svečiui atsisiųsti (D-133, D-283): 2048 px, JPEG, be metaduomenų. Ne į fotografo limitą (Quota skaičiuoja
+            // tik originalus). Senoms nuotraukoms – ftdsk:backfill-previews web (eilė backfill_queue).
+            'web' => ['size' => 2048, 'format' => 'jpg', 'quality' => 85],
         ],
+
+        // Trūkstamų variantų (pvz., web prieš D-283 apdorotoms nuotraukoms) eilė. Darbuotojas ją ima paskutinę
+        // (compose: --queue=mail,previews,backfill), todėl įkėlimų apdorojimo nestabdo.
+        'backfill_queue' => 'backfill',
     ],
 
     /*
@@ -590,6 +597,26 @@ return [
         'lifetime_minutes' => 60 * 24 * 365,
         'supported' => ['lt', 'en'],
         'default' => 'lt',
+    ],
+
+    // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų
+    // vienam tinklui (IPv6 – rate_limits.guest_ipv6_prefix) per valandą, ir ne greičiau nei per tiek sekundžių nuo formos
+    // atidarymo (robotai pildo iš karto). Eilutė ištrinama po keep_years nuo sprendimo (be sprendimo – nuo gavimo, D-304);
+    // ftdsk:prune-reports kasdien prune_at (UTC).
+    'reports' => [
+        'per_network_per_hour' => 5,
+        'min_fill_seconds' => 3,
+        'explanation_max_length' => 5000,
+        'keep_years' => 3,
+        'prune_at' => '02:30',
+    ],
+
+    // Paskyros el. pašto keitimas iš administravimo (D-208, D-306): nuoroda naujam adresui galioja link_ttl_hours, prašymai
+    // senesni nei keep_days ištrinami kasdien prune_at (UTC).
+    'email_change' => [
+        'link_ttl_hours' => 24,
+        'keep_days' => 30,
+        'prune_at' => '02:45',
     ],
 
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.

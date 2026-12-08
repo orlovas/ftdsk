@@ -26,7 +26,10 @@ final class PreviewRenderer
         private readonly array $background,
     ) {}
 
-    public function render(string $path): RenderedImage
+    /**
+     * @param  list<string>|null  $only  tik šie variantai (trūkstamo varianto papildymas, PreviewBackfill); null – visi
+     */
+    public function render(string $path, ?array $only = null): RenderedImage
     {
         // Matmenys po pasukimo: autorot tik apverčia ašis, pikselių dar nedekoduoja.
         $upright = Image::newFromFile($path, ['fail_on' => $this->failOn])->autorot();
@@ -37,7 +40,9 @@ final class PreviewRenderer
         $smallest = null;
         $smallestSize = PHP_INT_MAX;
 
-        foreach ($this->variants as $name => $variant) {
+        $variants = $only === null ? $this->variants : array_intersect_key($this->variants, array_flip($only));
+
+        foreach ($variants as $name => $variant) {
             // Vienodas dydis abiem kraštinėms: ilgesnė kraštinė lygi „size“, nedidinama (Size::DOWN).
             $image = Image::thumbnail($path, $variant['size'], [
                 'height' => $variant['size'],

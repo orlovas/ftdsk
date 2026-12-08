@@ -7,6 +7,7 @@ use App\Support\DisplayTime;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\HtmlString;
 
 /**
  * Albumų lentelė administravimui (C2): būsenos žodžiai ir nuotraukų skaičiai – tie patys kaip fotografo
@@ -35,7 +36,7 @@ final class AlbumTable
 
     /**
      * @param  iterable<Album>  $albums
-     * @return list<list<string>>
+     * @return list<list<string|HtmlString>>
      */
     public static function rows(iterable $albums): array
     {
@@ -45,7 +46,8 @@ final class AlbumTable
         foreach ($albums as $album) {
             $rows[] = [
                 $album->account->slug ?? $none,
-                $album->title,
+                // Kortelė (R2): blokavimas ir šio albumo pranešimai.
+                new HtmlString('<a class="link" href="'.e(route('admin.albums.show', ['id' => $album->id])).'">'.e($album->title).'</a>'),
                 $album->state()?->label() ?? $none,
                 self::photoCounts($album),
                 DisplayTime::format($album->published_at) ?? $none,

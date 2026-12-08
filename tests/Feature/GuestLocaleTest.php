@@ -4,13 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\AccessMode;
 use App\Http\GuestLocale;
-use App\Http\Middleware\SetGuestLocale;
 use App\Models\Invite;
+use App\Models\Photo;
+use App\Models\Preview;
 use App\Zip\ZipPartBuilder;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -144,11 +144,17 @@ class GuestLocaleTest extends TestCase
             'booking_url' => 'https://example.test/book',
         ])->save();
         $photo = $this->uploaded('a.jpg', 1500);
+        $webPreview = new Preview;
+        $webPreview->photo_id = $photo->id;
+        $webPreview->variant = 'web';
+        $webPreview->key = Photo::previewKey($this->album->id, $photo->id, 'web', substr(md5($photo->id.'web'), 0, 16), 'jpg');
+        $webPreview->bytes = 12;
+        $webPreview->save();
         $this->uploaded('b.jpg', 1500);
 
         $en = fn () => $this->withCredentials()->withCookie(GuestLocale::cookieName(), 'en');
 
-        // Atvira galerija su pilnu profiliu ir ZIP nuoroda.
+        // Atvira galerija su pilnu profiliu, pranešimo ir ZIP nuorodomis.
         $en()->get($this->urlOf($this->album))
             ->assertOk()
             ->assertSee('<html lang="en">', false)
@@ -156,24 +162,27 @@ class GuestLocaleTest extends TestCase
             ->assertSeeText('Austėja Kairė')
             ->assertSeeText('2 photos')
             ->assertSeeText('Download')
-            ->assertSeeText('Book a shoot');
+            ->assertSeeText('Book a shoot')
+            ->assertSeeText('Report');
 
-        // Tuščia galerija turi perjungiklį ir anglišką tekstą.
+        // Tuščia galerija turi perjungiklį, pranešimo nuorodą ir anglišką tekstą.
         $empty = $this->publishedAlbum('Tuščias');
         $en()->get($this->urlOf($empty))
             ->assertOk()
             ->assertSee('<html lang="en">', false)
             ->assertSeeText('Tuščias')
             ->assertSeeText('There are no photos in this gallery yet.')
+            ->assertSeeText('Report')
             ->assertSee('name="locale"', false);
 
-        // Vienos nuotraukos peržiūra ir JS konfigūracija.
+        // Vienos nuotraukos peržiūra su Original, Web size ir JS konfigūracija.
         $en()->get($this->photoUrlOf($photo))
             ->assertOk()
             ->assertSee('<html lang="en">', false)
             ->assertSeeText('← All photos')
             ->assertSeeText('1 / 2')
-            ->assertSeeText('Save photo')
+            ->assertSeeText('Original')
+            ->assertSeeText('Web size')
             ->assertSeeText('Next →')
             ->assertSee('"saving":"Preparing\u2026"', false)
             ->assertSee('"ready":"Ready. Tap again"', false);
@@ -222,6 +231,19 @@ class GuestLocaleTest extends TestCase
             ->assertForbidden()
             ->assertSee('<html lang="en">', false)
             ->assertSeeText('This gallery is closed: the photographer is not sharing it right now.')
+            ->assertSee('name="locale"', false);
+
+        // Užblokuota galerija (451).
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Open,
+            'blocked_at' => now(),
+            'blocked_reason' => 'Priežastis.',
+        ])->save();
+        $en()->get($this->urlOf($this->album))
+            ->assertStatus(451)
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText('Gallery unavailable')
+            ->assertSeeText('This gallery is currently unavailable.')
             ->assertSee('name="locale"', false);
     }
 
@@ -302,14 +324,46 @@ class GuestLocaleTest extends TestCase
             ->assertStatus(429)
             ->assertJson(['message' => __('ftdsk.errors.too_many_requests.text', [], 'en')]);
 
-        // 410 puslapis svečio maršrute su SetGuestLocale.
-        Route::middleware(['web', SetGuestLocale::class])->get('/jonas/_test-410', fn () => abort(410));
-        app('router')->getRoutes()->refreshNameLookups();
-
-        $en()->get('/jonas/_test-410')
-            ->assertStatus(410)
+        // Web size adresas (D-283): 404, 403 ir 429 (HTML ir JSON) taip pat vyksta svečio kalba.
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.5'])
+            ->get('/jonas/'.$this->album->slug.'/'.str_repeat('0', 26).'/web')
+            ->assertNotFound()
             ->assertSee('<html lang="en">', false)
-            ->assertSeeText(__('ftdsk.errors.gone.title', [], 'en'));
+            ->assertSeeText(__('ftdsk.errors.not_found.title', [], 'en'));
+
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('laikinas'),
+            'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
+
+        $webUrl = route('gallery.photo.web', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'photo' => $photo->id]);
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.6'])
+            ->get($webUrl)
+            ->assertForbidden()
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.errors.forbidden.title', [], 'en'));
+
+        $this->album->forceFill(['access_mode' => AccessMode::Open])->save();
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.3'])
+            ->get('/jonas/nerasta/'.str_repeat('0', 26).'/web')
+            ->assertNotFound();
+
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.3'])
+            ->get('/jonas/nerasta/'.str_repeat('0', 26).'/web')
+            ->assertStatus(429)
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.errors.too_many_requests.title', [], 'en'));
+
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.4'])
+            ->get('/jonas/nerasta/'.str_repeat('0', 26).'/web')
+            ->assertNotFound();
+
+        $en()->withServerVariables(['REMOTE_ADDR' => '10.9.9.4'])
+            ->getJson('/jonas/nerasta/'.str_repeat('0', 26).'/web')
+            ->assertStatus(429)
+            ->assertJson(['message' => __('ftdsk.errors.too_many_requests.text', [], 'en')]);
     }
 
     public function test_cabinet_login_invite_and_landing_ignore_guest_locale_cookie_and_header(): void
@@ -375,10 +429,15 @@ class GuestLocaleTest extends TestCase
         $en = require lang_path('en/ftdsk.php');
 
         $guestLt = array_intersect_key($lt, array_flip(['brand', 'gallery', 'errors']));
+        $guestLt['report'] = ['link' => $lt['report']['link'] ?? null];
+        $guestLt['blocked'] = [
+            'title' => $lt['blocked']['title'] ?? null,
+            'guest' => $lt['blocked']['guest'] ?? null,
+        ];
 
         $this->assertTranslationTreesMatch($guestLt, $en, 'ftdsk');
 
-        // Kiekvienas vertimo raktas svečio šablonuose, klaidose ir valdiklyje turi būti tik iš guest šakų.
+        // Kiekvienas vertimo raktas svečio šablonuose, klaidose ir valdiklyje turi būti tik iš guest šakų ar leidžiamų raktų.
         $files = [base_path('app/Http/Controllers/GalleryController.php')];
         foreach ([resource_path('views/gallery'), resource_path('views/errors')] as $dir) {
             $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir));
@@ -389,6 +448,8 @@ class GuestLocaleTest extends TestCase
             }
         }
 
+        $allowedExtraKeys = ['ftdsk.report.link', 'ftdsk.blocked.title', 'ftdsk.blocked.guest'];
+
         foreach ($files as $path) {
             $contents = (string) file_get_contents($path);
             preg_match_all('/(?:__|trans_choice)\(\s*[\'"]([^\'"]+)[\'"]/', $contents, $matches);
@@ -396,11 +457,13 @@ class GuestLocaleTest extends TestCase
                 if (str_ends_with($key, '.')) {
                     continue;
                 }
-                $this->assertMatchesRegularExpression(
-                    '/^ftdsk\.(brand|gallery|errors)(\.|$)/',
-                    $key,
-                    "Unexpected translation key {$key} in {$path}",
-                );
+                if (! in_array($key, $allowedExtraKeys, true)) {
+                    $this->assertMatchesRegularExpression(
+                        '/^ftdsk\.(brand|gallery|errors)(\.|$)/',
+                        $key,
+                        "Unexpected translation key {$key} in {$path}",
+                    );
+                }
                 $this->assertNotSame($key, __($key, [], 'lt'), "Missing lt translation for {$key}");
                 $this->assertNotSame($key, __($key, [], 'en'), "Missing en translation for {$key}");
             }

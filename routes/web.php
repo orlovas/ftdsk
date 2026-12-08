@@ -6,12 +6,15 @@ use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
@@ -22,7 +25,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->name('home');
 Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
-Route::view('/salygos', 'legal.beta')->name('beta.terms');
+Route::get('/salygos', [LegalController::class, 'betaTerms'])->name('beta.terms');
+// Pranešimas apie neteisėtą turinį (DSA 16 str., D-273). Riba vienam tinklui – throttle:reports (AppServiceProvider).
+Route::get('/pranesti', [ReportController::class, 'create'])->name('report');
+Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
@@ -36,6 +42,15 @@ Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show
 Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('login.activate');
+
+// El. pašto keitimo patvirtinimas (W5b, D-208): GET parodo, POST pritaiko. Trys dalys, žetonas 64 ženklai – su galerijos
+// nuotraukos adresu (26 ženklai) nesikerta, o „login“ – rezervuotas žodis.
+Route::get('/login/email/{token}', [EmailChangeController::class, 'show'])
+    ->middleware('throttle:10,1')
+    ->name('email-change.show');
+Route::post('/login/email/{token}', [EmailChangeController::class, 'apply'])
+    ->middleware('throttle:10,1')
+    ->name('email-change.apply');
 
 // Paslaugos savininko administravimas (ADR-B17, D-200): tik su ADMIN_ENABLED=true ir būtinai prieš galerijos
 // maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia;
@@ -115,6 +130,12 @@ Route::middleware(SetGuestLocale::class)->group(function () use ($slug) {
     Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
         ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
         ->name('gallery.photo');
+
+    // Web size atsisiuntimas (D-283): ta pati teisė kaip originalui, nukreipimas į peržiūrų saugyklą (variantas „web“).
+    Route::get('/{photographer}/{gallery}/{photo}/web', [GalleryController::class, 'webSize'])
+        ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
+        ->middleware('throttle:signed-links')
+        ->name('gallery.photo.web');
 
     // Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
     Route::get('/{photographer}/{gallery}/{photo}/download', [GalleryController::class, 'download'])

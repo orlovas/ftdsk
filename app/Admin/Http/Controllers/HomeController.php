@@ -5,7 +5,9 @@ namespace App\Admin\Http\Controllers;
 use App\Admin\QueueDepths;
 use App\Admin\StuckPhotos;
 use App\Enums\PhotoStatus;
+use App\Enums\ReportStatus;
 use App\Enums\ZipPartState;
+use App\Models\ContentReport;
 use App\Models\Invite;
 use App\Models\Photo;
 use App\Models\ZipPart;
@@ -40,6 +42,7 @@ final class HomeController
          *     zip_building_long: int,
          *     zip_stale: int,
          *     invites_expiring: int,
+         *     reports_new: int,
          *     queues: array<string, int>,
          * } $summary
          */
@@ -77,6 +80,11 @@ final class HomeController
                 'count' => $summary['zip_stale'],
             ],
             [
+                'label' => (string) __('admin.home.reports_new'),
+                'url' => route('admin.reports', ['status' => ReportStatus::New->value]),
+                'count' => $summary['reports_new'],
+            ],
+            [
                 'label' => (string) __('admin.home.invites_expiring'),
                 'url' => route('admin.invites'),
                 'count' => $summary['invites_expiring'],
@@ -101,6 +109,7 @@ final class HomeController
      *     zip_building_long: int,
      *     zip_stale: int,
      *     invites_expiring: int,
+     *     reports_new: int,
      *     queues: array<string, int>,
      * }
      */
@@ -125,6 +134,7 @@ final class HomeController
                 ->where('expires_at', '>', $now)
                 ->where('expires_at', '<=', $now->copy()->addDays(self::INVITE_EXPIRING_DAYS))
                 ->count(),
+            'reports_new' => ContentReport::query()->where('status', ReportStatus::New)->count(),
             'queues' => QueueDepths::counts(),
         ];
     }
