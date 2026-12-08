@@ -44,7 +44,7 @@ return [
 
     'sample' => [
         'title' => 'Klientai patys atsirenka ir atsisiunčia.', // RU: Клиенты сами отбирают и скачивают.
-        'lead' => 'Jaunavedžiai širdele pažymi patikusias nuotraukas, o jūs matote jų atranką ir žinote, ką retušuoti. Visą galeriją jie atsisiunčia vienu ZIP failu, įvedę jūsų duotą PIN kodą.', // RU: Молодожёны отмечают понравившиеся фото сердечком, а вы видите их выбор и знаете, что ретушировать. Всю галерею они скачивают одним ZIP-файлом, введя ваш PIN-код.
+        'lead' => 'Jaunavedžiai širdele pažymi patikusias nuotraukas, o jūs matote jų atranką ir žinote, ką retušuoti. Visą galeriją jie atsisiunčia ZIP failais, įvedę jūsų duotą PIN kodą.', // RU: Молодожёны отмечают понравившиеся фото сердечком, а вы видите их выбор и знаете, что ретушировать. Всю галерею они скачивают ZIP-файлами, введя ваш PIN-код.
         'album' => 'Rūta ir Mantas', // RU: Рута и Мантас
         'count' => '312 nuotraukų', // RU: 312 фотографий
         'favorites' => 'Mėgstamos 24', // RU: Избранные 24
