@@ -21,6 +21,7 @@ return [
         'jobs' => 'Užduotys', // RU: Задачи
         'zip' => 'ZIP', // RU: ZIP
         'log' => 'Žurnalas', // RU: Журнал
+        'reports' => 'Pranešimai', // RU: Жалобы (DSA)
     ],
     'home' => [
         'title' => 'Administravimas', // RU: Администрирование
@@ -32,6 +33,7 @@ return [
         'zip_building_long' => 'Ilgai statomos ZIP dalys', // RU: Долго собираемые ZIP-части
         'zip_stale' => 'Pasenusios ZIP dalys', // RU: Устаревшие ZIP-части (stale)
         'invites_expiring' => 'Greitai besibaigiantys kvietimai', // RU: Приглашения, истекающие в ближайшие 7 дней
+        'reports_new' => 'Nauji pranešimai apie turinį', // RU: Новые жалобы на контент
         'queues' => 'Eilių gylis', // RU: Глубина очередей
         'queues_empty' => 'Tuščios eilės', // RU: Очереди пусты
     ],
@@ -108,6 +110,34 @@ return [
         'sent' => 'Laiškas su prisijungimo nuoroda įdėtas į siuntimo eilę.', // RU: Письмо со ссылкой для входа поставлено в очередь отправки.
         'no_email' => 'Paskyra neturi el. pašto: nuorodos siųsti nėra kur.', // RU: У аккаунта нет эл. почты: ссылку отправить некуда.
         'too_many' => 'Šiai paskyrai nuorodų per daug. Pabandykite po :minutes min.', // RU: Для этого аккаунта слишком много ссылок. Попробуйте через :minutes мин.
+    ],
+    // Pranešimai apie turinį (DSA, D-273).
+    'reports' => [
+        'title' => 'Pranešimai apie turinį', // RU: Жалобы на контент
+        'card_title' => 'Pranešimas apie turinį', // RU: Жалоба на контент
+        'urgent' => 'skubu', // RU: срочно
+        'column' => [
+            'received' => 'Gautas', // RU: Получено
+            'category' => 'Kategorija', // RU: Категория
+            'status' => 'Būsena', // RU: Статус
+            'album' => 'Albumas', // RU: Альбом
+            'open' => 'Pranešimas', // RU: Жалоба
+        ],
+        'field' => [
+            'received' => 'Gautas', // RU: Получено
+            'category' => 'Kategorija', // RU: Категория
+            'status' => 'Būsena', // RU: Статус
+            'url' => 'Nuoroda', // RU: Ссылка
+            'album' => 'Albumas', // RU: Альбом
+            'photo' => 'Nuotrauka', // RU: Фото
+            'name' => 'Pranešėjo vardas', // RU: Имя заявителя
+            'email' => 'Pranešėjo el. paštas', // RU: Email заявителя
+            'good_faith' => 'Patvirtino sąžiningumą', // RU: Подтвердил добросовестность
+            'decided' => 'Sprendimas priimtas', // RU: Решение принято
+            'decided_by' => 'Sprendė administratorius', // RU: Решил администратор
+            'explanation' => 'Kodėl turinys neteisėtas', // RU: Почему контент незаконен
+            'decision_note' => 'Sprendimo pastaba', // RU: Заметка к решению
+        ],
     ],
     // W5a: el. pašto keitimas (D-208).
     'email_change' => [

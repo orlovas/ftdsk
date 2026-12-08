@@ -85,7 +85,7 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos'],
+        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
@@ -582,6 +582,18 @@ return [
         // laiško per login_links_decay_minutes.
         'login_links_per_account' => 3,
         'login_links_decay_minutes' => 60,
+    ],
+
+    // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų
+    // vienam tinklui (IPv6 – rate_limits.guest_ipv6_prefix) per valandą, ir ne greičiau nei per tiek sekundžių nuo formos
+    // atidarymo (robotai pildo iš karto). Eilutė ištrinama po keep_years nuo sprendimo (be sprendimo – nuo gavimo, D-304);
+    // ftdsk:prune-reports kasdien prune_at (UTC).
+    'reports' => [
+        'per_network_per_hour' => 5,
+        'min_fill_seconds' => 3,
+        'explanation_max_length' => 5000,
+        'keep_years' => 3,
+        'prune_at' => '02:30',
     ],
 
     // Paskyros el. pašto keitimas iš administravimo (D-208, D-306): nuoroda naujam adresui galioja link_ttl_hours, prašymai

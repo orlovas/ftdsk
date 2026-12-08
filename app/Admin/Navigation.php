@@ -23,6 +23,7 @@ final class Navigation
         'admin.photos' => 'admin.nav.photos',
         'admin.jobs' => 'admin.nav.jobs',
         'admin.zip-parts' => 'admin.nav.zip',
+        'admin.reports' => 'admin.nav.reports',
         'admin.log' => 'admin.nav.log',
     ];
 

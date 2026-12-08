@@ -26,6 +26,8 @@ enum LoggedAction: string
     case ViewAccount = 'view_account';
     case ViewAlbum = 'view_album';
     case ViewPhotos = 'view_photos';
+    // Pranešimo apie turinį kortelė (D-273): joje pranešėjo vardas ir el. paštas.
+    case ViewReport = 'view_report';
 
     public function isView(): bool
     {
