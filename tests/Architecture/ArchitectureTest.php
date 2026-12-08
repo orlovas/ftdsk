@@ -18,6 +18,17 @@ class ArchitectureTest extends TestCase
     /** Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (7 invariantas). */
     private const PHOTO_STATE_OWNER = 'app/Services/PhotoTransitions.php';
 
+    /**
+     * Kitų modelių „status“ (ne nuotraukos) savininkai: juose tikrinami tik deleted_at ir archived_at. Sutarta su Sergej
+     * 2026-12-08 (Q-097): taisyklė saugo nuotraukos būseną, o pranešimo apie turinį būsena keičiama savo vienoje vietoje.
+     *
+     * @var list<string>
+     */
+    private const OTHER_STATUS_OWNERS = [
+        'app/Http/Controllers/ReportController.php', // naujas pranešimas: status = new (R1)
+        'app/Services/AlbumBlocker.php', // pranešimo sprendimas (R2)
+    ];
+
     /** Nuotraukų formatai, kurių repozitorijoje būti negali (37 taisyklė). */
     private const FORBIDDEN_IMAGE_EXTENSIONS = [
         'jpg', 'jpeg', 'heic', 'heif', 'webp', 'tif', 'tiff', 'cr2', 'cr3', 'arw', 'nef', 'dng',
@@ -60,7 +71,10 @@ class ArchitectureTest extends TestCase
             if ($file === self::PHOTO_STATE_OWNER) {
                 continue;
             }
-            foreach ($patterns as $pattern) {
+            $checked = in_array($file, self::OTHER_STATUS_OWNERS, true)
+                ? array_map(fn (string $pattern): string => str_replace('status|', '', $pattern), $patterns)
+                : $patterns;
+            foreach ($checked as $pattern) {
                 foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                     $violations[] = "$file: $hit";
                 }

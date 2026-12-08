@@ -22,8 +22,7 @@ use Illuminate\Support\Facades\DB;
  * Viskas vienoje transakcijoje su albumo eilutės užraktu: du operatoriai (ar dvi kortelės) neužblokuos dukart ir neišsiųs
  * dviejų laiškų. Laiškai statomi į eilę tik po COMMIT; eilėje – tik id.
  *
- * Pranešimo būsena keičiama per setAttribute(): tests/Architecture nuotraukos būsenos taisyklė atpažįsta „->status =“ bet
- * kuriam modeliui, o testo keisti be Sergej negalima (15 taisyklė) – klausimas PR R2 apraše. Kitur šio būdo nenaudoti.
+ * Pranešimo būseną be šio failo keičia tik ReportController::store() (naujas): abu – ArchitectureTest::OTHER_STATUS_OWNERS (Q-097).
  */
 final class AlbumBlocker
 {
@@ -103,10 +102,10 @@ final class AlbumBlocker
 
     private function decide(ContentReport $report, ReportStatus $status, Admin $admin, string $note, Carbon $at): void
     {
-        $report->setAttribute('status', $status);
-        $report->setAttribute('decided_at', $at);
-        $report->setAttribute('decided_by_admin_id', $admin->id);
-        $report->setAttribute('decision_note', $note);
+        $report->status = $status;
+        $report->decided_at = $at;
+        $report->decided_by_admin_id = $admin->id;
+        $report->decision_note = $note;
         $report->save();
     }
 }
