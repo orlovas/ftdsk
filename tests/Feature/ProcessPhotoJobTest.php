@@ -62,7 +62,8 @@ class ProcessPhotoJobTest extends TestCase
         // Eilių pavadinimai yra config/ftdsk.php ir compose.yaml: jei jie išsiskiria, užduotys lieka be darbuotojo.
         // Ne komentaras ir ne panašus pavadinimas: tikslus argumentas darbuotojo komandoje. Laiškai pirmi, kad
         // prisijungimo nuorodų nelaikytų ilga apdorojimo eilė (D-073).
-        $queues = (string) config('ftdsk.login.mail_queue').','.(string) config('ftdsk.processing.queue');
+        // Trūkstamų variantų papildymas (D-283) – paskutinis, kad nestabdytų įkėlimų apdorojimo.
+        $queues = (string) config('ftdsk.login.mail_queue').','.(string) config('ftdsk.processing.queue').','.(string) config('ftdsk.processing.backfill_queue');
 
         $this->assertMatchesRegularExpression(
             '/^\s+command:.*\'--queue='.preg_quote($queues, '/').'\'/m',

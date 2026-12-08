@@ -360,8 +360,8 @@ try {
     const byStatus = sql(`select status || '=' || count(*) from photos where album_id = '${album}' and deleted_at is null group by status order by status`).split('\n').join(', ');
 
     check(`PR3-1: visos ${FILES} nuotraukos apdorotos („ready“)`, settled && byStatus === `ready=${FILES}`, `${byStatus}; po įkėlimo dar ${afterUpload} s, nuo nutempimo ${sinceDrop} s, ${(FILES / sinceDrop).toFixed(2)} nuotr./s`);
-    check('PR3-1: kiekviena turi du variantus, sha256, crc32, width, height, avg_color', sql(`select count(*) from photos p where album_id = '${album}' and deleted_at is null and status = 'ready' and sha256 ~ '^[0-9a-f]{64}$' and crc32 ~ '^[0-9a-f]{8}$' and width > 0 and height > 0 and avg_color ~ '^#[0-9a-f]{6}$' and (select count(*) from previews v where v.photo_id = p.id) = 2`) === String(FILES));
-    check('PR3-1: variantų failų aplanke 2 × N', execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `find storage/app/previews/p/${album} -type f | wc -l`], { encoding: 'utf8' }).trim() === String(2 * FILES));
+    check('PR3-1: kiekviena turi tris variantus (D-283: ir web), sha256, crc32, width, height, avg_color', sql(`select count(*) from photos p where album_id = '${album}' and deleted_at is null and status = 'ready' and sha256 ~ '^[0-9a-f]{64}$' and crc32 ~ '^[0-9a-f]{8}$' and width > 0 and height > 0 and avg_color ~ '^#[0-9a-f]{6}$' and (select count(*) from previews v where v.photo_id = p.id) = 3`) === String(FILES));
+    check('PR3-1: variantų failų aplanke 3 × N', execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `find storage/app/previews/p/${album} -type f | wc -l`], { encoding: 'utf8' }).trim() === String(3 * FILES));
 
     // 2 punktas: darbuotojo suskaičiuotos sumos lygios tam, ką naršyklė išsiuntė (tai vietinių failų sumos).
     const rows = sql(`select original_name || '|' || sha256 || '|' || crc32 || '|' || original_key from photos where album_id = '${album}' and deleted_at is null`).split('\n').map((line) => line.split('|'));

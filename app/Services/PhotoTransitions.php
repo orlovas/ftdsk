@@ -9,6 +9,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Models\Preview;
 use App\Processing\ProcessingResult;
+use App\Processing\StoredPreview;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Uploads\DeclaredFile;
@@ -147,6 +148,33 @@ final class PhotoTransitions
                 $preview->bytes = $stored->bytes;
                 $preview->save();
             }
+        });
+    }
+
+    /**
+     * Trūkstamas variantas jau paruoštai nuotraukai (D-283: web size po apdorojimo). Būsena ir updated_at nesikeičia
+     * (nuo updated_at priklauso Album::settled()). Tik „ready“, nepažymėtai deleted_at ir tik jei tokio varianto dar nėra.
+     *
+     * @return bool ar eilutė įrašyta (false – nuotrauka nebetinka arba variantą jau įrašė kita užduotis)
+     */
+    public function addPreview(Photo $photo, StoredPreview $stored): bool
+    {
+        return DB::transaction(function () use ($photo, $stored): bool {
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            if ($locked->status !== PhotoStatus::Ready || $locked->deleted_at !== null
+                || Preview::query()->where('photo_id', $locked->id)->where('variant', $stored->variant)->exists()) {
+                return false;
+            }
+
+            $preview = new Preview;
+            $preview->photo_id = $locked->id;
+            $preview->variant = $stored->variant;
+            $preview->key = $stored->key;
+            $preview->bytes = $stored->bytes;
+            $preview->save();
+
+            return true;
         });
     }
 
