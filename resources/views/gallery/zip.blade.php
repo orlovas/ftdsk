@@ -25,8 +25,8 @@
                 @foreach ($parts as $part)
                     <li class="rows__item">
                         <span class="rows__main">
-                            <strong>{{ count($parts) === 1 ? __('ftdsk.gallery.zip.single') : __('ftdsk.gallery.zip.part', ['number' => $loop->iteration, 'count' => $loop->count]) }}</strong>
-                            <span class="muted small">{{ trans_choice('ftdsk.gallery.count', $part['files'], ['count' => $part['files']]) }}, {{ $part['size'] }}</span>
+                            <strong>{{ count($parts) === 1 ? __('ftdsk.gallery.zip.single') : __('ftdsk.gallery.zip.part', ['number' => \Illuminate\Support\Number::format($loop->iteration), 'count' => \Illuminate\Support\Number::format($loop->count)]) }}</strong>
+                            <span class="muted small">{{ trans_choice('ftdsk.gallery.count', $part['files'], ['count' => \Illuminate\Support\Number::format($part['files'])]) }}, {{ $part['size'] }}</span>
                         </span>
                         @if ($part['url'] === null)
                             <span class="muted">{{ __('ftdsk.gallery.saving') }}</span>
@@ -40,4 +40,7 @@
 
         <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
     </main>
+    <footer class="gallery__footer">
+        @include('gallery.partials.locale')
+    </footer>
 @endsection

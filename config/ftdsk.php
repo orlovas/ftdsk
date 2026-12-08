@@ -591,6 +591,14 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
+    'guest_locale' => [
+        'cookie' => 'ftdsk_guest_locale',
+        'lifetime_minutes' => 60 * 24 * 365,
+        'supported' => ['lt', 'en'],
+        'default' => 'lt',
+    ],
+
     // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų
     // vienam tinklui (IPv6 – rate_limits.guest_ipv6_prefix) per valandą, ir ne greičiau nei per tiek sekundžių nuo formos
     // atidarymo (robotai pildo iš karto). Eilutė ištrinama po keep_years nuo sprendimo (be sprendimo – nuo gavimo, D-304);

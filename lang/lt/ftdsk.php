@@ -410,6 +410,11 @@ return [
             'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.',
         ],
         'closed' => 'Galerija uždaryta: fotografas jos dabar nerodo.',
+        'locale' => [
+            'label' => 'Kalba',
+            'lt' => 'LT',
+            'en' => 'EN',
+        ],
     ],
 
     'devices' => [
@@ -421,8 +426,17 @@ return [
         'revoke' => 'Atšaukti',
     ],
 
-    // Juodraštis (Q-055). Užklausų riba (429): pasirašytų nuorodų, kvietimo ir prisijungimo adresai.
+    // Juodraštis (Q-055). Užklausų riba (429): pasirašytų nuorodų, kvietimo ir prisijungimo adresai;
+    // taip pat 403/404 puslapiai (įskaitant svečio galerijos maršrutus).
     'errors' => [
+        'forbidden' => [
+            'title' => 'Prieiga uždrausta',
+            'text' => 'Šio puslapio atidaryti negalima.',
+        ],
+        'not_found' => [
+            'title' => 'Puslapis nerastas',
+            'text' => 'Tokio adreso nėra arba galerija neberodoma.',
+        ],
         'too_many_requests' => [
             'title' => 'Per daug užklausų',
             'text' => 'Palauk minutę ir bandyk dar kartą.',

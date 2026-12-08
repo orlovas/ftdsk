@@ -31,6 +31,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Symfony Request::create() be antraštės įrašo „en-us,en;q=0.5“; testuose pagal nutylėjimą siunčiame tuščią,
+        // kad būtų tikrinamas numatytasis lietuviškas elgesys, kol testas pats nenurodo Accept-Language.
+        $this->withHeader('Accept-Language', '');
+
         // Testai neina į tikrą saugyklą; tikroji S3 realizacija tikrinama tests/Integration.
         $this->originals = new FakeOriginalStore;
         $this->app->instance(OriginalStore::class, $this->originals);
@@ -76,6 +80,7 @@ abstract class TestCase extends BaseTestCase
         $this->defaultCookies = [];
         $this->unencryptedCookies = [];
         $this->flushHeaders();
+        $this->withHeader('Accept-Language', '');
 
         return $this;
     }

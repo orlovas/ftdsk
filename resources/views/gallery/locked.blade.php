@@ -19,4 +19,7 @@
             @enderror
         </form>
     </main>
+    <footer class="gallery__footer">
+        @include('gallery.partials.locale')
+    </footer>
 @endsection

@@ -8,4 +8,7 @@
         <h1 class="title">{{ __('ftdsk.blocked.title') }}</h1>
         <p class="muted">{{ __('ftdsk.blocked.guest') }}</p>
     </main>
+    <footer class="gallery__footer">
+        @include('gallery.partials.locale')
+    </footer>
 @endsection
