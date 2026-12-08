@@ -7,9 +7,7 @@ use App\Models\Photo;
 use App\Processing\PreviewRenderer;
 use App\Processing\ProcessingResult;
 use App\Processing\Signature;
-use App\Processing\StoredPreview;
 use App\Storage\OriginalCopy;
-use App\Storage\PreviewStore;
 use RuntimeException;
 use UnexpectedValueException;
 
@@ -26,7 +24,7 @@ final class PhotoProcessor
 {
     public function __construct(
         private readonly OriginalCopy $originals,
-        private readonly PreviewStore $previews,
+        private readonly PreviewWriter $writer,
         private readonly PreviewRenderer $renderer,
         private readonly PhotoTransitions $transitions,
     ) {}
@@ -65,20 +63,7 @@ final class PhotoProcessor
 
             $rendered = $this->renderer->render($path);
 
-            $stored = [];
-
-            foreach ($rendered->previews as $preview) {
-                $key = Photo::previewKey(
-                    $photo->album_id,
-                    $photo->id,
-                    $preview->variant,
-                    substr(hash('sha256', $preview->contents), 0, 16),
-                    $preview->extension,
-                );
-
-                $this->previews->put($key, $preview->contents, $preview->contentType);
-                $stored[] = new StoredPreview($preview->variant, $key, strlen($preview->contents));
-            }
+            $stored = $this->writer->store($photo, $rendered->previews);
 
             $this->transitions->markReady($photo, new ProcessingResult(
                 $crc32,

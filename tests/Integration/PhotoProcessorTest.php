@@ -9,6 +9,7 @@ use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoProcessor;
 use App\Services\PhotoTransitions;
+use App\Services\PreviewBackfill;
 use App\Storage\FolderPreviewStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\PreviewStore;
@@ -16,6 +17,7 @@ use App\Storage\PreviewStoreUnavailable;
 use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Jcupitt\Vips\Exception as VipsException;
+use Jcupitt\Vips\Image;
 use Tests\Support\SyntheticImages;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -81,7 +83,8 @@ class PhotoProcessorTest extends TestCase
 
         $previews = $photo->previews()->orderBy('variant')->get();
 
-        $this->assertSame(['thumb', 'view'], $previews->pluck('variant')->all());
+        // D-283: trečias variantas „web“ (2048 px) – nuo šio PR apdorojimas daro tris.
+        $this->assertSame(['thumb', 'view', 'web'], $previews->pluck('variant')->all());
 
         foreach ($previews as $preview) {
             $this->assertMatchesRegularExpression(
@@ -111,7 +114,7 @@ class PhotoProcessorTest extends TestCase
             $this->assertSame(PhotoStatus::Ready, $photo->status, $extension);
             $this->assertSame([800, 600], [$photo->width, $photo->height], $extension);
             $this->assertSame(hash('sha256', $bytes), $photo->sha256, $extension);
-            $this->assertSame(2, $photo->previews()->count(), $extension);
+            $this->assertSame(3, $photo->previews()->count(), $extension);
         }
     }
 
@@ -239,8 +242,8 @@ class PhotoProcessorTest extends TestCase
         $this->process($photo);
 
         $this->assertSame(PhotoStatus::Ready, $photo->refresh()->status);
-        $this->assertSame(2, $photo->previews()->count());
-        $this->assertCount(2, $this->previewFiles());
+        $this->assertSame(3, $photo->previews()->count());
+        $this->assertCount(3, $this->previewFiles());
     }
 
     public function test_processing_leaves_no_temporary_files_behind(): void
@@ -268,7 +271,7 @@ class PhotoProcessorTest extends TestCase
         $this->process($photo->refresh());
 
         $this->assertSame(PhotoStatus::Ready, $photo->refresh()->status);
-        $this->assertSame(2, $photo->previews()->count());
+        $this->assertSame(3, $photo->previews()->count());
     }
 
     public function test_the_job_postpones_instead_of_failing_when_the_preview_store_is_down(): void
@@ -294,6 +297,43 @@ class PhotoProcessorTest extends TestCase
         $job->assertReleased((int) config('ftdsk.processing.unavailable_release_seconds'));
         $this->assertSame(PhotoStatus::Processing, $photo->refresh()->status);
         $this->assertSame(0, $photo->previews()->count());
+    }
+
+    public function test_a_photo_processed_before_the_web_size_gets_it_without_touching_the_original_or_its_state(): void
+    {
+        $bytes = SyntheticImages::jpegWithOrientation(3000, 2000, 1, gps: true);
+        $photo = $this->accepted('IMG_0002.jpg', $bytes);
+        $this->process($photo);
+        // Kaip nuotrauka, apdorota prieš D-283: be „web“ eilutės.
+        $photo->previews()->where('variant', 'web')->delete();
+        $photo = $photo->fresh();
+        $updatedAt = $photo->updated_at?->toIso8601String();
+
+        $this->artisan('ftdsk:backfill-previews web --dry-run')->expectsOutput('missing: 1')->assertSuccessful();
+        app(PreviewBackfill::class)->add($photo, 'web');
+        app(PreviewBackfill::class)->add($photo->fresh(), 'web');
+
+        $web = $photo->previews()->where('variant', 'web')->sole();
+        $contents = (string) file_get_contents($this->previewRoot.'/'.$web->key);
+        $image = Image::newFromBuffer($contents);
+        $this->assertSame([2048, 1365], [$image->width, $image->height]);
+        foreach (['Exif', 'GPS', 'http://ns.adobe.com/xap'] as $needle) {
+            $this->assertStringNotContainsString($needle, $contents);
+        }
+        $this->assertSame($bytes, $this->originals->contents[$photo->original_key]);
+        $this->assertSame($updatedAt, $photo->fresh()?->updated_at?->toIso8601String());
+        $this->assertSame(PhotoStatus::Ready, $photo->fresh()?->status);
+        $this->artisan('ftdsk:backfill-previews web --dry-run')->expectsOutput('missing: 0')->assertSuccessful();
+    }
+
+    public function test_a_smaller_photo_is_not_enlarged_for_the_web_size(): void
+    {
+        $photo = $this->accepted('IMG_0003.jpg', SyntheticImages::jpegWithOrientation(900, 600, 1));
+        $this->process($photo);
+
+        $web = $photo->previews()->where('variant', 'web')->sole();
+        $image = Image::newFromBuffer((string) file_get_contents($this->previewRoot.'/'.$web->key));
+        $this->assertSame([900, 600], [$image->width, $image->height]);
     }
 
     private function accepted(string $name, string $bytes): Photo

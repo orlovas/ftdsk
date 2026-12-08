@@ -27,6 +27,9 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $temp_password_expires_at
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
+ * @property Carbon|null $blocked_at
+ * @property string|null $blocked_reason
+ * @property string|null $blocked_report_id
  * @property Carbon|null $created_at
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
@@ -67,6 +70,7 @@ class Album extends Model
             'published_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'trashed_at' => 'datetime',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -167,13 +171,13 @@ class Album extends Model
     }
 
     /**
-     * Paskelbtas ir ne šiukšlinėje: tik tokiam albumui sudaromos ZIP dalys.
+     * Paskelbtas, ne šiukšlinėje ir neužblokuotas operatoriaus (D-272): tik tokiam albumui sudaromos ZIP dalys.
      *
      * @param  Builder<Album>  $query
      */
     public function scopePublished(Builder $query): void
     {
-        $query->whereNotNull('published_at')->whereNull('trashed_at');
+        $query->whereNotNull('published_at')->whereNull('trashed_at')->whereNull('blocked_at');
     }
 
     /**

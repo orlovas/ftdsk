@@ -68,7 +68,7 @@ services:
     # Apdorojimo darbuotojai (D-028): du, po vieną libvips giją, PHP riba mažesnė už konteinerio. Kaip compose.yaml.
     worker:
         <<: *worker
-        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews', '--sleep=3', '--max-time=3600', '--memory=200']
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews,backfill', '--sleep=3', '--max-time=3600', '--memory=200']
         environment:
             VIPS_CONCURRENCY: 1
         deploy:

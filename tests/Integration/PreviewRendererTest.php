@@ -67,7 +67,8 @@ class PreviewRendererTest extends TestCase
 
         $rendered = $this->render($original);
 
-        $this->assertCount(2, $rendered->previews);
+        // D-283: trys variantai, ir „web“ – be metaduomenų.
+        $this->assertCount(3, $rendered->previews);
 
         foreach ($rendered->previews as $preview) {
             // Baitų lygiu, nepriklausomai nuo libvips laukų: nei EXIF, nei GPS, nei XMP, nei ICC.
@@ -141,9 +142,10 @@ class PreviewRendererTest extends TestCase
         $portrait = $this->render(SyntheticImages::jpeg(SyntheticImages::upright(2000, 3000)));
         $small = $this->render(SyntheticImages::jpeg(SyntheticImages::upright(300, 200)));
 
-        $this->assertSame(['thumb' => [400, 267], 'view' => [1600, 1067]], $this->sizes($big));
-        $this->assertSame(['thumb' => [267, 400], 'view' => [1067, 1600]], $this->sizes($portrait));
-        $this->assertSame(['thumb' => [300, 200], 'view' => [300, 200]], $this->sizes($small));
+        // D-283: „web“ – 2048 px pagal ilgesnę kraštinę, mažesnis kadras nedidinamas.
+        $this->assertSame(['thumb' => [400, 267], 'view' => [1600, 1067], 'web' => [2048, 1365]], $this->sizes($big));
+        $this->assertSame(['thumb' => [267, 400], 'view' => [1067, 1600], 'web' => [1365, 2048]], $this->sizes($portrait));
+        $this->assertSame(['thumb' => [300, 200], 'view' => [300, 200], 'web' => [300, 200]], $this->sizes($small));
     }
 
     public function test_thumb_is_webp_and_view_is_jpeg(): void
@@ -173,8 +175,8 @@ class PreviewRendererTest extends TestCase
         $path = $this->file(SyntheticImages::jpeg(SyntheticImages::upright(3200, 2400)), 'jpg');
         $rendered = app(PreviewRenderer::class)->render($path);
 
-        $this->assertSame(['thumb', 'view', 'zoom'], array_map(fn (RenderedPreview $p): string => $p->variant, $rendered->previews));
-        $this->assertSame(['thumb' => [400, 300], 'view' => [1600, 1200], 'zoom' => [2400, 1800]], $this->sizes($rendered));
+        $this->assertSame(['thumb', 'view', 'web', 'zoom'], array_map(fn (RenderedPreview $p): string => $p->variant, $rendered->previews));
+        $this->assertSame(['thumb' => [400, 300], 'view' => [1600, 1200], 'web' => [2048, 1536], 'zoom' => [2400, 1800]], $this->sizes($rendered));
     }
 
     public function test_a_truncated_file_is_an_error_and_not_a_half_grey_preview(): void

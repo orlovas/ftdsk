@@ -5,10 +5,11 @@
 
 @section('content')
     <h1 class="title">{{ __('ftdsk.beta_terms.title') }}</h1>
-    <p class="muted">{{ __('ftdsk.beta_terms.updated') }}</p>
+    <p class="muted">{{ __('ftdsk.beta_terms.updated') }} {{ $provider }}</p>
 
     @foreach (__('ftdsk.beta_terms.sections') as $section)
         <h2>{{ $section['title'] }}</h2>
-        <p>{{ $section['text'] }}</p>
+        {{-- Tekstas escape'inamas visas; tik „:report“ pakeičiamas nuoroda į formą /pranesti (D-273). --}}
+        <p>{!! str_replace(':report', $reportLink, e($section['text'])) !!}</p>
     @endforeach
 @endsection

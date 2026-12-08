@@ -6,7 +6,6 @@ use App\Enums\Plan;
 use App\Models\Account;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
@@ -67,7 +66,6 @@ class LandingTest extends TestCase
             ->assertDontSee('tel:', false)
             ->assertDontSee('Privatumas')
             ->assertDontSee('security@ftd.sk')
-            ->assertDontSee(__('landing.footer.report', [], 'lt'))
             ->assertDontSee('<script', false)
             ->assertDontSee('fonts.googleapis.com', false);
 
@@ -101,19 +99,13 @@ class LandingTest extends TestCase
             ], false)
             ->assertSee('href="'.route('home').'"', false)
             ->assertSeeText(__('landing.hero.title_line_1', [], 'en'))
-            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'))
-            ->assertDontSee(__('landing.footer.report', [], 'en'));
+            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'));
     }
 
-    public function test_report_link_appears_in_footer_only_when_report_route_exists(): void
+    public function test_the_footer_links_to_the_report_form(): void
     {
+        // D-273: maršrutas „report“ yra nuo R1 (forma /pranesti); iki tol šis testas tikrino, kad be jo nuorodos nėra.
         config(['ftdsk.landing.enabled' => true]);
-
-        $this->get('/')->assertOk()->assertDontSee(__('landing.footer.report', [], 'lt'));
-        $this->get('/en')->assertOk()->assertDontSee(__('landing.footer.report', [], 'en'));
-
-        Route::get('/pranesti', fn () => '')->name('report');
-        app('router')->getRoutes()->refreshNameLookups();
 
         $this->get('/')
             ->assertOk()
