@@ -63,12 +63,32 @@ return [
             'email' => 'Įrašykite tinkamą el. pašto adresą.', // RU: Укажите корректный email.
             'good_faith' => 'Pažymėkite, kad informacija tiksli ir išsami.', // RU: Отметьте, что информация точна и полна.
         ],
+        // Šablonas B (10-LEGAL-PACKAGE 6.5).
+        'decision' => [
+            'subject' => 'Sprendimas dėl jūsų pranešimo', // RU: Решение по вашему сообщению
+            'actioned' => 'galerija užblokuota', // RU: галерея заблокирована
+            'rejected' => 'veiksmų nesiimta', // RU: меры не приняты
+            'text' => 'Išnagrinėjome jūsų pranešimą dėl :url. Sprendimas: :decision. Priežastis: :reason. Jei nesutinkate, galite kreiptis į Ryšių reguliavimo tarnybą (skaitmeninių paslaugų koordinatorių) arba į teismą.', // RU: шаблон B
+        ],
         'mail' => [
             'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
             'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
             // Q-098: adresas ne ftd.sk – laiške be nuorodos.
             'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
             'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
+        ],
+    ],
+
+    // Operatoriaus blokavimas (D-272). Laiškas – 10-LEGAL-PACKAGE 6.5, šablonas C; „jūs“, kaip šablone.
+    'blocked' => [
+        'title' => 'Galerija neprieinama', // RU: Галерея недоступна
+        'guest' => 'Ši galerija šiuo metu neprieinama.', // RU: Эта галерея сейчас недоступна.
+        'owner' => 'Galerija užblokuota :date: svečiai jos nemato, failai neištrinti. Priežastis: :reason. Jei nesutinkate, atsakykite į laišką, kurį gavote, arba parašykite :email.', // RU: Галерея заблокирована :date: гости её не видят, файлы не удалены. Причина: … Если не согласны — ответьте на письмо или напишите на :email.
+        'label' => 'Užblokuota', // RU: Заблокировано
+        'reason' => ':facts; pagrindas – :basis', // RU: :facts; основание – :basis (шаблон C)
+        'mail' => [
+            'subject' => 'Jūsų galerija užblokuota', // RU: Ваша галерея заблокирована
+            'text' => 'Jūsų galerija „:title“ (:url) užblokuota :date. Ką apribojome: galerija svečiams neprieinama, failai neištrinti. Kodėl: :reason. Sprendimą priėmė žmogus, automatinių priemonių nenaudojome. Jei nesutinkate, atsakykite į šį laišką – peržiūrėsime. Taip pat galite kreiptis į Ryšių reguliavimo tarnybą arba į teismą.', // RU: шаблон C
         ],
     ],
 

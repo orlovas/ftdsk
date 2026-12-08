@@ -2,7 +2,10 @@
 
 namespace App\Admin\Http\Controllers;
 
+use App\Enums\AdminAction;
 use App\Enums\LoggedAction;
+use App\Models\Admin;
+use App\Models\Album;
 use App\Models\ContentReport;
 use App\Services\ActionLog;
 use App\Support\DisplayTime;
@@ -22,9 +25,16 @@ final class ReportController
         $log->viewed($request, LoggedAction::ViewReport, $report);
 
         $none = (string) __('admin.table.none');
+        $role = Admin::signedIn($request)->role;
+        // Blokavimo formai (R2): tik albumo id ir blokavimo laukai.
+        $album = $report->album_id === null ? null
+            : Album::query()->select(['id', 'blocked_at', 'blocked_reason', 'blocked_report_id'])->find($report->album_id);
 
         return view('admin.report', [
             'report' => $report,
+            'album' => $album,
+            'canBlock' => AdminAction::BlockAlbum->allows($role),
+            'canUnblock' => AdminAction::UnblockAlbum->allows($role),
             'fields' => [
                 __('admin.reports.field.received') => DisplayTime::format($report->created_at) ?? $none,
                 __('admin.reports.field.category') => $report->category->value.($report->category->isUrgent() ? ' · '.__('admin.reports.urgent') : ''),

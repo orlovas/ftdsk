@@ -19,6 +19,10 @@ enum LoggedAction: string
     case InviteIssued = 'invite_issued';
     // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
     case LoginLinkSent = 'login_link_sent';
+    // Operatorius užblokavo galeriją (D-272) ir nuėmė blokavimą; taikinys – albumas, meta: report_id (jei pagal pranešimą).
+    // Priežastis į žurnalą nerašoma (laisvas tekstas, WP-10): ji albume ir pranešime.
+    case AlbumBlocked = 'album_blocked';
+    case AlbumUnblocked = 'album_unblocked';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
