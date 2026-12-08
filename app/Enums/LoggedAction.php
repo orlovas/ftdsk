@@ -19,6 +19,10 @@ enum LoggedAction: string
     case InviteIssued = 'invite_issued';
     // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
     case LoginLinkSent = 'login_link_sent';
+    // Administratorius paprašė pakeisti paskyros el. paštą (W5a, D-208); taikinys – paskyra, be meta (adresas nerašomas).
+    case EmailChangeRequested = 'email_change_requested';
+    // Fotografas patvirtino nuorodą ir el. paštas pakeistas (W5b, D-208); veikėjas – sistema, taikinys – paskyra, be meta.
+    case EmailChanged = 'email_changed';
     // Operatorius užblokavo galeriją (D-272) ir nuėmė blokavimą; taikinys – albumas, meta: report_id (jei pagal pranešimą).
     // Priežastis į žurnalą nerašoma (laisvas tekstas, WP-10): ji albume ir pranešime.
     case AlbumBlocked = 'album_blocked';

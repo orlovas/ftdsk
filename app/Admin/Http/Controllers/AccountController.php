@@ -79,6 +79,9 @@ final class AccountController
             'accountId' => $account->id,
             'canSendLoginLink' => $account->email !== null && AdminAction::SendLoginLink->allows(Admin::signedIn($request)->role),
             'loginLinkMinutes' => (int) config('ftdsk.login.link_ttl_minutes'),
+            // W5a: forma rodoma tik tam, kas gali; tikrai tikrina AuthorizeAdminAction.
+            'canChangeEmail' => AdminAction::ChangeEmail->allows(Admin::signedIn($request)->role),
+            'emailChangeHours' => (int) config('ftdsk.email_change.link_ttl_hours'),
             'deviceColumns' => [
                 __('admin.account.device.agent'),
                 __('admin.account.device.last_seen'),
