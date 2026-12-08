@@ -145,8 +145,8 @@
         </section>
 
         <section id="galimybes" class="landing-wrap landing-section landing-two landing-two--center">
-            <div class="landing-phone-wrap" aria-hidden="true">
-                <div class="landing-phone">
+            <div class="landing-phone-wrap">
+                <div class="landing-phone" role="img" aria-label="{{ __('landing.features.phone_label') }}">
                     <div class="landing-phone__cover">
                         <img
                             src="{{ $phoneCover['src'] }}"
@@ -154,16 +154,16 @@
                             sizes="{{ $phoneCover['sizes'] }}"
                             width="{{ $phoneCover['width'] }}"
                             height="{{ $phoneCover['height'] }}"
-                            alt="{{ __('landing.features.phone_photos.family') }}"
+                            alt=""
                             loading="lazy"
                         >
-                        <div class="landing-phone__overlay">
+                        <div class="landing-phone__overlay" aria-hidden="true">
                             <div class="display-font landing-phone__title">{{ __('landing.features.phone_title') }}</div>
                             <div class="landing-phone__meta">{{ __('landing.features.phone_meta') }}</div>
                         </div>
                     </div>
                     @foreach ($phoneThumbs as $rowIndex => $row)
-                        <div class="landing-phone__row {{ $rowIndex === 1 ? 'landing-phone__row--bottom' : '' }}">
+                        <div class="landing-phone__row {{ $rowIndex === 1 ? 'landing-phone__row--bottom' : '' }}" aria-hidden="true">
                             @foreach ($row as $thumb)
                                 <img
                                     class="landing-phone__thumb {{ $thumb['portrait'] ? 'landing-phone__thumb--top' : '' }}"
@@ -173,7 +173,7 @@
                                     sizes="{{ $thumb['photo']['sizes'] }}"
                                     width="{{ $thumb['photo']['width'] }}"
                                     height="{{ $thumb['photo']['height'] }}"
-                                    alt="{{ __('landing.features.phone_photos.'.$thumb['key']) }}"
+                                    alt=""
                                     loading="lazy"
                                 >
                             @endforeach
@@ -296,7 +296,7 @@
                 sizes="{{ $finalPhoto['sizes'] }}"
                 width="{{ $finalPhoto['width'] }}"
                 height="{{ $finalPhoto['height'] }}"
-                alt="{{ __('landing.features.phone_photos.photog') }}"
+                alt="{{ __('landing.final.photo_alt') }}"
                 loading="lazy"
             >
             <div class="landing-final__body">

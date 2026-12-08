@@ -78,12 +78,6 @@ return [
         'phone_label' => 'Gallery on phone',
         'phone_title' => 'Gintarė’s family',
         'phone_meta' => 'September, Kaunas Lagoon',
-        'phone_photos' => [
-            'family' => 'Family sitting on a bench in a forest clearing',
-            'g_walk' => 'Couple walking through tall grass',
-            'g_hands' => 'Holding hands in the wind by the sea',
-            'photog' => 'Photographer with a backpack shooting the newlyweds dancing in a park',
-        ],
         'items' => [
             'subdomain' => [
                 'title' => 'Your own address',
@@ -161,6 +155,7 @@ return [
         'title' => 'You can upload your first gallery today.',
         'lead' => ':free free. No card required.',
         'cta' => 'Start free',
+        'photo_alt' => 'Photographer with a backpack shooting the newlyweds dancing in a park',
     ],
 
     'footer' => [

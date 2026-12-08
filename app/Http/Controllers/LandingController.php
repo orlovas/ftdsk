@@ -73,31 +73,6 @@ final class LandingController extends Controller
         ],
     ];
 
-    /**
-     * Lietuviški mėnesių kilmininkai datos formatui „2028 m. kovo 31 d.“.
-     *
-     * @var array<int, string>
-     */
-    private const LT_MONTHS_GENITIVE = [
-        1 => 'sausio',
-        2 => 'vasario',
-        3 => 'kovo',
-        4 => 'balandžio',
-        5 => 'gegužės',
-        6 => 'birželio',
-        7 => 'liepos',
-        8 => 'rugpjūčio',
-        9 => 'rugsėjo',
-        10 => 'spalio',
-        11 => 'lapkričio',
-        12 => 'gruodžio',
-    ];
-
-    /**
-     * Pavyzdinės galerijos eilės: [failo vardas, proporcija --a, ar pažymėta širdele].
-     *
-     * @var list<array{name: string, ratio: string, favorite: bool}>
-     */
     private const SAMPLE_GRID = [
         ['name' => 'g-lift', 'ratio' => '1.5', 'favorite' => false],
         ['name' => 'g-table', 'ratio' => '1.333', 'favorite' => true],
@@ -146,12 +121,12 @@ final class LandingController extends Controller
 
         $phoneThumbs = [
             [
-                ['photo' => $this->image('g-walk', 400, '150px'), 'ratio' => '1.5', 'key' => 'g_walk', 'portrait' => false],
-                ['photo' => $this->image('g-hands', 400, '150px'), 'ratio' => '1.5', 'key' => 'g_hands', 'portrait' => false],
+                ['photo' => $this->image('g-walk', 400, '150px'), 'ratio' => '1.5', 'portrait' => false],
+                ['photo' => $this->image('g-hands', 400, '150px'), 'ratio' => '1.5', 'portrait' => false],
             ],
             [
-                ['photo' => $this->image('photog', 400, '200px'), 'ratio' => '1.5', 'key' => 'photog', 'portrait' => false],
-                ['photo' => $this->image('family', 320, '100px'), 'ratio' => '0.75', 'key' => 'family', 'portrait' => true],
+                ['photo' => $this->image('photog', 400, '200px'), 'ratio' => '1.5', 'portrait' => false],
+                ['photo' => $this->image('family', 320, '100px'), 'ratio' => '0.75', 'portrait' => true],
             ],
         ];
 
@@ -234,9 +209,7 @@ final class LandingController extends Controller
             return $date->format('j F Y');
         }
 
-        $month = self::LT_MONTHS_GENITIVE[(int) $date->format('n')];
-
-        return sprintf('%s m. %s %s d.', $date->format('Y'), $month, $date->format('j'));
+        return $date->locale('lt')->isoFormat('YYYY [m.] MMMM D [d.]');
     }
 
     private function nonEmpty(mixed $value): ?string

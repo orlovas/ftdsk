@@ -63,7 +63,7 @@
     --landing-text-note: 14px;
     --landing-text-lead: 19px;
     --landing-text-brand: 22px;
-    --landing-text-footer-brand: 18px;
+    --landing-text-sub: 18px;
     --landing-header-h: 76px;
     --landing-nav-gap: 28px;
     --landing-btn-pad: 28px;
@@ -83,43 +83,27 @@
     --landing-h2-sm: clamp(28px, 3.2vw, 46px);
     --landing-cover-title: clamp(30px, 4vw, 56px);
     --landing-text-md: 16px;
-    --landing-text-sub: 18px;
     --landing-lead-sample-max: 52ch;
     --landing-credits-max: 44ch;
     --landing-section-top: 140px;
-    --landing-two-gap: 64px;
-    --landing-two-gap-m: 40px;
     --landing-cover-h: 860px;
     --landing-cover-h-m: 560px;
-    --landing-cover-pad-top: 120px;
-    --landing-cover-pad-x: 48px;
-    --landing-cover-pad-bottom: 44px;
-    --landing-caption-top: 14px;
-    --landing-bar-top: 56px;
-    --landing-bar-meta-gap: 14px;
+    --landing-gap-sm: 14px;
+    --landing-gap-xs: 6px;
     --landing-btn-md-pad: 18px;
-    --landing-jr-gap: 6px;
     --landing-jr-row: 200px;
     --landing-jr-row-m: 130px;
     --landing-dark-pad-y: 104px;
     --landing-dark-photo-max: 720px;
-    --landing-mode-pad-y: 20px;
-    --landing-mode-gap: 6px;
     --landing-phone-w: 300px;
     --landing-phone-border: 10px;
     --landing-phone-radius: 44px;
     --landing-phone-cover-h: 380px;
     --landing-phone-overlay-top: 60px;
-    --landing-phone-overlay-pad: 18px;
     --landing-phone-gap: 3px;
-    --landing-features-title-gap: 44px;
-    --landing-features-gap-y: 32px;
-    --landing-features-gap-x: 40px;
     --landing-pricing-top: 160px;
-    --landing-plan-pad-top: 28px;
     --landing-plan-price: clamp(56px, 6vw, 88px);
     --landing-price-gap: 10px;
-    --landing-notes-top: 72px;
     --landing-note-max: 48ch;
     --landing-final-title: clamp(30px, 3.8vw, 56px);
     --landing-final-lead-max: 40ch;
@@ -288,6 +272,24 @@ a {
 
 .split--center {
     align-items: center;
+}
+
+/* Įrašo kortelė administravime (pranešimas apie turinį): pavadinimas virš reikšmės; laisvas tekstas – su eilučių lūžiais. */
+
+.facts {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-4);
+}
+
+.facts dd {
+    margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.prewrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* Albumų sąrašas (D-123): eilutės, be plytelių. */
@@ -741,6 +743,15 @@ a {
 
 .viewer__save {
     grid-column: 2;
+}
+
+/* D-283: originalas ir web size vienas šalia kito vidurinėje kolonoje. */
+.viewer__downloads {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
 }
 
 .viewer__next {

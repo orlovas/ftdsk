@@ -53,6 +53,9 @@
                                 @if ($album->published_at !== null)
                                     <span class="muted small">{{ __('ftdsk.albums.published') }}</span>
                                 @endif
+                                @if ($album->blocked_at !== null)
+                                    <span class="error small">{{ __('ftdsk.blocked.label') }}</span>
+                                @endif
                                 @if ($album->photos_problem > 0)
                                     <span class="muted small">{{ __('ftdsk.albums.problems', ['count' => $album->photos_problem]) }}</span>
                                 @endif

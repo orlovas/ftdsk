@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Alerts\AlertChannel;
 use App\Enums\Plan;
 use App\Http\DeviceCookie;
 use App\Models\Account;
@@ -13,11 +14,18 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakeAlertChannel;
 use Tests\Support\FakeOriginalStore;
 
 abstract class TestCase extends BaseTestCase
 {
     protected FakeOriginalStore $originals;
+
+    /**
+     * Q-091: visi testai perspėjimus siunčia į FakeAlertChannel, kuris kiekvieną žinutę tikrina taisykle (be asmens
+     * duomenų ir pavadinimų). Tikrą kanalų parinkimą (log, telegram) tikrinantis testas nustato true.
+     */
+    protected bool $usesRealAlertChannel = false;
 
     protected function setUp(): void
     {
@@ -29,6 +37,10 @@ abstract class TestCase extends BaseTestCase
 
         // Apdorojimo užduotys testuose nevykdomos savaime: jas kviečia pats testas (arba tikrina, kad jos pastatytos).
         Queue::fake();
+
+        if (! $this->usesRealAlertChannel) {
+            $this->app->instance(AlertChannel::class, new FakeAlertChannel);
+        }
     }
 
     /**

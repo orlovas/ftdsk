@@ -40,7 +40,7 @@
 .landing-two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--landing-two-gap);
+    gap: var(--space-6);
 }
 
 .landing-two--end {
@@ -222,8 +222,8 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: var(--landing-cover-pad-top) var(--landing-cover-pad-x) var(--landing-cover-pad-bottom);
-    background: linear-gradient(to top, var(--landing-overlay-scrim), rgba(0, 0, 0, 0));
+    padding: var(--space-8) var(--space-5) var(--landing-hero-row-top);
+    background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
     color: var(--color-bg);
     display: flex;
     justify-content: space-between;
@@ -259,7 +259,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     flex-wrap: wrap;
-    padding-top: var(--landing-caption-top);
+    padding-top: var(--landing-gap-sm);
     font-size: var(--landing-text-note);
     color: var(--color-muted);
 }
@@ -275,7 +275,7 @@
 }
 
 .landing-gallery-bar {
-    margin-top: var(--landing-bar-top);
+    margin-top: var(--landing-hero-bottom);
     border-top: var(--line) solid var(--color-text);
     padding: var(--space-3) 0;
     display: flex;
@@ -287,7 +287,7 @@
 
 .landing-gallery-bar__meta {
     display: flex;
-    gap: var(--landing-bar-meta-gap);
+    gap: var(--landing-gap-sm);
     align-items: baseline;
     flex-wrap: wrap;
 }
@@ -330,7 +330,7 @@
 .landing-jr {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--landing-jr-gap);
+    gap: var(--landing-gap-xs);
 }
 
 .landing-jr::after {
@@ -422,7 +422,7 @@
 
 .landing-modes__row {
     border-top: var(--line) solid var(--landing-dark-line);
-    padding-block: var(--landing-mode-pad-y);
+    padding-block: var(--landing-pad-m);
 }
 
 .landing-modes__row:last-child {
@@ -435,7 +435,7 @@
 }
 
 .landing-modes__desc {
-    margin: var(--landing-mode-gap) 0 0;
+    margin: var(--landing-gap-xs) 0 0;
     font-size: var(--landing-text-md);
     line-height: 1.5;
     color: var(--landing-dark-muted);
@@ -473,8 +473,8 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: var(--landing-phone-overlay-top) var(--landing-phone-overlay-pad) var(--landing-phone-overlay-pad);
-    background: linear-gradient(to top, var(--landing-overlay-scrim), rgba(0, 0, 0, 0));
+    padding: var(--landing-phone-overlay-top) var(--landing-btn-md-pad) var(--landing-btn-md-pad);
+    background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
     color: var(--color-bg);
 }
 
@@ -496,7 +496,7 @@
 }
 
 .landing-phone__row--bottom {
-    padding-bottom: var(--landing-phone-overlay-pad);
+    padding-bottom: var(--landing-btn-md-pad);
 }
 
 .landing-phone__thumb {
@@ -513,14 +513,14 @@
 }
 
 .landing-features__title {
-    margin-bottom: var(--landing-features-title-gap);
+    margin-bottom: var(--landing-hero-row-top);
 }
 
 .landing-features {
     margin: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--landing-features-gap-y) var(--landing-features-gap-x);
+    gap: var(--landing-hero-gap) var(--landing-pad);
 }
 
 .landing-features__term {
@@ -539,7 +539,7 @@
 }
 
 .landing-features__desc {
-    margin: var(--landing-mode-gap) 0 0;
+    margin: var(--landing-gap-xs) 0 0;
     font-size: var(--landing-text-md);
     line-height: 1.5;
     color: var(--color-subtle);
@@ -548,7 +548,7 @@
 /* Pasitikėjimo blokas (L4, D-070, D-098) */
 
 .landing-trust__title {
-    margin-bottom: var(--landing-features-title-gap);
+    margin-bottom: var(--landing-hero-row-top);
 }
 
 .landing-trust {
@@ -559,10 +559,10 @@
 
 .landing-trust__row {
     border-top: var(--line) solid var(--color-line);
-    padding-block: var(--landing-mode-pad-y);
+    padding-block: var(--landing-pad-m);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2) var(--landing-two-gap);
+    gap: var(--space-2) var(--space-6);
 }
 
 .landing-trust__row:last-child {
@@ -596,7 +596,7 @@
 
 .landing-plan {
     border-top: var(--line-strong) solid var(--color-text);
-    padding-top: var(--landing-plan-pad-top);
+    padding-top: var(--landing-btn-pad);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -663,8 +663,8 @@
 }
 
 .landing-pricing__notes {
-    margin-top: var(--landing-notes-top);
-    padding-top: var(--landing-plan-pad-top);
+    margin-top: var(--landing-hero-top);
+    padding-top: var(--landing-btn-pad);
     border-top: var(--line) solid var(--color-line);
 }
 
@@ -739,7 +739,7 @@
 }
 
 .landing-footer__brand {
-    font-size: var(--landing-text-footer-brand);
+    font-size: var(--landing-text-sub);
     font-weight: 700;
     color: var(--color-text);
 }
@@ -761,7 +761,7 @@
     .landing-features,
     .landing-trust__row {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--landing-two-gap-m);
+        gap: var(--landing-pad);
     }
 
     .landing-trust__row {

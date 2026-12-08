@@ -6,7 +6,7 @@
 return [
 
     'meta' => [
-        'title' => 'ftdsk — Nuotraukų galerijos fotografams', // RU: ftdsk — Фотогалереи для фотографов
+        'title' => 'ftdsk – Nuotraukų galerijos fotografams', // RU: ftdsk — Фотогалереи для фотографов
         'description' => 'Neribota vieta galerijoms už :price per mėnesį. Atranka širdelėmis, skaidrės ir atsisiuntimas su PIN kodu.', // RU: Неограниченное место для галерей за :price в месяц. Отбор сердечками, слайдшоу и скачивание с PIN-кодом.
     ],
 
@@ -79,12 +79,6 @@ return [
         'phone_label' => 'Galerija telefone', // RU: Галерея на телефоне
         'phone_title' => 'Gintarės šeima', // RU: Семья Гинтаре
         'phone_meta' => 'Rugsėjis, Kauno marios', // RU: Сентябрь, Каунасское море
-        'phone_photos' => [
-            'family' => 'Šeima ant suoliuko miško aikštelėje', // RU: Семья на скамейке на лесной поляне
-            'g_walk' => 'Pora eina per aukštą žolę', // RU: Пара идёт по высокой траве
-            'g_hands' => 'Susikibusios rankos vėjyje prie jūros', // RU: Сплетённые руки на ветру у моря
-            'photog' => 'Fotografė su kuprine fotografuoja šokančius jaunavedžius parke', // RU: Фотограф с рюкзаком снимает танцующих молодожёнов в парке
-        ],
         'items' => [
             'subdomain' => [
                 'title' => 'Savas adresas', // RU: Свой адрес
@@ -115,11 +109,11 @@ return [
             ],
             'eu_only' => [
                 'title' => 'Tik ES', // RU: Только ЕС
-                'text' => 'Originalai laikomi Europos Sąjungoje — OVH (Varšuva, Lenkija) ir Hetzner (Vokietija).', // RU: Оригиналы хранятся в Евросоюзе — OVH (Варшава, Польша) и Hetzner (Германия).
+                'text' => 'Originalai laikomi Europos Sąjungoje – OVH (Varšuva, Lenkija) ir Hetzner (Vokietija).', // RU: Оригиналы хранятся в Евросоюзе — OVH (Варшава, Польша) и Hetzner (Германия).
             ],
             'yours' => [
                 'title' => 'Jūsų originalai', // RU: Ваши оригиналы
-                'text' => 'Failai nekeičiami, visus albumus galima parsisiųsti vienu mygtuku; jei paslauga užsidarytų — :days d. atsisiuntimui.', // RU: Файлы не изменяются, все альбомы можно скачать одной кнопкой; если сервис закроется — :days дней на скачивание.
+                'text' => 'Failai nekeičiami, visus albumus galima parsisiųsti vienu mygtuku; jei paslauga užsidarytų – :days d. atsisiuntimui.', // RU: Файлы не изменяются, все альбомы можно скачать одной кнопкой; если сервис закроется — :days дней на скачивание.
             ],
             'company' => [
                 'title' => 'Lietuvos įmonė', // RU: Литовская компания
@@ -162,6 +156,7 @@ return [
         'title' => 'Pirmą galeriją galite įkelti šiandien.', // RU: Первую галерею можно загрузить сегодня.
         'lead' => ':free nemokamai. Mokėjimo kortelės nereikia.', // RU: :free бесплатно. Банковская карта не нужна.
         'cta' => 'Pradėti nemokamai', // RU: Начать бесплатно
+        'photo_alt' => 'Fotografė su kuprine fotografuoja šokančius jaunavedžius parke', // RU: Фотограф с рюкзаком снимает танцующих молодожёнов в парке
     ],
 
     'footer' => [

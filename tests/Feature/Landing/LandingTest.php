@@ -6,7 +6,6 @@ use App\Enums\Plan;
 use App\Models\Account;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
@@ -67,7 +66,6 @@ class LandingTest extends TestCase
             ->assertDontSee('tel:', false)
             ->assertDontSee('Privatumas')
             ->assertDontSee('security@ftd.sk')
-            ->assertDontSee(__('landing.footer.report', [], 'lt'))
             ->assertDontSee('<script', false)
             ->assertDontSee('fonts.googleapis.com', false);
 
@@ -101,19 +99,13 @@ class LandingTest extends TestCase
             ], false)
             ->assertSee('href="'.route('home').'"', false)
             ->assertSeeText(__('landing.hero.title_line_1', [], 'en'))
-            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'))
-            ->assertDontSee(__('landing.footer.report', [], 'en'));
+            ->assertSeeText(__('landing.nav.switch_lang', [], 'en'));
     }
 
-    public function test_report_link_appears_in_footer_only_when_report_route_exists(): void
+    public function test_the_footer_links_to_the_report_form(): void
     {
+        // D-273: maršrutas „report“ yra nuo R1 (forma /pranesti); iki tol šis testas tikrino, kad be jo nuorodos nėra.
         config(['ftdsk.landing.enabled' => true]);
-
-        $this->get('/')->assertOk()->assertDontSee(__('landing.footer.report', [], 'lt'));
-        $this->get('/en')->assertOk()->assertDontSee(__('landing.footer.report', [], 'en'));
-
-        Route::get('/pranesti', fn () => '')->name('report');
-        app('router')->getRoutes()->refreshNameLookups();
 
         $this->get('/')
             ->assertOk()
@@ -164,13 +156,29 @@ class LandingTest extends TestCase
             $this->assertStringNotContainsString('<button', $html);
             $this->assertStringNotContainsString('<script', $html);
 
-            // Kiekvienas <img> turi neprivalomai tuščią alt, width, height, sizes ir tikrą WebP failą.
+            // Telefono maketas turi role="img" ir aria-label, o jo viduje esantys 5 <img> dekoratyvūs (alt="").
+            $phoneLabel = __('landing.features.phone_label', [], $locale);
+            $this->assertStringContainsString('<div class="landing-phone" role="img" aria-label="'.$phoneLabel.'">', $html);
+            $this->assertSame(1, preg_match('/<div class="landing-phone-wrap">\s*<div class="landing-phone" role="img".*?<\/div>\s*<div>/s', $html, $phoneMatch));
+            preg_match_all('/<img\b[^>]*>/s', $phoneMatch[0], $phoneImgs);
+            $this->assertCount(5, $phoneImgs[0]);
+            foreach ($phoneImgs[0] as $phoneImg) {
+                $this->assertSame(1, preg_match('/\balt=""/', $phoneImg), "Expected empty alt on phone image on {$path}: {$phoneImg}");
+            }
+
+            // Kiekvienas <img> turi alt (12 – netuščią, 5 telefono maketo – alt=""), width, height, sizes ir tikrą WebP failą.
             preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
             $this->assertCount(17, $imgMatches[0], "Expected 17 images on {$path}");
 
+            $nonEmptyAlts = 0;
+            $emptyAlts = 0;
             foreach ($imgMatches[0] as $index => $tag) {
-                $this->assertSame(1, preg_match('/\balt="([^"]+)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
-                $this->assertNotSame('', trim($alt[1]));
+                $this->assertSame(1, preg_match('/\balt="([^"]*)"/', $tag, $alt), "Missing alt on {$path}: {$tag}");
+                if (trim($alt[1]) === '') {
+                    $emptyAlts++;
+                } else {
+                    $nonEmptyAlts++;
+                }
                 $this->assertSame(1, preg_match('/\bwidth="(\d+)"/', $tag), "Missing width on {$path}: {$tag}");
                 $this->assertSame(1, preg_match('/\bheight="(\d+)"/', $tag), "Missing height on {$path}: {$tag}");
                 $this->assertSame(1, preg_match('/\bsizes="([^"]+)"/', $tag), "Missing sizes on {$path}: {$tag}");
@@ -197,6 +205,8 @@ class LandingTest extends TestCase
                     $this->assertStringContainsString('loading="lazy"', $tag);
                 }
             }
+            $this->assertSame(12, $nonEmptyAlts, "Expected 12 non-empty alts on {$path}");
+            $this->assertSame(5, $emptyAlts, "Expected 5 empty phone alts on {$path}");
 
             // Viršelio mygtukas veda į #pavyzdys, visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
             $this->assertStringContainsString('href="#pavyzdys" class="landing-btn landing-btn--inverted">', $html);
@@ -293,10 +303,14 @@ class LandingTest extends TestCase
             $this->assertStringContainsString($expected['subdomain'], $html);
             $this->assertStringContainsString('OVH', $html);
             $this->assertStringContainsString('Hetzner', $html);
-            $this->assertStringContainsString('90', $html);
-            $this->assertStringContainsString('12', $html);
+            $this->assertStringContainsString(__('landing.trust.rows.yours.text', ['days' => 90], $expected['locale']), $html);
+            $this->assertStringContainsString(__('landing.pricing.notes.migrate_text', ['months' => 12], $expected['locale']), $html);
             $this->assertStringContainsString('25 MB', $html);
             $this->assertSame(2, substr_count($html, __('landing.hero.unlimited_note', [], $expected['locale'])));
+
+            // D-279: kainų sekcijoje Lightroom neminimas (jis tik galimybių tinklelyje).
+            $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
+            $this->assertDoesNotMatchRegularExpression('/lightroom/i', $pricingSection[0]);
 
             // „Rinktis ftdsk+“ → mailto su tema.
             $this->assertStringContainsString('href="mailto:hello@jodians.com?subject=ftdsk%2B"', $html);
@@ -306,9 +320,19 @@ class LandingTest extends TestCase
             $this->assertStringNotContainsString($expected['code_prefix'], $html);
             $this->assertStringNotContainsString('href="tel:', $html);
 
-            // Jokio išorinio adreso src/srcset/href atributuose.
+            // Jokio išorinio adreso src/srcset/imagesrcset/href atributuose.
             preg_match_all('/\b(?:src|href)="([^"]+)"/', $html, $attrMatches);
-            foreach ($attrMatches[1] as $url) {
+            $urlsToCheck = $attrMatches[1];
+            preg_match_all('/\b(?:srcset|imagesrcset)="([^"]+)"/', $html, $srcsetMatches);
+            foreach ($srcsetMatches[1] as $srcsetValue) {
+                foreach (explode(',', $srcsetValue) as $candidate) {
+                    $candidateUrl = preg_split('/\s+/', trim($candidate))[0] ?? '';
+                    if ($candidateUrl !== '') {
+                        $urlsToCheck[] = $candidateUrl;
+                    }
+                }
+            }
+            foreach ($urlsToCheck as $url) {
                 if (str_starts_with($url, '#') || str_starts_with($url, 'mailto:') || str_starts_with($url, 'tel:')) {
                     continue;
                 }

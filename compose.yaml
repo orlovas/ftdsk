@@ -43,7 +43,7 @@ services:
     # Pirmiau ima laiškus iš eilės „mail“ (prisijungimo nuorodos, D-073), kad jų nelaikytų ilga apdorojimo eilė.
     worker:
         build: *dev-build
-        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews', '--sleep=3', '--max-time=3600', '--memory=200']
+        command: ['php', '-d', 'memory_limit=256M', 'artisan', 'queue:work', '--queue=mail,previews,backfill', '--sleep=3', '--max-time=3600', '--memory=200']
         environment:
             VIPS_CONCURRENCY: 1
         deploy:
