@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  * @property int|null $quota_bytes Sutarta originalų riba; null – kaip tarifo (Limits)
  * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
  * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
+ * @property string|null $limits_note Operatoriaus pastaba, kodėl sutarta kitaip (tik administravime)
  * @property Carbon|null $email_verified_at
  * @property string|null $display_name
  * @property string|null $website_url

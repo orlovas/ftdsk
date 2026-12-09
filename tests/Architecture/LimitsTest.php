@@ -23,6 +23,17 @@ class LimitsTest extends TestCase
         'ftdsk.device.max_per_account',
     ];
 
+    /**
+     * Failai, kuriuose „max_file_bytes“ ir kt. – paskyros stulpelio ar žurnalo rakto vardas, ne config skaitymas (LIM3):
+     * administratoriaus sąlygų forma rašo stulpelius, ActionLog leidžia juos kaip meta raktus. Config raktų („ftdsk.…“) tikrinimai
+     * jiems galioja kaip ir visiems.
+     */
+    private const COLUMN_NAME_FILES = [
+        'app/Admin/Http/Controllers/AccountController.php',
+        'app/Admin/Http/Controllers/ChangeAccountTermsController.php',
+        'app/Services/ActionLog.php',
+    ];
+
     public function test_the_limit_keys_are_read_only_by_limits(): void
     {
         $violations = [];
@@ -45,8 +56,8 @@ class LimitsTest extends TestCase
             }
 
             // config('ftdsk.upload') ar config('ftdsk')['upload'] su vėliau paimtu max_file_bytes taip pat apeitų Limits.
-            // Paskyros stulpelių vardai jos modelyje (casts) ir migracijose – ne skaitymas.
-            $isColumnDefinition = $file === 'app/Models/Account.php' || str_starts_with($file, 'database/migrations/');
+            // Paskyros stulpelių vardai jos modelyje (casts), migracijose ir COLUMN_NAME_FILES – ne skaitymas.
+            $isColumnDefinition = $file === 'app/Models/Account.php' || str_starts_with($file, 'database/migrations/') || in_array($file, self::COLUMN_NAME_FILES, true);
             if (! $isColumnDefinition && preg_match('/[\'"](max_file_bytes|max_per_account|free_bytes|free_tolerance_bytes)[\'"]/', $code) === 1) {
                 $violations[] = "$file: skaičius be Limits";
             }
