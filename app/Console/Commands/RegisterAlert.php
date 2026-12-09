@@ -21,7 +21,9 @@ class RegisterAlert extends Command
         $registered = $stats->lastDay();
         $threshold = (int) config('ftdsk.register.alert_threshold');
 
-        $this->line('registered in 24 h: '.$registered.', threshold: '.$threshold.', alert: '.($alerts->spike($registered, $threshold) ? 'sent' : 'none'));
+        $sent = $alerts->spike($registered, $threshold);
+
+        $this->line('registered in 24 h: '.$registered.', threshold: '.$threshold.', alert: '.($sent ? 'sent' : 'none'));
 
         return self::SUCCESS;
     }

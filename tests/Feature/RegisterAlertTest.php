@@ -50,7 +50,20 @@ class RegisterAlertTest extends TestCase
         $this->registrations(21, 'sekanti');
         $this->artisan('ftdsk:register-alert')->assertSuccessful();
 
-        $this->assertCount(2, $this->alerts()->messages);
+        $this->assertSame(['ftdsk: registrations in 24 h 21 exceed the threshold 20.', 'ftdsk: registrations in 24 h 21 exceed the threshold 20.'], $this->alerts()->messages);
+    }
+
+    public function test_an_alert_that_did_not_reach_the_channel_is_tried_again_the_next_run(): void
+    {
+        $this->registrations(21);
+
+        $this->alerts()->down = true;
+        $this->artisan('ftdsk:register-alert')->expectsOutput('registered in 24 h: 21, threshold: 20, alert: none')->assertSuccessful();
+        $this->assertSame([], $this->alerts()->messages);
+
+        $this->alerts()->down = false;
+        $this->artisan('ftdsk:register-alert')->expectsOutput('registered in 24 h: 21, threshold: 20, alert: sent')->assertSuccessful();
+        $this->assertCount(1, $this->alerts()->messages);
     }
 
     public function test_the_threshold_comes_from_config_and_old_registrations_do_not_count(): void
@@ -84,6 +97,7 @@ class RegisterAlertTest extends TestCase
         $this->assertSame('0 * * * *', $event->expression);
     }
 
+    // Tas pats pagalbininkas kaip PruneRegistrationsTest::registration(): ten jis privatus ir po vieną paskyrą; čia reikia pluoštų.
     private function registrations(int $count, string $prefix = 'reg', float $daysOld = 0): void
     {
         for ($i = 1; $i <= $count; $i++) {

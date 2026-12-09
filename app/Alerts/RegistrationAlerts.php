@@ -4,6 +4,7 @@ namespace App\Alerts;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Kasdienis perspėjimas operatoriui apie registracijas (D-319 7, G3). Žinutėje tik skaičiai (D-259, Q-091): be el. pašto
@@ -29,7 +30,14 @@ final class RegistrationAlerts
             return false;
         }
 
-        $sent = $this->sender->send('ftdsk: registrations in 24 h '.$registered.' exceed the threshold '.$threshold.'.', 'Registration spike alert not delivered.');
+        try {
+            $sent = $this->sender->send('ftdsk: registrations in 24 h '.$registered.' exceed the threshold '.$threshold.'.', 'Registration spike alert not delivered.');
+        } catch (Throwable $exception) {
+            // Neišsiųstas perspėjimas neturi uždaryti paros: kitas paleidimas bandys dar kartą.
+            Cache::forget($key);
+
+            throw $exception;
+        }
 
         if (! $sent) {
             Cache::forget($key);
