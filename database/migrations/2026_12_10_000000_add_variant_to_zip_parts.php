@@ -28,11 +28,15 @@ return new class extends Migration
             $table->dropUnique(['album_id', 'variant', 'number', 'manifest_hash', 'epoch']);
         });
 
-        // Web dalių senoje schemoje nėra: jos dingsta, kad senas unikalumas vėl galiotų.
+        // Web dalių senoje schemoje nėra: jos dingsta, kad senas unikalumas vėl galiotų. Tik eilutės: objektai „z/…-web.zip“
+        // saugykloje lieka (programa fiziškai nieko netrina, 2 invariantas), jų nuoroda į duomenų bazę prarandama.
         DB::table('zip_parts')->where('variant', '!=', 'original')->delete();
 
         Schema::table('zip_parts', function (Blueprint $table) {
             $table->unique(['album_id', 'number', 'manifest_hash', 'epoch']);
+        });
+
+        Schema::table('zip_parts', function (Blueprint $table) {
             $table->dropColumn('variant');
         });
     }

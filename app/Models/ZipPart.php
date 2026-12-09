@@ -31,6 +31,13 @@ class ZipPart extends Model
     use HasUlids;
 
     /**
+     * Numatytoji rūšis sutampa su stulpelio numatytąja reikšme: ką tik sukurta eilutė iškart turi `variant`.
+     *
+     * @var array<string, string>
+     */
+    protected $attributes = ['variant' => 'original'];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

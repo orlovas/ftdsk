@@ -20,7 +20,7 @@ class ZipKeyTest extends TestCase
         $album->account_id = 'paskyra';
         $hash = str_repeat('b', 64);
 
-        $original = (new ZipKey($album, 1, $hash))->value;
+        $original = (new ZipKey($album, 1, $hash, ZipVariant::Original))->value;
 
         $this->assertSame('z/paskyra/albumas/1-'.$hash.'.zip', $original);
         $this->assertSame($original, (new ZipKey($album, 1, $hash, ZipVariant::Original))->value);
@@ -35,10 +35,10 @@ class ZipKeyTest extends TestCase
         $album->account_id = 'paskyra';
         $hash = str_repeat('a', 64);
 
-        $this->assertSame('z/paskyra/albumas/2-'.$hash.'.zip', (new ZipKey($album, 2, $hash))->value);
+        $this->assertSame('z/paskyra/albumas/2-'.$hash.'.zip', (new ZipKey($album, 2, $hash, ZipVariant::Original))->value);
 
         foreach ([[1, '../../o/x'], [1, $hash."\n"], [1, str_repeat('A', 64)], [0, $hash]] as [$number, $manifest]) {
-            $this->assertThrows(fn () => new ZipKey($album, $number, $manifest), InvalidArgumentException::class);
+            $this->assertThrows(fn () => new ZipKey($album, $number, $manifest, ZipVariant::Original), InvalidArgumentException::class);
         }
     }
 }

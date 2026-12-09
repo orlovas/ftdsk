@@ -10,6 +10,7 @@
  * Objektai ten lieka (apie 3,6 GB vietos Docker tome). Veikia tik APP_ENV=local.
  */
 
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\OriginalCopy;
 use App\Storage\S3OriginalStore;
@@ -57,7 +58,7 @@ foreach ([4, 143] as $count) {
     }
 
     $part = new PlannedPart(1, $files);
-    $key = new ZipKey($album, 1, $part->manifestHash());
+    $key = new ZipKey($album, 1, $part->manifestHash(), ZipVariant::Original);
     $started = time();
 
     $store->writeZip($key, $writer->chunks($part));

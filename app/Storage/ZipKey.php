@@ -16,7 +16,7 @@ final readonly class ZipKey
 {
     public string $value;
 
-    public function __construct(Album $album, int $number, string $manifestHash, ZipVariant $variant = ZipVariant::Original)
+    public function __construct(Album $album, int $number, string $manifestHash, ZipVariant $variant)
     {
         if ($number < 1 || preg_match('/^[0-9a-f]{64}$/D', $manifestHash) !== 1) {
             throw new InvalidArgumentException('Not a ZIP part: '.$number.' '.$manifestHash);
