@@ -44,7 +44,13 @@ final class PhotoProcessor
             throw new RuntimeException('Cannot create a temporary file.');
         }
 
-        $path = stream_get_meta_data($temporary)['uri'];
+        $path = stream_get_meta_data($temporary)['uri'] ?? null;
+
+        if ($path === null) {
+            fclose($temporary);
+
+            throw new RuntimeException('Cannot resolve temporary file path.');
+        }
 
         try {
             [$crc32, $sha256, $bytes] = $this->originals->copy($photo->original_key, $temporary);
