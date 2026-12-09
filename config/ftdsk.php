@@ -85,7 +85,48 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rezervuoti vardai (D-324)
+    |--------------------------------------------------------------------------
+    |
+    | Fotografo adreso dalis (ftd.sk/{vardas}/…) ir būsimi subdomenai negali būti šie žodžiai ar atitikti šiuos šablonus
+    | (App\Support\SlugPolicy). Sąrašas bendras keliams ir subdomenams, todėl čia yra ir trumpesni nei account.slug_min_length
+    | vardai. Jau esantys adresai nekeičiami ir nuo to nenutrūksta: tikrina tik naujo adreso skyrimas; kuriems esamiems adresams
+    | tai dabar draudžiama, rodo `php artisan ftdsk:check-reserved`. Kiekvienas pirmas programos kelio segmentas (routes/web.php)
+    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved.
+    |
+    | Šablonuose „*“ – bet kokia ženklų eilutė (ir tuščia), „\d“ – vienas skaitmuo. Šablono „turi bank“ nėra (Sergej sprendimas):
+    | panašius į banką vardus gaudo tik tikslūs vardai iš sąrašo.
+    */
+
+    'names' => [
+        'reserved' => [
+            // Techniniai.
+            'www', 'mail', 'smtp', 'imap', 'pop', 'mx', 'ns', 'ns1', 'ns2', 'dns', 'cdn', 'static', 'assets', 'img', 'media',
+            'files', 'api', 'app', 'admin', 'administrator', 'root', 'status', 'health', 'up', 'dev', 'test', 'staging', 'beta',
+            'demo', 'localhost',
+            // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
+            'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
+            'registracija', 'privatumas', 'subtvarkytojai', 'en', 'lt', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            // Prekės ženklas ir pasitikėjimas.
+            'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
+            'saskaitos', 'mokejimai', 'paypal', 'bank',
+            // Paskyra ir prisijungimas.
+            'account', 'paskyra', 'prisijungti', 'password', 'slaptazodis', 'verify', 'patvirtinti', 'secure', 'update',
+            // Konkurentai.
+            'pixieset', 'pictime', 'pic-time', 'shootproof', 'smugmug', 'zenfolio', 'picflow',
+            // Lietuvos bankai ir mokėjimai.
+            'swedbank', 'seb', 'luminor', 'revolut', 'paysera', 'citadele', 'siauliubankas', 'urbo', 'montonio',
+            // Lietuvos valstybės paslaugos ir pašto siuntos.
+            'vmi', 'sodra', 'epaslaugos', 'registrucentras', 'gov', 'omniva', 'dpd', 'lpexpress', 'venipak', 'pastas',
+            // Didelės platformos.
+            'google', 'apple', 'facebook', 'instagram', 'microsoft', 'dropbox',
+        ],
+
+        'reserved_patterns' => ['login-*', 'ftdsk*', '*-ftdsk', 'admin*', '*-support', 'www\\d*'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
