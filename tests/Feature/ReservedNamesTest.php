@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Plan;
 use App\Models\Account;
 use App\Rules\PhotographerSlug;
 use App\Support\SlugPolicy;
@@ -94,6 +95,7 @@ class ReservedNamesTest extends TestCase
         foreach (['jonas-foto' => 'jonas@example.com', 'seb' => 'seb@example.com', 'ftdskfoto' => 'foto@example.com', 'a--b' => 'ab@example.com'] as $slug => $email) {
             $account = new Account;
             $account->slug = $slug;
+            $account->plan = Plan::Free;
             $account->email = $email;
             $account->save();
         }
@@ -113,6 +115,7 @@ class ReservedNamesTest extends TestCase
     {
         $account = new Account;
         $account->slug = 'jonas-foto';
+        $account->plan = Plan::Free;
         $account->save();
 
         $this->artisan('ftdsk:check-reserved')->expectsOutputToContain('Visi esami adresai tinka.')->assertSuccessful();

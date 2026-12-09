@@ -96,7 +96,7 @@ return [
     | (App\Support\SlugPolicy). Sąrašas bendras keliams ir subdomenams, todėl čia yra ir trumpesni nei account.slug_min_length
     | vardai. Jau esantys adresai nekeičiami ir nuo to nenutrūksta: tikrina tik naujo adreso skyrimas; kuriems esamiems adresams
     | tai dabar draudžiama, rodo `php artisan ftdsk:check-reserved`. Kiekvienas pirmas programos kelio segmentas (routes/web.php)
-    | turi būti čia: tikrina RouteNamesTest.
+    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved.
     |
     | Šablonuose „*“ – bet kokia ženklų eilutė (ir tuščia), „\d“ – vienas skaitmuo. Šablono „turi bank“ nėra (Sergej sprendimas):
     | panašius į banką vardus gaudo tik tikslūs vardai iš sąrašo.
