@@ -75,7 +75,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // „__Host-“ slapuką naršyklė atmeta be Secure, su domain ar ne kelyje „/“: visi liktų neprisijungę, o klaidos nebūtų matyti.
-        if (str_starts_with((string) config('session.cookie'), '__Host-')
+        if ((str_starts_with((string) config('session.cookie'), '__Host-') || str_starts_with(DeviceCookie::name(), '__Host-'))
             && (config('session.domain') !== null || config('session.secure') !== true || config('session.path') !== '/')) {
             throw new InvalidArgumentException('A __Host- session cookie needs SESSION_DOMAIN empty, SESSION_SECURE_COOKIE=true and SESSION_PATH=/ (or set FTDSK_COOKIE_PREFIX empty).');
         }
