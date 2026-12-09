@@ -57,7 +57,7 @@ class BetaTermsTest extends TestCase
 
     public function test_the_terms_address_cannot_become_a_photographer_address(): void
     {
-        $this->assertContains('salygos', config('ftdsk.account.reserved_slugs'));
+        $this->assertContains('salygos', config('ftdsk.names.reserved'));
     }
 
     public function test_the_reply_to_address_comes_from_the_environment(): void

@@ -19,6 +19,29 @@ final class AccountEmail
     public const MAX_LENGTH = 254;
 
     /**
+     * Adreso formos taisyklės ir jų pranešimai: tas pats rinkinys visur, kur adresas tikrinamas be unikalumo (registracija:
+     * unikalumas pasakytų, ar toks adresas jau yra).
+     *
+     * @return list<string>
+     */
+    public static function rules(): array
+    {
+        return ['required', 'email:rfc', 'max:'.self::MAX_LENGTH];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function messages(string $field = 'email'): array
+    {
+        return [
+            $field.'.required' => __('ftdsk.email.invalid'),
+            $field.'.email' => __('ftdsk.email.invalid'),
+            $field.'.max' => __('ftdsk.email.invalid'),
+        ];
+    }
+
+    /**
      * @return string sutvarkytas, patikrintas adresas
      *
      * @throws ValidationException klaida lauke $field
@@ -28,11 +51,9 @@ final class AccountEmail
         $email = Account::normalizeEmail($input);
 
         $validated = Validator::make([$field => $email], [
-            $field => ['required', 'email:rfc', 'max:'.self::MAX_LENGTH, Rule::unique('accounts', 'email')],
+            $field => [...self::rules(), Rule::unique('accounts', 'email')],
         ], [
-            $field.'.required' => __('ftdsk.email.invalid'),
-            $field.'.email' => __('ftdsk.email.invalid'),
-            $field.'.max' => __('ftdsk.email.invalid'),
+            ...self::messages($field),
             $field.'.unique' => __('ftdsk.email.taken'),
         ])->validate();
 

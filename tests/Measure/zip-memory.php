@@ -37,7 +37,7 @@ $store->ensureBucketExists();
 $body = random_bytes((int) config('ftdsk.upload.max_file_bytes'));
 [$bytes, $sha256, $crc32] = [strlen($body), hash('sha256', $body), hash('crc32b', $body)];
 $source = 'o/measure/'.Str::ulid();
-Http::withBody($body, 'image/jpeg')->put($store->uploadUrl($source, now()->addMinutes(5)))->throw();
+Http::withBody($body, 'image/jpeg')->put($store->uploadUrl($source, $bytes, now()->addMinutes(5)))->throw();
 unset($body);
 // Pikas skaičiuojamas be paties šio scenarijaus 25 MiB buferio (VmHWM jį vis dar mato).
 memory_reset_peak_usage();

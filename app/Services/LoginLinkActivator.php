@@ -30,6 +30,12 @@ final class LoginLinkActivator
                 return null;
             }
 
+            // Nuoroda iš laiško įrodo, kad adresas – paties žmogaus (G2): pirmą kartą atidarius – el. paštas patvirtintas.
+            if ($account->email_verified_at === null) {
+                $account->email_verified_at = Carbon::now();
+                $account->save();
+            }
+
             // Panaudota ši nuoroda ir kartu visos ankstesnės: laiškai pašto dėžutėje nebetinka.
             LoginToken::query()
                 ->where('account_id', $account->id)

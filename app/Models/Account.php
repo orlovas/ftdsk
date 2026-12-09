@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
  * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
  * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
  * @property string|null $limits_note Operatoriaus pastaba, kodėl sutarta kitaip (tik administravime)
+ * @property Carbon|null $email_verified_at
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
@@ -49,6 +51,7 @@ class Account extends Model
             'quota_bytes' => 'integer',
             'max_file_bytes' => 'integer',
             'max_devices' => 'integer',
+            'email_verified_at' => 'datetime',
         ];
     }
 
@@ -71,6 +74,33 @@ class Account extends Model
     public static function normalizeEmail(mixed $input): string
     {
         return is_string($input) ? Str::lower(trim($input)) : '';
+    }
+
+    /**
+     * Registracija laukia el. pašto patvirtinimo (G2): adresas nepatvirtintas, paskyra be kvietimo ir dar nė karto neturėjo
+     * įrenginio (atšauktų taip pat). Tik tokiai paskyrai nuoroda iš laiško yra patvirtinimas, o ne vien prisijungimas.
+     */
+    public function awaitsVerification(): bool
+    {
+        return $this->email_verified_at === null
+            && $this->invite()->doesntExist()
+            && $this->deviceSessions()->doesntExist();
+    }
+
+    /**
+     * @return HasMany<EmailChangeRequest, $this>
+     */
+    public function emailChangeRequests(): HasMany
+    {
+        return $this->hasMany(EmailChangeRequest::class);
+    }
+
+    /**
+     * @return HasOne<Invite, $this>
+     */
+    public function invite(): HasOne
+    {
+        return $this->hasOne(Invite::class);
     }
 
     /**
