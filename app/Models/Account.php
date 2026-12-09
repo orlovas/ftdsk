@@ -6,6 +6,8 @@ use App\Enums\Plan;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -14,6 +16,7 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property Carbon|null $email_verified_at
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
@@ -39,6 +42,7 @@ class Account extends Model
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
+            'email_verified_at' => 'datetime',
         ];
     }
 
@@ -48,6 +52,25 @@ class Account extends Model
     public static function normalizeEmail(mixed $input): string
     {
         return is_string($input) ? Str::lower(trim($input)) : '';
+    }
+
+    /**
+     * Registracija laukia el. pašto patvirtinimo (G2): adresas nepatvirtintas, paskyra be kvietimo ir dar nė karto neturėjo
+     * įrenginio (atšauktų taip pat). Tik tokiai paskyrai nuoroda iš laiško yra patvirtinimas, o ne vien prisijungimas.
+     */
+    public function awaitsVerification(): bool
+    {
+        return $this->email_verified_at === null
+            && $this->invite()->doesntExist()
+            && $this->deviceSessions()->doesntExist();
+    }
+
+    /**
+     * @return HasOne<Invite, $this>
+     */
+    public function invite(): HasOne
+    {
+        return $this->hasOne(Invite::class);
     }
 
     /**

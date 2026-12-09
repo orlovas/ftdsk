@@ -66,6 +66,12 @@ return [
         'mail_queue' => 'mail',
     ],
 
+    // Atvira registracija (D-316…D-319, G2). Laiškų riba – `login` (adresui, ne tinklui); registracijų iš tinklo riba netaikoma,
+    // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
+    'register' => [
+        'min_fill_seconds' => 3,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Adresai

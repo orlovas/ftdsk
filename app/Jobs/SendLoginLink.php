@@ -9,7 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 
 /**
- * Prisijungimo laiškas (D-073). Eilėje – tik adresas: paskyra ieškoma ir žetonas kuriamas jau užduotyje.
+ * Prisijungimo arba registracijos patvirtinimo laiškas (D-073, G2). Eilėje – tik adresas: paskyra ieškoma ir žetonas kuriamas jau užduotyje.
  * Todėl forma abiem atvejais daro tą patį (viena eilutė eilėje), o atviras žetonas nepatenka į jobs ir failed_jobs.
  */
 final class SendLoginLink implements ShouldQueue
