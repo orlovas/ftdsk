@@ -39,13 +39,13 @@ final class SlugChanger
                 $locked = Account::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
 
                 if (self::isLocked($locked)) {
-                    throw ValidationException::withMessages(['slug' => __('ftdsk.slug_change.locked')]);
+                    throw ValidationException::withMessages(['slug' => __('ftdsk.slug.change_locked')]);
                 }
 
                 $old = $locked->slug;
 
                 if ($old === $slug) {
-                    throw ValidationException::withMessages(['slug' => __('ftdsk.slug_change.same')]);
+                    throw ValidationException::withMessages(['slug' => __('ftdsk.slug.change_same')]);
                 }
 
                 $locked->slug = $slug;

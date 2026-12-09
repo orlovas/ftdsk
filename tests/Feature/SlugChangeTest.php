@@ -38,7 +38,7 @@ class SlugChangeTest extends TestCase
     {
         $this->asDevice($this->device)->get(route('app.slug'))
             ->assertOk()
-            ->assertSee(__('ftdsk.slug_change.title'))
+            ->assertSee(__('ftdsk.slug.change_title'))
             ->assertSee('name="slug"', false)
             ->assertSee('value="jonas"', false);
     }
@@ -103,7 +103,7 @@ class SlugChangeTest extends TestCase
     public function test_an_empty_an_unchanged_and_a_non_text_address_are_refused_without_an_error_page(): void
     {
         $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => ''])->assertSessionHasErrors('slug');
-        $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'jonas'])->assertSessionHasErrors(['slug' => __('ftdsk.slug_change.same')]);
+        $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'jonas'])->assertSessionHasErrors(['slug' => __('ftdsk.slug.change_same')]);
         $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => ['jonas-foto']])->assertSessionHasErrors('slug');
 
         $this->assertSame('jonas', $this->account->refresh()->slug);
@@ -114,10 +114,10 @@ class SlugChangeTest extends TestCase
         $album = app(AlbumCreator::class)->createDraft($this->account, 'Vestuvės');
         $album->forceFill(['published_at' => now(), 'trashed_at' => now()])->save();
 
-        $this->asDevice($this->device)->get(route('app.slug'))->assertOk()->assertDontSee('name="slug"', false)->assertSee(__('ftdsk.slug_change.locked'));
+        $this->asDevice($this->device)->get(route('app.slug'))->assertOk()->assertDontSee('name="slug"', false)->assertSee(__('ftdsk.slug.change_locked'));
 
         $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'jonas-foto'])
-            ->assertSessionHasErrors(['slug' => __('ftdsk.slug_change.locked')]);
+            ->assertSessionHasErrors(['slug' => __('ftdsk.slug.change_locked')]);
 
         $this->assertSame('jonas', $this->account->refresh()->slug);
     }
