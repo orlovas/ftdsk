@@ -80,12 +80,9 @@ final class Subdomains
 
         $name = (string) $route->getName();
 
-        if (str_starts_with($name, 'gallery.sub.')) {
-            abort_unless(self::eligible($label), 404);
+        // Zarezervuotas ar netinkamas vardas – 404 visiems maršrutams, ir bendriems (_locale, _previews).
+        abort_unless(self::eligible($label), 404);
 
-            return;
-        }
-
-        abort_unless(in_array($name, self::SHARED_ROUTES, true), 404);
+        abort_unless(str_starts_with($name, 'gallery.sub.') || in_array($name, self::SHARED_ROUTES, true), 404);
     }
 }

@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccessMode;
 use App\Http\DeviceCookie;
 use App\Http\GuestLocale;
+use App\Models\Account;
 use App\Providers\AppServiceProvider;
 use App\Support\GalleryLinks;
 use App\Support\Subdomains;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GalleryFixtures;
@@ -66,6 +69,23 @@ class SubdomainRoutingTest extends TestCase
         $this->get($this->sub('jonas', $this->album->slug.'/zip'))->assertOk();
     }
 
+    public function test_a_locked_gallery_on_a_subdomain_remembers_the_photo_the_guest_asked_for(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas')])->save();
+        $photoUrl = $this->sub('jonas', $this->album->slug.'/'.$photo->id);
+
+        $this->get($photoUrl)->assertRedirect($this->sub('jonas', $this->album->slug));
+
+        $this->assertSame($photoUrl, session('url.intended'));
+    }
+
+    public function test_a_reserved_label_is_refused_on_the_shared_routes_too(): void
+    {
+        $this->post($this->sub('www', '_locale'), ['locale' => 'en'])->assertNotFound();
+        $this->post($this->sub('jonas', '_locale'), ['locale' => 'en', 'return' => '/'.$this->album->slug])->assertRedirect();
+    }
+
     public function test_the_old_path_keeps_working_with_subdomains_present(): void
     {
         $photo = $this->ready('a.jpg');
@@ -76,6 +96,11 @@ class SubdomainRoutingTest extends TestCase
 
     public function test_another_photographers_subdomain_does_not_show_the_gallery(): void
     {
+        $other = new Account(['plan' => $this->account->plan]);
+        $other->slug = 'ona';
+        $other->email = 'ona@example.com';
+        $other->save();
+
         $this->get($this->sub('ona', $this->album->slug))->assertNotFound();
         $this->get($this->sub('ona-foto', $this->album->slug))->assertNotFound();
     }
@@ -100,6 +125,9 @@ class SubdomainRoutingTest extends TestCase
     #[DataProvider('refusedLabels')]
     public function test_a_subdomain_the_slug_policy_refuses_is_a_404_even_with_a_gallery_behind_it(string $label): void
     {
+        // Tikras fotografas su tokiu adresu: atmeta Subdomains::eligible, o ne tai, kad paskyros nėra.
+        $this->account->forceFill(['slug' => $label])->save();
+
         $this->get($this->sub($label, $this->album->slug))->assertNotFound();
     }
 

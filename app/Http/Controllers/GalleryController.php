@@ -296,7 +296,7 @@ class GalleryController extends Controller
         }
 
         return match ($access) {
-            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip')
+            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip', 'gallery.sub.photo', 'gallery.sub.zip')
                 ? redirect()->guest(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
                 : redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug])),
             GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
