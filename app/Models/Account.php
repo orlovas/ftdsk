@@ -66,6 +66,14 @@ class Account extends Model
     }
 
     /**
+     * @return HasMany<EmailChangeRequest, $this>
+     */
+    public function emailChangeRequests(): HasMany
+    {
+        return $this->hasMany(EmailChangeRequest::class);
+    }
+
+    /**
      * @return HasOne<Invite, $this>
      */
     public function invite(): HasOne
