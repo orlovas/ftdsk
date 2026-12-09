@@ -10,6 +10,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Įleidžia tik su galiojančiu įrenginio slapuku (DeviceCookie): be jo – nukreipimas į prisijungimą. Rastas įrenginys
+ * atnaujinamas (last_seen_at), padedamas į užklausą (CurrentDevice) ir slapukas pratęsiamas, nebent įrenginys ką tik atšauktas.
+ * Albumo savininkystę tikrina EnsureAlbumOwner, ne čia.
+ */
 class AuthenticateDevice
 {
     public function handle(Request $request, Closure $next): Response

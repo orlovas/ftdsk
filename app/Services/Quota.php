@@ -9,7 +9,8 @@ use App\Models\Account;
 use App\Models\Photo;
 
 /**
- * Paskyros originalų apimtis ir riba (D-006, D-026).
+ * Paskyros originalų apimtis ir riba (D-006, D-026): kiek užimta ir ar telpa nauji failai. Pačią ribą (tarifo skaičius arba
+ * paskyros sutartą) sako Limits. Rizikos zonoje: klaida čia – arba nemokamas neribotas saugojimas, arba fotografas be galimybės įkelti.
  */
 final class Quota
 {

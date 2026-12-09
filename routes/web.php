@@ -22,6 +22,10 @@ use App\Http\Middleware\EnsureAlbumOwner;
 use App\Http\Middleware\SetGuestLocale;
 use Illuminate\Support\Facades\Route;
 
+// Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
+// Grupės: viešos (lendingas, sąlygos, pranešimai), svečio galerijos, /app su AuthenticateDevice (+ EnsureAlbumOwner albumams),
+// /admin su AuthenticateAdmin. Naujas maršrutas turi stovėti vienoje iš jų; galerijos adresas {fotografas}/{galerija} – paskutinis.
+
 Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->name('home');
 Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
