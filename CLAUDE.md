@@ -32,7 +32,7 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 - PR ne didesnis kaip ~300 eilučių be testų ir lock failų; didesnį skaldyk į du. CI parodo įspėjimą.
 - `make test` ir `make lint` paleidžiami prieš prašant Sergej. Architektūros testai (`tests/Architecture`) mašina tikrina invariantus 2, 6, 7 ir 08 taisykles 14, 16, 28, 37, 38. Testo nekeisk, kad praeitų (15 taisyklė); jei manai, kad taisyklė pasenusi, sustok ir paklausk.
 - Prieš rodant PR Sergej, paleisk subagentą `pr-reviewer` (`.claude/agents/pr-reviewer.md`) su PR šaka ir brifu. Ištaisyk radinius, o rezultatą įrašyk į aprašo skyrių „Проход свежего агента“.
-- Atgaliniu būdu pakeičiamus dalykus (kodo struktūra, pavadinimai, smulkus UX) sprendi pats ir surašyk į „Решения, которые я принял сам“. Sergej klausk tik dėl pinigų, pažadų klientams, teisinių dalykų ir duomenų schemos. Klausimų iš brifo pabaigos nesprendi (41 taisyklė).
+- Atgaliniu būdu pakeičiamus dalykus (kodo struktūra, pavadinimai, smulkus UX) sprendi pats ir surašyk į „Решения, которые я принял сам“. Sergej klausk tik dėl pinigų, pažadų klientams, teisinių dalykų, duomenų schemos ir to, kas išvardyta žemiau „Visada klausiame Sergej“. Klausimų iš brifo pabaigos nesprendi (41 taisyklė).
 - „Проверить за 5 минут“ – konkretūs žingsniai su laukiamu rezultatu. Be jų PR nelaikomas paruoštu.
 
 ## Rizikos zonos
@@ -46,7 +46,7 @@ Sąrašą keičia tik Sergej. Jei manai, kad naujas failas turėtų būti raudon
 Mašina tikrina, kad failų ne daugiau kaip 15 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
 
 - `routes/web.php` – kurios maršrutų grupės kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
-- `app/Http/Middleware/AuthenticateDevice.php` – kas laikomas prisijungusiu įrenginiu.
+- `app/Http/DeviceCookie.php` – įrenginio slapuko vardas, požymiai ir galiojimas; iš jo žetono randamas įrenginys.
 - `app/Http/Middleware/EnsureAlbumOwner.php` – fotografas mato tik savo albumus.
 - `app/Services/LoginLinkActivator.php` – nuoroda iš laiško tampa įrenginiu: vienkartinė, su terminu, įrenginių riba.
 - `app/Models/DeviceSession.php` – naujo įrenginio žetonas (`open()`).
@@ -56,21 +56,21 @@ Mašina tikrina, kad failų ne daugiau kaip 15 ir kad jie egzistuoja (`tests/Arc
 - `app/Services/UploadIntake.php` – kas priimama įkelti ir ar telpa į limitą.
 - `app/Services/PhotoArchiver.php` – kada antra kopija laikoma patikrinta (3 invariantas).
 - `app/Services/OriginalRestorer.php` – vienintelė vieta, kuri programoje rašo į originalo raktą (1 ir 5 invariantai).
-- `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai). Ten pat bus `app/Support/Limits.php`, kai ateis į main (LIM1).
+- `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai). Kai į main ateis `app/Support/Limits.php` (LIM1), jis gauna paskutinį, 15-ą vietą.
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
 
 ### Geltona zona (testai ir `pr-reviewer`, Sergej kodo neskaito)
 
-Kataloguose: `app/Http/Controllers`, `app/Http/Middleware` (kiti), `app/Services`, `app/Models`, `app/Storage`, `app/Zip`, `app/Jobs`,
-`app/Console`, `app/Alerts`, `app/Admin`, `app/Support`, `app/Enums`, `app/Rules`, `app/Mail`, `routes/console.php`, `config/`.
+Kataloguose: `app/Http` (kiti failai, įskaitant visus middleware ir valdiklius), `app/Providers`, `app/Services`, `app/Models`, `app/Storage`, `app/Zip`, `app/Jobs`,
+`app/Console`, `app/Alerts`, `app/Admin`, `app/Support`, `app/Enums`, `app/Rules`, `app/Mail`, `routes/` (išskyrus `routes/web.php`), `config/`.
 Naujas failas šiuose kataloguose gauna testą ir patenka į zoną automatiškai; sąrašo pildyti nereikia.
 
 ### Visada klausiame Sergej (nepriklausomai nuo zonos)
 
 - Bet kuri nauja migracija ir duomenų schema (`database/migrations/*`, `docker/prod/deploy.sh`).
-- Išleidimas ir serveris: `.github/workflows/*`, `Dockerfile`, `docker/prod/*`, `compose.prod.yaml`.
-- Patikrų silpninimas: `phpstan.neon`, `phpunit.xml`, `tests/Architecture/*` (esamų testų keisti negalima, 15 taisyklė).
+- Išleidimas ir serveris: `.github/workflows/*`, `Dockerfile`, `.dockerignore`, `docker/prod/*`, `compose.prod.yaml`.
+- Patikrų silpninimas: `phpstan.neon`, `phpunit.xml`, esami `tests/Architecture/*` testai ir administravimo maršrutų sargas (`tests/Feature/Admin/AdminActionRoutesTest.php`, `ChecksAdminActionRoutes.php`); keisti esamo testo, kad praeitų, negalima (15 taisyklė). Naujas architektūros testas – leidžiama.
 - Pinigai, pažadai klientams, teisiniai tekstai (`/salygos`, privatumas).
 
 PR apraše „Где смотреть код“: raudonos zonos failai su eilutėmis ir tuo, į ką žiūrėti; geltonos zonos pakeisti failai – vienu sąrašu be eilučių.

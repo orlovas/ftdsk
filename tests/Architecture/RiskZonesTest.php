@@ -19,6 +19,7 @@ class RiskZonesTest extends TestCase
         $files = $this->redZoneFiles();
 
         $this->assertNotSame([], $files, 'CLAUDE.md skyriuje „Raudona zona“ nerasta nė vieno failo.');
+        $this->assertSame($files, array_values(array_unique($files)), 'Raudonoje zonoje failas nurodytas du kartus.');
         $this->assertLessThanOrEqual(self::MAX_RED_FILES, count($files), 'Raudona zona išsipūtė: sutrumpink arba paklausk Sergej.');
 
         $missing = array_values(array_filter($files, fn (string $file) => ! is_file($this->repoPath($file))));
@@ -41,6 +42,7 @@ class RiskZonesTest extends TestCase
         $inside = false;
 
         foreach (file($this->repoPath('CLAUDE.md'), FILE_IGNORE_NEW_LINES) as $line) {
+            // Bet kuri antraštė baigia skyrių; „####“ viduje raudonos zonos nėra, kad sąrašas nenutruktų tyliai.
             if (str_starts_with($line, '#')) {
                 $inside = str_starts_with($line, '### Raudona zona');
 
