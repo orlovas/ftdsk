@@ -123,8 +123,10 @@ return [
             'files', 'api', 'app', 'admin', 'administrator', 'root', 'status', 'health', 'up', 'dev', 'test', 'staging', 'beta',
             'demo', 'localhost',
             // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
+            // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
+            'en', 'lt',
             'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
-            'registracija', 'privatumas', 'subtvarkytojai', 'en', 'lt', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
             'saskaitos', 'mokejimai', 'paypal', 'bank',
@@ -668,6 +670,13 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Vienintelis kalbų sąrašas (LOC1); pirma – numatytoji. App\Support\Locales – vienintelė vieta, kuri jį skaito: kitur
+    // kalbos kodų palyginimų ir sąrašų nėra (tests/Architecture/LocalesTest). `og` – Open Graph, `date` – Carbon isoFormat.
+    'locales' => [
+        'lt' => ['og' => 'lt_LT', 'date' => 'YYYY [m.] MMMM D [d.]'],
+        'en' => ['og' => 'en_US', 'date' => 'D MMMM YYYY'],
+    ],
+
     // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy pradžioje tik
     // pranešamuoju režimu (Content-Security-Policy-Report-Only): CSP_ENFORCE=true pakeičia antraštę į
     // Content-Security-Policy, kai naršyklės testai nebemato pažeidimų. Politikos adresai imami iš previews.bunny.public_url
@@ -680,8 +689,6 @@ return [
     'guest_locale' => [
         'cookie' => 'ftdsk_guest_locale',
         'lifetime_minutes' => 60 * 24 * 365,
-        'supported' => ['lt', 'en'],
-        'default' => 'lt',
     ],
 
     // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų

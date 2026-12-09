@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Plan;
+use App\Support\Locales;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,12 +24,13 @@ use Illuminate\Support\Str;
  * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
  * @property string|null $limits_note Operatoriaus pastaba, kodėl sutarta kitaip (tik administravime)
  * @property Carbon|null $email_verified_at
+ * @property string|null $locale Kabineto ir laiškų kalba; null – numatytoji (Locales)
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
  * @property string|null $booking_url
  */
-class Account extends Model
+class Account extends Model implements HasLocalePreference
 {
     use HasUlids;
 
@@ -53,6 +56,14 @@ class Account extends Model
             'max_devices' => 'integer',
             'email_verified_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Kalba, kuria siunčiami laiškai paskyros adresu (Mail::to($account)): nepasirinkta – numatytoji.
+     */
+    public function preferredLocale(): ?string
+    {
+        return Locales::ofAccount($this);
     }
 
     /**

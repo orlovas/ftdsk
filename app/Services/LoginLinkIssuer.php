@@ -45,6 +45,6 @@ final class LoginLinkIssuer
         // į laišką ir gauti žetoną, kai savininkas paspaus nuorodą.
         $url = rtrim((string) config('app.url'), '/').route('login.show', ['token' => $token], false);
 
-        Mail::to($account->email)->send($awaiting ? new VerifyEmail($url, $minutes) : new LoginLink($url, $minutes));
+        Mail::to($account)->send($awaiting ? new VerifyEmail($url, $minutes) : new LoginLink($url, $minutes));
     }
 }

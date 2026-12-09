@@ -30,7 +30,7 @@ class MediaTest extends TestCase
             $code = $this->codeWithoutComments($file);
 
             foreach (['Signature', 'PreviewRenderer'] as $class) {
-                if (preg_match('/\b'.$class.'\b/', $code) === 1 && ! in_array($class, self::IMAGE_ONLY[$file] ?? [], true)) {
+                if ($this->mentions($code, $class) && ! in_array($class, self::IMAGE_ONLY[$file] ?? [], true)) {
                     $violations[] = "$file: $class";
                 }
             }
@@ -56,6 +56,19 @@ class MediaTest extends TestCase
         }
 
         $this->assertSame([], $violations, 'Tipus skaito MediaRegistry; kiti klausia jo.');
+    }
+
+    /**
+     * Failas mini App\Processing klasę: pilnu vardu arba trumpu (tik to paties vardų srities faile). Svetimas vardų
+     * srities segmentas (pvz., Aws\Signature\…) – ne ta klasė.
+     */
+    private function mentions(string $code, string $class): bool
+    {
+        if (preg_match('/App\\\\Processing\\\\'.$class.'\b/', $code) === 1) {
+            return true;
+        }
+
+        return preg_match('/namespace\s+App\\\\Processing\s*;/', $code) === 1 && preg_match('/\b'.$class.'\b/', $code) === 1;
     }
 
     /**
