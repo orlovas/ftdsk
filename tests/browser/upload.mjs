@@ -126,11 +126,28 @@ const requests = [];
 const refused = [];
 // Kiek klaidų iš naršyklės jau išspausdinta (kad žurnalas neišsipūstų).
 let noted = 0;
+// Content-Security-Policy pažeidimai (S2): policija dar pranešamoji, bet įjungus ją tikrai kiekvienas čia būtų užblokuotas.
+const violations = new Map();
 
 async function openPage(url) {
     const page = await browser.newPage();
 
     await page.setViewport({ width: 1280, height: 720 });
+    await page.exposeFunction('ftdskCspViolation', (violation) => {
+        // Be užklausos eilutės: kiekvienas pasirašytas PUT turi savo, o prasmė ta pati.
+        violation.blocked = violation.blocked.replace(/[?#].*/, '');
+        violations.set(`${violation.directive} ${violation.blocked} ${violation.page}`, violation);
+    });
+    await page.evaluateOnNewDocument(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+            window.ftdskCspViolation({
+                directive: event.effectiveDirective,
+                blocked: event.blockedURI || event.sample || '(inline)',
+                page: location.pathname.replace(/[0-9a-z]{20,}/gi, ':id'),
+                disposition: event.disposition,
+            });
+        });
+    });
     page.on('dialog', (dialog) => dialog.accept());
     page.on('pageerror', (error) => console.log(`  [page error] ${error.message}`));
     page.on('console', (message) => {
@@ -472,6 +489,11 @@ try {
     const logged = Number(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `grep -c "Photo processing failed.*${brokenId}" storage/logs/laravel.log 2>/dev/null || true`], { encoding: 'utf8' }).trim() || 0);
     check('PR3-5: klaida įrašyta į žurnalą (būtent šios nuotraukos)', /^[0-9A-Za-z]+$/.test(brokenId) && logged > 0, `įrašų: ${logged}`);
     check('PR3-5: nepavykusi nuotrauka kvotos neberiboja', sql(`select a.bytes_originals = (select coalesce(sum(p.bytes), 0) from photos p join albums b on b.id = p.album_id where b.account_id = a.id and p.deleted_at is null and p.status in ('processing', 'ready')) from accounts a join albums b on b.account_id = a.id where b.id = '${brokenAlbum}'`) === 't');
+
+    // S2: ar kuris nors puslapis ar užklausa pažeidė Content-Security-Policy (šiuo metu tik Report-Only antraštė).
+    const cspLines = [...violations.values()].map((v) => `${v.directive} ← ${v.blocked} (${v.page}, ${v.disposition})`);
+    cspLines.forEach((line) => console.log(`  [CSP] ${line}`));
+    check('S2: Content-Security-Policy pažeidimų nėra', cspLines.length === 0, `${cspLines.length}`);
 } finally {
     await browser.close();
     fs.rmSync(root, { recursive: true, force: true });

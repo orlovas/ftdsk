@@ -83,7 +83,7 @@ final class UploadIntake
                 $opened[] = [
                     'verdict' => $verdict,
                     'photo' => $photo,
-                    'url' => $this->originals->uploadUrl($photo->original_key, $expiresAt),
+                    'url' => $this->originals->uploadUrl($photo->original_key, $verdict->file->size, $expiresAt),
                 ];
             }
 

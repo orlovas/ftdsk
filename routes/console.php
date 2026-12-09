@@ -7,6 +7,7 @@ use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ExpirePlans;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PruneEmailChanges;
+use App\Console\Commands\PruneRegistrations;
 use App\Console\Commands\PruneReports;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
@@ -66,6 +67,11 @@ Schedule::command(DumpDatabase::class)
     ->runInBackground()
     ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'))
     ->onSuccess(fn () => Heartbeat::ping('database_dump_url'));
+
+// Nepatvirtintos registracijos (D-316, G3): po register.unverified_days dienų ištrinamos, operatoriui – kasdienis skaičių perspėjimas.
+Schedule::command(PruneRegistrations::class)
+    ->dailyAt((string) config('ftdsk.register.prune_at'))
+    ->withoutOverlapping(10);
 
 // Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas ir pasiekia duomenų bazę bei talpyklą, healthchecks.io gauna pingą.
 // Sustojus tvarkaraščiui, bazei ar visam serveriui pingai nutrūksta, ir perspėja pats healthchecks.io (vidinis perspėjimas

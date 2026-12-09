@@ -31,7 +31,7 @@ class ZipUploadTest extends TestCase
         foreach (['a.jpg' => 5 * 1024 * 1024, 'b.jpg' => 6 * 1024 * 1024] as $name => $bytes) {
             $body = random_bytes($bytes);
             $key = 'o/test/'.Str::ulid();
-            $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($store->uploadUrl($key, now()->addMinutes(5)))->status());
+            $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($store->uploadUrl($key, $bytes, now()->addMinutes(5)))->status());
             $files[] = new PlannedFile($name, $name, $key, $bytes, hash('sha256', $body), hash('crc32b', $body), count($files) + 1, time());
         }
 

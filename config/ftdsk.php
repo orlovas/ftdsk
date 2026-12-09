@@ -69,6 +69,15 @@ return [
         'mail_queue' => 'mail',
     ],
 
+    // Atvira registracija (D-316…D-319, G2). Laiškų riba – `login` (adresui, ne tinklui); registracijų iš tinklo riba netaikoma,
+    // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
+    'register' => [
+        'min_fill_seconds' => 3,
+        // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
+        'unverified_days' => 7,
+        'prune_at' => '03:20',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Adresai
@@ -88,7 +97,48 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rezervuoti vardai (D-324)
+    |--------------------------------------------------------------------------
+    |
+    | Fotografo adreso dalis (ftd.sk/{vardas}/…) ir būsimi subdomenai negali būti šie žodžiai ar atitikti šiuos šablonus
+    | (App\Support\SlugPolicy). Sąrašas bendras keliams ir subdomenams, todėl čia yra ir trumpesni nei account.slug_min_length
+    | vardai. Jau esantys adresai nekeičiami ir nuo to nenutrūksta: tikrina tik naujo adreso skyrimas; kuriems esamiems adresams
+    | tai dabar draudžiama, rodo `php artisan ftdsk:check-reserved`. Kiekvienas pirmas programos kelio segmentas (routes/web.php)
+    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved.
+    |
+    | Šablonuose „*“ – bet kokia ženklų eilutė (ir tuščia), „\d“ – vienas skaitmuo. Šablono „turi bank“ nėra (Sergej sprendimas):
+    | panašius į banką vardus gaudo tik tikslūs vardai iš sąrašo.
+    */
+
+    'names' => [
+        'reserved' => [
+            // Techniniai.
+            'www', 'mail', 'smtp', 'imap', 'pop', 'mx', 'ns', 'ns1', 'ns2', 'dns', 'cdn', 'static', 'assets', 'img', 'media',
+            'files', 'api', 'app', 'admin', 'administrator', 'root', 'status', 'health', 'up', 'dev', 'test', 'staging', 'beta',
+            'demo', 'localhost',
+            // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
+            'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
+            'registracija', 'privatumas', 'subtvarkytojai', 'en', 'lt', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            // Prekės ženklas ir pasitikėjimas.
+            'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
+            'saskaitos', 'mokejimai', 'paypal', 'bank',
+            // Paskyra ir prisijungimas.
+            'account', 'paskyra', 'prisijungti', 'password', 'slaptazodis', 'verify', 'patvirtinti', 'secure', 'update',
+            // Konkurentai.
+            'pixieset', 'pictime', 'pic-time', 'shootproof', 'smugmug', 'zenfolio', 'picflow',
+            // Lietuvos bankai ir mokėjimai.
+            'swedbank', 'seb', 'luminor', 'revolut', 'paysera', 'citadele', 'siauliubankas', 'urbo', 'montonio',
+            // Lietuvos valstybės paslaugos ir pašto siuntos.
+            'vmi', 'sodra', 'epaslaugos', 'registrucentras', 'gov', 'omniva', 'dpd', 'lpexpress', 'venipak', 'pastas',
+            // Didelės platformos.
+            'google', 'apple', 'facebook', 'instagram', 'microsoft', 'dropbox',
+        ],
+
+        'reserved_patterns' => ['login-*', 'ftdsk*', '*-ftdsk', 'admin*', '*-support', 'www\\d*'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
@@ -592,6 +642,14 @@ return [
         // laiško per login_links_decay_minutes.
         'login_links_per_account' => 3,
         'login_links_decay_minutes' => 60,
+    ],
+
+    // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy pradžioje tik
+    // pranešamuoju režimu (Content-Security-Policy-Report-Only): CSP_ENFORCE=true pakeičia antraštę į
+    // Content-Security-Policy, kai naršyklės testai nebemato pažeidimų. Politikos adresai imami iš previews.bunny.public_url
+    // ir originals.public_endpoint (jei jo nėra – originals.endpoint).
+    'security' => [
+        'csp_enforce' => (bool) env('CSP_ENFORCE', false),
     ],
 
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
