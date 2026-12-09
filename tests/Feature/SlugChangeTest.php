@@ -92,12 +92,21 @@ class SlugChangeTest extends TestCase
         $taken->email = 'uzimtas@example.com';
         $taken->save();
 
-        foreach (['ab', 'Su Tarpu', 'jonas--x', '-jonas', 'admin', 'login-jonas', 'uzimtas', '', 'jonas'] as $bad) {
+        foreach (['ab', 'Su Tarpu', 'jonas--x', '-jonas', 'admin', 'login-jonas', 'uzimtas'] as $bad) {
             $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => $bad])->assertSessionHasErrors('slug');
         }
 
         $this->assertSame('jonas', $this->account->refresh()->slug);
         $this->assertSame(0, ActionLogEntry::query()->where('action', 'slug_changed')->count());
+    }
+
+    public function test_an_empty_an_unchanged_and_a_non_text_address_are_refused_without_an_error_page(): void
+    {
+        $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => ''])->assertSessionHasErrors('slug');
+        $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'jonas'])->assertSessionHasErrors(['slug' => __('ftdsk.slug_change.same')]);
+        $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => ['jonas-foto']])->assertSessionHasErrors('slug');
+
+        $this->assertSame('jonas', $this->account->refresh()->slug);
     }
 
     public function test_the_address_is_locked_after_the_first_publication_even_if_the_gallery_is_trashed(): void

@@ -25,7 +25,7 @@
                 <label class="label" for="slug-input">{{ __('ftdsk.slug_change.label') }}</label>
                 <input class="field stack__field" id="slug-input" name="slug" type="text" value="{{ old('slug', $account->slug) }}" required
                        autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="slug-input-hint" @error('slug') aria-invalid="true" @enderror>
-                <p class="muted small" id="slug-input-hint">{{ __('ftdsk.slug_change.hint', ['host' => $host]) }}</p>
+                <p class="muted small" id="slug-input-hint">{{ __('ftdsk.slug_change.hint', ['min' => (int) config('ftdsk.account.slug_min_length'), 'max' => (int) config('ftdsk.account.slug_max_length')]) }}</p>
                 @error('slug')
                     <p class="error" role="alert">{{ $message }}</p>
                 @enderror

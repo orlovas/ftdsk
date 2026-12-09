@@ -101,7 +101,7 @@ return [
         'title' => 'Address',
         'lead' => 'Your galleries live at :host/address/… You can change the address until you have published a gallery.',
         'label' => 'Address',
-        'hint' => '3 to 63 characters: lowercase Latin letters without diacritics, digits and hyphens between them. Once your first gallery is published, the address can no longer be changed. The old address is released immediately.',
+        'hint' => ':min to :max characters: lowercase Latin letters without diacritics, digits and hyphens between them. Once your first gallery is published, the address can no longer be changed. The old address is released immediately, and a link you have already sent with the old address will stop working.',
         'save' => 'Save address',
         'saved' => 'Address changed.',
         'locked' => 'The address can no longer be changed: a gallery has been published and its link may already be with your clients.',

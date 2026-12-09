@@ -164,8 +164,8 @@ final class ActionLog
             'note_changed' => is_bool($value),
             // Pranešimas apie turinį, pagal kurį užblokuota galerija (D-272): tik jo ULID.
             'report_id' => is_string($value) && Str::isUlid($value),
-            // Fotografo adreso dalis prieš ir po pakeitimo (D-346): tik [a-z0-9-], ne ilgiau nei stulpelis accounts.slug.
-            'old_slug', 'new_slug' => is_string($value) && mb_strlen($value) <= 63 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\z/', $value) === 1,
+            // Fotografo adreso dalis prieš ir po pakeitimo (D-346): tik [a-z0-9-], ne ilgiau nei account.slug_max_length.
+            'old_slug', 'new_slug' => is_string($value) && mb_strlen($value) <= (int) config('ftdsk.account.slug_max_length') && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\z/', $value) === 1,
             default => false,
         };
     }

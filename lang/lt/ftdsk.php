@@ -281,14 +281,14 @@ return [
         'title' => 'Adresas', // RU: Адрес
         'lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
         'label' => 'Adreso dalis', // RU: Часть адреса
-        'hint' => 'Nuo 3 iki 63 ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От 3 до 63 знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
+        'hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart, o jau išsiųsta nuoroda su senu adresu nebeveiks.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу, а уже отправленная ссылка со старым адресом перестанет работать.
         'save' => 'Išsaugoti adresą', // RU: Сохранить адрес
         'saved' => 'Adresas pakeistas.', // RU: Адрес изменён.
         'locked' => 'Adreso keisti nebegalima: jau paskelbta galerija, o jos nuoroda galėjo patekti klientams.', // RU: Адрес больше менять нельзя: галерея уже опубликована, а её ссылка могла попасть клиентам.
         'same' => 'Tai jau tavo adresas.', // RU: Это уже твой адрес.
     ],
 
-    // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
+    // Fotografo adreso dalis (ftd.sk/{slug}/…): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
         'format' => 'Adreso dalyje gali būti tik mažosios lotyniškos raidės, skaitmenys ir brūkšneliai tarp jų.',

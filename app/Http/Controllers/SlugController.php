@@ -33,7 +33,8 @@ class SlugController extends Controller
         $account = CurrentDevice::of($request)->account;
 
         // Didžiosios raidės tyliai paverčiamos mažosiomis: adreso dalis visada mažosiomis.
-        $slug = strtolower(trim((string) $request->input('slug')));
+        $input = $request->input('slug');
+        $slug = is_string($input) ? strtolower(trim($input)) : '';
 
         Validator::make(['slug' => $slug], [
             'slug' => [new PhotographerSlug, Rule::unique('accounts', 'slug')->ignore($account->id)],
