@@ -2,13 +2,14 @@
 
 namespace App\Rules;
 
+use App\Support\SlugPolicy;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
  * Fotografo adreso dalis ftd.sk/{fotografas}/{galerija} (B-02, 0.5). Po pirmos paskelbtos galerijos jos keisti negalima,
- * todėl taisyklės griežtos. Ilgis ir rezervuoti žodžiai – config/ftdsk.php, „account“.
+ * todėl taisyklės griežtos. Kas tinka, sprendžia SlugPolicy (ilgis – config „account“, rezervuoti vardai ir šablonai – „names“).
  */
 final class PhotographerSlug implements ValidationRule
 {
@@ -26,15 +27,13 @@ final class PhotographerSlug implements ValidationRule
             return;
         }
 
-        $slug = $value;
-        $min = (int) config('ftdsk.account.slug_min_length');
-        $max = (int) config('ftdsk.account.slug_max_length');
+        $violation = SlugPolicy::violation($value);
 
-        if (mb_strlen($slug) < $min || mb_strlen($slug) > $max) {
-            $fail(__('ftdsk.slug.length', ['min' => $min, 'max' => $max]));
-        } elseif (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\z/', $slug) !== 1) {
+        if ($violation === SlugPolicy::LENGTH) {
+            $fail(__('ftdsk.slug.length', ['min' => (int) config('ftdsk.account.slug_min_length'), 'max' => (int) config('ftdsk.account.slug_max_length')]));
+        } elseif ($violation === SlugPolicy::FORMAT) {
             $fail(__('ftdsk.slug.format'));
-        } elseif (in_array($slug, (array) config('ftdsk.account.reserved_slugs'), true)) {
+        } elseif ($violation !== null) {
             $fail(__('ftdsk.slug.reserved'));
         }
     }

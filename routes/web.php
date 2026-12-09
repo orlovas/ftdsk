@@ -14,23 +14,39 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
-use App\Http\Middleware\SetGuestLocale;
+use App\Http\Middleware\SetAccountLocale;
+use App\Http\Middleware\SetLocale;
+use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [LandingController::class, 'show'])->defaults('locale', 'lt')->name('home');
-Route::get('/en', [LandingController::class, 'show'])->defaults('locale', 'en')->name('home.en');
+// Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
+// Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} – paskutiniai.
+
+// Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
+foreach (Locales::all() as $locale) {
+    Route::get($locale === Locales::default() ? '/' : '/'.$locale, [LandingController::class, 'show'])
+        ->defaults('locale', $locale)
+        ->middleware(SetLocale::class)
+        ->name(Locales::homeRoute($locale));
+}
 // Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
 Route::get('/salygos', [LegalController::class, 'betaTerms'])->name('beta.terms');
 // Pranešimas apie neteisėtą turinį (DSA 16 str., D-273, D-320). Riba vienam tinklui – throttle:reports (AppServiceProvider).
-Route::middleware(SetGuestLocale::class)->group(function () {
+Route::middleware(SetLocale::class)->group(function () {
     Route::get('/pranesti', [ReportController::class, 'create'])->name('report');
     Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
 });
+
+// Atvira registracija (D-316…D-319, G2): tik lietuviškai (D-323). Patvirtinimo nuoroda – /login/{token}. Riba vienam tinklui
+// nėra (D-319): šlamštą atsijoja paslėptas laukas ir pildymo laikas, laiškų riba – tik adresui (LoginMailLimiter).
+Route::get('/registracija', [RegisterController::class, 'create'])->name('register');
+Route::post('/registracija', [RegisterController::class, 'store'])->name('register.store');
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
@@ -70,7 +86,7 @@ if (config('ftdsk.admin.enabled')) {
     });
 }
 
-Route::middleware(AuthenticateDevice::class)->prefix('app')->group(function () {
+Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix('app')->group(function () {
     Route::get('/', [AlbumController::class, 'index'])->name('app.albums');
 
     Route::get('/albums/new', [UploadController::class, 'create'])->name('app.albums.create');
@@ -108,7 +124,7 @@ Route::post('/_locale', [GuestLocaleController::class, 'update'])->name('gallery
 // (GalleryTest: test_the_photo_route_does_not_swallow_the_apps_three_part_addresses).
 $slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
 
-Route::middleware(SetGuestLocale::class)->group(function () use ($slug) {
+Route::middleware(SetLocale::class)->group(function () use ($slug) {
     Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
         ->where(['photographer' => $slug, 'gallery' => $slug])
         ->name('gallery.show');

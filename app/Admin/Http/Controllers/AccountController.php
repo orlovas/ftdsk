@@ -3,16 +3,19 @@
 namespace App\Admin\Http\Controllers;
 
 use App\Admin\AccountTable;
+use App\Admin\AccountTerms;
 use App\Admin\AlbumTable;
 use App\Admin\InviteTable;
 use App\Admin\PageSize;
 use App\Enums\AdminAction;
 use App\Enums\LoggedAction;
+use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\Admin;
 use App\Models\DeviceSession;
 use App\Services\ActionLog;
 use App\Support\DisplayTime;
+use App\Support\Limits;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -27,7 +30,7 @@ final class AccountController
     public function __invoke(Request $request, ActionLog $log, string $id): View
     {
         $account = Account::query()
-            ->select(['id', 'slug', 'email', 'plan', 'bytes_originals'])
+            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'bytes_originals'])
             ->findOrFail($id);
 
         // Peržiūra – iškart po taikinio užkrovimo, prieš kitus duomenis (brifo 12 taisyklė, D-205).
@@ -55,6 +58,7 @@ final class AccountController
             ->orderByDesc('id')
             ->get();
 
+        $limits = Limits::for($account);
         $none = (string) __('admin.table.none');
         $lastSeen = $devices->max('last_seen_at');
 
@@ -82,6 +86,22 @@ final class AccountController
             // W5a: forma rodoma tik tam, kas gali; tikrai tikrina AuthorizeAdminAction.
             'canChangeEmail' => AdminAction::ChangeEmail->allows(Admin::signedIn($request)->role),
             'emailChangeHours' => (int) config('ftdsk.email_change.link_ttl_hours'),
+            // LIM3: sąlygų forma (tik owner); forma rodoma stulpelių reikšmėmis, o veikiančios ribos – iš Limits.
+            'canChangeTerms' => AdminAction::ChangeTerms->allows(Admin::signedIn($request)->role),
+            'terms' => [
+                'plan' => $account->plan->value,
+                'plan_until' => $account->plan === Plan::Plus ? AccountTerms::date($account) : '',
+                'quota_gb' => AccountTerms::units($account->quota_bytes, AccountTerms::BYTES_PER_GB),
+                'max_file_mb' => AccountTerms::units($account->max_file_bytes, AccountTerms::BYTES_PER_MB),
+                'max_devices' => $account->max_devices,
+                'limits_note' => $account->limits_note ?? '',
+            ],
+            'effectiveLimits' => [
+                'plan' => $account->effectivePlan()->value,
+                'quota' => $limits->quotaShownBytes() === null ? null : AccountTerms::units($limits->quotaShownBytes(), AccountTerms::BYTES_PER_GB),
+                'max_file' => AccountTerms::units($limits->maxFileBytes(), AccountTerms::BYTES_PER_MB),
+                'max_devices' => $limits->maxDevices(),
+            ],
             'deviceColumns' => [
                 __('admin.account.device.agent'),
                 __('admin.account.device.last_seen'),

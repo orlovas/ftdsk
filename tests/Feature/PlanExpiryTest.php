@@ -1,0 +1,266 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\LoggedAction;
+use App\Enums\Plan;
+use App\Exceptions\QuotaExceeded;
+use App\Jobs\SendPlanNotice;
+use App\Mail\PlanEnding;
+use App\Models\Account;
+use App\Models\ActionLogEntry;
+use App\Models\Invite;
+use App\Services\InviteIssuer;
+use App\Services\PlanExpirer;
+use App\Services\Quota;
+use App\Support\Limits;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+/**
+ * LIM2 (D-327, D-328): ftdsk+ turi pabaigą – iš pakvietimo į paskyrą, pasibaigus – Free ribos naujiems failams, laiškai prieš pabaigą.
+ */
+class PlanExpiryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow('2027-06-15 12:00:00');
+        // TestCase ilgina numatytąją pabaigą iki 2099; čia tikrinama tikroji reikšmė.
+        config(['ftdsk.plan.default_until' => '2028-03-31']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    // ------------------------------------------------------------ pakvietimas → paskyra
+
+    public function test_a_plus_invite_gets_the_default_end_a_free_one_none_and_an_explicit_date_wins(): void
+    {
+        $issuer = app(InviteIssuer::class);
+
+        $plus = $issuer->issue(Plan::Plus)['invite'];
+        $free = $issuer->issue(Plan::Free)['invite'];
+        $custom = $issuer->issue(Plan::Plus, null, null, Carbon::parse('2030-01-31')->endOfDay())['invite'];
+
+        $freeWithDate = $issuer->issue(Plan::Free, null, null, Carbon::parse('2030-01-31')->endOfDay())['invite'];
+
+        $this->assertSame('2028-03-31 23:59:59', $plus->refresh()->plan_until?->format('Y-m-d H:i:s'));
+        $this->assertNull($free->refresh()->plan_until);
+        $this->assertNull($freeWithDate->refresh()->plan_until, 'Free pakvietimas pabaigos neturi.');
+        $this->assertSame('2030-01-31', $custom->refresh()->plan_until?->format('Y-m-d'));
+    }
+
+    public function test_activating_the_invite_moves_the_end_to_the_account_and_never_overwrites_an_existing_one(): void
+    {
+        $issuer = app(InviteIssuer::class);
+
+        $device = $this->activateInvite($issuer->issue(Plan::Plus)['token']);
+        $this->assertSame('2028-03-31', $this->accountOf($device)->plan_until?->format('Y-m-d'));
+
+        // Adreso paskyra sukuriama išduodant, bet pabaiga pereina tik aktyvavus (D-328).
+        $issued = $issuer->issue(Plan::Plus, null, 'jonas');
+        $account = Account::query()->where('slug', 'jonas')->sole();
+        $this->assertNull($account->plan_until);
+        $account->forceFill(['plan_until' => Carbon::parse('2029-01-01')])->save();
+
+        $this->activateInvite($issued['token']);
+
+        $this->assertSame('2029-01-01', $account->refresh()->plan_until?->format('Y-m-d'), 'Jau turima pabaiga nekeičiama.');
+    }
+
+    public function test_a_later_device_of_the_same_invite_does_not_bring_back_a_removed_end(): void
+    {
+        $issued = app(InviteIssuer::class)->issue(Plan::Plus);
+
+        $device = $this->activateInvite($issued['token']);
+        $account = $this->accountOf($device);
+        $account->forceFill(['plan_until' => null])->save();
+
+        $this->activateInvite($issued['token']);
+
+        $this->assertNull($account->refresh()->plan_until);
+    }
+
+    public function test_the_invite_command_accepts_an_end_date_and_refuses_a_bad_one(): void
+    {
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2031-05-01'])->assertSuccessful();
+        $this->assertSame('2031-05-01', Invite::query()->sole()->plan_until?->format('Y-m-d'));
+
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2020-01-01'])->assertFailed();
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => 'rytoj'])->assertFailed();
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2031-02-31'])->assertFailed();
+        $this->assertSame(1, Invite::query()->count());
+
+        // Šiandien dar galima: pabaiga – dienos gale.
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2027-06-15'])->assertSuccessful();
+        $this->assertSame(2, Invite::query()->count());
+    }
+
+    // ------------------------------------------------------------ pasibaigimas
+
+    public function test_an_ended_plus_has_free_limits_at_once_even_before_the_command_runs(): void
+    {
+        $ended = $this->plus('baigesi', Carbon::now()->subSecond());
+        $running = $this->plus('galioja', Carbon::now()->addDay());
+        $endless = $this->plus('be-galo', null);
+
+        $this->assertSame(Plan::Free, $ended->effectivePlan());
+        $this->assertNotNull(Limits::for($ended)->quotaBytes());
+        $this->assertNull(Limits::for($running)->quotaBytes());
+        $this->assertNull(Limits::for($endless)->quotaBytes());
+    }
+
+    public function test_the_command_moves_only_ended_plus_accounts_to_free_and_logs_each_once(): void
+    {
+        $ended = $this->plus('baigesi', Carbon::now()->subDay());
+        $running = $this->plus('galioja', Carbon::now()->addDays(40));
+        $endless = $this->plus('be-galo', null);
+        $free = $this->free('nemokamas', Carbon::now()->subDay());
+
+        $this->artisan('ftdsk:expire-plans')->expectsOutput('expired: 1, notices queued: 0')->assertSuccessful();
+
+        $this->assertSame(Plan::Free, $ended->refresh()->plan);
+        $this->assertSame(Plan::Plus, $running->refresh()->plan);
+        $this->assertSame(Plan::Plus, $endless->refresh()->plan);
+        $this->assertSame(Plan::Free, $free->refresh()->plan);
+
+        $entry = ActionLogEntry::query()->where('action', LoggedAction::PlanExpired->value)->sole();
+        $this->assertSame($ended->id, $entry->target_id);
+
+        $this->artisan('ftdsk:expire-plans')->expectsOutput('expired: 0, notices queued: 0');
+        $this->assertSame(1, ActionLogEntry::query()->where('action', LoggedAction::PlanExpired->value)->count());
+    }
+
+    public function test_after_the_end_new_files_follow_the_free_limit_but_nothing_is_taken_away(): void
+    {
+        config(['ftdsk.quota.free_bytes' => 100, 'ftdsk.quota.free_tolerance_bytes' => 10]);
+        $account = $this->plus('baigesi', Carbon::now()->addDay());
+        $account->forceFill(['bytes_originals' => 500])->save();
+        $quota = new Quota;
+
+        $quota->assertFits($account, 1_000_000);
+
+        Carbon::setTestNow('2027-06-17 12:00:00');
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+        $this->assertSame(Plan::Free, $account->refresh()->plan);
+
+        $this->assertSame(500, $account->refresh()->bytes_originals, 'Apimtis nemažinama.');
+        $this->expectException(QuotaExceeded::class);
+        $quota->assertFits($account, 1);
+    }
+
+    public function test_a_limit_agreed_by_hand_stays_after_the_end(): void
+    {
+        $account = $this->plus('sutarta', Carbon::now()->subDay());
+        $account->forceFill(['quota_bytes' => 777])->save();
+
+        $this->assertSame(777, Limits::for($account)->quotaBytes());
+    }
+
+    // ------------------------------------------------------------ laiškai
+
+    public function test_notices_are_queued_for_thirty_seven_and_one_days_before_the_end_and_only_once(): void
+    {
+        Queue::fake();
+        $d30 = $this->plus('trisdesimt', Carbon::now()->addDays(30));
+        $d7 = $this->plus('septynios', Carbon::now()->addDays(7));
+        $d1 = $this->plus('viena', Carbon::now()->addDays(1));
+        $this->plus('dvidesimt-devynios', Carbon::now()->addDays(29));
+        $this->plus('be-galo', null);
+        $noEmail = $this->plus('be-pasto', Carbon::now()->addDays(7));
+        $noEmail->forceFill(['email' => null])->save();
+        $this->free('nemokamas', Carbon::now()->addDays(7));
+
+        $this->assertSame(3, app(PlanExpirer::class)->notify());
+        $this->assertSame(0, app(PlanExpirer::class)->notify(), 'Antras paleidimas tą pačią dieną nieko nesiunčia.');
+
+        Queue::assertPushed(SendPlanNotice::class, 3);
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d30->id && $job->days === 30);
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d7->id && $job->days === 7);
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d1->id && $job->days === 1);
+    }
+
+    public function test_the_job_carries_only_ids_and_the_mail_goes_to_the_saved_address(): void
+    {
+        Mail::fake();
+        $account = $this->plus('baigsis', Carbon::parse('2027-07-15 23:59:59'));
+
+        $job = new SendPlanNotice($account->id, 30);
+        $this->assertStringNotContainsString('example.com', serialize($job), 'Eilėje – tik id ir dienos, ne adresas.');
+
+        $job->handle();
+
+        Mail::assertSent(PlanEnding::class, function (PlanEnding $mail) use ($account): bool {
+            return $mail->hasTo((string) $account->email)
+                && $mail->days === 30
+                && $mail->date === '2027-07-15';
+        });
+    }
+
+    public function test_no_mail_when_the_account_is_no_longer_plus_has_ended_or_is_gone(): void
+    {
+        Mail::fake();
+        $free = $this->free('nemokamas', Carbon::now()->addDays(7));
+        $ended = $this->plus('baigesi', Carbon::now()->subDay());
+
+        (new SendPlanNotice($free->id, 7))->handle();
+        (new SendPlanNotice($ended->id, 7))->handle();
+        (new SendPlanNotice('01HZZZZZZZZZZZZZZZZZZZZZZZ', 7))->handle();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_mail_text_names_the_date_the_free_limits_and_the_contact(): void
+    {
+        $mail = new PlanEnding(7, '2028-03-31', '15 GB', 25, 'hello@example.com');
+
+        $mail->assertSeeInText('2028-03-31');
+        $mail->assertSeeInText('15 GB');
+        $mail->assertSeeInText('25 MB');
+        $mail->assertSeeInText('hello@example.com');
+
+        $withoutContact = new PlanEnding(1, '2028-03-31', '15 GB', 25, null);
+        $withoutContact->assertDontSeeInText('@');
+    }
+
+    public function test_the_command_runs_nightly(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'ftdsk:expire-plans'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('40 3 * * *', $event->expression);
+    }
+
+    private function plus(string $slug, ?Carbon $until): Account
+    {
+        return $this->account($slug, Plan::Plus, $until);
+    }
+
+    private function free(string $slug, ?Carbon $until): Account
+    {
+        return $this->account($slug, Plan::Free, $until);
+    }
+
+    private function account(string $slug, Plan $plan, ?Carbon $until): Account
+    {
+        $account = new Account(['plan' => $plan]);
+        $account->slug = $slug;
+        $account->email = $slug.'@example.com';
+        $account->plan_until = $until;
+        $account->save();
+
+        return $account;
+    }
+}
