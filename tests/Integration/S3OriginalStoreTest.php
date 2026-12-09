@@ -93,8 +93,7 @@ class S3OriginalStoreTest extends TestCase
         $url = $this->store->uploadUrl($key, 1000, now()->addMinutes(5));
 
         // Jei šis testas krenta, saugykla (RustFS) nepatikrina pasirašyto Content-Length: tai rašoma PR ir
-        // klausiama Sergej dėl OVH. Testas nekeičiamas ir netrinamas, kad praeitų (15 taisyklė): jį pažymi
-        // markTestSkipped su šia priežastimi tik kartu su sprendimu PR apraše.
+        // klausiama Sergej dėl OVH. Testas nekeičiamas, nepraleidžiamas ir netrinamas, kad praeitų (15 ir 34 taisyklės).
         foreach ([random_bytes(2000), random_bytes(999)] as $body) {
             $response = Http::withBody($body, 'image/jpeg')->put($url);
 
