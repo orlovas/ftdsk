@@ -84,9 +84,15 @@ class SubdomainLinksTest extends TestCase
     {
         $slug = $this->album->slug;
 
+        $form = rtrim((string) config('app.url'), '/').route('report', ['url' => Subdomains::url('jonas', $slug)], false);
+
         $this->get('http://jonas.localhost/'.$slug)
             ->assertOk()
-            ->assertSee('href="'.e(route('report', ['url' => Subdomains::url('jonas', $slug)])).'"', false);
+            ->assertSee('href="'.e($form).'"', false);
+
+        // Forma subdomene neegzistuoja (tik galerija), todėl nuoroda eina į pagrindinį adresą ir ten atsidaro.
+        $this->get('http://jonas.localhost/pranesti')->assertNotFound();
+        $this->get($form)->assertOk();
     }
 
     public function test_the_report_form_links_a_subdomain_address_to_the_album_and_the_photo(): void
@@ -100,11 +106,11 @@ class SubdomainLinksTest extends TestCase
         $withPhoto = ReportTarget::resolve(ReportTarget::normalize('https://JONAS.localhost/'.$slug.'/'.$photo->id.'/'));
         $this->assertSame([$this->album->id, $photo->id], [$withPhoto['album_id'], $withPhoto['photo_id']]);
 
-        // Senas kelias su www ir subdomenas, kurio vardo SlugPolicy nepriima, kelio dalių nekeičia.
+        // Senas kelias su www ir subdomenas, kurio vardo SlugPolicy nepriima (admin, per trumpas), kelio dalių nekeičia.
         $old = ReportTarget::resolve(ReportTarget::normalize('https://www.localhost/jonas/'.$slug));
         $this->assertSame($this->album->id, $old['album_id']);
         $this->assertNull(ReportTarget::resolve(ReportTarget::normalize('https://admin.localhost/'.$slug))['album_id']);
-        $this->assertNull(ReportTarget::resolve(ReportTarget::normalize('https://ona.localhost/'.$slug))['album_id']);
+        $this->assertNull(ReportTarget::resolve(ReportTarget::normalize('https://ab.localhost/'.$slug))['album_id']);
     }
 
     public function test_a_subdomain_address_is_ours_and_a_foreign_one_is_not(): void

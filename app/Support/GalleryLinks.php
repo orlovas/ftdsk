@@ -37,6 +37,15 @@ final class GalleryLinks
     }
 
     /**
+     * Pranešimo apie turinį forma (D-273): visada pagrindiniame adrese (APP_URL), nes subdomene yra tik galerija
+     * (Subdomains::guard); $url – galerijos adresas, apie kurį pranešama.
+     */
+    public static function report(string $url): string
+    {
+        return rtrim((string) config('app.url'), '/').route('report', ['url' => $url], false);
+    }
+
+    /**
      * @param  array<string, mixed>  $parameters
      */
     public static function route(string $name, array $parameters = []): string

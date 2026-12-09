@@ -59,7 +59,7 @@ final class ReportTarget
         $label = Subdomains::label($host);
 
         if ($label !== null && Subdomains::eligible($label)) {
-            array_unshift($segments, strtolower($label));
+            array_unshift($segments, $label);
         }
 
         if (count($segments) < 2) {
