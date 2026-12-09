@@ -194,7 +194,7 @@ jobs:
         run: |
           docker run --rm ftdsk-web:ci caddy list-modules | grep -x 'dns.providers.cloudflare'
           for mode in internal cloudflare; do
-            docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=dummy ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
 
       - name: Only Caddy publishes ports; memory and CPU limits; restart policy; workers
