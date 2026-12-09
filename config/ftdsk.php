@@ -115,8 +115,10 @@ return [
             'files', 'api', 'app', 'admin', 'administrator', 'root', 'status', 'health', 'up', 'dev', 'test', 'staging', 'beta',
             'demo', 'localhost',
             // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
+            // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
+            'en', 'lt',
             'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
-            'registracija', 'privatumas', 'subtvarkytojai', 'en', 'lt', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
             'saskaitos', 'mokejimai', 'paypal', 'bank',

@@ -39,6 +39,14 @@ class LocaleCoreTest extends TestCase
         $this->assertFalse(Locales::isSupported(null));
     }
 
+    public function test_every_listed_language_is_a_reserved_first_path_segment(): void
+    {
+        // /en, /lt ... – pradinio puslapio adresai (routes/web.php): fotografo adresas jų užimti negali.
+        foreach (Locales::all() as $locale) {
+            $this->assertContains($locale, config('ftdsk.names.reserved'), $locale);
+        }
+    }
+
     public function test_accept_language_picks_the_best_listed_language_and_ties_go_to_the_default(): void
     {
         $this->assertSame(Locales::default(), GuestLocale::fromAcceptLanguage('fr-FR,fr;q=0.9'));

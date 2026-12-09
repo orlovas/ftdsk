@@ -7,10 +7,12 @@ use App\Http\GuestLocale;
 use App\Models\Account;
 use App\Models\DeviceSession;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Number;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Vienintelė vieta, kuri žino, kokios kalbos yra ir kuri iš jų taikoma užklausai (LOC1).
@@ -109,6 +111,22 @@ final class Locales
         }
 
         return GuestLocale::resolve($request);
+    }
+
+    /**
+     * Vykdo užklausą jai parinkta kalba ir po to (net po klaidos) grąžina ankstesnę: bendras abiejų middleware kūnas.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    public static function within(Request $request, Closure $next): Response
+    {
+        $restore = self::activate(self::resolve($request));
+
+        try {
+            return $next($request);
+        } finally {
+            $restore();
+        }
     }
 
     /**

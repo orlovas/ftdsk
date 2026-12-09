@@ -50,6 +50,14 @@ class Account extends Model implements HasLocalePreference
     }
 
     /**
+     * Kalba, kuria siunčiami laiškai paskyros adresu (Mail::to($account)): nepasirinkta – numatytoji.
+     */
+    public function preferredLocale(): ?string
+    {
+        return Locales::ofAccount($this);
+    }
+
+    /**
      * Kaip el. paštas saugomas ir ieškomas: be tarpų kraštuose, mažosiomis raidėmis.
      */
     public static function normalizeEmail(mixed $input): string

@@ -8,8 +8,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Nustato užklausos kalbą (Locales::resolve) ir po atsakymo grąžina ankstesnę. Kabineto grupėje eina po AuthenticateDevice,
- * nes paskyrą ima iš jo įrenginio.
+ * Pradinio puslapio, galerijos ir /pranesti kalba (Locales::resolve): pagal adresą arba svečio slapuką ir Accept-Language.
+ * bootstrap/app.php stato jį prieš ThrottleRequests, kad 429 atsakymai išeitų svečio kalba. Kabinetui – SetAccountLocale
+ * (jis priešingai nei šis turi eiti po AuthenticateDevice, todėl į prioritetų sąrašą nededamas).
  */
 final class SetLocale
 {
@@ -18,12 +19,6 @@ final class SetLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $restore = Locales::activate(Locales::resolve($request));
-
-        try {
-            return $next($request);
-        } finally {
-            $restore();
-        }
+        return Locales::within($request, $next);
     }
 }

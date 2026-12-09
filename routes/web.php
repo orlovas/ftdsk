@@ -20,6 +20,7 @@ use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
+use App\Http\Middleware\SetAccountLocale;
 use App\Http\Middleware\SetLocale;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
@@ -82,7 +83,7 @@ if (config('ftdsk.admin.enabled')) {
     });
 }
 
-Route::middleware([AuthenticateDevice::class, SetLocale::class])->prefix('app')->group(function () {
+Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix('app')->group(function () {
     Route::get('/', [AlbumController::class, 'index'])->name('app.albums');
 
     Route::get('/albums/new', [UploadController::class, 'create'])->name('app.albums.create');
