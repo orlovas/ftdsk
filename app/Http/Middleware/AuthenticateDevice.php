@@ -34,7 +34,9 @@ class AuthenticateDevice
 
         // Slapukas pratęsiamas kiekvieno apsilankymo metu, nebent įrenginys ką tik atšauktas.
         if ($device->revoked_at === null) {
-            $response->headers->setCookie(DeviceCookie::make(is_string($token = $request->cookie(DeviceCookie::name())) ? $token : ''));
+            $token = $request->cookie(DeviceCookie::name());
+
+            $response->headers->setCookie(DeviceCookie::make(is_string($token) ? $token : ''));
         }
 
         return $response;
