@@ -2,9 +2,11 @@
 # www → be www, PHP užklausos – php-fpm paslaugai „app“. SITE_DOMAIN ir ACME_EMAIL ateina iš serverio .env
 # (compose.prod.yaml). CI ir vietoje SITE_DOMAIN=localhost: tada sertifikatus išduoda vidinis Caddy CA.
 #
-# Pakaitinio simbolio sertifikatas: TLS_MODE=internal (numatyta; vidinis CA, naršyklė jam nepatikės) arba
-# TLS_MODE=cloudflare (Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN). Režimai – docker/prod/tls/*.caddy.
-# Pagrindinis adresas ir www sertifikatą gauna kaip anksčiau, be DNS-01.
+# Pakaitinio simbolio blokas (*.SITE_DOMAIN) priklauso nuo TLS_MODE, režimai – docker/prod/tls/*.caddy:
+#   off (numatyta) – bloko nėra, serveris veikia kaip iki G5: pagrindinis adresas ir www gauna savo Let's Encrypt sertifikatus;
+#   cloudflare – Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN (www tada dengiamas pakaitiniu sertifikatu);
+#   internal – vidinis CA (CI ir vietinis paleidimas; naršyklė jam nepatikės).
+# Bloko negalima palikti „internal“ serveryje: Caddy nustoja valdyti www sertifikatą, jei jį dengia pakaitinis.
 {
 	email {$ACME_EMAIL}
 	skip_install_trust
@@ -55,10 +57,7 @@ www.{$SITE_DOMAIN} {
 	import app_site
 }
 
-*.{$SITE_DOMAIN} {
-	import /etc/caddy/tls/{$TLS_MODE:internal}.caddy
-	import app_site
-}
+import /etc/caddy/tls/{$TLS_MODE:off}.caddy
 
 # Vidinis adresas sveikatos patikrai (compose healthcheck ir išleidimas): tik /up, jokio prievado į išorę.
 :8080 {

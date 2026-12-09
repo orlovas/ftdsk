@@ -145,6 +145,7 @@ jobs:
           {
             echo "FTDSK_TAG=ci"
             echo "SITE_DOMAIN=localhost"
+            echo "TLS_MODE=internal"
             echo "ACME_EMAIL=ci@example.com"
             echo "APP_ENV=production"
             echo "APP_DEBUG=false"
@@ -168,7 +169,6 @@ jobs:
           set -o pipefail
           curl -kfsS https://localhost/up -o /dev/null -w 'https://localhost/up %{http_code}\n'
           curl -ksS -o /dev/null -w 'www %{http_code} -> %{redirect_url}\n' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login
-          test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
           headers=$(curl -ksSI https://localhost/login)
           for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
             echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
@@ -189,13 +189,20 @@ jobs:
           test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/css/ftdsk.css)" = 200
           test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
 
-      # Cloudflare režimas: modulis yra atvaizde, o Caddyfile su juo praeina patikrą (tinklo nereikia, raktas netikras).
-      - name: Caddyfile validates in both TLS modes; the Cloudflare DNS module is built in
+      # Režimai: modulis yra atvaizde, Caddyfile su juo praeina patikrą (tinklo nereikia, raktas netikras formato), o
+      # numatytame režime pakaitinio simbolio bloko nėra: kitaip Caddy nustotų valdyti www sertifikatą (jį dengtų *.SITE_DOMAIN).
+      - name: Caddyfile validates in every TLS mode; the default has no wildcard block; the Cloudflare DNS module is built in
         run: |
           docker run --rm ftdsk-web:ci caddy list-modules | grep -x 'dns.providers.cloudflare'
-          for mode in internal cloudflare; do
+          for mode in off internal cloudflare; do
             docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
+          default=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          echo "$default" | grep -q 'www.ftd.sk'
+          if echo "$default" | grep -qF '*.ftd.sk'; then echo "the default mode must not define *.ftd.sk"; exit 1; fi
+          cloudflare=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=cloudflare -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          echo "$cloudflare" | grep -qF '*.ftd.sk'
+          if echo "$cloudflare" | grep -q 'ci0000000000'; then echo "the token must not end up in the adapted config"; exit 1; fi
 
       - name: Only Caddy publishes ports; memory and CPU limits; restart policy; workers
         run: |

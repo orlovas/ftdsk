@@ -40,7 +40,7 @@ CMD ["php-fpm"]
 
 # Caddy su Cloudflare DNS moduliu (G5: *.ftd.sk sertifikatas per DNS-01). Modulis surenkamas čia, o ne parsisiunčiamas paleidžiant.
 FROM caddy:2.10-builder AS caddy-build
-RUN xcaddy build --with github.com/caddy-dns/cloudflare
+RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4
 
 # Caddy (HTTPS) su viešais failais (css, js, uppy). PHP užklausas perduoda paslaugai „app“ (docker/prod/Caddyfile).
 FROM caddy:2.10 AS web

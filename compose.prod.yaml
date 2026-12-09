@@ -27,9 +27,12 @@ services:
         environment:
             SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN}
             ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL}
-            # Pakaitinio simbolio sertifikatas (*.SITE_DOMAIN): internal (numatyta) arba cloudflare + raktas (G5).
-            TLS_MODE: ${TLS_MODE:-internal}
-            CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+            # Pakaitinio simbolio sertifikatas (*.SITE_DOMAIN): off (numatyta, kaip iki G5) arba cloudflare (G5).
+            TLS_MODE: ${TLS_MODE:-off}
+        # Cloudflare raktas (Zone.DNS:Edit) – tik Caddy: atskirame faile, kad nepatektų į PHP konteinerius (jie skaito .env).
+        env_file:
+            - path: caddy.env
+              required: false
         ports:
             - '80:80'
             - '443:443'
