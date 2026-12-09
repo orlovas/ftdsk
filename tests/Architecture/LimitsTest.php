@@ -32,15 +32,21 @@ class LimitsTest extends TestCase
             }
             $code = $this->codeWithoutComments($file);
 
+            // Visas „ftdsk.quota“ masyvas arba raktas su tašku (ne „ftdsk.quota_exceeded“ ir panašūs vertimų raktai).
             foreach (self::KEYS as $key) {
-                if (str_contains($code, $key)) {
+                if (preg_match('/'.preg_quote($key, '/').'(?![A-Za-z_])/', $code) === 1) {
                     $violations[] = "$file: $key";
                 }
             }
 
+            // Tas pats raktas be priekyje esančio „ftdsk.“ (Arr::get(config('ftdsk'), 'quota.free_bytes'), data_get).
+            if (preg_match('/quota\.free_|upload\.max_file_bytes|device\.max_per_account/', $code) === 1) {
+                $violations[] = "$file: sudėtinis raktas be Limits";
+            }
+
             // config('ftdsk.upload') ar config('ftdsk')['upload'] su vėliau paimtu max_file_bytes taip pat apeitų Limits.
-            // Paskyros stulpelių vardai modelyje (casts) ir migracijoje – ne skaitymas.
-            $isColumnDefinition = str_starts_with($file, 'app/Models/') || str_starts_with($file, 'database/');
+            // Paskyros stulpelių vardai jos modelyje (casts) ir migracijose – ne skaitymas.
+            $isColumnDefinition = $file === 'app/Models/Account.php' || str_starts_with($file, 'database/migrations/');
             if (! $isColumnDefinition && preg_match('/[\'"](max_file_bytes|max_per_account|free_bytes|free_tolerance_bytes)[\'"]/', $code) === 1) {
                 $violations[] = "$file: skaičius be Limits";
             }

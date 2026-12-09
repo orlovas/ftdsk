@@ -14,6 +14,9 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property int|null $quota_bytes Sutarta originalų riba; null – kaip tarifo (Limits)
+ * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
+ * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
@@ -39,7 +42,6 @@ class Account extends Model
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
-            'plan_until' => 'datetime',
             'quota_bytes' => 'integer',
             'max_file_bytes' => 'integer',
             'max_devices' => 'integer',
