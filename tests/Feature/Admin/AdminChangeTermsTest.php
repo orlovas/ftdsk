@@ -20,7 +20,7 @@ use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
 /**
- * LIM3 (D-326, D-329): owner su šviežiu kodu keičia paskyros tarifą, jo pabaigą ir sutartas ribas. Keičiami tik pakeisti
+ * LIM3 (D-326): owner su šviežiu kodu keičia paskyros tarifą, jo pabaigą ir sutartas ribas. Keičiami tik pakeisti
  * laukai; žurnale – naujos reikšmės be pastabos teksto; perspėjime – tik id; netinkama reikšmė nieko nekeičia.
  */
 class AdminChangeTermsTest extends TestCase
@@ -118,7 +118,6 @@ class AdminChangeTermsTest extends TestCase
             'plus without a date' => [['plan' => 'plus'], 'plan_until'],
             'plus with an impossible date' => [['plan' => 'plus', 'plan_until' => '2031-02-31'], 'plan_until'],
             'plus with a past date' => [['plan' => 'plus', 'plan_until' => '2020-01-01'], 'plan_until'],
-            'free with a date' => [['plan' => 'free', 'plan_until' => '2031-01-01'], 'plan_until'],
             'long note' => [['limits_note' => str_repeat('a', 201)], 'limits_note'],
         ];
     }
@@ -134,6 +133,11 @@ class AdminChangeTermsTest extends TestCase
         $alerts = count($this->channel->messages);
 
         $this->submit($account, $fields)->assertSessionHasErrors($field);
+
+        // Klaida – savo tekstu, ne validacijos raktu (projekte nėra lang/lt/validation.php).
+        $message = session('errors')->first($field);
+        $this->assertStringNotContainsString('validation.', $message);
+        $this->assertNotSame('', $message);
 
         $fresh = Account::query()->findOrFail($account->id);
         $this->assertSame(Plan::Free, $fresh->plan);
@@ -154,6 +158,18 @@ class AdminChangeTermsTest extends TestCase
         $this->submit($account, ['max_file_mb' => '3583'])->assertSessionHasNoErrors();
 
         $this->assertSame(3583 * 1024 ** 2, $account->refresh()->max_file_bytes);
+    }
+
+    public function test_a_decimal_comma_is_accepted_for_the_quota_and_the_file_limit(): void
+    {
+        $account = $this->account('jonas');
+        $this->signInAs(AdminRole::Owner);
+
+        $this->submit($account, ['quota_gb' => '20,5', 'max_file_mb' => '1,5'])->assertSessionHasNoErrors();
+
+        $account->refresh();
+        $this->assertSame((int) (20.5 * 1024 ** 3), $account->quota_bytes);
+        $this->assertSame((int) (1.5 * 1024 ** 2), $account->max_file_bytes);
     }
 
     public function test_an_unchanged_form_is_refused_without_a_log_row_or_an_alert(): void
@@ -196,6 +212,38 @@ class AdminChangeTermsTest extends TestCase
         $this->assertSame(['note_changed' => true], ActionLogEntry::query()->where('action', LoggedAction::AccountTermsChanged->value)->sole()->meta);
     }
 
+    public function test_a_file_limit_that_is_not_a_round_number_of_megabytes_survives_a_save_of_another_field(): void
+    {
+        $account = $this->account('jonas');
+        $account->forceFill(['max_file_bytes' => 1500000])->save();
+        $this->signInAs(AdminRole::Owner);
+
+        $this->get('/admin/accounts/'.$account->id)->assertOk()->assertSee('value="1.43"', false);
+        $this->submit($account, ['max_devices' => '4'])->assertSessionHasNoErrors();
+
+        $account->refresh();
+        $this->assertSame(1500000, $account->max_file_bytes);
+        $this->assertSame(4, $account->max_devices);
+    }
+
+    public function test_plus_without_an_end_date_and_plus_with_a_lapsed_date_can_be_saved_for_another_field(): void
+    {
+        $account = $this->account('jonas');
+        $account->forceFill(['plan' => Plan::Plus])->save();
+        $this->signInAs(AdminRole::Owner);
+
+        $this->submit($account, ['max_devices' => '3'])->assertSessionHasNoErrors();
+        $this->assertNull($account->refresh()->plan_until);
+        $this->assertSame(3, $account->max_devices);
+
+        // Plus, kurio data jau praėjo, bet ftdsk:expire-plans dar nepaleista: kito lauko keitimas datos nelieskia.
+        $lapsed = now()->subDay();
+        $account->forceFill(['plan_until' => $lapsed])->save();
+        $this->submit($account, ['max_devices' => '4'])->assertSessionHasNoErrors();
+        $this->assertSame($lapsed->getTimestamp(), $account->refresh()->plan_until?->getTimestamp());
+        $this->assertSame(4, $account->max_devices);
+    }
+
     public function test_an_expired_account_keeps_its_old_end_date_and_cannot_return_to_plus_with_it(): void
     {
         $account = $this->account('jonas');
@@ -232,6 +280,21 @@ class AdminChangeTermsTest extends TestCase
         $this->assertSame(Plan::Free, $account->plan);
         $this->assertSame($until->getTimestamp(), $account->plan_until?->getTimestamp());
         $this->assertSame(['plan' => 'free'], ActionLogEntry::query()->where('action', LoggedAction::AccountTermsChanged->value)->sole()->meta);
+    }
+
+    public function test_the_end_date_left_in_the_field_is_ignored_when_the_plan_becomes_free(): void
+    {
+        $account = $this->account('jonas');
+        $until = now()->addMonths(3);
+        $account->forceFill(['plan' => Plan::Plus, 'plan_until' => $until])->save();
+        $this->signInAs(AdminRole::Owner);
+
+        // Forma Plus paskyrai rodo datą; operatorius pakeičia tik tarifą ir datos nenuvalo.
+        $this->submit($account, ['plan' => 'free'])->assertSessionHasNoErrors();
+
+        $account->refresh();
+        $this->assertSame(Plan::Free, $account->plan);
+        $this->assertSame($until->getTimestamp(), $account->plan_until?->getTimestamp());
     }
 
     public function test_extending_plus_changes_only_the_end_date(): void

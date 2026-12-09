@@ -6,7 +6,7 @@ use App\Models\Account;
 use Illuminate\Support\Carbon;
 
 /**
- * Paskyros sąlygų forma administravime (LIM3, D-329): kaip sutartos ribos rodomos ir kaip skaitomos atgal.
+ * Paskyros sąlygų forma administravime (LIM3, D-326): kaip sutartos ribos rodomos ir kaip skaitomos atgal.
  *
  * Apimtis – GB (iki 2 skaitmenų po kablelio), failo dydis – MB, abu 1024 pagrindu, kaip tarifų skaičiai. Forma ir
  * stulpelis lyginami forma pavidalu (units()): jei laukas nepaliestas, stulpelis nekeičiamas, net jei reikšmė į jį pateko

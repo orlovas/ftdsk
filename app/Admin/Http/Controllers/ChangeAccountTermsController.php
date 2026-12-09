@@ -21,7 +21,7 @@ use Illuminate\Validation\Validator as Validation;
 use function Illuminate\Support\defer;
 
 /**
- * LIM3: paskyros sąlygų keitimas (D-326, D-329): tarifas, ftdsk+ pabaiga, sutarta apimtis, failo dydis, įrenginių skaičius
+ * LIM3: paskyros sąlygų keitimas (D-326): tarifas, ftdsk+ pabaiga, sutarta apimtis, failo dydis, įrenginių skaičius
  * ir pastaba. Owner, šviežias kodas (AuthorizeAdminAction). Ribas sako Limits; čia jos tik įrašomos į paskyros stulpelius.
  *
  * Keičiami tik pakeisti laukai (forma lyginama su stulpeliu forma pavidalu, AccountTerms): nieko nepakeitus – klaida, eilutės
@@ -66,22 +66,28 @@ final class ChangeAccountTermsController
      */
     private function validated(Request $request): array
     {
+        // Lietuvis rašo „20,5“: kablelis prilyginamas taškui prieš tikrinant.
+        $request->merge(array_map(
+            fn (mixed $value): mixed => is_string($value) ? str_replace(',', '.', $value) : $value,
+            $request->only(['quota_gb', 'max_file_mb']),
+        ));
+
         $validator = Validator::make($request->all(), [
             'plan' => ['required', Rule::enum(Plan::class)],
             'plan_until' => ['nullable', 'date_format:Y-m-d'],
             'quota_gb' => ['nullable', 'regex:/^\d{1,6}(\.\d{1,2})?$/', 'numeric', 'min:0.01'],
-            'max_file_mb' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'max_file_mb' => ['nullable', 'regex:/^\d{1,6}(\.\d{1,2})?$/', 'numeric', 'min:0.01'],
             'max_devices' => ['nullable', 'integer', 'min:1', 'max:'.(int) config('ftdsk.admin.terms_max_devices')],
             'limits_note' => ['nullable', 'string', 'max:200'],
-        ]);
+        ], $this->messages());
 
         $validator->after(function (Validation $validator): void {
             $fileMb = $validator->getData()['max_file_mb'] ?? null;
 
             // Failas turi tilpti į vieną ZIP dalį (ZipPlanner), kitaip jo nebūtų galima atsisiųsti archyve.
-            if (is_numeric($fileMb) && (int) $fileMb * AccountTerms::BYTES_PER_MB >= (int) config('ftdsk.zip.max_part_bytes')) {
+            if (is_numeric($fileMb) && (float) $fileMb * AccountTerms::BYTES_PER_MB >= (int) config('ftdsk.zip.max_part_bytes')) {
                 $validator->errors()->add('max_file_mb', (string) __('admin.terms.file_too_big', [
-                    'mb' => intdiv((int) config('ftdsk.zip.max_part_bytes'), AccountTerms::BYTES_PER_MB) - 1,
+                    'mb' => intdiv((int) config('ftdsk.zip.max_part_bytes'), AccountTerms::BYTES_PER_MB),
                 ]));
             }
         });
@@ -100,6 +106,31 @@ final class ChangeAccountTermsController
     }
 
     /**
+     * Laukų klaidos – savo tekstu (projekte nėra lang/lt/validation.php: be šito administratorius matytų raktus).
+     *
+     * @return array<string, string>
+     */
+    private function messages(): array
+    {
+        $messages = [];
+
+        foreach ([
+            'plan' => ['required', 'enum'],
+            'plan_until' => ['date_format'],
+            'quota_gb' => ['regex', 'numeric', 'min'],
+            'max_file_mb' => ['regex', 'numeric', 'min'],
+            'max_devices' => ['integer', 'min', 'max'],
+            'limits_note' => ['string', 'max'],
+        ] as $field => $rules) {
+            foreach ($rules as $rule) {
+                $messages[$field.'.'.$rule] = (string) __('admin.terms.bad.'.$field, ['max' => (int) config('ftdsk.admin.terms_max_devices')]);
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
      * Įrašo pakeistus laukus į (užrakintą) paskyrą ir grąžina žurnalo meta; tuščias masyvas – nieko nepakeista.
      *
      * @param  array{plan: string, plan_until: ?string, quota_gb: ?string, max_file_mb: ?string, max_devices: ?int, limits_note: ?string}  $input
@@ -112,10 +143,8 @@ final class ChangeAccountTermsController
         $meta = [];
 
         if ($plan === Plan::Free) {
-            // Free neturi pabaigos: data čia nieko nereiškia. Pasibaigusio ftdsk+ data (PlanExpirer) lieka kaip buvo.
-            if ($until !== null) {
-                $this->refuse('plan_until', 'admin.terms.until_free');
-            }
+            // Free neturi pabaigos: data čia nieko nereiškia ir ignoruojama (forma Plus paskyrai ją rodo, o tarifą pakeitus ji
+            // lieka lauke). Ankstesnio ftdsk+ pabaigos data (PlanExpirer) išlieka kaip buvo.
         } else {
             $becomesPlus = $account->plan !== Plan::Plus;
             $untilChanged = ($until ?? '') !== AccountTerms::date($account);
@@ -127,6 +156,11 @@ final class ChangeAccountTermsController
 
             if ($until !== null && ($becomesPlus || $untilChanged) && AccountTerms::endOfDay($until)->isPast()) {
                 $this->refuse('plan_until', 'admin.terms.until_past');
+            }
+
+            // Į Plus perėjimas visada rašo datą į žurnalą, net jei ji sutampa su saugoma: iš žurnalo turi matytis, iki kada išduota.
+            if ($becomesPlus && ! $untilChanged) {
+                $meta['plan_until'] = $until;
             }
 
             if ($untilChanged) {

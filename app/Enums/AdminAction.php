@@ -21,7 +21,7 @@ enum AdminAction: string
     // R2: užblokuoti galeriją pagal pagrįstą pranešimą ir nuimti blokavimą (D-272).
     case BlockAlbum = 'block_album';
     case UnblockAlbum = 'unblock_album';
-    // LIM3: pakeisti paskyros sąlygas – tarifą, jo pabaigą ir sutartas ribas (D-326, D-329).
+    // LIM3: pakeisti paskyros sąlygas – tarifą, jo pabaigą ir sutartas ribas (D-326).
     case ChangeTerms = 'change_terms';
 
     /**
