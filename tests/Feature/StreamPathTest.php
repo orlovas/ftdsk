@@ -27,15 +27,16 @@ class StreamPathTest extends TestCase
 
     public function test_a_stream_without_a_file_path_is_an_error(): void
     {
-        $memory = fopen('php://memory', 'r+');
-        $this->assertNotFalse($memory);
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $this->assertNotFalse($pair);
 
         try {
             $this->expectException(RuntimeException::class);
 
-            StreamPath::of($memory);
+            StreamPath::of($pair[0]);
         } finally {
-            fclose($memory);
+            fclose($pair[0]);
+            fclose($pair[1]);
         }
     }
 }
