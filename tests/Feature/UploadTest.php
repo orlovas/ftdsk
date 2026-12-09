@@ -156,7 +156,9 @@ class UploadTest extends TestCase
 
             $response->assertJsonPath("files.$index.status", 'upload');
             $response->assertJsonPath("files.$index.photo", $photo->id);
-            $response->assertJsonPath("files.$index.url", $this->originals->uploadUrl($photo->original_key, now()->addMinutes(60)));
+            $response->assertJsonPath("files.$index.url", $this->originals->uploadUrl($photo->original_key, $photo->bytes_declared, now()->addMinutes(60)));
+            // Nuoroda pasirašoma būtent su užsakytu dydžiu (IMG_0001.jpg – 5 MB, IMG_0002.HEIC – 3 MB).
+            $this->assertSame([5 * self::MB, 3 * self::MB][$index], $this->originals->uploadSizes[$photo->original_key]);
         }
     }
 

@@ -4,6 +4,7 @@ namespace App\Storage;
 
 use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
+use Aws\Signature\SignatureProvider;
 use DateTimeInterface;
 use GuzzleHttp\Psr7\StreamWrapper;
 use Illuminate\Support\Facades\Log;
@@ -31,13 +32,16 @@ final class S3OriginalStore implements OriginalStore
      */
     public function __construct(private readonly array $config) {}
 
-    public function uploadUrl(string $key, DateTimeInterface $expiresAt): string
+    public function uploadUrl(string $key, int $bytes, DateTimeInterface $expiresAt): string
     {
         $client = $this->publicClient();
 
+        // ContentLength pasirašomas (PutSignature): naršyklė tikslų dydį deda pati, o saugykla kitokio nepriima.
+        // ContentType tyčia nepasirašomas: Uppy siunčia file.type, o HEIC jis dažnai tuščias – parašas išsiskirtų.
         $command = $client->getCommand('PutObject', [
             'Bucket' => $this->config['bucket'],
             'Key' => $key,
+            'ContentLength' => $bytes,
         ]);
 
         return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
@@ -229,12 +233,23 @@ final class S3OriginalStore implements OriginalStore
 
     private function publicClient(): S3Client
     {
-        return $this->public ??= $this->client($this->config['public_endpoint'] ?? $this->config['endpoint']);
+        return $this->public ??= $this->client($this->config['public_endpoint'] ?? $this->config['endpoint'], signsContentLength: true);
     }
 
-    private function client(string $endpoint): S3Client
+    private function putSignatureProvider(): callable
+    {
+        $default = SignatureProvider::defaultProvider();
+
+        return static fn ($version, $service, $region) => in_array($version, ['v4', 's3v4'], true) && $service === 's3'
+            ? new PutSignature($service, $region)
+            : $default($version, $service, $region);
+    }
+
+    private function client(string $endpoint, bool $signsContentLength = false): S3Client
     {
         return new S3Client([
+            // Tik nuorodoms naršyklei: programos pačios užklausoms Content-Length pasirašyti nereikia.
+            'signature_provider' => $signsContentLength ? $this->putSignatureProvider() : SignatureProvider::defaultProvider(),
             'version' => 'latest',
             'region' => $this->config['region'],
             'endpoint' => $endpoint,

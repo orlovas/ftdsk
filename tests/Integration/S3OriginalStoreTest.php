@@ -45,7 +45,7 @@ class S3OriginalStoreTest extends TestCase
 
         $this->assertNull($this->store->size($key));
 
-        $url = $this->store->uploadUrl($key, now()->addMinutes(5));
+        $url = $this->store->uploadUrl($key, 300_000, now()->addMinutes(5));
 
         $this->assertStringStartsWith($this->endpoint.'/ftdsk-originals-test/'.$key.'?', $url);
 
@@ -55,12 +55,59 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame(300_000, $this->store->size($key));
     }
 
+    public function test_the_upload_url_signs_the_declared_size_and_not_the_content_type(): void
+    {
+        $url = $this->store->uploadUrl('o/test/'.Str::ulid(), 1234, now()->addMinutes(5));
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        // Be PutSignature SDK pasirašytų tik „host“ ir dydis nebūtų saugomas niekaip.
+        $this->assertSame('content-length;host', $query['X-Amz-SignedHeaders']);
+    }
+
+    public function test_an_object_of_exactly_the_declared_size_is_accepted(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $body = random_bytes(300_000);
+
+        $response = Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, 300_000, now()->addMinutes(5)));
+
+        $this->assertSame(200, $response->status(), $response->body());
+        $this->assertSame(300_000, $this->store->size($key));
+    }
+
+    public function test_the_content_type_is_not_signed_so_an_empty_one_still_works(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+
+        // Uppy HEIC failams dažnai siunčia tuščią file.type: parašas dėl to skirtis negali.
+        $response = Http::withBody('heic', '')->put($this->store->uploadUrl($key, 4, now()->addMinutes(5)));
+
+        $this->assertSame(200, $response->status(), $response->body());
+        $this->assertSame(4, $this->store->size($key));
+    }
+
+    public function test_an_object_of_another_size_than_declared_is_refused_and_nothing_is_stored(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+        $url = $this->store->uploadUrl($key, 1000, now()->addMinutes(5));
+
+        // Jei šis testas krenta, saugykla (RustFS) nepatikrina pasirašyto Content-Length: tai rašoma PR ir
+        // klausiama Sergej dėl OVH, testo nekeičiama (CLAUDE.md, 15 taisyklė).
+        foreach ([random_bytes(2000), random_bytes(999)] as $body) {
+            $response = Http::withBody($body, 'image/jpeg')->put($url);
+
+            $this->assertSame(403, $response->status(), $response->body());
+            $this->assertNull($this->store->size($key));
+        }
+    }
+
     public function test_the_object_can_be_read_back_as_a_stream_byte_for_byte(): void
     {
         $key = 'o/test/'.Str::ulid();
         $body = random_bytes(1_500_000);
 
-        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
+        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, 1_500_000, now()->addMinutes(5)))->status());
 
         $stream = $this->store->read($key);
 
@@ -96,7 +143,7 @@ class S3OriginalStoreTest extends TestCase
     {
         $key = 'o/test/'.Str::ulid();
         $other = 'o/test/'.Str::ulid();
-        $url = $this->store->uploadUrl($key, now()->addMinutes(5));
+        $url = $this->store->uploadUrl($key, 1, now()->addMinutes(5));
 
         $response = Http::withBody('x', 'image/jpeg')->put(str_replace($key, $other, $url));
 
@@ -107,7 +154,7 @@ class S3OriginalStoreTest extends TestCase
     public function test_an_expired_url_is_refused(): void
     {
         $key = 'o/test/'.Str::ulid();
-        $url = $this->store->uploadUrl($key, now()->addSeconds(1));
+        $url = $this->store->uploadUrl($key, 1, now()->addSeconds(1));
 
         sleep(2);
 
@@ -122,7 +169,7 @@ class S3OriginalStoreTest extends TestCase
         $key = 'o/test/'.Str::ulid();
         $body = random_bytes(1_500_000);
 
-        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
+        $this->assertSame(200, Http::withBody($body, 'image/jpeg')->put($this->store->uploadUrl($key, 1_500_000, now()->addMinutes(5)))->status());
 
         $response = Http::get($this->store->downloadUrl($key, 'Vestuvių nuotrauka.jpg', 'image/jpeg', now()->addMinutes(5)));
 
@@ -135,8 +182,8 @@ class S3OriginalStoreTest extends TestCase
         $key = 'o/test/'.Str::ulid();
         $other = 'o/test/'.Str::ulid();
 
-        $this->assertSame(200, Http::withBody('x', 'image/jpeg')->put($this->store->uploadUrl($key, now()->addMinutes(5)))->status());
-        $this->assertSame(200, Http::withBody('y', 'image/jpeg')->put($this->store->uploadUrl($other, now()->addMinutes(5)))->status());
+        $this->assertSame(200, Http::withBody('x', 'image/jpeg')->put($this->store->uploadUrl($key, 1, now()->addMinutes(5)))->status());
+        $this->assertSame(200, Http::withBody('y', 'image/jpeg')->put($this->store->uploadUrl($other, 1, now()->addMinutes(5)))->status());
 
         $url = $this->store->downloadUrl($key, 'a.jpg', 'image/jpeg', now()->addSeconds(1));
 
@@ -246,7 +293,7 @@ class S3OriginalStoreTest extends TestCase
     {
         $store = new S3OriginalStore(['public_endpoint' => 'http://localhost:9000'] + config('ftdsk.originals'));
 
-        $this->assertStringStartsWith('http://localhost:9000/', $store->uploadUrl('o/a/b/c', now()->addMinutes(5)));
+        $this->assertStringStartsWith('http://localhost:9000/', $store->uploadUrl('o/a/b/c', 1, now()->addMinutes(5)));
     }
 
     /** Nebaigtų multipart įkėlimų tuo raktu skaičius. Sąsaja to nemoka, todėl klausiama saugyklos tiesiai. */
