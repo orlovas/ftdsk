@@ -240,7 +240,7 @@ final class S3OriginalStore implements OriginalStore
     {
         $default = SignatureProvider::defaultProvider();
 
-        return static fn ($version, $service, $region) => in_array($version, ['v4', 's3v4'], true) && $service === 's3'
+        return static fn (string $version, string $service, string $region) => in_array($version, ['v4', 's3v4'], true) && $service === 's3'
             ? new PutSignature($service, $region)
             : $default($version, $service, $region);
     }
@@ -248,8 +248,6 @@ final class S3OriginalStore implements OriginalStore
     private function client(string $endpoint, bool $signsContentLength = false): S3Client
     {
         return new S3Client([
-            // Tik nuorodoms naršyklei: programos pačios užklausoms Content-Length pasirašyti nereikia.
-            'signature_provider' => $signsContentLength ? $this->putSignatureProvider() : SignatureProvider::defaultProvider(),
             'version' => 'latest',
             'region' => $this->config['region'],
             'endpoint' => $endpoint,
@@ -262,6 +260,6 @@ final class S3OriginalStore implements OriginalStore
                 'key' => $this->config['key'],
                 'secret' => $this->config['secret'],
             ],
-        ]);
+        ] + ($signsContentLength ? ['signature_provider' => $this->putSignatureProvider()] : []));
     }
 }
