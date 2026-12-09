@@ -46,7 +46,7 @@ class RegisterAlertTest extends TestCase
         $this->registrations(21);
         $this->artisan('ftdsk:register-alert')->assertSuccessful();
 
-        $this->travel(1)->days();
+        $this->travel(25)->hours();
         $this->registrations(21, 'sekanti');
         $this->artisan('ftdsk:register-alert')->assertSuccessful();
 
