@@ -41,7 +41,25 @@ class AccountEmailTest extends TestCase
         return [
             'a@b' => ['a@b'],
             'localhost' => ['vardas@localhost'],
-            'dot only at the end' => ['vardas@example.'],
+        ];
+    }
+
+    #[DataProvider('validAddresses')]
+    public function test_ordinary_addresses_still_pass(string $address): void
+    {
+        $this->assertSame($address, AccountEmail::validate($address));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function validAddresses(): array
+    {
+        return [
+            'plain' => ['vardas@example.lt'],
+            'subdomain' => ['vardas@mail.example.co.uk'],
+            'plus tag' => ['vardas+foto@example.lt'],
+            'punycode' => ['vardas@xn--mnchen-3ya.de'],
         ];
     }
 

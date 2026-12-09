@@ -93,6 +93,7 @@ class RegisterTest extends TestCase
         $cases = [
             'no email' => [['email' => ''], 'email'],
             'bad email' => [['email' => 'ne-pastas'], 'email'],
+            'email without a dot in the domain' => [['email' => 'jonas@pastas'], 'email'],
             'reserved name' => [['slug' => 'admin'], 'slug'],
             'reserved pattern' => [['slug' => 'ftdskfoto'], 'slug'],
             'too short' => [['slug' => 'ab'], 'slug'],

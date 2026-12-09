@@ -19,9 +19,9 @@ final class AccountEmail
     public const MAX_LENGTH = 254;
 
     /**
-     * RFC leidžia „a@b“ (adresas be taško domene), bet paskyroms tokio adreso nereikia: laiškas jam niekada neateitų.
+     * RFC leidžia „a@b“ (adresas be taško domene), bet paskyroms tokio adreso nereikia: tai beveik tikrai klaida rašant, o laiškų siunčiame į viešą internetą.
      */
-    private const DOMAIN_WITH_DOT = '/@[^@\s]+\.[^@\s.]+$/';
+    private const DOMAIN_WITH_DOT = '/@[^@\s]+\.[^@\s.]+$/D';
 
     /**
      * Adreso formos taisyklės ir jų pranešimai: tas pats rinkinys visur, kur adresas tikrinamas be unikalumo (registracija:
