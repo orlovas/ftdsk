@@ -38,6 +38,10 @@
         @endif
     </nav>
 
+    <footer class="gallery__footer">
+        @include('gallery.partials.report-link')
+    </footer>
+
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
