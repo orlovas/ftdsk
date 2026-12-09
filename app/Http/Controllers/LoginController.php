@@ -10,6 +10,7 @@ use App\Services\GalleryAccess;
 use App\Services\LoginLinkActivator;
 use App\Services\LoginMailLimiter;
 use App\Support\InAppBrowser;
+use App\Support\Limits;
 use App\Support\LimitWait;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -99,6 +100,7 @@ class LoginController extends Controller
             'token' => $token,
             'email' => $link->account->email,
             'replaced' => $activator->devicesToReplace($link->account),
+            'maxDevices' => Limits::for($link->account)->maxDevices(),
         ]);
     }
 

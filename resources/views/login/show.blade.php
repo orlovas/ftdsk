@@ -9,7 +9,7 @@
 
     @foreach ($replaced as $device)
         <p class="muted">{{ __('ftdsk.login.confirm.replaces', [
-            'max' => config('ftdsk.device.max_per_account'),
+            'max' => $maxDevices,
             'device' => $device->user_agent ?? __('ftdsk.devices.unknown'),
             'when' => \App\Support\DisplayTime::format($device->last_seen_at) ?? '—',
         ]) }}</p>

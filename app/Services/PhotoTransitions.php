@@ -12,6 +12,7 @@ use App\Processing\ProcessingResult;
 use App\Processing\StoredPreview;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
+use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use Closure;
 use DateTimeInterface;
@@ -93,7 +94,7 @@ final class PhotoTransitions
                 return $locked;
             }
 
-            $problem = $this->problemWith($locked, $actualBytes);
+            $problem = $this->problemWith($locked, $actualBytes, $account);
 
             if ($problem !== null) {
                 $locked->status = PhotoStatus::Failed;
@@ -281,11 +282,11 @@ final class PhotoTransitions
         });
     }
 
-    private function problemWith(Photo $photo, ?int $actualBytes): ?string
+    private function problemWith(Photo $photo, ?int $actualBytes, Account $account): ?string
     {
         return match (true) {
             $actualBytes === null => 'missing',
-            $actualBytes > (int) config('ftdsk.upload.max_file_bytes') => 'too_large',
+            $actualBytes > Limits::for($account)->maxFileBytes() => 'too_large',
             $actualBytes !== $photo->bytes_declared => 'size_mismatch',
             default => null,
         };
