@@ -74,6 +74,8 @@ class AdminSendLoginLinkTest extends TestCase
         Queue::fake();
         Mail::fake();
         $account = $this->account('jonas');
+        // Patvirtinta paskyra (G2): be įrenginio, kvietimo ir patvirtinimo žymos ji laikoma nauja registracija, o jai laiškas kitoks.
+        $account->forceFill(['email_verified_at' => now()])->save();
         $support = $this->signInAs(AdminRole::Support);
 
         $this->send($account)
