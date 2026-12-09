@@ -30,14 +30,24 @@ final class HumanCheck
         ];
     }
 
+    /** Paslėptas laukas užpildytas: tai robotas, žmogus jo nemato (masyvas ar bet kas ne tuščia taip pat). */
+    public static function trapped(Request $request): bool
+    {
+        $value = $request->input(self::HONEYPOT, '');
+
+        return $value !== '' && $value !== null;
+    }
+
     public static function passes(Request $request, int $minFillSeconds): bool
     {
-        if ((string) $request->input(self::HONEYPOT, '') !== '') {
+        if (self::trapped($request)) {
             return false;
         }
 
+        $started = $request->input('started');
+
         try {
-            $started = (int) Crypt::decryptString((string) $request->input('started'));
+            $started = (int) Crypt::decryptString(is_string($started) ? $started : '');
         } catch (DecryptException) {
             return false;
         }

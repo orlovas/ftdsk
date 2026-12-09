@@ -15,6 +15,7 @@ return [
     'have_account' => 'Jau turi paskyrą? Prisijungti', // RU: Уже есть аккаунт? Войти
     'error' => [
         'terms' => 'Be sutikimo su sąlygomis užsiregistruoti negalima.', // RU: Без согласия с условиями зарегистрироваться нельзя.
+        'too_fast' => 'Forma išsiųsta per greitai. Patikrink duomenis ir spausk „Registruotis“ dar kartą.', // RU: Форма отправлена слишком быстро. Проверь данные и нажми «Registruotis» ещё раз.
     ],
     'sent' => [
         'title' => 'Patikrink paštą', // RU: Проверь почту
