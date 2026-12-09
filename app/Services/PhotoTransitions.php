@@ -20,7 +20,6 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 
 /**
  * Vienintelė vieta, kur keičiama nuotraukos būsena ir deleted_at (B-02, 0.4, 7 invariantas).
@@ -55,7 +54,8 @@ final class PhotoTransitions
         $photo->status = PhotoStatus::Uploading;
         $photo->original_key = Photo::originalKey($album, $photo->id);
         $photo->original_name = $file->name;
-        $photo->kind = $this->media->forExtension($file->extension())->kind ?? throw new InvalidArgumentException('Unsupported file type: '.$file->name);
+        // UploadIntake jau atmetė neregistruotus plėtinius; kitu atveju lieka numatytasis „image“ (kaip stulpelio numatytoji).
+        $photo->kind = $this->media->forExtension($file->extension())->kind ?? $photo->kind;
         $photo->bytes_declared = $file->size;
         $photo->upload_expires_at = Carbon::instance($expiresAt);
         $photo->save();
@@ -292,7 +292,7 @@ final class PhotoTransitions
     {
         return match (true) {
             $actualBytes === null => 'missing',
-            $actualBytes > ($this->media->get($photo->kind)->maxBytes ?? Limits::for($account)->maxFileBytes()) => 'too_large',
+            $actualBytes > $this->media->get($photo->kind)->fileLimit(Limits::for($account)->maxFileBytes()) => 'too_large',
             $actualBytes !== $photo->bytes_declared => 'size_mismatch',
             default => null,
         };

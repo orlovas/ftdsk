@@ -406,7 +406,7 @@ class GalleryTest extends TestCase
         }
     }
 
-    public function test_the_download_types_cover_exactly_the_extensions_the_upload_accepts(): void
+    public function test_every_extension_the_upload_accepts_has_its_own_download_type(): void
     {
         // Naujas įkeliamas formatas be tipo čia gautų atsarginį, ir telefonas jo neįrašytų į „Nuotraukas“.
         // Nuo MED1 plėtinys ir tipas – vienas įrašas config ftdsk.media.types, todėl čia tikrinama, ar tipas tikrai yra.

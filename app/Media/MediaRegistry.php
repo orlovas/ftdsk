@@ -19,9 +19,20 @@ final class MediaRegistry
      */
     public function __construct(array $config)
     {
+        $seen = [];
+
         foreach ($config as $kind => $type) {
             if ($type['extensions'] === [] || ! is_a($type['handler'], MediaHandler::class, true)) {
                 throw new InvalidArgumentException("Media type \"$kind\" needs extensions and a MediaHandler class.");
+            }
+
+            foreach (array_keys($type['extensions']) as $extension) {
+                // Plėtinys – vienam tipui ir mažosiomis: paieška eina per strtolower, o Content-Type atiduodamas pagal plėtinį.
+                if ((string) $extension !== strtolower((string) $extension) || isset($seen[$extension])) {
+                    throw new InvalidArgumentException("Extension \"$extension\" of media type \"$kind\" is not lowercase or is already taken.");
+                }
+
+                $seen[$extension] = true;
             }
 
             $this->types[$kind] = new MediaType($kind, $type['extensions'], $type['handler'], $type['max_bytes'] ?? null);

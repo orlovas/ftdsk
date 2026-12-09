@@ -6,6 +6,7 @@ use App\Enums\PhotoStatus;
 use App\Media\ImageHandler;
 use App\Media\MediaRegistry;
 use App\Models\Photo;
+use App\Services\PhotoProcessor;
 use App\Services\UploadIntake;
 use App\Uploads\DeclaredFile;
 use App\Uploads\Verdict;
@@ -54,7 +55,8 @@ class MediaRegistryTest extends TestCase
         $body = 'FAKE'.random_bytes(2000);
         $photo = $this->accepted('Klipas/clip.XYZ', $body);
 
-        // Eilė sync: verifyUpload kartu paleido apdorojimą.
+        // Testuose eilė netikra (TestCase): apdorojimą paleidžiame patys, kaip tai daro ProcessPhoto.
+        app(PhotoProcessor::class)->process($photo->refresh());
         $photo->refresh();
 
         $this->assertSame('fake', $photo->kind);
@@ -86,6 +88,8 @@ class MediaRegistryTest extends TestCase
     public function test_content_that_does_not_match_the_chosen_type_is_rejected_by_that_types_handler(): void
     {
         $photo = $this->accepted('clip.xyz', 'Tai ne tas formatas.');
+
+        app(PhotoProcessor::class)->process($photo->refresh());
 
         $this->assertSame(PhotoStatus::Rejected, $photo->refresh()->status);
         $this->assertSame(0, $photo->previews()->count());
@@ -145,6 +149,32 @@ class MediaRegistryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new MediaRegistry(['x' => ['extensions' => ['x' => 'a/b'], 'handler' => self::class]]);
+    }
+
+    public function test_an_extension_may_not_repeat_or_be_written_in_capitals(): void
+    {
+        $handler = FakeMediaHandler::class;
+
+        foreach ([
+            ['a' => ['extensions' => ['x' => 'a/b'], 'handler' => $handler], 'b' => ['extensions' => ['x' => 'a/c'], 'handler' => $handler]],
+            ['a' => ['extensions' => ['JPG' => 'a/b'], 'handler' => $handler]],
+            ['a' => ['extensions' => [], 'handler' => $handler]],
+        ] as $config) {
+            try {
+                new MediaRegistry($config);
+                $this->fail('The registry accepted '.json_encode(array_keys($config)));
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_the_file_limit_of_a_type_is_its_own_or_the_account_one(): void
+    {
+        $registry = app(MediaRegistry::class);
+
+        $this->assertSame(1234, $registry->get('image')->fileLimit(1234));
+        $this->assertSame(5000, $registry->get('fake')->fileLimit(1234));
     }
 
     public function test_an_unknown_kind_is_an_error_not_a_guess(): void

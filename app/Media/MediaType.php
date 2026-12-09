@@ -18,4 +18,12 @@ final readonly class MediaType
         public string $handler,
         public ?int $maxBytes,
     ) {}
+
+    /**
+     * Vieno failo riba šiam tipui: savo, jei sutarta, kitaip paskyros (Limits). Vienintelė vieta, kur tai sprendžiama.
+     */
+    public function fileLimit(int $accountLimit): int
+    {
+        return $this->maxBytes ?? $accountLimit;
+    }
 }

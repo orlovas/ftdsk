@@ -119,7 +119,7 @@ final class UploadIntake
                 continue;
             }
 
-            if ($file->size > ($type->maxBytes ?? $accountMaxBytes)) {
+            if ($file->size > $type->fileLimit($accountMaxBytes)) {
                 $verdicts[] = Verdict::rejected($file, 'size');
 
                 continue;
