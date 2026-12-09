@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage generated="1765267200">
+  <project timestamp="1765267200">
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Services/ExampleService.php">
+      <metrics statements="500" coveredstatements="397"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Http/Controllers/ExampleController.php">
+      <metrics statements="500" coveredstatements="397"/>
+    </file>
+    <metrics statements="1000" coveredstatements="794"/>
+  </project>
+</coverage>
