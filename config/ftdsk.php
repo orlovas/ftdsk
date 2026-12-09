@@ -70,6 +70,9 @@ return [
     // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
     'register' => [
         'min_fill_seconds' => 3,
+        // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
+        'unverified_days' => 7,
+        'prune_at' => '03:20',
     ],
 
     /*

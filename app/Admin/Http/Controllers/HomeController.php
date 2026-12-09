@@ -11,6 +11,7 @@ use App\Models\ContentReport;
 use App\Models\Invite;
 use App\Models\Photo;
 use App\Models\ZipPart;
+use App\Services\RegistrationStats;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -43,6 +44,8 @@ final class HomeController
          *     zip_stale: int,
          *     invites_expiring: int,
          *     reports_new: int,
+         *     registrations_day: int,
+         *     registrations_waiting: int,
          *     queues: array<string, int>,
          * } $summary
          */
@@ -85,6 +88,16 @@ final class HomeController
                 'count' => $summary['reports_new'],
             ],
             [
+                'label' => (string) __('register.admin.registrations_day'),
+                'url' => route('admin.accounts'),
+                'count' => $summary['registrations_day'],
+            ],
+            [
+                'label' => (string) __('register.admin.registrations_waiting'),
+                'url' => route('admin.accounts'),
+                'count' => $summary['registrations_waiting'],
+            ],
+            [
                 'label' => (string) __('admin.home.invites_expiring'),
                 'url' => route('admin.invites'),
                 'count' => $summary['invites_expiring'],
@@ -110,11 +123,14 @@ final class HomeController
      *     zip_stale: int,
      *     invites_expiring: int,
      *     reports_new: int,
+     *     registrations_day: int,
+     *     registrations_waiting: int,
      *     queues: array<string, int>,
      * }
      */
     private function counts(): array
     {
+        $registrations = new RegistrationStats;
         $now = Carbon::now();
         $longBuildBefore = $now->copy()->subMinutes(ZipPartsController::LONG_BUILD_MINUTES);
 
@@ -135,6 +151,8 @@ final class HomeController
                 ->where('expires_at', '<=', $now->copy()->addDays(self::INVITE_EXPIRING_DAYS))
                 ->count(),
             'reports_new' => ContentReport::query()->where('status', ReportStatus::New)->count(),
+            'registrations_day' => $registrations->lastDay(),
+            'registrations_waiting' => $registrations->waiting(),
             'queues' => QueueDepths::counts(),
         ];
     }
