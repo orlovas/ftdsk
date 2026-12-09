@@ -16,8 +16,11 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\SftpArchiveStore;
+use App\Support\Subdomains;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
@@ -70,6 +73,15 @@ class AppServiceProvider extends ServiceProvider
         if ((bool) config('ftdsk.landing.enabled') && blank(config('ftdsk.landing.contact_email'))) {
             throw new InvalidArgumentException('LANDING_CONTACT_EMAIL is required when LANDING_ENABLED=true.');
         }
+
+        // „__Host-“ slapuką naršyklė atmeta be Secure, su domain ar ne kelyje „/“: visi liktų neprisijungę, o klaidos nebūtų matyti.
+        if (str_starts_with((string) config('session.cookie'), '__Host-')
+            && (config('session.domain') !== null || config('session.secure') !== true || config('session.path') !== '/')) {
+            throw new InvalidArgumentException('A __Host- session cookie needs SESSION_DOMAIN empty, SESSION_SECURE_COOKIE=true and SESSION_PATH=/ (or set FTDSK_COOKIE_PREFIX empty).');
+        }
+
+        // Subdomene (G4) galima tik galerija: kitus maršrutus atmeta Subdomains::guard, kol jie dar nepaleido middleware.
+        Event::listen(RouteMatched::class, fn (RouteMatched $matched) => Subdomains::guard($matched->request, $matched->route));
 
         // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
         // Svečiams – pagal tinklą; fotografui – pagal paskyrą. Laravel throttle paleidžia anksčiau už AuthenticateDevice
