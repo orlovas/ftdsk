@@ -38,10 +38,16 @@ USER www-data
 ENTRYPOINT ["sh", "docker/prod/entrypoint.sh"]
 CMD ["php-fpm"]
 
+# Caddy su Cloudflare DNS moduliu (G5: *.ftd.sk sertifikatas per DNS-01). Modulis surenkamas čia, o ne parsisiunčiamas paleidžiant.
+FROM caddy:2.10-builder AS caddy-build
+RUN xcaddy build --with github.com/caddy-dns/cloudflare
+
 # Caddy (HTTPS) su viešais failais (css, js, uppy). PHP užklausas perduoda paslaugai „app“ (docker/prod/Caddyfile).
 FROM caddy:2.10 AS web
+COPY --from=caddy-build /usr/bin/caddy /usr/bin/caddy
 COPY --from=prod /app/public /srv/public
 COPY docker/prod/Caddyfile /etc/caddy/Caddyfile
+COPY docker/prod/tls /etc/caddy/tls
 
 # Vietinė kūrimo aplinka: git ir composer priklausomybėms, x265 – tik testams, kurie sugeneruoja HEIC failą.
 FROM base AS dev

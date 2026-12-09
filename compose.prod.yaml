@@ -27,6 +27,9 @@ services:
         environment:
             SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN}
             ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL}
+            # Pakaitinio simbolio sertifikatas (*.SITE_DOMAIN): internal (numatyta) arba cloudflare + raktas (G5).
+            TLS_MODE: ${TLS_MODE:-internal}
+            CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
         ports:
             - '80:80'
             - '443:443'

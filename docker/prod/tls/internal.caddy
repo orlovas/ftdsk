@@ -1,0 +1,2 @@
+# Pakaitinio simbolio sertifikatą išduoda vidinis Caddy CA (CI, vietinis paleidimas, ir serveris, kol nėra Cloudflare rakto).
+tls internal

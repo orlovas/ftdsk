@@ -1,0 +1,6 @@
+# Pakaitinio simbolio sertifikatas (*.SITE_DOMAIN, G5): Let's Encrypt per DNS-01, įrašą deda Caddy per Cloudflare API.
+# Raktas – tik iš aplinkos (serverio .env: CLOUDFLARE_API_TOKEN), į failus ir atvaizdą jis nepatenka.
+tls {
+	dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	resolvers 1.1.1.1
+}
