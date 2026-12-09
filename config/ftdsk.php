@@ -1,5 +1,7 @@
 <?php
 
+use App\Media\ImageHandler;
+
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
 
@@ -231,7 +233,7 @@ return [
                     'tif' => 'image/tiff',
                     'tiff' => 'image/tiff',
                 ],
-                'handler' => \App\Media\ImageHandler::class,
+                'handler' => ImageHandler::class,
                 'max_bytes' => null,
             ],
         ],
