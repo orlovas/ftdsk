@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\LoginToken;
 use App\Services\GalleryAccess;
 use App\Services\LoginLinkActivator;
+use App\Services\LoginMailLimiter;
 use App\Support\InAppBrowser;
 use App\Support\Limits;
 use App\Support\LimitWait;
@@ -43,7 +44,7 @@ class LoginController extends Controller
     /**
      * Atsakymas tas pats, ar paskyra su tokiu adresu yra, ar ne, ir ar adreso laiškų riba pasiekta.
      */
-    public function send(Request $request, GalleryAccess $networks): RedirectResponse
+    public function send(Request $request, GalleryAccess $networks, LoginMailLimiter $limiter): RedirectResponse
     {
         $decay = 60 * (int) config('ftdsk.login.decay_minutes');
         $network = $networks->loginNetwork($request);
@@ -64,15 +65,7 @@ class LoginController extends Controller
             ['email.required' => $message, 'email.email' => $message, 'email.max' => $message],
         )['email'];
 
-        // Laiškų riba – adresui iš to paties tinklo ir adresui per parą. Pirmoji neleidžia vienam tinklui užversti
-        // pašto ir kartu neužrakina savininko, kuris prašo iš savo tinklo; antroji – lubos, kurių neperžengia ir daug tinklų.
-        $perNetwork = 'login-email:'.hash('sha256', $email.'|'.$network);
-        $perDay = 'login-email-day:'.hash('sha256', $email);
-
-        if (! RateLimiter::tooManyAttempts($perNetwork, (int) config('ftdsk.login.max_letters_per_email_and_network'))
-            && ! RateLimiter::tooManyAttempts($perDay, (int) config('ftdsk.login.max_letters_per_email_per_day'))) {
-            RateLimiter::hit($perNetwork, $decay);
-            RateLimiter::hit($perDay, 24 * 60 * 60);
+        if ($limiter->attempt($email, $network)) {
             SendLoginLink::dispatch($email);
         }
 
@@ -102,7 +95,8 @@ class LoginController extends Controller
             return response()->view('invite.in_app_browser');
         }
 
-        return response()->view('login.show', [
+        // Registracijos nuoroda (G2): tas pats mygtukas ir tas pats aktyvatorius, tik kitas tekstas. Paskyra tuo metu dar be įrenginio.
+        return response()->view($link->account->awaitsVerification() ? 'register.confirm' : 'login.show', [
             'token' => $token,
             'email' => $link->account->email,
             'replaced' => $activator->devicesToReplace($link->account),

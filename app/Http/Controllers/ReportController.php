@@ -9,12 +9,11 @@ use App\Jobs\SendReportReceipt;
 use App\Models\Account;
 use App\Models\ContentReport;
 use App\Reports\ReportTarget;
-use Illuminate\Contracts\Encryption\DecryptException;
+use App\Support\HumanCheck;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -29,16 +28,11 @@ use function Illuminate\Support\defer;
  */
 final class ReportController extends Controller
 {
-    /** Paslėpto lauko vardas: žmogus jo nemato ir nepildo. */
-    private const HONEYPOT = 'homepage';
-
     public function create(Request $request): View
     {
         return view('report.create', [
             'categories' => ReportCategory::cases(),
-            // Pildymo pradžia – užšifruota: robotas negali jos pasukti atgal.
-            'started' => Crypt::encryptString((string) Carbon::now()->getTimestamp()),
-            'honeypot' => self::HONEYPOT,
+            ...HumanCheck::fields(),
             // Galerijos poraštė perduoda savo adresą; formoje jį galima pakeisti.
             'url' => is_string($request->query('url')) ? mb_substr($request->query('url'), 0, 2048) : '',
             'explanationMax' => (int) config('ftdsk.reports.explanation_max_length'),
@@ -71,7 +65,7 @@ final class ReportController extends Controller
             'good_faith.*' => __('ftdsk.report.error.good_faith'),
         ]);
 
-        if (! $this->looksHuman($request)) {
+        if (! HumanCheck::passes($request, (int) config('ftdsk.reports.min_fill_seconds'))) {
             return $this->sent();
         }
 
@@ -102,21 +96,6 @@ final class ReportController extends Controller
         defer(fn () => $alerts->received($report));
 
         return $this->sent();
-    }
-
-    private function looksHuman(Request $request): bool
-    {
-        if ((string) $request->input(self::HONEYPOT, '') !== '') {
-            return false;
-        }
-
-        try {
-            $started = (int) Crypt::decryptString((string) $request->input('started'));
-        } catch (DecryptException) {
-            return false;
-        }
-
-        return Carbon::now()->getTimestamp() - $started >= (int) config('ftdsk.reports.min_fill_seconds');
     }
 
     private function sent(): RedirectResponse
