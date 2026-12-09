@@ -2,6 +2,9 @@
 
 namespace App\Alerts;
 
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+
 /**
  * Kasdienis perspėjimas operatoriui apie registracijas (D-319 7, G3). Žinutėje tik skaičiai (D-259, Q-091): be el. pašto
  * adresų, paskyrų vardų ir id. Kai nieko nebuvo – tylu: tuščia žinutė kasdien būtų triukšmas.
@@ -9,6 +12,31 @@ namespace App\Alerts;
 final class RegistrationAlerts
 {
     public function __construct(private readonly AlertSender $sender) {}
+
+    /**
+     * Registracijų šuolis (D-347): tik skaičius ir riba, jokių asmens duomenų. Ne dažniau kaip kartą per UTC parą; jei žinutė
+     * nepasiekė kanalo, paros žyma nuimama ir kitas paleidimas bandys dar kartą.
+     */
+    public function spike(int $registered, int $threshold): bool
+    {
+        if ($registered <= $threshold) {
+            return false;
+        }
+
+        $key = 'register-alert:'.Carbon::now()->utc()->format('Y-m-d');
+
+        if (! Cache::add($key, true, Carbon::now()->addDays(2))) {
+            return false;
+        }
+
+        $sent = $this->sender->send('ftdsk: registrations in 24 h '.$registered.' exceed the threshold '.$threshold.'.', 'Registration spike alert not delivered.');
+
+        if (! $sent) {
+            Cache::forget($key);
+        }
+
+        return $sent;
+    }
 
     /**
      * @param  int  $registered  per paskutines 24 val. sukurta registracijų
