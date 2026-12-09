@@ -35,6 +35,8 @@ return [
     // Fotografų subdomenai (D-281, G4): šaknis – tuščia reiškia APP_URL serverį (vietoje ir CI – localhost, tad *.localhost).
     'subdomains' => [
         'root' => env('FTDSK_ROOT_DOMAIN'),
+        // Ar „pasidalinti“ nuorodos ir laiškai veda į <vardas>.<šaknis> (D-318). Įjungti tik kai veikia wildcard TLS (G5).
+        'links' => (bool) env('FTDSK_SUBDOMAIN_LINKS', false),
     ],
 
     'device' => [

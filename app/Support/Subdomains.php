@@ -46,6 +46,21 @@ final class Subdomains
         return substr($host, 0, -strlen($root) - 1);
     }
 
+    /** Ar nuorodos „pasidalinti“ ir laiškuose veda į subdomeną (FTDSK_SUBDOMAIN_LINKS): įjungiama, kai veikia wildcard TLS (G5). */
+    public static function linksEnabled(): bool
+    {
+        return self::root() !== '' && (bool) config('ftdsk.subdomains.links');
+    }
+
+    /** Subdomeno adresas: schema ir prievadas – iš APP_URL, vardas ir šaknis – kaip routes/web.php. */
+    public static function url(string $label, string $path = ''): string
+    {
+        $app = parse_url((string) config('app.url'));
+        $port = isset($app['port']) ? ':'.$app['port'] : '';
+
+        return ($app['scheme'] ?? 'https').'://'.$label.'.'.self::root().$port.'/'.ltrim($path, '/');
+    }
+
     /** Ar šį vardą galima rodyti subdomene: ta pati taisyklė kaip naujam adresui (SlugPolicy). */
     public static function eligible(string $label): bool
     {

@@ -12,6 +12,31 @@ use InvalidArgumentException;
 final class GalleryLinks
 {
     /**
+     * Adresas, kurį fotografas siunčia klientui ir kuris eina į laiškus (D-318): subdomenas, kai nuorodos į subdomenus
+     * įjungtos ir vardą SlugPolicy priima; kitaip senas kelias. Adresas – iš APP_URL, ne iš užklausos serverio vardo.
+     */
+    public static function shared(string $photographer, string $gallery): string
+    {
+        if (Subdomains::linksEnabled() && Subdomains::eligible($photographer)) {
+            return Subdomains::url($photographer, $gallery);
+        }
+
+        return rtrim((string) config('app.url'), '/').route('gallery.show', ['photographer' => $photographer, 'gallery' => $gallery], false);
+    }
+
+    /**
+     * Dabartinio galerijos puslapio viešas adresas pranešimo formai (D-273): pagal tai, kuriuo adresu svečias atėjo.
+     */
+    public static function current(): string
+    {
+        $label = Subdomains::label(request()->getHost());
+
+        return $label === null
+            ? rtrim((string) config('app.url'), '/').'/'.request()->path()
+            : Subdomains::url($label, request()->path());
+    }
+
+    /**
      * @param  array<string, mixed>  $parameters
      */
     public static function route(string $name, array $parameters = []): string
