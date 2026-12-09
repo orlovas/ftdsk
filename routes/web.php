@@ -25,6 +25,9 @@ use App\Http\Middleware\SetLocale;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
 
+// Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
+// Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} – paskutiniai.
+
 // Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
 foreach (Locales::all() as $locale) {
     Route::get($locale === Locales::default() ? '/' : '/'.$locale, [LandingController::class, 'show'])
