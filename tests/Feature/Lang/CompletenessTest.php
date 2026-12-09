@@ -17,12 +17,27 @@ class CompletenessTest extends TestCase
         'admin.php',
     ];
 
+    /**
+     * Failai, kurie kol kas yra tik lang/lt/ (juodraštis, LOC2/LIM5 išvers). Sąrašas gali tik mažėti:
+     * atsiradus lang/en/ failui, įrašą būtina pašalinti – tada jo raktai tikrinami kaip visi kiti.
+     */
+    private const array LT_ONLY_FILES = [
+        'plan.php',
+        'register.php',
+    ];
+
     public function test_language_files_match_and_keys_are_complete(): void
     {
         $ltFiles = $this->phpFiles(lang_path('lt'));
         $enFiles = $this->phpFiles(lang_path('en'));
 
-        $expectedEnFiles = array_values(array_diff($ltFiles, self::NON_TRANSLATED_FILES));
+        $expectedEnFiles = array_values(array_diff($ltFiles, self::NON_TRANSLATED_FILES, self::LT_ONLY_FILES));
+
+        $translatedLtOnly = array_values(array_intersect(self::LT_ONLY_FILES, $enFiles));
+        $this->assertSame([], $translatedLtOnly, 'LT_ONLY_FILES įrašas jau išverstas lang/en – pašalinkite: '.implode(', ', $translatedLtOnly));
+
+        $staleLtOnly = array_values(array_diff(self::LT_ONLY_FILES, $ltFiles));
+        $this->assertSame([], $staleLtOnly, 'LT_ONLY_FILES įrašo nėra lang/lt – pašalinkite: '.implode(', ', $staleLtOnly));
 
         $missingEnFiles = array_values(array_diff($expectedEnFiles, $enFiles));
         $this->assertSame([], $missingEnFiles, 'Trūksta angliškų vertimų failų: '.implode(', ', $missingEnFiles));
