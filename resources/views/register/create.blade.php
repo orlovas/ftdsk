@@ -1,0 +1,49 @@
+@extends('layouts.app')
+
+@section('title', __('register.title'))
+@section('page-class', 'page--narrow')
+
+@section('content')
+    <h1 class="title">{{ __('register.title') }}</h1>
+    <p>{{ __('register.lead') }}</p>
+
+    <form class="form-contents stack" method="post" action="{{ route('register.store') }}" novalidate>
+        @csrf
+        <input type="hidden" name="started" value="{{ $started }}">
+        <div hidden aria-hidden="true">
+            <input name="{{ $honeypot }}" type="text" value="" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="stack stack--tight">
+            <label class="label" for="register-email">{{ __('register.email') }}</label>
+            <input class="field" id="register-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email">
+            @error('email')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div class="stack stack--tight">
+            <label class="label" for="register-slug">{{ __('register.slug') }}</label>
+            <input class="field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
+                   autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="register-slug-hint">
+            <p class="muted" id="register-slug-hint">{{ __('register.slug_hint', ['host' => parse_url((string) config('app.url'), PHP_URL_HOST)]) }}</p>
+            @error('slug')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
+            <label class="choice__label">
+                <input type="checkbox" name="terms" value="1" @checked(old('terms'))>
+                {{ __('register.terms_before') }} <a class="link" href="{{ route('beta.terms') }}" target="_blank" rel="noopener">{{ __('register.terms_link') }}</a>
+            </label>
+            @error('terms')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <button class="button" type="submit">{{ __('register.submit') }}</button>
+    </form>
+
+    <p class="muted"><a class="link" href="{{ route('login') }}">{{ __('register.have_account') }}</a></p>
+@endsection
