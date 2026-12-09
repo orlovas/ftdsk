@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * Būseną, deleted_at ir archived_at keičia tik App\Services\PhotoTransitions.
@@ -81,7 +82,13 @@ class Photo extends Model
      */
     public function variantKey(string $variant): string
     {
-        return $this->previews->firstWhere('variant', $variant)->key;
+        $preview = $this->previews->firstWhere('variant', $variant);
+
+        if ($preview === null) {
+            throw new LogicException('The photo has no preview variant: '.$variant);
+        }
+
+        return $preview->key;
     }
 
     /**

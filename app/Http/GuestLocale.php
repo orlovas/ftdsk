@@ -31,11 +31,13 @@ final class GuestLocale
     {
         $cookie = $request->cookie(self::cookieName());
 
-        if (self::isSupported($cookie)) {
+        if (is_string($cookie) && self::isSupported($cookie)) {
             return $cookie;
         }
 
-        return self::fromAcceptLanguage($request->header('Accept-Language'));
+        $header = $request->header('Accept-Language');
+
+        return self::fromAcceptLanguage(is_string($header) ? $header : null);
     }
 
     /**

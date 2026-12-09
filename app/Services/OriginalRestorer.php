@@ -10,6 +10,7 @@ use App\Storage\OriginalCopy;
 use App\Storage\OriginalMismatch;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
+use App\Support\StreamPath;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -70,7 +71,7 @@ final class OriginalRestorer
                 return RestoreOutcome::WouldRestore;
             }
 
-            $written = $this->originals->restore($key, stream_get_meta_data($temporary)['uri']);
+            $written = $this->originals->restore($key, StreamPath::of($temporary));
         } finally {
             fclose($temporary);
         }

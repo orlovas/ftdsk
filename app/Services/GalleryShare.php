@@ -68,7 +68,7 @@ final class GalleryShare
      */
     private function message(Album $album, string $url): string
     {
-        return __('ftdsk.share.message.'.$album->access_mode->value, [
+        return __('ftdsk.share.message.'.($album->access_mode ?? AccessMode::Open)->value, [
             'url' => $url,
             'date' => (string) DisplayTime::format($album->temp_password_expires_at),
         ]);

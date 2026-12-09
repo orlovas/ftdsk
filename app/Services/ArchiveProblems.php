@@ -85,7 +85,11 @@ final class ArchiveProblems
     {
         $problem = Cache::get(self::key($photoId));
 
-        return is_array($problem) ? $problem : null;
+        if (! is_array($problem) || ! is_string($problem['reason'] ?? null) || ! is_string($problem['at'] ?? null)) {
+            return null;
+        }
+
+        return ['reason' => $problem['reason'], 'at' => $problem['at']];
     }
 
     public function openBreaker(): void

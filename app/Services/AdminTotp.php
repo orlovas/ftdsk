@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Admin;
+use InvalidArgumentException;
 use OTPHP\TOTP;
 use ParagonIE\ConstantTime\Base32;
 use Symfony\Component\Clock\NativeClock;
@@ -37,6 +38,10 @@ class AdminTotp
      */
     public function provisioningUri(string $secret, string $email): string
     {
+        if ($secret === '' || $email === '') {
+            throw new InvalidArgumentException('The TOTP secret and the label must not be empty.');
+        }
+
         $totp = TOTP::createFromSecret($secret, new NativeClock);
         $totp->setLabel($email);
         $totp->setIssuer(self::ISSUER);
@@ -60,6 +65,10 @@ class AdminTotp
      */
     public function consume(Admin $admin, string $code): bool
     {
+        if ($admin->totp_secret === '') {
+            return false;
+        }
+
         $totp = TOTP::createFromSecret($admin->totp_secret, new NativeClock);
 
         if (preg_match('/^\d{'.$totp->getDigits().'}$/', $code) !== 1) {
@@ -69,7 +78,7 @@ class AdminTotp
         $current = intdiv(now()->getTimestamp(), $totp->getPeriod());
 
         for ($step = $current; $step >= $current - (int) config('ftdsk.admin.totp_drift_steps'); $step--) {
-            if (! hash_equals($totp->at($step * $totp->getPeriod()), $code)) {
+            if (! hash_equals($totp->at(max(0, $step * $totp->getPeriod())), $code)) {
                 continue;
             }
 
