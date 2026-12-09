@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
 use App\Http\CurrentDevice;
+use App\Media\MediaRegistry;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\GalleryShare;
@@ -145,7 +146,7 @@ class UploadController extends Controller
                 ],
                 'limits' => [
                     'maxFileBytes' => $accountLimits->maxFileBytes(),
-                    'extensions' => $limits['extensions'],
+                    'extensions' => MediaRegistry::current()->extensions(),
                     'batchSize' => (int) $limits['batch_size'],
                     'maxFiles' => (int) $limits['max_plan_files'],
                     'parallel' => (int) $limits['parallel'],

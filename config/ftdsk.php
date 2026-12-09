@@ -1,5 +1,7 @@
 <?php
 
+use App\Media\ImageHandler;
+
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
 
@@ -180,7 +182,6 @@ return [
 
     'upload' => [
         'max_file_bytes' => 25 * 1024 * 1024,
-        'extensions' => ['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff'],
 
         // Kiek pasirašytų nuorodų išduodama viena užklausa ir kiek minučių jos galioja.
         'batch_size' => 50,
@@ -264,6 +265,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Medijos tipai
+    |--------------------------------------------------------------------------
+    |
+    | Ką priimame (MED1). Raktas – photos.kind. `extensions`: plėtinys → Content-Type atiduodant originalą (jis ir
+    | įkėlimo baltasis sąrašas); `handler`: App\Media\MediaHandler (parašas ir variantai); `max_bytes`: šio tipo failo
+    | riba, null – paskyros riba. Naujas tipas – čia ir jo klasė; įkėlimo, ZIP ir saugyklos kodas nekeičiamas.
+    | Į apimtį (quota) šiuo metu įskaičiuojami visų tipų originalai.
+    |
+    */
+
+    'media' => [
+        'types' => [
+            'image' => [
+                'extensions' => [
+                    'jpg' => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'heic' => 'image/heic',
+                    'png' => 'image/png',
+                    'tif' => 'image/tiff',
+                    'tiff' => 'image/tiff',
+                ],
+                'handler' => ImageHandler::class,
+                'max_bytes' => null,
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Atsisiuntimas
     |--------------------------------------------------------------------------
     |
@@ -271,7 +301,7 @@ return [
     | ir galioja tik tiek, kad atsisiuntimas prasidėtų.
     |
     | Content-Type nustatomas pagal originalo vardo plėtinį: telefonas pagal jį sprendžia, ar failą galima įrašyti
-    | į „Nuotraukas“. Raktai – tie patys, kuriuos priima įkėlimas (upload.extensions; tai tikrina testas).
+    | į „Nuotraukas“. Tipai – tie patys, kuriuos priima įkėlimas: abu ima juos iš media.types.
     |
     */
 
@@ -288,14 +318,6 @@ return [
         // visada praneša, kad jis užsidarė) ir ką tik pradėjus siųsti failą (atsitiktinis dvigubas bakstelėjimas).
         // Vėlesnis paspaudimas siuntimo metu jį nutraukia ir pradeda įprastą atsisiuntimą.
         'share_lock_ms' => 1500,
-        'content_types' => [
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'heic' => 'image/heic',
-            'png' => 'image/png',
-            'tif' => 'image/tiff',
-            'tiff' => 'image/tiff',
-        ],
     ],
 
     /*

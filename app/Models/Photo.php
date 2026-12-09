@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PhotoStatus;
+use App\Media\MediaRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $album_id
  * @property PhotoStatus $status
+ * @property string $kind Medijos tipas (config ftdsk.media.types), pagal įkėlimo plėtinį
  * @property string $original_key
  * @property string $original_name
  * @property int $bytes_declared
@@ -34,6 +36,9 @@ use Illuminate\Support\Carbon;
 class Photo extends Model
 {
     use HasUlids;
+
+    /** Tas pats „image“, kurį duoda stulpelio numatytoji reikšmė: eilutė, dar neperskaityta iš bazės, kind neturi būti null. */
+    protected $attributes = ['kind' => 'image'];
 
     /**
      * @return array<string, string>
@@ -100,16 +105,13 @@ class Photo extends Model
 
     /**
      * Content-Type, su kuriuo atiduodamas originalas: pagal vardo plėtinį, nepaisant raidžių dydžio
-     * (config ftdsk.download.content_types). Nežinomas plėtinys ar vardas be jo – atsarginis tipas.
+     * (config ftdsk.media.types). Nežinomas plėtinys ar vardas be jo – atsarginis tipas.
      */
     public function downloadContentType(): string
     {
         $extension = strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION));
 
-        /** @var array<string, string> $types */
-        $types = config('ftdsk.download.content_types');
-
-        return $types[$extension] ?? (string) config('ftdsk.download.default_content_type');
+        return MediaRegistry::current()->contentType($extension) ?? (string) config('ftdsk.download.default_content_type');
     }
 
     /**
