@@ -7,7 +7,7 @@
         <main class="gallery__empty">
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
-            <p class="muted small"><a class="link" href="{{ route('report', ['url' => rtrim((string) config('app.url'), '/').'/'.request()->path()]) }}" rel="nofollow">{{ __('ftdsk.report.link') }}</a></p>
+            @include('gallery.partials.report-link')
         </main>
         <footer class="gallery__footer">
             @include('gallery.partials.locale')
@@ -63,8 +63,7 @@
             @endif
 
             <p class="gallery__signature muted small">{{ __('ftdsk.brand') }}</p>
-            {{-- D-273: pranešimas apie turinį; galerijos adresas iš APP_URL, kad ReportTarget jį susietų su albumu. --}}
-            <p class="muted small"><a class="link" href="{{ route('report', ['url' => rtrim((string) config('app.url'), '/').'/'.request()->path()]) }}" rel="nofollow">{{ __('ftdsk.report.link') }}</a></p>
+            @include('gallery.partials.report-link')
             @include('gallery.partials.locale')
         </footer>
     @endif
