@@ -55,7 +55,7 @@ final class PhotoTransitions
         $photo->status = PhotoStatus::Uploading;
         $photo->original_key = Photo::originalKey($album, $photo->id);
         $photo->original_name = $file->name;
-        $photo->kind = $this->media->forExtension($file->extension())?->kind ?? throw new InvalidArgumentException('Unsupported file type: '.$file->name);
+        $photo->kind = $this->media->forExtension($file->extension())->kind ?? throw new InvalidArgumentException('Unsupported file type: '.$file->name);
         $photo->bytes_declared = $file->size;
         $photo->upload_expires_at = Carbon::instance($expiresAt);
         $photo->save();

@@ -15,7 +15,7 @@ final class MediaRegistry
     private array $types = [];
 
     /**
-     * @param  array<string, array{extensions: array<string, string>, handler: class-string<MediaHandler>, max_bytes?: int|null}>  $config
+     * @param  array<string, array{extensions: array<string, string>, handler: string, max_bytes?: int|null}>  $config
      */
     public function __construct(array $config)
     {
@@ -66,6 +66,8 @@ final class MediaRegistry
 
     public function handlerFor(string $kind): MediaHandler
     {
-        return app($this->get($kind)->handler);
+        $handler = app($this->get($kind)->handler);
+
+        return $handler instanceof MediaHandler ? $handler : throw new InvalidArgumentException("Media type \"$kind\" has no MediaHandler.");
     }
 }

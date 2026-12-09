@@ -9,7 +9,7 @@ final readonly class MediaType
 {
     /**
      * @param  array<string, string>  $extensions  plėtinys (mažosiomis) → Content-Type atiduodant originalą
-     * @param  class-string<MediaHandler>  $handler
+     * @param  string  $handler  MediaHandler klasė (MediaRegistry tikrina)
      * @param  int|null  $maxBytes  šio tipo vieno failo riba; null – paskyros riba (App\Support\Limits)
      */
     public function __construct(
