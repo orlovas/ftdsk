@@ -203,7 +203,7 @@ final class LandingController extends Controller
 
     private function formatDate(string $isoDate, string $locale): string
     {
-        return CarbonImmutable::parse($isoDate)->locale($locale)->isoFormat(Locales::dateFormat($locale));
+        return CarbonImmutable::parse($isoDate)->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
     }
 
     private function nonEmpty(mixed $value): ?string

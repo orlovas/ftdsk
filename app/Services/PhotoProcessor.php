@@ -63,7 +63,7 @@ final class PhotoProcessor
             // Tipas – pagal tai, ką fotografas pasirinko kelti (photos.kind); jo apdorojimas – to tipo klasėje.
             $handler = $this->media->handlerFor($photo->kind);
 
-            if (! $handler->recognises((string) file_get_contents($path, false, null, 0, $handler->headBytes()))) {
+            if (! $handler->recognises((string) file_get_contents($path, false, null, 0, max(0, $handler->headBytes())))) {
                 $this->transitions->reject($photo, 'unknown file signature');
 
                 return;
