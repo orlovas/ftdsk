@@ -638,12 +638,17 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Vienintelis kalbų sąrašas (LOC1); pirma – numatytoji. App\Support\Locales – vienintelė vieta, kuri jį skaito: kitur
+    // kalbos kodų palyginimų ir sąrašų nėra (tests/Architecture/LocalesTest). `og` – Open Graph, `date` – Carbon isoFormat.
+    'locales' => [
+        'lt' => ['og' => 'lt_LT', 'date' => 'YYYY [m.] MMMM D [d.]'],
+        'en' => ['og' => 'en_US', 'date' => 'D MMMM YYYY'],
+    ],
+
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
     'guest_locale' => [
         'cookie' => 'ftdsk_guest_locale',
         'lifetime_minutes' => 60 * 24 * 365,
-        'supported' => ['lt', 'en'],
-        'default' => 'lt',
     ],
 
     // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų

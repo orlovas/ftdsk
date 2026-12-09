@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Plan;
+use App\Support\Locales;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,12 +19,13 @@ use Illuminate\Support\Str;
  * @property Plan $plan
  * @property int $bytes_originals
  * @property Carbon|null $email_verified_at
+ * @property string|null $locale Kabineto ir laiškų kalba; null – numatytoji (Locales)
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
  * @property string|null $booking_url
  */
-class Account extends Model
+class Account extends Model implements HasLocalePreference
 {
     use HasUlids;
 

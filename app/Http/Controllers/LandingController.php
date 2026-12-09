@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Locales;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Number;
 
@@ -88,14 +88,11 @@ final class LandingController extends Controller
     public function show(string $locale): View
     {
         if (! config('ftdsk.landing.enabled')) {
-            if ($locale === 'en') {
-                abort(404);
-            }
+            // Kol pradinis puslapis neįjungtas, yra tik numatytosios kalbos senas puslapis.
+            abort_unless($locale === Locales::default(), 404);
 
             return view('home');
         }
-
-        App::setLocale($locale);
 
         $monthlyCents = (int) config('ftdsk.landing.price_monthly_cents');
         $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
@@ -132,10 +129,12 @@ final class LandingController extends Controller
 
         return view('landing.show', [
             'locale' => $locale,
-            'ogLocale' => $locale === 'en' ? 'en_US' : 'lt_LT',
-            'canonicalUrl' => route($locale === 'en' ? 'home.en' : 'home'),
-            'switchLocaleUrl' => route($locale === 'en' ? 'home' : 'home.en'),
-            'switchLocaleCode' => $locale === 'en' ? 'lt' : 'en',
+            'ogLocale' => Locales::og($locale),
+            'canonicalUrl' => route(Locales::homeRoute($locale)),
+            'switchLocaleUrl' => route(Locales::homeRoute(Locales::other($locale))),
+            'switchLocaleCode' => Locales::other($locale),
+            'alternates' => array_map(fn (string $code): array => ['locale' => $code, 'url' => route(Locales::homeRoute($code))], Locales::all()),
+            'defaultUrl' => route(Locales::homeRoute(Locales::default())),
             'ogImage' => asset('img/landing/cover-1200.webp'),
             'coverPreload' => [
                 'href' => $cover['src'],
@@ -192,24 +191,17 @@ final class LandingController extends Controller
         ];
     }
 
+    /**
+     * Kaina eurais pagal kalbą (ICU): sveika suma – be kablelio, kitaip – du skaitmenys (lt „19,90 €“, en „€19.90“).
+     */
     private function formatPrice(int $cents, string $locale): string
     {
-        $amount = $cents % 100 === 0
-            ? (string) intdiv($cents, 100)
-            : number_format($cents / 100, 2, $locale === 'en' ? '.' : ',', '');
-
-        return $locale === 'en' ? '€'.$amount : $amount."\u{00A0}€";
+        return (string) Number::currency($cents / 100, 'EUR', $locale, $cents % 100 === 0 ? 0 : 2);
     }
 
     private function formatDate(string $isoDate, string $locale): string
     {
-        $date = CarbonImmutable::parse($isoDate);
-
-        if ($locale === 'en') {
-            return $date->format('j F Y');
-        }
-
-        return $date->locale('lt')->isoFormat('YYYY [m.] MMMM D [d.]');
+        return CarbonImmutable::parse($isoDate)->locale($locale)->isoFormat(Locales::dateFormat($locale));
     }
 
     private function nonEmpty(mixed $value): ?string

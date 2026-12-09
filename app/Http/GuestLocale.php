@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie as CookieFacade;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -16,25 +17,14 @@ final class GuestLocale
         return (string) config('ftdsk.guest_locale.cookie', 'ftdsk_guest_locale');
     }
 
-    /**
-     * @return list<string>
-     */
-    public static function supported(): array
-    {
-        /** @var list<string> $supported */
-        $supported = config('ftdsk.guest_locale.supported', ['lt', 'en']);
-
-        return $supported;
-    }
-
     public static function default(): string
     {
-        return (string) config('ftdsk.guest_locale.default', 'lt');
+        return Locales::default();
     }
 
     public static function isSupported(mixed $value): bool
     {
-        return is_string($value) && in_array($value, self::supported(), true);
+        return Locales::isSupported($value);
     }
 
     public static function resolve(Request $request): string
@@ -49,7 +39,8 @@ final class GuestLocale
     }
 
     /**
-     * Anglų kalba parenkama tik tada, kai jos prioritetas užklausos antraštėje griežtai didesnis už lietuvių.
+     * Ne numatytoji kalba parenkama tik tada, kai jos prioritetas antraštėje griežtai didesnis už numatytosios ir visų
+     * ankstesnių; lygiu atveju lieka numatytoji.
      */
     public static function fromAcceptLanguage(?string $header): string
     {
@@ -57,26 +48,19 @@ final class GuestLocale
             return self::default();
         }
 
-        $bestEn = 0.0;
-        $bestLt = 0.0;
+        $best = array_fill_keys(Locales::all(), 0.0);
 
         foreach (explode(',', $header) as $item) {
             $parts = explode(';', trim($item));
-            $tag = strtolower(trim($parts[0]));
+            $primary = explode('-', strtolower(trim($parts[0])))[0];
 
-            if ($tag === '') {
-                continue;
-            }
-
-            $primary = explode('-', $tag)[0];
-            if ($primary !== 'en' && $primary !== 'lt') {
+            if (! array_key_exists($primary, $best)) {
                 continue;
             }
 
             $quality = 1.0;
             foreach (array_slice($parts, 1) as $param) {
-                $param = trim($param);
-                if (! preg_match('/^q\s*=\s*([01](?:\.\d+)?|\.\d+)$/i', $param, $matches)) {
+                if (! preg_match('/^q\s*=\s*([01](?:\.\d+)?|\.\d+)$/i', trim($param), $matches)) {
                     continue;
                 }
 
@@ -87,14 +71,17 @@ final class GuestLocale
                 }
             }
 
-            if ($primary === 'en') {
-                $bestEn = max($bestEn, $quality);
-            } else {
-                $bestLt = max($bestLt, $quality);
+            $best[$primary] = max($best[$primary], $quality);
+        }
+
+        $chosen = self::default();
+        foreach ($best as $locale => $quality) {
+            if ($quality > $best[$chosen]) {
+                $chosen = (string) $locale;
             }
         }
 
-        return $bestEn > $bestLt ? 'en' : self::default();
+        return $chosen;
     }
 
     public static function makeCookie(string $locale): Cookie
