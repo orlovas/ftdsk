@@ -42,6 +42,10 @@
             @enderror
         </div>
 
+        @error('form')
+            <p class="error" role="alert">{{ $message }}</p>
+        @enderror
+
         <button class="button" type="submit">{{ __('register.submit') }}</button>
     </form>
 

@@ -178,24 +178,46 @@ class RegisterTest extends TestCase
         Mail::assertNotSent(VerifyEmail::class);
     }
 
-    public function test_spam_gets_the_same_answer_and_is_not_recorded(): void
+    public function test_a_robot_gets_the_same_answer_and_is_not_recorded(): void
     {
         $slow = Crypt::encryptString((string) (now()->getTimestamp() - 60));
 
-        foreach ([
-            ['started' => $slow, HumanCheck::HONEYPOT => 'http://spam.example'],
-            ['started' => Crypt::encryptString((string) now()->getTimestamp())],
-            ['started' => 'not-encrypted'],
-            ['started' => null],
-        ] as $spam) {
+        foreach ([[HumanCheck::HONEYPOT => 'http://spam.example'], [HumanCheck::HONEYPOT => ['x']]] as $trap) {
             $this->asNewBrowser()
-                ->post(route('register.store'), $this->form($spam))
-                ->assertRedirect(route('register'));
+                ->post(route('register.store'), $this->form(['started' => $slow, ...$trap]))
+                ->assertRedirect(route('register'))
+                ->assertSessionHas('register_sent', 'jonas@example.com');
         }
 
         $this->assertSame(0, Account::query()->count());
         $this->assertSame(0, ActionLogEntry::query()->count());
         Queue::assertNotPushed(SendLoginLink::class);
+    }
+
+    public function test_a_person_who_was_too_quick_sees_an_error_and_can_try_again(): void
+    {
+        foreach ([
+            ['started' => Crypt::encryptString((string) now()->getTimestamp())],
+            ['started' => 'not-encrypted'],
+            ['started' => null],
+            ['started' => ['x']],
+        ] as $quick) {
+            $this->asNewBrowser()
+                ->post(route('register.store'), $this->form($quick))
+                ->assertSessionHasErrors(['form' => __('register.error.too_fast')])
+                ->assertSessionHasInput('email', 'jonas@example.com');
+        }
+
+        $this->assertSame(0, Account::query()->count());
+        Queue::assertNotPushed(SendLoginLink::class);
+    }
+
+    public function test_array_input_is_an_ordinary_validation_error(): void
+    {
+        $this->asNewBrowser()->post(route('register.store'), $this->form(['slug' => ['jonas']]))->assertSessionHasErrors('slug');
+        $this->asNewBrowser()->post(route('register.store'), $this->form(['email' => ['jonas@example.com']]))->assertSessionHasErrors('email');
+
+        $this->assertSame(0, Account::query()->count());
     }
 
     public function test_the_letter_for_a_new_account_confirms_the_address_and_connects_the_first_device(): void
@@ -319,7 +341,7 @@ class RegisterTest extends TestCase
         $this->assertFalse($other->awaitsVerification());
     }
 
-    public function test_registrations_from_one_network_are_not_limited_but_one_address_is(): void
+    public function test_registrations_from_one_network_are_not_limited_but_letters_to_one_address_are(): void
     {
         $limit = (int) config('ftdsk.login.max_requests_per_ip');
 
@@ -331,15 +353,16 @@ class RegisterTest extends TestCase
         $this->assertSame($limit + 3, Account::query()->count());
         Queue::assertPushed(SendLoginLink::class, $limit + 3);
 
-        $perDay = (int) config('ftdsk.login.max_letters_per_email_per_day');
+        // Tam pačiam adresui iš to paties tinklo – kaip prisijungime: ne daugiau kaip max_letters_per_email_and_network per valandą.
+        $perNetwork = (int) config('ftdsk.login.max_letters_per_email_and_network');
 
-        for ($i = 0; $i < $perDay + 2; $i++) {
+        for ($i = 0; $i < $perNetwork + 2; $i++) {
             $this->asNewBrowser()->post(route('register.store'), $this->form(['email' => 'foto0@example.com', 'slug' => 'kitas-'.$i]))
                 ->assertRedirect(route('register'));
         }
 
-        // Pirmas laiškas jau buvo išsiųstas registruojant foto0: iš viso adresui – tik paros riba.
-        $this->assertSame($limit + 3 + $perDay - 1, Queue::pushed(SendLoginLink::class)->count());
+        // Pirmas laiškas foto0 jau išsiųstas registruojant.
+        $this->assertSame($limit + 3 + $perNetwork - 1, Queue::pushed(SendLoginLink::class)->count());
         $this->assertSame($limit + 3, Account::query()->count());
     }
 
