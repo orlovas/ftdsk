@@ -1,7 +1,12 @@
 <?php
 
+use App\Media\ImageHandler;
+
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
+
+// Iki kada galioja ftdsk+ pagal nutylėjimą (D-328): ir pakvietimo plan_until, ir tekstas lendinge.
+$planUntil = '2028-03-31';
 
 // Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
@@ -70,6 +75,9 @@ return [
     // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
     'register' => [
         'min_fill_seconds' => 3,
+        // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
+        'unverified_days' => 7,
+        'prune_at' => '03:20',
     ],
 
     /*
@@ -176,7 +184,6 @@ return [
 
     'upload' => [
         'max_file_bytes' => 25 * 1024 * 1024,
-        'extensions' => ['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff'],
 
         // Kiek pasirašytų nuorodų išduodama viena užklausa ir kiek minučių jos galioja.
         'batch_size' => 50,
@@ -260,6 +267,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Medijos tipai
+    |--------------------------------------------------------------------------
+    |
+    | Ką priimame (MED1). Raktas – photos.kind. `extensions`: plėtinys → Content-Type atiduodant originalą (jis ir
+    | įkėlimo baltasis sąrašas); `handler`: App\Media\MediaHandler (parašas ir variantai); `max_bytes`: šio tipo failo
+    | riba, null – paskyros riba. Naujas tipas – čia ir jo klasė; įkėlimo, ZIP ir saugyklos kodas nekeičiamas.
+    | Į apimtį (quota) šiuo metu įskaičiuojami visų tipų originalai.
+    |
+    */
+
+    'media' => [
+        'types' => [
+            'image' => [
+                'extensions' => [
+                    'jpg' => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'heic' => 'image/heic',
+                    'png' => 'image/png',
+                    'tif' => 'image/tiff',
+                    'tiff' => 'image/tiff',
+                ],
+                'handler' => ImageHandler::class,
+                'max_bytes' => null,
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Atsisiuntimas
     |--------------------------------------------------------------------------
     |
@@ -267,7 +303,7 @@ return [
     | ir galioja tik tiek, kad atsisiuntimas prasidėtų.
     |
     | Content-Type nustatomas pagal originalo vardo plėtinį: telefonas pagal jį sprendžia, ar failą galima įrašyti
-    | į „Nuotraukas“. Raktai – tie patys, kuriuos priima įkėlimas (upload.extensions; tai tikrina testas).
+    | į „Nuotraukas“. Tipai – tie patys, kuriuos priima įkėlimas: abu ima juos iš media.types.
     |
     */
 
@@ -284,14 +320,6 @@ return [
         // visada praneša, kad jis užsidarė) ir ką tik pradėjus siųsti failą (atsitiktinis dvigubas bakstelėjimas).
         // Vėlesnis paspaudimas siuntimo metu jį nutraukia ir pradeda įprastą atsisiuntimą.
         'share_lock_ms' => 1500,
-        'content_types' => [
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'heic' => 'image/heic',
-            'png' => 'image/png',
-            'tif' => 'image/tiff',
-            'tiff' => 'image/tiff',
-        ],
     ],
 
     /*
@@ -615,6 +643,8 @@ return [
         // nuo paskutinės nesėkmės, iš bet kurio adreso (D-202). Užraktą nuima tik laikas.
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
+        // Didžiausias įrenginių skaičius, kurį administratorius gali sutarti paskyrai (LIM3): apsauga nuo rašybos klaidos.
+        'terms_max_devices' => 100,
         // Priimamas ir tiek ankstesnių 30 s žingsnių kodas, jei telefono laikrodis vėluoja (D-202).
         'totp_drift_steps' => 1,
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).
@@ -647,6 +677,14 @@ return [
         'en' => ['og' => 'en_US', 'date' => 'D MMMM YYYY'],
     ],
 
+    // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy pradžioje tik
+    // pranešamuoju režimu (Content-Security-Policy-Report-Only): CSP_ENFORCE=true pakeičia antraštę į
+    // Content-Security-Policy, kai naršyklės testai nebemato pažeidimų. Politikos adresai imami iš previews.bunny.public_url
+    // ir originals.public_endpoint (jei jo nėra – originals.endpoint).
+    'security' => [
+        'csp_enforce' => (bool) env('CSP_ENFORCE', false),
+    ],
+
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
     'guest_locale' => [
         'cookie' => 'ftdsk_guest_locale',
@@ -673,12 +711,29 @@ return [
         'prune_at' => '02:45',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tarifo galiojimas (D-327, D-328)
+    |--------------------------------------------------------------------------
+    |
+    | default_until – ftdsk+ pakvietimo galiojimo pabaiga, jei išduodant nenurodyta kita (įrašoma į invites.plan_until ir
+    | aktyvavus pereina į paskyrą). Pasibaigus: ftdsk:expire-plans perkelia paskyrą į Free, nauji failai keliami pagal Free ribas,
+    | įkelta lieka matoma. notice_days – už kiek dienų siunčiamas laiškas; expire_at – kada kasdien paleidžiama komanda (UTC).
+    |
+    */
+
+    'plan' => [
+        'default_until' => $planUntil,
+        'notice_days' => [30, 7, 1],
+        'expire_at' => '03:40',
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
         'price_monthly_cents' => 1990,
         'price_yearly_cents' => 19900,
-        'free_until' => '2028-03-31',
+        'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,

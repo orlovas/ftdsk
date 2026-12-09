@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $account_id
  * @property int $max_devices
  * @property Carbon $expires_at
+ * @property Carbon|null $plan_until Kada baigiasi ftdsk+; aktyvavus pereina į paskyrą (D-328)
  * @property-read Account|null $account
  */
 class Invite extends Model
@@ -29,6 +30,7 @@ class Invite extends Model
         'plan',
         'max_devices',
         'expires_at',
+        'plan_until',
     ];
 
     /**
@@ -39,6 +41,7 @@ class Invite extends Model
         return [
             'plan' => Plan::class,
             'max_devices' => 'integer',
+            'plan_until' => 'datetime',
             'expires_at' => 'datetime',
         ];
     }

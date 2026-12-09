@@ -34,4 +34,9 @@ return [
         'expires' => 'Nuoroda galioja :minutes min. ir tinka vieną kartą.', // RU: Ссылка действует :minutes мин. и работает один раз.
         'ignore' => 'Jei neregistravaisi, nieko daryti nereikia: be šios nuorodos paskyra nebus patvirtinta.', // RU: Если не регистрировался, ничего делать не нужно: без этой ссылки аккаунт не подтвердится.
     ],
+    // Administravimo pradžia (E1): eilutės šalia „Reikia dėmesio“.
+    'admin' => [
+        'registrations_day' => 'Registracijos per 24 val.', // RU: Регистрации за 24 ч
+        'registrations_waiting' => 'Registracijos, laukiančios el. pašto patvirtinimo', // RU: Регистрации, ждущие подтверждения email
+    ],
 ];

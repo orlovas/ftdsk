@@ -77,7 +77,7 @@ final class ZipPlanner
             }
 
             if ($bytes + $file->archivedBytes() > $maxBytes) {
-                // Su tikromis ribomis neįmanoma (failas ne didesnis už upload.max_file_bytes): geriau klaida nei per didelė dalis.
+                // Su tikromis ribomis neįmanoma (failas ne didesnis už tarifo ribą; paskyros ribą, viršijančią ZIP dalį, turi atmesti administravimo forma, LIM3): geriau klaida nei per didelė dalis.
                 throw new RuntimeException('Photo '.$file->photoId.' does not fit into a ZIP part.');
             }
 

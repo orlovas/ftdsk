@@ -39,7 +39,7 @@ class AlbumController extends Controller
             ),
             'usage' => $limit === null
                 ? __('ftdsk.albums.usage_unlimited', ['used' => $used])
-                : __('ftdsk.albums.usage', ['used' => $used, 'limit' => Number::fileSize((int) config('ftdsk.quota.free_bytes'))]),
+                : __('ftdsk.albums.usage', ['used' => $used, 'limit' => Number::fileSize((int) $quota->shownLimitBytes($account))]),
         ]);
     }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Saugos antraštės visiems atsakymams, įskaitant administravimą ir klaidų puslapius.
+        $middleware->append(SecurityHeaders::class);
+
         // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš throttle:signed-links,
         // kad 429 atsakymai galerijoje išeitų pasirinkta kalba.
         $middleware->prependToPriorityList(ThrottleRequests::class, SetLocale::class);

@@ -18,6 +18,11 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property Carbon|null $plan_until Iki kada galioja tarifas; null – be pabaigos
+ * @property int|null $quota_bytes Sutarta originalų riba; null – kaip tarifo (Limits)
+ * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
+ * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
+ * @property string|null $limits_note Operatoriaus pastaba, kodėl sutarta kitaip (tik administravime)
  * @property Carbon|null $email_verified_at
  * @property string|null $locale Kabineto ir laiškų kalba; null – numatytoji (Locales)
  * @property string|null $display_name
@@ -45,6 +50,10 @@ class Account extends Model implements HasLocalePreference
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
+            'plan_until' => 'datetime',
+            'quota_bytes' => 'integer',
+            'max_file_bytes' => 'integer',
+            'max_devices' => 'integer',
             'email_verified_at' => 'datetime',
         ];
     }
@@ -55,6 +64,19 @@ class Account extends Model implements HasLocalePreference
     public function preferredLocale(): ?string
     {
         return Locales::ofAccount($this);
+    }
+
+    /**
+     * Tarifas, pagal kurį paskyra gali dabar: pasibaigus ftdsk+ galiojimui – Free, net jei komanda ftdsk:expire-plans
+     * dar nepaleista (D-327). Ribas pagal jį sako Limits.
+     */
+    public function effectivePlan(): Plan
+    {
+        if ($this->plan === Plan::Plus && $this->plan_until !== null && $this->plan_until->isPast()) {
+            return Plan::Free;
+        }
+
+        return $this->plan;
     }
 
     /**
@@ -74,6 +96,14 @@ class Account extends Model implements HasLocalePreference
         return $this->email_verified_at === null
             && $this->invite()->doesntExist()
             && $this->deviceSessions()->doesntExist();
+    }
+
+    /**
+     * @return HasMany<EmailChangeRequest, $this>
+     */
+    public function emailChangeRequests(): HasMany
+    {
+        return $this->hasMany(EmailChangeRequest::class);
     }
 
     /**

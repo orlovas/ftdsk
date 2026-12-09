@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Plan;
+use App\Support\Limits;
 use App\Support\Locales;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -154,8 +156,8 @@ final class LandingController extends Controller
             'freeUntil' => $this->formatDate((string) config('ftdsk.landing.free_until'), $locale),
             'creditMonths' => (int) config('ftdsk.landing.credit_months'),
             'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
-            'maxUploadMb' => intdiv((int) config('ftdsk.upload.max_file_bytes'), 1024 * 1024),
-            'freeQuota' => Number::fileSize((int) config('ftdsk.quota.free_bytes')),
+            'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
+            'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
             'signupUrl' => $signupUrl,
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
             'plusUrl' => $contactEmail !== null ? 'mailto:'.$contactEmail.'?subject=ftdsk%2B' : null,
