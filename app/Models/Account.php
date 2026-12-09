@@ -39,6 +39,10 @@ class Account extends Model
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
+            'plan_until' => 'datetime',
+            'quota_bytes' => 'integer',
+            'max_file_bytes' => 'integer',
+            'max_devices' => 'integer',
         ];
     }
 

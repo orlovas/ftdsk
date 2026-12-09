@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\OriginalStore;
+use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use App\Uploads\Verdict;
 use Illuminate\Support\Carbon;
@@ -97,7 +98,7 @@ final class UploadIntake
     private function verdicts(Album $album, array $files): array
     {
         $extensions = (array) config('ftdsk.upload.extensions');
-        $maxBytes = (int) config('ftdsk.upload.max_file_bytes');
+        $maxBytes = Limits::for($album->account)->maxFileBytes();
         $existing = $this->existingByName($album, $files);
 
         $verdicts = [];
