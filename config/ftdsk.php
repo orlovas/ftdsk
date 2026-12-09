@@ -3,6 +3,9 @@
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
 
+// Iki kada galioja ftdsk+ pagal nutylėjimą (D-328): ir pakvietimo plan_until, ir tekstas lendinge.
+$planUntil = '2028-03-31';
+
 // Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
 $archiveCopyTimeout = 10 * 60;
@@ -677,12 +680,29 @@ return [
         'prune_at' => '02:45',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tarifo galiojimas (D-327, D-328)
+    |--------------------------------------------------------------------------
+    |
+    | default_until – ftdsk+ pakvietimo galiojimo pabaiga, jei išduodant nenurodyta kita (įrašoma į invites.plan_until ir
+    | aktyvavus pereina į paskyrą). Pasibaigus: ftdsk:expire-plans perkelia paskyrą į Free, nauji failai keliami pagal Free ribas,
+    | įkelta lieka matoma. notice_days – už kiek dienų siunčiamas laiškas; expire_at – kada kasdien paleidžiama komanda (UTC).
+    |
+    */
+
+    'plan' => [
+        'default_until' => $planUntil,
+        'notice_days' => [30, 7, 1],
+        'expire_at' => '03:40',
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
         'price_monthly_cents' => 1990,
         'price_yearly_cents' => 19900,
-        'free_until' => '2028-03-31',
+        'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,

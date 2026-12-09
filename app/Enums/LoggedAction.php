@@ -30,6 +30,8 @@ enum LoggedAction: string
     // Priežastis į žurnalą nerašoma (laisvas tekstas, WP-10): ji albume ir pranešime.
     case AlbumBlocked = 'album_blocked';
     case AlbumUnblocked = 'album_unblocked';
+    // Pasibaigė ftdsk+ galiojimas, paskyra perkelta į Free (D-327, LIM2); veikėjas – komanda, taikinys – paskyra, be meta.
+    case PlanExpired = 'plan_expired';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';

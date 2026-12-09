@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property Carbon|null $plan_until Iki kada galioja tarifas; null – be pabaigos
  * @property int|null $quota_bytes Sutarta originalų riba; null – kaip tarifo (Limits)
  * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
  * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
@@ -45,11 +46,25 @@ class Account extends Model
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
+            'plan_until' => 'datetime',
             'quota_bytes' => 'integer',
             'max_file_bytes' => 'integer',
             'max_devices' => 'integer',
             'email_verified_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Tarifas, pagal kurį paskyra gali dabar: pasibaigus ftdsk+ galiojimui – Free, net jei komanda ftdsk:expire-plans
+     * dar nepaleista (D-327). Ribas pagal jį sako Limits.
+     */
+    public function effectivePlan(): Plan
+    {
+        if ($this->plan === Plan::Plus && $this->plan_until !== null && $this->plan_until->isPast()) {
+            return Plan::Free;
+        }
+
+        return $this->plan;
     }
 
     /**

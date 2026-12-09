@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\ActorType;
+use App\Enums\LoggedAction;
+use App\Enums\Plan;
+use App\Jobs\SendPlanNotice;
+use App\Models\Account;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * ftdsk+ galiojimo pabaiga (D-327, LIM2): paskyra perkeliama į Free ir išsiunčiami laiškai prieš pabaigą.
+ *
+ * Perkėlimas keičia tik tarifą: nuotraukos, albumai ir galerijos lieka, apimtis nemažinama, o nauji failai keliami pagal Free
+ * ribas (Quota). Nieko netrinama (2 invariantas); tarifo trynimo terminai (D-064, D-264) iki betos pabaigos nevykdomi.
+ * Paskyros stulpeliai quota_bytes, max_file_bytes ir max_devices (sutarta ranka) nekeičiami.
+ */
+final class PlanExpirer
+{
+    public function __construct(private readonly ActionLog $log) {}
+
+    /**
+     * @return int kiek paskyrų perkelta į Free
+     */
+    public function expire(): int
+    {
+        $expired = 0;
+
+        Account::query()
+            ->where('plan', Plan::Plus)
+            ->whereNotNull('plan_until')
+            ->where('plan_until', '<=', Carbon::now())
+            ->orderBy('id')
+            ->pluck('id')
+            ->each(function (string $id) use (&$expired): void {
+                DB::transaction(function () use ($id, &$expired): void {
+                    // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
+                    $account = Account::query()->lockForUpdate()->find($id);
+
+                    if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()) {
+                        return;
+                    }
+
+                    $account->plan = Plan::Free;
+                    $account->save();
+
+                    $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
+                    $expired++;
+                });
+            });
+
+        return $expired;
+    }
+
+    /**
+     * Pastato laiškus paskyroms, kurių ftdsk+ baigiasi po ftdsk.plan.notice_days dienų (pagal UTC datą). Kiekvienam
+     * (paskyra, pabaigos data, dienos) – ne daugiau kaip vienas laiškas, nors komanda paleista kelis kartus.
+     *
+     * @return int kiek laiškų pastatyta į eilę
+     */
+    public function notify(): int
+    {
+        $queued = 0;
+
+        foreach ((array) config('ftdsk.plan.notice_days') as $days) {
+            $day = Carbon::now()->addDays((int) $days);
+
+            $accounts = Account::query()
+                ->where('plan', Plan::Plus)
+                ->whereNotNull('email')
+                ->whereBetween('plan_until', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->orderBy('id')
+                ->get(['id', 'plan_until']);
+
+            foreach ($accounts as $account) {
+                $key = 'plan-notice:'.$account->id.':'.$account->plan_until?->format('Y-m-d').':'.$days;
+
+                if (! Cache::add($key, true, Carbon::now()->addDays(3))) {
+                    continue;
+                }
+
+                SendPlanNotice::dispatch($account->id, (int) $days);
+                $queued++;
+            }
+        }
+
+        return $queued;
+    }
+}
