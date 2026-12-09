@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
+use App\Media\MediaRegistry;
 use App\Services\AlbumCreator;
 use App\Storage\PreviewStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -408,7 +409,13 @@ class GalleryTest extends TestCase
     public function test_the_download_types_cover_exactly_the_extensions_the_upload_accepts(): void
     {
         // Naujas įkeliamas formatas be tipo čia gautų atsarginį, ir telefonas jo neįrašytų į „Nuotraukas“.
-        $this->assertEqualsCanonicalizing(config('ftdsk.upload.extensions'), array_keys(config('ftdsk.download.content_types')));
+        // Nuo MED1 plėtinys ir tipas – vienas įrašas config ftdsk.media.types, todėl čia tikrinama, ar tipas tikrai yra.
+        $registry = app(MediaRegistry::class);
+
+        foreach ($registry->extensions() as $extension) {
+            $this->assertNotSame('', (string) $registry->contentType($extension), $extension);
+            $this->assertNotSame(config('ftdsk.download.default_content_type'), $registry->contentType($extension), $extension);
+        }
     }
 
     public function test_a_photo_the_page_does_not_show_gets_no_download_and_no_signed_url(): void

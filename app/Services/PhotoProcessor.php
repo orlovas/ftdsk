@@ -3,10 +3,9 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
+use App\Media\MediaRegistry;
 use App\Models\Photo;
-use App\Processing\PreviewRenderer;
 use App\Processing\ProcessingResult;
-use App\Processing\Signature;
 use App\Storage\OriginalCopy;
 use RuntimeException;
 use UnexpectedValueException;
@@ -25,13 +24,13 @@ final class PhotoProcessor
     public function __construct(
         private readonly OriginalCopy $originals,
         private readonly PreviewWriter $writer,
-        private readonly PreviewRenderer $renderer,
+        private readonly MediaRegistry $media,
         private readonly PhotoTransitions $transitions,
     ) {}
 
     /**
      * Klaidos (saugykla, dekoduotojas) metamos į išorę: užduotis kartojama, o po paskutinio bandymo nuotrauka
-     * tampa „failed“. Ne JPEG/HEIC/PNG/TIFF failas klaida nėra, jis tiesiog „rejected“.
+     * tampa „failed“. Failas, kurio turinys neatitinka pasirinkto tipo (pvz., ne JPEG/HEIC/PNG/TIFF nuotraukai), klaida nėra, jis tiesiog „rejected“.
      */
     public function process(Photo $photo): void
     {
@@ -55,13 +54,16 @@ final class PhotoProcessor
                 throw new UnexpectedValueException(sprintf('The object has %d bytes, %d were accepted.', $bytes, (int) $photo->bytes));
             }
 
-            if (Signature::detect((string) file_get_contents($path, false, null, 0, Signature::HEAD_BYTES)) === null) {
+            // Tipas – pagal tai, ką fotografas pasirinko kelti (photos.kind); jo apdorojimas – to tipo klasėje.
+            $handler = $this->media->handlerFor($photo->kind);
+
+            if (! $handler->recognises((string) file_get_contents($path, false, null, 0, $handler->headBytes()))) {
                 $this->transitions->reject($photo, 'unknown file signature');
 
                 return;
             }
 
-            $rendered = $this->renderer->render($path);
+            $rendered = $handler->render($path);
 
             $stored = $this->writer->store($photo, $rendered->previews);
 
