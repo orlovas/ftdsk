@@ -25,7 +25,7 @@ final class Limits
 
     public static function for(Account $account): self
     {
-        $tariff = self::forPlan($account->plan);
+        $tariff = self::forPlan($account->effectivePlan());
 
         return new self(
             $account->quota_bytes ?? $tariff->quotaBytes,

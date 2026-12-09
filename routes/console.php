@@ -4,6 +4,7 @@ use App\Alerts\Heartbeat;
 use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
+use App\Console\Commands\ExpirePlans;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PruneEmailChanges;
 use App\Console\Commands\PruneReports;
@@ -85,6 +86,11 @@ Schedule::command(ServerStarted::class)
 // Pranešimai apie turinį ištrinami po reports.keep_years (D-304).
 Schedule::command(PruneReports::class)
     ->dailyAt((string) config('ftdsk.reports.prune_at'))
+    ->withoutOverlapping(10);
+
+// Pasibaigęs ftdsk+ ir laiškai prieš pabaigą (D-327).
+Schedule::command(ExpirePlans::class)
+    ->dailyAt((string) config('ftdsk.plan.expire_at'))
     ->withoutOverlapping(10);
 
 // Seni el. pašto keitimo prašymai (D-306).

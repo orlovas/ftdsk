@@ -39,6 +39,7 @@ class Invite extends Model
         return [
             'plan' => Plan::class,
             'max_devices' => 'integer',
+            'plan_until' => 'datetime',
             'expires_at' => 'datetime',
         ];
     }
