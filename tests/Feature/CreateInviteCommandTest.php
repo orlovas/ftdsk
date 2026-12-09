@@ -92,7 +92,7 @@ class CreateInviteCommandTest extends TestCase
     {
         // B-02, 0.5: šie žodžiai užimti sistemos adresams ir niekada neturi tapti fotografo adresu.
         foreach (['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets'] as $word) {
-            $this->assertContains($word, config('ftdsk.account.reserved_slugs'), $word);
+            $this->assertContains($word, config('ftdsk.names.reserved'), $word);
         }
     }
 

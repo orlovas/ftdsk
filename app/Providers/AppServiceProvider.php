@@ -6,6 +6,7 @@ use App\Alerts\AlertChannel;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
 use App\Http\DeviceCookie;
+use App\Media\MediaRegistry;
 use App\Processing\PreviewRenderer;
 use App\Services\GalleryAccess;
 use App\Storage\ArchiveStore;
@@ -51,6 +52,8 @@ class AppServiceProvider extends ServiceProvider
             'bunny' => new BunnyPreviewStore(config('ftdsk.previews.bunny')),
             default => throw new InvalidArgumentException('Unknown previews driver: '.config('ftdsk.previews.driver')),
         });
+
+        $this->app->bind(MediaRegistry::class, fn () => new MediaRegistry((array) config('ftdsk.media.types')));
 
         $this->app->bind(PreviewRenderer::class, fn () => new PreviewRenderer(
             config('ftdsk.processing.variants'),

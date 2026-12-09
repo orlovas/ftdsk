@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ActorType;
+use App\Enums\LoggedAction;
+use App\Enums\Plan;
+use App\Http\DeviceCookie;
+use App\Jobs\SendLoginLink;
+use App\Models\Account;
+use App\Rules\PhotographerSlug;
+use App\Services\ActionLog;
+use App\Services\GalleryAccess;
+use App\Services\LoginMailLimiter;
+use App\Support\AccountEmail;
+use App\Support\HumanCheck;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Atvira registracija ftd.sk/registracija (D-316…D-319, G2): el. paštas, adresas ftd.sk/{vardas} ir sutikimas su sąlygomis.
+ * Sukuriama Free paskyra be įrenginio ir be email_verified_at; įrenginys atsiranda tik atidarius nuorodą iš laiško
+ * (LoginController::show/activate → LoginLinkActivator: el. paštas patvirtinamas toje pačioje transakcijoje).
+ *
+ * Atsakymas tas pats, ar toks el. paštas jau yra, ar ne: paskyra nekuriama, o laiškas eina per SendLoginLink
+ * (nepatvirtintai – nauja patvirtinimo nuoroda, patvirtintai – prisijungimo). Užimtas adresas (vardas) klaida laukelyje:
+ * jis ir taip viešas. Registracijų skaičiaus iš vieno tinklo riba netaikoma (D-319): laiškų riba – tik adresui (su tinklu).
+ *
+ * Žinoma riba: vardas užimamas iš karto, todėl užimtas vardas po bandymo (E, S) išduoda, kad E buvo naujas (naujam E paskyra su S
+ * sukuriama, žinomam – ne). Kainuoja sudegintą vardą ir nepatvirtintą registraciją; pašalinti nepašalinus rezervavimo negalima.
+ */
+final class RegisterController extends Controller
+{
+    public function create(Request $request): Response
+    {
+        if (DeviceCookie::device($request) !== null) {
+            return redirect()->route('app.albums');
+        }
+
+        $sent = $request->session()->get('register_sent');
+
+        if (is_string($sent)) {
+            return response()->view('register.sent', [
+                'email' => $sent,
+                'minutes' => (int) config('ftdsk.login.link_ttl_minutes'),
+            ]);
+        }
+
+        return response()->view('register.create', HumanCheck::fields());
+    }
+
+    public function store(Request $request, LoginMailLimiter $limiter, GalleryAccess $networks, ActionLog $log): RedirectResponse
+    {
+        $request->merge([
+            'email' => Account::normalizeEmail($request->input('email')),
+            'slug' => is_string($request->input('slug')) ? Str::lower(trim($request->input('slug'))) : '',
+        ]);
+
+        $email = $this->validated($request);
+
+        if (! HumanCheck::passes($request, (int) config('ftdsk.register.min_fill_seconds'))) {
+            // Robotui – tas pats atsakymas kaip tikram. Žmogų, kurį sustabdė tik skubėjimas ar užstrigusi pildymo pradžia
+            // (naršyklės automatinis pildymas), neapgaudinėjame: jis mato klaidą ir pateikia dar kartą.
+            return HumanCheck::trapped($request)
+                ? $this->sent($email)
+                : back()->withInput()->withErrors(['form' => __('register.error.too_fast')]);
+        }
+
+        if (Account::query()->where('email', $email)->doesntExist()) {
+            $this->createAccount($email, (string) $request->string('slug'), $log);
+        }
+
+        // Laiškų riba – adresui iš to paties tinklo ir adresui per parą (kaip prisijungime): kitaip vienas tinklas, žinodamas
+        // svetimą el. paštą, užverstų jį laiškais ir gesintų nepanaudotą nuorodą. Registracijų skaičiaus riba netaikoma.
+        if ($limiter->attempt($email, $networks->loginNetwork($request))) {
+            SendLoginLink::dispatch($email);
+        }
+
+        return $this->sent($email);
+    }
+
+    /**
+     * Adreso (vardo) unikalumas tikrinamas ir čia, ir duomenų bazėje: lenktynes išsprendžia unique, o ne patikra prieš įrašymą.
+     *
+     * @return string sutvarkytas el. paštas
+     */
+    private function validated(Request $request): string
+    {
+        return (string) $request->validate([
+            'email' => AccountEmail::rules(),
+            'slug' => [new PhotographerSlug, 'unique:accounts,slug'],
+            'terms' => ['accepted'],
+        ], [
+            ...AccountEmail::messages(),
+            'slug.unique' => __('register.slug_taken'),
+            'terms.*' => __('register.error.terms'),
+        ])['email'];
+    }
+
+    /**
+     * Sukuria paskyrą ir sutikimo įrašą vienoje transakcijoje: sutikimas be paskyros ar paskyra be sutikimo neatsiranda.
+     */
+    private function createAccount(string $email, string $slug, ActionLog $log): void
+    {
+        try {
+            DB::transaction(function () use ($email, $slug, $log): void {
+                $account = new Account(['plan' => Plan::Free]);
+                $account->slug = $slug;
+                $account->email = $email;
+                $account->save();
+
+                $log->record(ActorType::System, null, LoggedAction::TermsAccepted, $account, [], null);
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // Du vienalaikiai prašymai. Jei el. paštas jau įrašytas – laimėjo kitas prašymas to paties adreso, atsakymas tas pats;
+            // kitaip užimtas buvo vardas.
+            if (Account::query()->where('email', $email)->doesntExist()) {
+                throw ValidationException::withMessages(['slug' => __('register.slug_taken')]);
+            }
+        }
+    }
+
+    private function sent(string $email): RedirectResponse
+    {
+        return redirect()->route('register')->with('register_sent', $email);
+    }
+}

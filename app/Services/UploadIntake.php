@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
+use App\Media\MediaRegistry;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\OriginalStore;
+use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use App\Uploads\Verdict;
 use Illuminate\Support\Carbon;
@@ -24,6 +26,7 @@ final class UploadIntake
         private readonly Quota $quota,
         private readonly PhotoTransitions $transitions,
         private readonly OriginalStore $originals,
+        private readonly MediaRegistry $media,
     ) {}
 
     /**
@@ -82,7 +85,7 @@ final class UploadIntake
                 $opened[] = [
                     'verdict' => $verdict,
                     'photo' => $photo,
-                    'url' => $this->originals->uploadUrl($photo->original_key, $expiresAt),
+                    'url' => $this->originals->uploadUrl($photo->original_key, $verdict->file->size, $expiresAt),
                 ];
             }
 
@@ -96,14 +99,15 @@ final class UploadIntake
      */
     private function verdicts(Album $album, array $files): array
     {
-        $extensions = (array) config('ftdsk.upload.extensions');
-        $maxBytes = (int) config('ftdsk.upload.max_file_bytes');
+        $accountMaxBytes = Limits::for($album->account)->maxFileBytes();
         $existing = $this->existingByName($album, $files);
 
         $verdicts = [];
 
         foreach ($files as $file) {
-            if (! in_array($file->extension(), $extensions, true)) {
+            $type = $this->media->forExtension($file->extension());
+
+            if ($type === null) {
                 $verdicts[] = Verdict::rejected($file, 'type');
 
                 continue;
@@ -115,7 +119,7 @@ final class UploadIntake
                 continue;
             }
 
-            if ($file->size > $maxBytes) {
+            if ($file->size > $type->fileLimit($accountMaxBytes)) {
                 $verdicts[] = Verdict::rejected($file, 'size');
 
                 continue;

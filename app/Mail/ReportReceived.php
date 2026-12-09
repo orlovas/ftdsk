@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Reports\ReportTarget;
 use App\Support\DisplayTime;
+use App\Support\Locales;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -23,7 +24,7 @@ final class ReportReceived extends Mailable
     public function __construct(string $reportedUrl, Carbon $receivedAt)
     {
         // Patvirtinimas siunčiamas tik lietuviškai net ir po angliško /pranesti (D-320).
-        $this->locale('lt');
+        $this->locale(Locales::default());
         $this->date = (string) DisplayTime::format($receivedAt);
         $this->url = ReportTarget::pointsHere($reportedUrl) ? $reportedUrl : null;
     }

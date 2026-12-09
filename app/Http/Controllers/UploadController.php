@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
+use App\Http\CurrentDevice;
+use App\Media\MediaRegistry;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\GalleryShare;
@@ -12,6 +14,7 @@ use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\DisplayTime;
+use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use App\Uploads\Verdict;
 use Illuminate\Contracts\View\View;
@@ -30,14 +33,14 @@ class UploadController extends Controller
     /**
      * Tuščias ekranas: albumo dar nėra, jis atsiras nutempus aplanką.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return $this->screen(null);
+        return $this->screen($request, null);
     }
 
-    public function show(Album $album): View
+    public function show(Request $request, Album $album): View
     {
-        return $this->screen($album);
+        return $this->screen($request, $album);
     }
 
     /**
@@ -109,13 +112,14 @@ class UploadController extends Controller
         ]);
     }
 
-    private function screen(?Album $album): View
+    private function screen(Request $request, ?Album $album): View
     {
+        $accountLimits = Limits::for(CurrentDevice::of($request)->account);
         $limits = (array) config('ftdsk.upload');
 
         return view('app.upload', [
             'title' => $album === null ? __('ftdsk.upload.title') : $album->title,
-            'maxMegabytes' => intdiv((int) $limits['max_file_bytes'], 1024 * 1024),
+            'maxMegabytes' => intdiv($accountLimits->maxFileBytes(), 1024 * 1024),
             'access' => $album === null ? null : [
                 'url' => route('app.albums.access', ['album' => $album->id]),
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
@@ -141,8 +145,8 @@ class UploadController extends Controller
                     'uploaded' => route('app.albums.photos.uploaded', ['album' => '__ALBUM__', 'photo' => '__PHOTO__']),
                 ],
                 'limits' => [
-                    'maxFileBytes' => (int) $limits['max_file_bytes'],
-                    'extensions' => $limits['extensions'],
+                    'maxFileBytes' => $accountLimits->maxFileBytes(),
+                    'extensions' => MediaRegistry::current()->extensions(),
                     'batchSize' => (int) $limits['batch_size'],
                     'maxFiles' => (int) $limits['max_plan_files'],
                     'parallel' => (int) $limits['parallel'],

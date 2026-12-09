@@ -4,8 +4,10 @@ use App\Alerts\Heartbeat;
 use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
+use App\Console\Commands\ExpirePlans;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PruneEmailChanges;
+use App\Console\Commands\PruneRegistrations;
 use App\Console\Commands\PruneReports;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
@@ -66,6 +68,11 @@ Schedule::command(DumpDatabase::class)
     ->when(fn (): bool => (bool) config('ftdsk.database_dump.enabled'))
     ->onSuccess(fn () => Heartbeat::ping('database_dump_url'));
 
+// Nepatvirtintos registracijos (D-316, G3): po register.unverified_days dienų ištrinamos, operatoriui – kasdienis skaičių perspėjimas.
+Schedule::command(PruneRegistrations::class)
+    ->dailyAt((string) config('ftdsk.register.prune_at'))
+    ->withoutOverlapping(10);
+
 // Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas ir pasiekia duomenų bazę bei talpyklą, healthchecks.io gauna pingą.
 // Sustojus tvarkaraščiui, bazei ar visam serveriui pingai nutrūksta, ir perspėja pats healthchecks.io (vidinis perspėjimas
 // tada nieko nebesiųstų). Nepavykus užklausai iškvietimas meta klaidą, ir onSuccess nepinginama.
@@ -85,6 +92,11 @@ Schedule::command(ServerStarted::class)
 // Pranešimai apie turinį ištrinami po reports.keep_years (D-304).
 Schedule::command(PruneReports::class)
     ->dailyAt((string) config('ftdsk.reports.prune_at'))
+    ->withoutOverlapping(10);
+
+// Pasibaigęs ftdsk+ ir laiškai prieš pabaigą (D-327).
+Schedule::command(ExpirePlans::class)
+    ->dailyAt((string) config('ftdsk.plan.expire_at'))
     ->withoutOverlapping(10);
 
 // Seni el. pašto keitimo prašymai (D-306).

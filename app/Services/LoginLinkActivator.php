@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Account;
 use App\Models\DeviceSession;
 use App\Models\LoginToken;
+use App\Support\Limits;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,12 @@ final class LoginLinkActivator
 
             if (! $locked->isUsable()) {
                 return null;
+            }
+
+            // Nuoroda iš laiško įrodo, kad adresas – paties žmogaus (G2): pirmą kartą atidarius – el. paštas patvirtintas.
+            if ($account->email_verified_at === null) {
+                $account->email_verified_at = Carbon::now();
+                $account->save();
             }
 
             // Panaudota ši nuoroda ir kartu visos ankstesnės: laiškai pašto dėžutėje nebetinka.
@@ -52,7 +59,7 @@ final class LoginLinkActivator
     public function devicesToReplace(Account $account): Collection
     {
         $active = $account->deviceSessions()->whereNull('revoked_at');
-        $excess = (clone $active)->count() - (int) config('ftdsk.device.max_per_account') + 1;
+        $excess = (clone $active)->count() - Limits::for($account)->maxDevices() + 1;
 
         if ($excess <= 0) {
             return new Collection;
