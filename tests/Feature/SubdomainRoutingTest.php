@@ -146,15 +146,16 @@ class SubdomainRoutingTest extends TestCase
     {
         $photo = $this->ready('a.jpg');
         $slug = $this->album->slug;
+        // Adresas – prieš pirmą užklausą: po jos route() imtų subdomeno serverį.
+        $oldPath = $this->photoUrlOf($photo);
+        $oldBack = route('gallery.show', ['photographer' => 'jonas', 'gallery' => $slug]).'#'.$photo->id;
 
         $this->get($this->sub('jonas', $slug.'/'.$photo->id))
             ->assertOk()
             ->assertSee('http://jonas.localhost/'.$slug.'#'.$photo->id, false)
             ->assertDontSee('http://jonas.localhost/jonas/'.$slug, false);
 
-        $this->get($this->photoUrlOf($photo))
-            ->assertOk()
-            ->assertSee(route('gallery.show', ['photographer' => 'jonas', 'gallery' => $slug]).'#'.$photo->id, false);
+        $this->get($oldPath)->assertOk()->assertSee($oldBack, false);
     }
 
     public function test_gallery_links_keep_the_path_form_outside_a_subdomain_and_refuse_other_routes(): void
@@ -164,7 +165,7 @@ class SubdomainRoutingTest extends TestCase
             GalleryLinks::route('gallery.show', ['photographer' => 'jonas', 'gallery' => 'x-k7m2qx']),
         );
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         GalleryLinks::route('home');
     }
 
