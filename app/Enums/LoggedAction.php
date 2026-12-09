@@ -35,6 +35,9 @@ enum LoggedAction: string
     // Administratorius pakeitė paskyros sąlygas (LIM3, D-326); taikinys – paskyra, meta: tik pakeisti laukai
     // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
+    // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
+    // meta: old_slug, new_slug (adreso dalys, ne asmens duomenys).
+    case SlugChanged = 'slug_changed';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';

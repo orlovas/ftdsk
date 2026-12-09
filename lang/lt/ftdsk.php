@@ -276,6 +276,18 @@ return [
         'invalid' => 'Šios nuotraukos viršeliu pasirinkti negalima: svečiai jos nemato.',
     ],
 
+    // Fotografo adreso dalies keitimas kabinete (D-346). Modelio parašytas tekstas – juodraštis (Q-055).
+    'slug_change' => [
+        'title' => 'Adresas', // RU: Адрес
+        'lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
+        'label' => 'Adreso dalis', // RU: Часть адреса
+        'hint' => 'Nuo 3 iki 63 ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От 3 до 63 знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
+        'save' => 'Išsaugoti adresą', // RU: Сохранить адрес
+        'saved' => 'Adresas pakeistas.', // RU: Адрес изменён.
+        'locked' => 'Adreso keisti nebegalima: jau paskelbta galerija, o jos nuoroda galėjo patekti klientams.', // RU: Адрес больше менять нельзя: галерея уже опубликована, а её ссылка могла попасть клиентам.
+        'same' => 'Tai jau tavo adresas.', // RU: Это уже твой адрес.
+    ],
+
     // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
