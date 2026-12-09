@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property string $id
  * @property string $album_id
+ * @property ZipVariant $variant
  * @property int $number
  * @property string $manifest_hash
  * @property string $key
@@ -41,6 +43,7 @@ class ZipPart extends Model
             'last_seq' => 'integer',
             'epoch' => 'integer',
             'state' => ZipPartState::class,
+            'variant' => ZipVariant::class,
         ];
     }
 

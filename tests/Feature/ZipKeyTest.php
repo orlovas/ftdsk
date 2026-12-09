@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\ZipKey;
 use InvalidArgumentException;
@@ -12,6 +13,21 @@ use Tests\TestCase;
  */
 class ZipKeyTest extends TestCase
 {
+    public function test_the_web_variant_has_its_own_key_and_the_original_key_is_unchanged(): void
+    {
+        $album = new Album;
+        $album->id = 'albumas';
+        $album->account_id = 'paskyra';
+        $hash = str_repeat('b', 64);
+
+        $original = (new ZipKey($album, 1, $hash))->value;
+
+        $this->assertSame('z/paskyra/albumas/1-'.$hash.'.zip', $original);
+        $this->assertSame($original, (new ZipKey($album, 1, $hash, ZipVariant::Original))->value);
+        $this->assertSame('z/paskyra/albumas/1-'.$hash.'-web.zip', (new ZipKey($album, 1, $hash, ZipVariant::Web))->value);
+        $this->assertStringStartsWith('z/', (new ZipKey($album, 1, $hash, ZipVariant::Web))->value);
+    }
+
     public function test_a_zip_key_can_only_point_into_the_zip_folder(): void
     {
         $album = new Album;
