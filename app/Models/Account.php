@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use App\Enums\Plan;
+use App\Support\Locales;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -14,12 +18,19 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property Plan $plan
  * @property int $bytes_originals
+ * @property Carbon|null $plan_until Iki kada galioja tarifas; null – be pabaigos
+ * @property int|null $quota_bytes Sutarta originalų riba; null – kaip tarifo (Limits)
+ * @property int|null $max_file_bytes Sutarta vieno failo riba; null – kaip tarifo
+ * @property int|null $max_devices Sutartas įrenginių skaičius; null – kaip tarifo
+ * @property string|null $limits_note Operatoriaus pastaba, kodėl sutarta kitaip (tik administravime)
+ * @property Carbon|null $email_verified_at
+ * @property string|null $locale Kabineto ir laiškų kalba; null – numatytoji (Locales)
  * @property string|null $display_name
  * @property string|null $website_url
  * @property string|null $instagram
  * @property string|null $booking_url
  */
-class Account extends Model
+class Account extends Model implements HasLocalePreference
 {
     use HasUlids;
 
@@ -39,7 +50,33 @@ class Account extends Model
         return [
             'plan' => Plan::class,
             'bytes_originals' => 'integer',
+            'plan_until' => 'datetime',
+            'quota_bytes' => 'integer',
+            'max_file_bytes' => 'integer',
+            'max_devices' => 'integer',
+            'email_verified_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Kalba, kuria siunčiami laiškai paskyros adresu (Mail::to($account)): nepasirinkta – numatytoji.
+     */
+    public function preferredLocale(): ?string
+    {
+        return Locales::ofAccount($this);
+    }
+
+    /**
+     * Tarifas, pagal kurį paskyra gali dabar: pasibaigus ftdsk+ galiojimui – Free, net jei komanda ftdsk:expire-plans
+     * dar nepaleista (D-327). Ribas pagal jį sako Limits.
+     */
+    public function effectivePlan(): Plan
+    {
+        if ($this->plan === Plan::Plus && $this->plan_until !== null && $this->plan_until->isPast()) {
+            return Plan::Free;
+        }
+
+        return $this->plan;
     }
 
     /**
@@ -48,6 +85,33 @@ class Account extends Model
     public static function normalizeEmail(mixed $input): string
     {
         return is_string($input) ? Str::lower(trim($input)) : '';
+    }
+
+    /**
+     * Registracija laukia el. pašto patvirtinimo (G2): adresas nepatvirtintas, paskyra be kvietimo ir dar nė karto neturėjo
+     * įrenginio (atšauktų taip pat). Tik tokiai paskyrai nuoroda iš laiško yra patvirtinimas, o ne vien prisijungimas.
+     */
+    public function awaitsVerification(): bool
+    {
+        return $this->email_verified_at === null
+            && $this->invite()->doesntExist()
+            && $this->deviceSessions()->doesntExist();
+    }
+
+    /**
+     * @return HasMany<EmailChangeRequest, $this>
+     */
+    public function emailChangeRequests(): HasMany
+    {
+        return $this->hasMany(EmailChangeRequest::class);
+    }
+
+    /**
+     * @return HasOne<Invite, $this>
+     */
+    public function invite(): HasOne
+    {
+        return $this->hasOne(Invite::class);
     }
 
     /**

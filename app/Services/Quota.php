@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
-use App\Enums\Plan;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Account;
 use App\Models\Photo;
+use App\Support\Limits;
 
 /**
  * Paskyros originalų apimtis ir riba (D-006, D-026): kiek užimta ir ar telpa nauji failai.
@@ -19,10 +19,15 @@ final class Quota
      */
     public function limitBytes(Account $account): ?int
     {
-        return match ($account->plan) {
-            Plan::Free => (int) config('ftdsk.quota.free_bytes') + (int) config('ftdsk.quota.free_tolerance_bytes'),
-            Plan::Plus => null,
-        };
+        return Limits::for($account)->quotaBytes();
+    }
+
+    /**
+     * Riba, kurią rodome fotografui („iš 15 GB“): be paklaidos; null – neribota.
+     */
+    public function shownLimitBytes(Account $account): ?int
+    {
+        return Limits::for($account)->quotaShownBytes();
     }
 
     /**

@@ -14,9 +14,10 @@ use RuntimeException;
 interface OriginalStore
 {
     /**
-     * Pasirašyta nuoroda, kuria naršyklė pati įkelia objektą į saugyklą (PUT).
+     * Pasirašyta nuoroda, kuria naršyklė pati įkelia objektą į saugyklą (PUT). Pasirašomas ir dydis: saugykla
+     * priima tik lygiai $bytes baitų (užsakytas failo dydis), todėl pagal nuorodą didesnio objekto įkelti negalima.
      */
-    public function uploadUrl(string $key, DateTimeInterface $expiresAt): string;
+    public function uploadUrl(string $key, int $bytes, DateTimeInterface $expiresAt): string;
 
     /**
      * Pasirašyta nuoroda, kuria naršyklė pati atsisiunčia originalą (GET, D-033): baitai į programą nepatenka

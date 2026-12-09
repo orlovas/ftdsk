@@ -1,7 +1,12 @@
 <?php
 
+use App\Media\ImageHandler;
+
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
+
+// Iki kada galioja ftdsk+ pagal nutylėjimą (D-328): ir pakvietimo plan_until, ir tekstas lendinge.
+$planUntil = '2028-03-31';
 
 // Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
@@ -66,6 +71,15 @@ return [
         'mail_queue' => 'mail',
     ],
 
+    // Atvira registracija (D-316…D-319, G2). Laiškų riba – `login` (adresui, ne tinklui); registracijų iš tinklo riba netaikoma,
+    // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
+    'register' => [
+        'min_fill_seconds' => 3,
+        // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
+        'unverified_days' => 7,
+        'prune_at' => '03:20',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Adresai
@@ -85,7 +99,50 @@ return [
         'display_name_max_length' => 100,
         'link_max_length' => 255,
         'instagram_max_length' => 30,
-        'reserved_slugs' => ['app', 'invite', 'login', 'api', 'tv', 'admin', 'www', 'static', 'assets', 'css', 'vendor', 'storage', 'salygos', 'pranesti'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rezervuoti vardai (D-324)
+    |--------------------------------------------------------------------------
+    |
+    | Fotografo adreso dalis (ftd.sk/{vardas}/…) ir būsimi subdomenai negali būti šie žodžiai ar atitikti šiuos šablonus
+    | (App\Support\SlugPolicy). Sąrašas bendras keliams ir subdomenams, todėl čia yra ir trumpesni nei account.slug_min_length
+    | vardai. Jau esantys adresai nekeičiami ir nuo to nenutrūksta: tikrina tik naujo adreso skyrimas; kuriems esamiems adresams
+    | tai dabar draudžiama, rodo `php artisan ftdsk:check-reserved`. Kiekvienas pirmas programos kelio segmentas (routes/web.php)
+    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved.
+    |
+    | Šablonuose „*“ – bet kokia ženklų eilutė (ir tuščia), „\d“ – vienas skaitmuo. Šablono „turi bank“ nėra (Sergej sprendimas):
+    | panašius į banką vardus gaudo tik tikslūs vardai iš sąrašo.
+    */
+
+    'names' => [
+        'reserved' => [
+            // Techniniai.
+            'www', 'mail', 'smtp', 'imap', 'pop', 'mx', 'ns', 'ns1', 'ns2', 'dns', 'cdn', 'static', 'assets', 'img', 'media',
+            'files', 'api', 'app', 'admin', 'administrator', 'root', 'status', 'health', 'up', 'dev', 'test', 'staging', 'beta',
+            'demo', 'localhost',
+            // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
+            // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
+            'en', 'lt',
+            'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
+            'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            // Prekės ženklas ir pasitikėjimas.
+            'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
+            'saskaitos', 'mokejimai', 'paypal', 'bank',
+            // Paskyra ir prisijungimas.
+            'account', 'paskyra', 'prisijungti', 'password', 'slaptazodis', 'verify', 'patvirtinti', 'secure', 'update',
+            // Konkurentai.
+            'pixieset', 'pictime', 'pic-time', 'shootproof', 'smugmug', 'zenfolio', 'picflow',
+            // Lietuvos bankai ir mokėjimai.
+            'swedbank', 'seb', 'luminor', 'revolut', 'paysera', 'citadele', 'siauliubankas', 'urbo', 'montonio',
+            // Lietuvos valstybės paslaugos ir pašto siuntos.
+            'vmi', 'sodra', 'epaslaugos', 'registrucentras', 'gov', 'omniva', 'dpd', 'lpexpress', 'venipak', 'pastas',
+            // Didelės platformos.
+            'google', 'apple', 'facebook', 'instagram', 'microsoft', 'dropbox',
+        ],
+
+        'reserved_patterns' => ['login-*', 'ftdsk*', '*-ftdsk', 'admin*', '*-support', 'www\\d*'],
     ],
 
     // Kaip dažnai įkėlimo ekranas po įkėlimo klausia, ar galerija jau paskelbta.
@@ -127,7 +184,6 @@ return [
 
     'upload' => [
         'max_file_bytes' => 25 * 1024 * 1024,
-        'extensions' => ['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff'],
 
         // Kiek pasirašytų nuorodų išduodama viena užklausa ir kiek minučių jos galioja.
         'batch_size' => 50,
@@ -211,6 +267,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Medijos tipai
+    |--------------------------------------------------------------------------
+    |
+    | Ką priimame (MED1). Raktas – photos.kind. `extensions`: plėtinys → Content-Type atiduodant originalą (jis ir
+    | įkėlimo baltasis sąrašas); `handler`: App\Media\MediaHandler (parašas ir variantai); `max_bytes`: šio tipo failo
+    | riba, null – paskyros riba. Naujas tipas – čia ir jo klasė; įkėlimo, ZIP ir saugyklos kodas nekeičiamas.
+    | Į apimtį (quota) šiuo metu įskaičiuojami visų tipų originalai.
+    |
+    */
+
+    'media' => [
+        'types' => [
+            'image' => [
+                'extensions' => [
+                    'jpg' => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'heic' => 'image/heic',
+                    'png' => 'image/png',
+                    'tif' => 'image/tiff',
+                    'tiff' => 'image/tiff',
+                ],
+                'handler' => ImageHandler::class,
+                'max_bytes' => null,
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Atsisiuntimas
     |--------------------------------------------------------------------------
     |
@@ -218,7 +303,7 @@ return [
     | ir galioja tik tiek, kad atsisiuntimas prasidėtų.
     |
     | Content-Type nustatomas pagal originalo vardo plėtinį: telefonas pagal jį sprendžia, ar failą galima įrašyti
-    | į „Nuotraukas“. Raktai – tie patys, kuriuos priima įkėlimas (upload.extensions; tai tikrina testas).
+    | į „Nuotraukas“. Tipai – tie patys, kuriuos priima įkėlimas: abu ima juos iš media.types.
     |
     */
 
@@ -235,14 +320,6 @@ return [
         // visada praneša, kad jis užsidarė) ir ką tik pradėjus siųsti failą (atsitiktinis dvigubas bakstelėjimas).
         // Vėlesnis paspaudimas siuntimo metu jį nutraukia ir pradeda įprastą atsisiuntimą.
         'share_lock_ms' => 1500,
-        'content_types' => [
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'heic' => 'image/heic',
-            'png' => 'image/png',
-            'tif' => 'image/tiff',
-            'tiff' => 'image/tiff',
-        ],
     ],
 
     /*
@@ -566,6 +643,8 @@ return [
         // nuo paskutinės nesėkmės, iš bet kurio adreso (D-202). Užraktą nuima tik laikas.
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
+        // Didžiausias įrenginių skaičius, kurį administratorius gali sutarti paskyrai (LIM3): apsauga nuo rašybos klaidos.
+        'terms_max_devices' => 100,
         // Priimamas ir tiek ankstesnių 30 s žingsnių kodas, jei telefono laikrodis vėluoja (D-202).
         'totp_drift_steps' => 1,
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).
@@ -591,12 +670,25 @@ return [
         'login_links_decay_minutes' => 60,
     ],
 
+    // Vienintelis kalbų sąrašas (LOC1); pirma – numatytoji. App\Support\Locales – vienintelė vieta, kuri jį skaito: kitur
+    // kalbos kodų palyginimų ir sąrašų nėra (tests/Architecture/LocalesTest). `og` – Open Graph, `date` – Carbon isoFormat.
+    'locales' => [
+        'lt' => ['og' => 'lt_LT', 'date' => 'YYYY [m.] MMMM D [d.]'],
+        'en' => ['og' => 'en_US', 'date' => 'D MMMM YYYY'],
+    ],
+
+    // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy pradžioje tik
+    // pranešamuoju režimu (Content-Security-Policy-Report-Only): CSP_ENFORCE=true pakeičia antraštę į
+    // Content-Security-Policy, kai naršyklės testai nebemato pažeidimų. Politikos adresai imami iš previews.bunny.public_url
+    // ir originals.public_endpoint (jei jo nėra – originals.endpoint).
+    'security' => [
+        'csp_enforce' => (bool) env('CSP_ENFORCE', false),
+    ],
+
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
     'guest_locale' => [
         'cookie' => 'ftdsk_guest_locale',
         'lifetime_minutes' => 60 * 24 * 365,
-        'supported' => ['lt', 'en'],
-        'default' => 'lt',
     ],
 
     // Pranešimai apie neteisėtą turinį /pranesti (DSA 16 str., D-273, D-304). Šlamštas – be išorinių paslaugų: tiek pateikimų
@@ -619,12 +711,29 @@ return [
         'prune_at' => '02:45',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tarifo galiojimas (D-327, D-328)
+    |--------------------------------------------------------------------------
+    |
+    | default_until – ftdsk+ pakvietimo galiojimo pabaiga, jei išduodant nenurodyta kita (įrašoma į invites.plan_until ir
+    | aktyvavus pereina į paskyrą). Pasibaigus: ftdsk:expire-plans perkelia paskyrą į Free, nauji failai keliami pagal Free ribas,
+    | įkelta lieka matoma. notice_days – už kiek dienų siunčiamas laiškas; expire_at – kada kasdien paleidžiama komanda (UTC).
+    |
+    */
+
+    'plan' => [
+        'default_until' => $planUntil,
+        'notice_days' => [30, 7, 1],
+        'expire_at' => '03:40',
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
         'price_monthly_cents' => 1990,
         'price_yearly_cents' => 19900,
-        'free_until' => '2028-03-31',
+        'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,

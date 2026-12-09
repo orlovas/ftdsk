@@ -56,14 +56,15 @@ Mašina tikrina, kad failų ne daugiau kaip 15 ir kad jie egzistuoja (`tests/Arc
 - `app/Services/UploadIntake.php` – kas priimama įkelti ir ar telpa į limitą.
 - `app/Services/PhotoArchiver.php` – kada antra kopija laikoma patikrinta (3 invariantas).
 - `app/Services/OriginalRestorer.php` – vienintelė vieta, kuri programoje rašo į originalo raktą (1 ir 5 invariantai).
-- `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai). Kai į main ateis `app/Support/Limits.php` (LIM1), jis gauna paskutinį, 15-ą vietą.
+- `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai).
+- `app/Support/Limits.php` – vienintelė vieta, kuri sprendžia paskyros limitus ir plano galiojimą (pinigai, D-326…D-328).
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
 
 ### Geltona zona (testai ir `pr-reviewer`, Sergej kodo neskaito)
 
 Kataloguose: `app/Http` (kiti failai, įskaitant visus middleware ir valdiklius), `app/Providers`, `app/Services`, `app/Models`, `app/Storage`, `app/Zip`, `app/Jobs`,
-`app/Console`, `app/Alerts`, `app/Admin`, `app/Support`, `app/Enums`, `app/Rules`, `app/Mail`, `routes/` (išskyrus `routes/web.php`), `config/`.
+`app/Console`, `app/Alerts`, `app/Admin`, `app/Media`, `app/Support`, `app/Enums`, `app/Rules`, `app/Mail`, `routes/` (išskyrus `routes/web.php`), `config/`.
 Naujas failas šiuose kataloguose gauna testą ir patenka į zoną automatiškai; sąrašo pildyti nereikia.
 
 ### Visada klausiame Sergej (nepriklausomai nuo zonos)

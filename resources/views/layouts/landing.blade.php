@@ -6,9 +6,10 @@
     <title>{{ __('landing.meta.title') }}</title>
     <meta name="description" content="{{ __('landing.meta.description', ['price' => $priceMonthly]) }}">
     <link rel="canonical" href="{{ $canonicalUrl }}">
-    <link rel="alternate" hreflang="lt" href="{{ route('home') }}">
-    <link rel="alternate" hreflang="en" href="{{ route('home.en') }}">
-    <link rel="alternate" hreflang="x-default" href="{{ route('home') }}">
+    @foreach ($alternates as $alternate)
+        <link rel="alternate" hreflang="{{ $alternate['locale'] }}" href="{{ $alternate['url'] }}">
+    @endforeach
+    <link rel="alternate" hreflang="x-default" href="{{ $defaultUrl }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ __('landing.meta.title') }}">
     <meta property="og:description" content="{{ __('landing.meta.description', ['price' => $priceMonthly]) }}">

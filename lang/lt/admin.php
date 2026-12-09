@@ -166,6 +166,34 @@ return [
         'submit' => 'Siųsti patvirtinimo nuorodą', // RU: Отправить ссылку подтверждения
         'sent' => 'Patvirtinimo nuoroda išsiųsta naujam adresui. Ankstesnė nuoroda nebegalioja.', // RU: Ссылка отправлена на новый адрес. Прежняя ссылка больше не действует.
     ],
+    // LIM3: paskyros sąlygos (D-326).
+    'terms' => [
+        'title' => 'Paskyros sąlygos', // RU: Условия аккаунта
+        'hint' => 'Tuščias laukas – galioja tarifas. Sutarta riba pakeičia tarifo skaičių tiksliai ir iškart; nieko netrinama, sumažinta apimtis stabdo tik naujus failus. Įrenginių riba galioja prisijungiant nuoroda iš laiško: sumažinus, kitą kartą prisijungiant seniausi įrenginiai bus atjungti. Kvietimo įrenginių riba (kvietimų lentelėje) nesikeičia.', // RU: Пустое поле — действует тариф. Договорённый лимит заменяет число тарифа точно и сразу; ничего не удаляется, уменьшенный объём останавливает только новые файлы. Лимит устройств действует при входе по ссылке из письма: при уменьшении при следующем входе самые старые устройства будут отключены. Лимит устройств приглашения (в таблице приглашений) не меняется.
+        'effective' => 'Dabar veikia: tarifas :plan, apimtis :quota, failas iki :file MB, įrenginių :devices.', // RU: Сейчас действует: тариф, объём, файл до N МБ, устройств
+        'unlimited' => 'neribota', // RU: без лимита
+        'plan' => 'Tarifas', // RU: Тариф
+        'plan_until' => 'ftdsk+ galioja iki (UTC, YYYY-MM-DD)', // RU: ftdsk+ действует до (UTC)
+        'quota_gb' => 'Originalų apimtis, GB', // RU: Объём оригиналов, ГБ
+        'max_file_mb' => 'Vieno failo riba, MB', // RU: Лимит одного файла, МБ
+        'max_devices' => 'Įrenginių skaičius', // RU: Число устройств
+        'note' => 'Pastaba (kodėl sutarta kitaip; į žurnalą nerašoma)', // RU: Заметка (почему договорились иначе; в журнал не пишется)
+        'submit' => 'Išsaugoti sąlygas', // RU: Сохранить условия
+        'saved' => 'Sąlygos išsaugotos.', // RU: Условия сохранены.
+        'unchanged' => 'Nieko nepakeista.', // RU: Ничего не изменено.
+        'until_required' => 'ftdsk+ reikia pabaigos datos.', // RU: Для ftdsk+ нужна дата окончания.
+        'until_past' => 'Pabaigos data turi būti šiandien arba vėliau.', // RU: Дата окончания должна быть сегодня или позже.
+        // Laukų klaidos (be lang/lt/validation.php).
+        'bad' => [
+            'plan' => 'Pasirinkite tarifą.', // RU: Выберите тариф.
+            'plan_until' => 'Data turi būti tikra ir formatu YYYY-MM-DD.', // RU: Дата должна быть настоящей, формат YYYY-MM-DD.
+            'quota_gb' => 'Apimtis: skaičius nuo 0,01 iki 999999 GB, ne daugiau kaip 2 skaitmenys po kablelio.', // RU: Объём: число от 0,01 до 999999 ГБ, не больше 2 знаков после запятой.
+            'max_file_mb' => 'Failo riba: skaičius nuo 0,01 iki 999999 MB, ne daugiau kaip 2 skaitmenys po kablelio.', // RU: Лимит файла: число от 0,01 до 999999 МБ, не больше 2 знаков после запятой.
+            'max_devices' => 'Įrenginių skaičius: sveikas skaičius nuo 1 iki :max.', // RU: Число устройств: целое от 1 до :max.
+            'limits_note' => 'Pastaba: ne daugiau kaip 200 ženklų.', // RU: Заметка: не больше 200 знаков.
+        ],
+        'file_too_big' => 'Failas turi tilpti į vieną ZIP dalį: mažiau nei :mb MB.', // RU: Файл должен помещаться в одну часть ZIP: не больше N МБ.
+    ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи
