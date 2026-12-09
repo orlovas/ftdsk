@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class HomeController
 {
-    public const CACHE_KEY = 'admin.home.summary';
+    /** Raktas keičiasi, kai suvestinė gauna naujų laukų: po diegimo senas talpyklos įrašas nebesuskaitomas (v2: registracijos, G3). */
+    public const CACHE_KEY = 'admin.home.summary.v2';
 
     /** Suvestinės talpyklos trukmė sekundėmis (brifo E1): skaičiai perskaičiuojami ne dažniau kaip kas minutę. */
     public const CACHE_SECONDS = 60;

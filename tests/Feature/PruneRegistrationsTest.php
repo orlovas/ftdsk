@@ -48,6 +48,29 @@ class PruneRegistrationsTest extends TestCase
         $this->assertTrue($reborn->exists);
     }
 
+    public function test_a_registration_that_asked_for_a_link_within_a_day_is_left_for_the_next_night(): void
+    {
+        $retrying = $this->registration('bando-dar-karta', 20);
+        $this->link($retrying, 2);
+        $gone = $this->registration('pamirsta', 20);
+        $this->link($gone, 30);
+
+        $this->artisan('ftdsk:prune-registrations')->expectsOutput('registered in 24 h: 0, deleted: 1, kept: 0')->assertSuccessful();
+
+        $this->assertSame(['bando-dar-karta'], Account::query()->pluck('slug')->all());
+        $this->assertSame(1, LoginToken::query()->count());
+    }
+
+    public function test_the_seven_day_boundary_is_exclusive(): void
+    {
+        $this->registration('beveik-sena', 6.9);
+        $this->registration('sena', 7.1);
+
+        $this->artisan('ftdsk:prune-registrations')->assertSuccessful();
+
+        $this->assertSame(['beveik-sena'], Account::query()->pluck('slug')->all());
+    }
+
     public function test_only_the_registrations_that_never_opened_are_deleted(): void
     {
         $this->registration('jaunas', 6);
@@ -156,13 +179,15 @@ class PruneRegistrationsTest extends TestCase
         return $account;
     }
 
-    private function link(Account $account): void
+    private function link(Account $account, float $hoursOld = 48): void
     {
-        LoginToken::query()->create([
+        $token = LoginToken::query()->create([
             'account_id' => $account->id,
             'token_hash' => SecretToken::hash(SecretToken::generate()),
             'expires_at' => Carbon::now()->addMinutes(30),
         ]);
+        $token->created_at = Carbon::now()->subMinutes((int) ($hoursOld * 60));
+        $token->save();
     }
 
     private function alerts(): FakeAlertChannel

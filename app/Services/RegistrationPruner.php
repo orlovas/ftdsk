@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  * taip pat skaičiuojami) ir nėra su kvietimu: tai Account::awaitsVerification(), tikrinama iš naujo po paskyros užrakto,
  * kad nuoroda, atidaryta tuo pačiu metu (LoginLinkActivator užrakina tą pačią eilutę), laimėtų.
  *
+ * Paskyra, kuriai per paskutinę parą išduota nuoroda (žmogus bando prisijungti), šį kartą paliekama: ištrinama kitą naktį.
+ *
  * Paskyra su albumu ar el. pašto keitimo prašymu neliečiama: tokios neturėtų būti (be įrenginio albumo nesukursi), todėl
  * jos tik skaičiuojamos ir perspėjamos. Trinamos duomenų bazės eilutės – paskyra ir jos login_tokens; saugyklų tai neliečia.
  * action_log eilutės lieka (jos nekeičiamos ir netrinamos, D-205): jose tik paskyros id, be el. pašto, vardo ir IP.
@@ -57,6 +59,11 @@ final class RegistrationPruner
             $account = Account::query()->lockForUpdate()->find($id);
 
             if ($account === null || $account->created_at >= $before || ! $account->awaitsVerification()) {
+                return null;
+            }
+
+            // Žmogus ką tik vėl paprašė nuorodos (RegisterController siunčia ją esamai paskyrai): nešalinam po jo kojomis.
+            if (LoginToken::query()->where('account_id', $account->id)->where('created_at', '>=', Carbon::now()->subDay())->exists()) {
                 return null;
             }
 

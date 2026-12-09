@@ -28,6 +28,7 @@ class AdminHomeRegistrationsTest extends TestCase
         $opened->save();
         DeviceSession::open($opened, null, 'test');
         $this->registration('sena-1', 3);
+        $this->registration('sena-2', 9);
 
         $this->createAdmin();
         $this->loginAsAdmin();
@@ -35,12 +36,12 @@ class AdminHomeRegistrationsTest extends TestCase
         $html = (string) $this->get('/admin')->assertOk()->getContent();
 
         $this->assertCounter($html, (string) __('register.admin.registrations_day'), 2);
-        $this->assertCounter($html, (string) __('register.admin.registrations_waiting'), 2);
+        $this->assertCounter($html, (string) __('register.admin.registrations_waiting'), 3);
 
         $cached = Cache::get(HomeController::CACHE_KEY);
         $this->assertIsArray($cached);
         $this->assertSame(2, $cached['registrations_day']);
-        $this->assertSame(2, $cached['registrations_waiting']);
+        $this->assertSame(3, $cached['registrations_waiting']);
     }
 
     private function assertCounter(string $html, string $label, int $value): void
