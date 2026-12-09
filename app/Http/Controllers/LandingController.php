@@ -209,7 +209,7 @@ final class LandingController extends Controller
             return $date->format('j F Y');
         }
 
-        return $date->locale('lt')->isoFormat('YYYY [m.] MMMM D [d.]');
+        return $date->settings(['locale' => 'lt'])->isoFormat('YYYY [m.] MMMM D [d.]');
     }
 
     private function nonEmpty(mixed $value): ?string
