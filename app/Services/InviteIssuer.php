@@ -43,7 +43,7 @@ final class InviteIssuer
                 'token_hash' => SecretToken::hash($token),
                 'plan' => $plan,
                 'max_devices' => (int) config('ftdsk.invite.max_devices'),
-                'plan_until' => $plan === Plan::Plus ? ($planUntil ?? Carbon::parse((string) config('ftdsk.plan.default_until'))->endOfDay()) : $planUntil,
+                'plan_until' => $plan === Plan::Plus ? ($planUntil ?? Carbon::parse((string) config('ftdsk.plan.default_until'))->endOfDay()) : null,
                 'expires_at' => Carbon::now()->addDays($validDays ?? (int) config('ftdsk.invite.valid_days')),
             ]);
 

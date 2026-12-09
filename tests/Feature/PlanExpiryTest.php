@@ -33,6 +33,8 @@ class PlanExpiryTest extends TestCase
         parent::setUp();
 
         Carbon::setTestNow('2027-06-15 12:00:00');
+        // TestCase ilgina numatytąją pabaigą iki 2099; čia tikrinama tikroji reikšmė.
+        config(['ftdsk.plan.default_until' => '2028-03-31']);
     }
 
     protected function tearDown(): void
@@ -52,8 +54,11 @@ class PlanExpiryTest extends TestCase
         $free = $issuer->issue(Plan::Free)['invite'];
         $custom = $issuer->issue(Plan::Plus, null, null, Carbon::parse('2030-01-31')->endOfDay())['invite'];
 
-        $this->assertSame('2028-03-31', $plus->refresh()->plan_until?->format('Y-m-d'));
+        $freeWithDate = $issuer->issue(Plan::Free, null, null, Carbon::parse('2030-01-31')->endOfDay())['invite'];
+
+        $this->assertSame('2028-03-31 23:59:59', $plus->refresh()->plan_until?->format('Y-m-d H:i:s'));
         $this->assertNull($free->refresh()->plan_until);
+        $this->assertNull($freeWithDate->refresh()->plan_until, 'Free pakvietimas pabaigos neturi.');
         $this->assertSame('2030-01-31', $custom->refresh()->plan_until?->format('Y-m-d'));
     }
 
@@ -75,6 +80,19 @@ class PlanExpiryTest extends TestCase
         $this->assertSame('2029-01-01', $account->refresh()->plan_until?->format('Y-m-d'), 'Jau turima pabaiga nekeičiama.');
     }
 
+    public function test_a_later_device_of_the_same_invite_does_not_bring_back_a_removed_end(): void
+    {
+        $issued = app(InviteIssuer::class)->issue(Plan::Plus);
+
+        $device = $this->activateInvite($issued['token']);
+        $account = $this->accountOf($device);
+        $account->forceFill(['plan_until' => null])->save();
+
+        $this->activateInvite($issued['token']);
+
+        $this->assertNull($account->refresh()->plan_until);
+    }
+
     public function test_the_invite_command_accepts_an_end_date_and_refuses_a_bad_one(): void
     {
         $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2031-05-01'])->assertSuccessful();
@@ -82,7 +100,12 @@ class PlanExpiryTest extends TestCase
 
         $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2020-01-01'])->assertFailed();
         $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => 'rytoj'])->assertFailed();
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2031-02-31'])->assertFailed();
         $this->assertSame(1, Invite::query()->count());
+
+        // Šiandien dar galima: pabaiga – dienos gale.
+        $this->artisan('ftdsk:invite', ['--plan' => 'plus', '--until' => '2027-06-15'])->assertSuccessful();
+        $this->assertSame(2, Invite::query()->count());
     }
 
     // ------------------------------------------------------------ pasibaigimas
@@ -130,7 +153,8 @@ class PlanExpiryTest extends TestCase
         $quota->assertFits($account, 1_000_000);
 
         Carbon::setTestNow('2027-06-17 12:00:00');
-        app(PlanExpirer::class)->expire();
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+        $this->assertSame(Plan::Free, $account->refresh()->plan);
 
         $this->assertSame(500, $account->refresh()->bytes_originals, 'Apimtis nemažinama.');
         $this->expectException(QuotaExceeded::class);
@@ -171,7 +195,7 @@ class PlanExpiryTest extends TestCase
     public function test_the_job_carries_only_ids_and_the_mail_goes_to_the_saved_address(): void
     {
         Mail::fake();
-        $account = $this->plus('baigsis', Carbon::parse('2027-07-15 12:00:00'));
+        $account = $this->plus('baigsis', Carbon::parse('2027-07-15 23:59:59'));
 
         $job = new SendPlanNotice($account->id, 30);
         $this->assertStringNotContainsString('example.com', serialize($job), 'Eilėje – tik id ir dienos, ne adresas.');
@@ -196,6 +220,19 @@ class PlanExpiryTest extends TestCase
         (new SendPlanNotice('01HZZZZZZZZZZZZZZZZZZZZZZZ', 7))->handle();
 
         Mail::assertNothingSent();
+    }
+
+    public function test_the_mail_text_names_the_date_the_free_limits_and_the_contact(): void
+    {
+        $mail = new PlanEnding(7, '2028-03-31', '15 GB', 25, 'hello@example.com');
+
+        $mail->assertSeeInText('2028-03-31');
+        $mail->assertSeeInText('15 GB');
+        $mail->assertSeeInText('25 MB');
+        $mail->assertSeeInText('hello@example.com');
+
+        $withoutContact = new PlanEnding(1, '2028-03-31', '15 GB', 25, null);
+        $withoutContact->assertDontSeeInText('@');
     }
 
     public function test_the_command_runs_nightly(): void

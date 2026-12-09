@@ -43,7 +43,8 @@ final class SendPlanNotice implements ShouldQueue
 
         Mail::to($account->email)->send(new PlanEnding(
             $this->days,
-            $account->plan_until->copy()->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d'),
+            // UTC data: tarifas baigiasi UTC dienos pabaigoje (D-328), kaip ir laiškų langai bei ftdsk:expire-plans.
+            $account->plan_until->copy()->utc()->format('Y-m-d'),
             Number::fileSize((int) $free->quotaShownBytes()),
             intdiv($free->maxFileBytes(), 1024 * 1024),
             is_string($contact) && $contact !== '' ? $contact : null,

@@ -40,7 +40,8 @@ final class InviteActivator
             }
 
             // Tarifo pabaiga iš pakvietimo pereina į paskyrą (D-328); jau turimos nekeičiame.
-            if ($locked->plan_until !== null && $account->plan_until === null) {
+            // Tik pirmai aktyvacijai: vėliau operatorius galėjo pašalinti pabaigą (LIM3), ir kitas įrenginys jos negrąžina.
+            if ($locked->plan_until !== null && $account->plan_until === null && $locked->devicesInUse() === 0) {
                 $account->plan_until = $locked->plan_until;
                 $account->save();
             }

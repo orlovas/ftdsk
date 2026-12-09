@@ -6,8 +6,8 @@ use App\Enums\Plan;
 use App\Services\InviteIssuer;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
-use Throwable;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class CreateInvite extends Command
 {
@@ -46,7 +46,8 @@ class CreateInvite extends Command
                 $parsed = null;
             }
 
-            if (! $parsed instanceof Carbon || $parsed->isPast()) {
+            // Data turi būti tikra (2031-02-31 nepraeina) ir dienos pabaiga – ateityje (šiandien dar galima).
+            if (! $parsed instanceof Carbon || $parsed->format('Y-m-d') !== (string) $this->option('until') || $parsed->copy()->endOfDay()->isPast()) {
                 $this->error('--until turi būti ateities data formatu YYYY-MM-DD.');
 
                 return self::FAILURE;
