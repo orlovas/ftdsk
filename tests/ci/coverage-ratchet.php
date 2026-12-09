@@ -9,6 +9,8 @@ const TRACKED_DIRECTORIES = [
     'app/Http',
     'app/Admin',
     'app/Alerts',
+    'app/Models',
+    'app/Support',
 ];
 
 const MAX_DROP_PP = 0.5;
@@ -65,7 +67,7 @@ function parseCloverMetrics(string $cloverPath, string $repoRoot): array
     $totals['app/'] = ['covered' => 0, 'statements' => 0];
 
     $files = $xml->xpath('//file');
-    if ($files === false) {
+    if (! is_array($files)) {
         return $totals;
     }
 
@@ -204,6 +206,8 @@ function runSelfTest(string $repoRoot): int
         '| `app/Http` | 200 | 250 | 80.00% |',
         '| `app/Admin` | 105 | 150 | 70.00% |',
         '| `app/Alerts` | 86 | 100 | 86.00% |',
+        '| `app/Models` | 35 | 50 | 70.00% |',
+        '| `app/Support` | 35 | 50 | 70.00% |',
         '| **`app/`** | **796** | **1000** | **79.60%** |',
     ];
     foreach ($expectedRows as $expectedRow) {
@@ -233,6 +237,9 @@ function runSelfTest(string $repoRoot): int
     return 0;
 }
 
+/**
+ * @param  list<string>  $argv
+ */
 function main(array $argv): int
 {
     $repoRoot = dirname(__DIR__, 2);

@@ -20,7 +20,10 @@
       <metrics statements="100" coveredstatements="86"/>
     </file>
     <file name="/home/runner/work/ftdsk/ftdsk/app/Models/ExampleModel.php">
-      <metrics statements="100" coveredstatements="70"/>
+      <metrics statements="50" coveredstatements="35"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Support/ExampleSupport.php">
+      <metrics statements="50" coveredstatements="35"/>
     </file>
     <file name="/home/runner/work/ftdsk/ftdsk/routes/web.php">
       <metrics statements="50" coveredstatements="50"/>
