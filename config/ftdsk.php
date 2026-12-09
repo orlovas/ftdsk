@@ -569,6 +569,8 @@ return [
         // nuo paskutinės nesėkmės, iš bet kurio adreso (D-202). Užraktą nuima tik laikas.
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
+        // Didžiausias įrenginių skaičius, kurį administratorius gali sutarti paskyrai (LIM3): apsauga nuo rašybos klaidos.
+        'terms_max_devices' => 100,
         // Priimamas ir tiek ankstesnių 30 s žingsnių kodas, jei telefono laikrodis vėluoja (D-202).
         'totp_drift_steps' => 1,
         // Sesija: baigiasi po tiek minučių be veiksmų ir bet kuriuo atveju po tiek valandų nuo prisijungimo (D-202).

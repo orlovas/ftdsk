@@ -158,6 +158,10 @@ final class ActionLog
             // Išduoto kvietimo tarifas ir galiojimas dienomis (W3, D-209).
             'plan' => is_string($value) && Plan::tryFrom($value) !== null,
             'valid_days' => is_int($value) && $value > 0,
+            // Paskyros sąlygų keitimas (LIM3, D-329): nauja reikšmė; null – grįžta prie tarifo (plan_until: be pabaigos).
+            'plan_until' => $value === null || (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1),
+            'quota_bytes', 'max_file_bytes', 'max_devices' => $value === null || (is_int($value) && $value > 0),
+            'note_changed' => is_bool($value),
             // Pranešimas apie turinį, pagal kurį užblokuota galerija (D-272): tik jo ULID.
             'report_id' => is_string($value) && Str::isUlid($value),
             default => false,

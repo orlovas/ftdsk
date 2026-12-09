@@ -42,6 +42,62 @@
         </form>
     @endif
 
+    @if (session('admin_terms_changed'))
+        <p class="muted" role="status">{{ __('admin.terms.saved') }}</p>
+    @endif
+    @error('terms')
+        <p class="error" role="alert">{{ $message }}</p>
+    @enderror
+    @if ($canChangeTerms)
+        <h2 class="label">{{ __('admin.terms.title') }}</h2>
+        <form class="form-contents" method="post" action="{{ route('admin.accounts.terms', ['id' => $accountId]) }}">
+            @csrf
+            <p class="muted small">{{ __('admin.terms.effective', [
+                'plan' => $effectiveLimits['plan'],
+                'quota' => $effectiveLimits['quota'] === null ? __('admin.terms.unlimited') : $effectiveLimits['quota'].' GB',
+                'file' => $effectiveLimits['max_file'],
+                'devices' => $effectiveLimits['max_devices'],
+            ]) }}</p>
+            <p class="muted small">{{ __('admin.terms.hint') }}</p>
+            <label class="label" for="terms-plan">{{ __('admin.terms.plan') }}</label>
+            <select class="field" id="terms-plan" name="plan" required>
+                @foreach (['free', 'plus'] as $plan)
+                    <option value="{{ $plan }}" @selected(old('plan', $terms['plan']) === $plan)>{{ $plan }}</option>
+                @endforeach
+            </select>
+            @error('plan')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <label class="label" for="terms-plan-until">{{ __('admin.terms.plan_until') }}</label>
+            <input class="field" id="terms-plan-until" name="plan_until" type="text" inputmode="numeric" placeholder="2028-03-31" value="{{ old('plan_until', $terms['plan_until']) }}" autocomplete="off">
+            @error('plan_until')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <label class="label" for="terms-quota">{{ __('admin.terms.quota_gb') }}</label>
+            <input class="field" id="terms-quota" name="quota_gb" type="text" inputmode="decimal" value="{{ old('quota_gb', $terms['quota_gb']) }}" autocomplete="off">
+            @error('quota_gb')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <label class="label" for="terms-file">{{ __('admin.terms.max_file_mb') }}</label>
+            <input class="field" id="terms-file" name="max_file_mb" type="text" inputmode="numeric" value="{{ old('max_file_mb', $terms['max_file_mb']) }}" autocomplete="off">
+            @error('max_file_mb')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <label class="label" for="terms-devices">{{ __('admin.terms.max_devices') }}</label>
+            <input class="field" id="terms-devices" name="max_devices" type="text" inputmode="numeric" value="{{ old('max_devices', $terms['max_devices']) }}" autocomplete="off">
+            @error('max_devices')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            <label class="label" for="terms-note">{{ __('admin.terms.note') }}</label>
+            <input class="field" id="terms-note" name="limits_note" type="text" maxlength="200" value="{{ old('limits_note', $terms['limits_note']) }}" autocomplete="off">
+            @error('limits_note')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            @include('admin._step_up', ['id' => 'terms-code'])
+            <button class="button" type="submit">{{ __('admin.terms.submit') }}</button>
+        </form>
+    @endif
+
     <h2 class="label">{{ __('admin.account.albums') }}</h2>
     @include('admin._table', ['columns' => $albumColumns, 'rows' => $albumRows, 'paginator' => $albums])
 
