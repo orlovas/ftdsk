@@ -134,6 +134,8 @@ async function openPage(url) {
 
     await page.setViewport({ width: 1280, height: 720 });
     await page.exposeFunction('ftdskCspViolation', (violation) => {
+        // Be užklausos eilutės: kiekvienas pasirašytas PUT turi savo, o prasmė ta pati.
+        violation.blocked = violation.blocked.replace(/[?#].*/, '');
         violations.set(`${violation.directive} ${violation.blocked} ${violation.page}`, violation);
     });
     await page.evaluateOnNewDocument(() => {
