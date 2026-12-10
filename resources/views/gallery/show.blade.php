@@ -21,6 +21,9 @@
             <div class="gallery__head">
                 <h1 class="title">{{ $album->title }}</h1>
                 <div class="gallery__meta">
+                    @if ($album->shot_on !== null)
+                        <time class="muted" datetime="{{ $album->shot_on->format('Y-m-d') }}">{{ $album->shot_on->format('Y-m-d') }}</time>
+                    @endif
                     <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</span>
                     @if ($zip !== null)
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
