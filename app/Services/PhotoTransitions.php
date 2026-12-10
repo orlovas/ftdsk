@@ -17,6 +17,7 @@ use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use Closure;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -211,6 +212,32 @@ final class PhotoTransitions
     }
 
     /**
+     * Fotografas ištrina nuotraukas (F2): pažymimos deleted_at, apimtis paskyroje sumažinama, objektai saugykloje lieka
+     * (2 invariantas). Kito albumo ar jau ištrintos nuotraukos praleidžiamos, todėl kviesti galima kelis kartus.
+     * Pasirinktas viršelis nekeičiamas: kol nuotraukos nėra, rodoma pirmoji (Album::coverAmong).
+     *
+     * @param  list<string>  $ids
+     * @return int kiek ištrinta
+     */
+    public function delete(Album $album, array $ids): int
+    {
+        return DB::transaction(function () use ($album, $ids): int {
+            // Ta pati eilių tvarka kaip verifyUpload: pirma paskyra, paskui nuotraukos.
+            $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            $photos = Photo::query()
+                ->where('album_id', $album->id)
+                ->whereIn('id', $ids)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->get();
+
+            $this->markDeleted($photos, $account);
+
+            return $photos->count();
+        });
+    }
+
+    /**
      * processing → rejected: failas nėra JPEG, HEIC, PNG ar TIFF (D-029, 1 žingsnis). Kartoti nėra prasmės.
      */
     public function reject(Photo $photo, string $reason): Photo
@@ -288,6 +315,23 @@ final class PhotoTransitions
         });
     }
 
+    /**
+     * Vienintelė vieta, kuri deda deleted_at ir grąžina vietą kvotai. Eilutės jau užrakintos kviečiančiojo transakcijoje.
+     *
+     * @param  EloquentCollection<int, Photo>  $photos  dar be deleted_at
+     */
+    private function markDeleted(EloquentCollection $photos, Account $account): void
+    {
+        foreach ($photos as $photo) {
+            $photo->deleted_at = Carbon::now();
+            $photo->save();
+
+            if ($photo->status->isStored()) {
+                $account->decrement('bytes_originals', (int) $photo->bytes);
+            }
+        }
+    }
+
     private function problemWith(Photo $photo, ?int $actualBytes, Account $account): ?string
     {
         return match (true) {
@@ -313,14 +357,7 @@ final class PhotoTransitions
             ->lockForUpdate()
             ->get();
 
-        foreach ($previous as $photo) {
-            $photo->deleted_at = Carbon::now();
-            $photo->save();
-
-            if ($photo->status->isStored()) {
-                $account->decrement('bytes_originals', (int) $photo->bytes);
-            }
-        }
+        $this->markDeleted($previous, $account);
 
         Album::query()
             ->whereKey($accepted->album_id)
