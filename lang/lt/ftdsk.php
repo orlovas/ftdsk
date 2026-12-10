@@ -210,6 +210,28 @@ return [
         'usage' => 'Užimta :used iš :limit.',
         'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
         'published' => 'Paskelbta',
+        // F2: nuotraukų trynimas. Juodraštis (Q-055).
+        'photos' => [
+            'title' => 'Ištrinti nuotraukas', // RU: Удалить фото
+            'lead' => 'Pažymėk nuotraukas, kurias nori pašalinti iš galerijos.', // RU: Отметь фото, которые хочешь убрать из галереи.
+            'confirm' => 'Suprantu: pažymėtos nuotraukos dings iš galerijos.', // RU: Понимаю: отмеченные фото исчезнут из галереи.
+            'delete' => 'Ištrinti pažymėtas', // RU: Удалить отмеченные
+            'deleted' => 'Ištrinta nuotraukų: :count', // RU: Удалено фото: :count
+            'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
+            'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
+            'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
+        ],
+        // F1: pavadinimas ir data. Juodraštis (Q-055).
+        'details' => [
+            'title' => 'Pavadinimas ir data', // RU: Название и дата
+            'name' => 'Galerijos pavadinimas', // RU: Название галереи
+            'date' => 'Fotosesijos data', // RU: Дата съёмки
+            'address' => 'Galerijos adresas nesikeis, klientui išsiųsta nuoroda veiks.', // RU: Адрес галереи не изменится, отправленная клиенту ссылка будет работать.
+            'save' => 'Išsaugoti', // RU: Сохранить
+            'saved' => 'Išsaugota.', // RU: Сохранено.
+            'title_invalid' => 'Įrašyk pavadinimą, ne ilgesnį nei 200 ženklų.', // RU: Введите название не длиннее 200 символов.
+            'date_invalid' => 'Data neteisinga.', // RU: Неверная дата.
+        ],
         // Juodraštis (Q-055): be daugiskaitos formų, kad nereikėtų linksniuoti.
         'problems' => 'Neapdorotų nuotraukų: :count',
         'column' => [
@@ -369,6 +391,15 @@ return [
             'failed' => 'įkelti nepavyko, nutempk failą dar kartą',
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
+            'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+        ],
+        // D-357: tuo pačiu vardu jau yra kitas failas.
+        'choice' => [
+            'title' => 'Tokiu vardu galerijoje jau yra nuotraukų: :count', // RU: В галерее уже есть фото с таким именем: :count
+            'hint' => 'Palikus abi, naujosios gaus priesagą „ (2)“. Pakeitus svečiai matys tik naujas.', // RU: «Оставить оба» — новые получат « (2)». «Заменить» — гости увидят только новые.
+            'keep' => 'Palikti abi', // RU: Оставить обе
+            'replace' => 'Pakeisti senąsias', // RU: Заменить старые
+            'skip' => 'Šių neįkelti', // RU: Эти не загружать
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',

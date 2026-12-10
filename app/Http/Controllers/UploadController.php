@@ -125,6 +125,8 @@ class UploadController extends Controller
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
             'orderUrl' => $album === null ? null : route('app.albums.order', ['album' => $album->id]),
+            'detailsUrl' => $album === null ? null : route('app.albums.details', ['album' => $album->id]),
+            'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
             // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
             'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
@@ -164,12 +166,15 @@ class UploadController extends Controller
     }
 
     /**
-     * @return array{name: string, status: string, reason?: string}
+     * @return array{name: string, status: string, reason?: string, keep_as?: string, upload_as?: string}
      */
     private function verdictJson(Verdict $verdict): array
     {
         return ['name' => $verdict->file->name, 'status' => $verdict->status]
-            + ($verdict->reason === null ? [] : ['reason' => $verdict->reason]);
+            + array_filter(
+                ['reason' => $verdict->reason, 'keep_as' => $verdict->keepAs, 'upload_as' => $verdict->uploadAs],
+                fn (?string $value) => $value !== null,
+            );
     }
 
     private function quotaMessage(QuotaExceeded $e): string

@@ -35,6 +35,18 @@ final class FolderPreviewStore implements PreviewStore
         return $path;
     }
 
+    public function read(string $key): string
+    {
+        $path = $this->pathOf($key);
+        $contents = $path === null ? false : file_get_contents($path);
+
+        if ($contents === false) {
+            throw new PreviewStoreUnavailable('Cannot read '.$key);
+        }
+
+        return $contents;
+    }
+
     public function put(string $key, string $contents, string $contentType): void
     {
         $path = rtrim($this->root, '/').'/'.$key;

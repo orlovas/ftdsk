@@ -2,6 +2,7 @@
 
 namespace App\Zip;
 
+use App\Enums\ZipVariant;
 use App\Models\ZipPart;
 
 /**
@@ -18,6 +19,7 @@ final readonly class PlannedPart
     public function __construct(
         public int $number,
         public array $files,
+        public ZipVariant $variant = ZipVariant::Original,
     ) {}
 
     /** Tikslus būsimo archyvo dydis. */
@@ -31,7 +33,7 @@ final readonly class PlannedPart
      */
     public function manifestHash(): string
     {
-        $lines = array_map(fn (PlannedFile $file) => $file->name."\0".$file->sha256."\0".$file->bytes."\n", $this->files);
+        $lines = array_map(fn (PlannedFile $file) => $file->name."\0".$file->digest."\0".$file->bytes."\n", $this->files);
 
         return hash('sha256', implode('', $lines));
     }
@@ -39,7 +41,7 @@ final readonly class PlannedPart
     /** Tas pats, kaip ZipPart::identity(). */
     public function identity(): string
     {
-        return ZipPart::identityOf($this->number, $this->manifestHash());
+        return ZipPart::identityOf($this->variant, $this->number, $this->manifestHash());
     }
 
     public function firstSeq(): int

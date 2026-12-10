@@ -3,17 +3,21 @@
 namespace App\Zip;
 
 /**
- * Vienas failas būsimoje ZIP dalyje.
+ * Vienas failas būsimoje ZIP dalyje: originalas arba (WS2) web dydžio .jpg iš peržiūrų saugyklos.
  */
 final readonly class PlannedFile
 {
+    /**
+     * @param  string  $digest  originalui – visas SHA-256, web dydžiui – jo pradžia iš rakto (Preview::contentHash)
+     * @param  string|null  $crc32  tik originalui
+     */
     public function __construct(
         public string $photoId,
         public string $name,
-        public string $originalKey,
+        public string $sourceKey,
         public int $bytes,
-        public string $sha256,
-        public string $crc32,
+        public string $digest,
+        public ?string $crc32,
         public int $seq,
         public int $uploadedAt,
     ) {}
