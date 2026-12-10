@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Collator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -31,9 +32,13 @@ final class Sections
         $rank = array_flip($order);
         $key = fn (string $name): array => [$name !== '', ! isset($rank[$name]), $rank[$name] ?? 0];
 
+        // Lietuviška abėcėlė („Šventė“ prieš „Vakarą“), skaičiai – pagal reikšmę.
+        $collator = new Collator('lt_LT');
+        $collator->setAttribute(Collator::NUMERIC_COLLATION, Collator::ON);
+
         // Rikiavimas PHP yra stabilus, todėl skyriaus viduje lieka paduota tvarka.
         return $items->sort(fn (array $a, array $b) => ($key($a['section']) <=> $key($b['section']))
-            ?: strnatcasecmp($a['section'], $b['section'])
+            ?: (int) $collator->compare($a['section'], $b['section'])
             ?: strcmp($a['section'], $b['section']))->values();
     }
 
@@ -49,7 +54,7 @@ final class Sections
     {
         $anchors = [];
 
-        foreach ($items->map(fn (array $item) => $item['section'])->unique()->reject(fn (string $name) => $name === '')->values() as $index => $name) {
+        foreach ($items->map(fn (array $item) => $item['section'])->uniqueStrict()->reject(fn (string $name) => $name === '')->values() as $index => $name) {
             $anchor = 's-'.Str::slug($name);
             $anchors[$name] = $anchor === 's-' || in_array($anchor, $anchors, true) ? 's-'.($index + 1).'-'.Str::slug($name) : $anchor;
         }
