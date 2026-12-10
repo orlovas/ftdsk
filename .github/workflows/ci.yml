@@ -332,6 +332,16 @@ jobs:
           cat broken.log
           grep -F 'https://deploy-check.localhost/: atsakymas' broken.log
           test "$(basename "$(readlink /srv/ftdsk/current)")" = a
+          if grep -F 'irgi nepavyko' broken.log; then exit 1; fi
+          docker inspect "$(docker compose -p ftdsk ps -q caddy)" --format '{{.Config.Image}}' | grep -x 'ftdsk-web:a'
+          # Tas pats su www: be nukreipimo išleidimas nepraeina.
+          mkdir -p /srv/ftdsk/releases/e && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/e/
+          docker tag ftdsk-app:a ftdsk-app:e
+          printf 'FROM ftdsk-web:a\nRUN sed -i "s/redir https.*/respond 404/" /etc/caddy/Caddyfile\n' | docker build -t ftdsk-web:e -
+          if sh /srv/ftdsk/releases/e/deploy.sh e > www.log 2>&1; then cat www.log; echo "release without www passed"; exit 1; fi
+          cat www.log
+          grep -F 'https://www.localhost/up: atsakymas 404' www.log
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = a
 
       - name: Logs
         if: ${{ failure() }}
