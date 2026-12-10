@@ -2,6 +2,7 @@
 
 namespace App\Storage;
 
+use App\Models\Photo;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -68,8 +69,10 @@ final class BunnyPreviewStore implements PreviewStore
         return $response;
     }
 
-    public function erase(string $key): void
+    public function erasePhoto(string $albumId, string $photoId): void
     {
+        // „/“ gale: Bunny ištrina aplanką su visu turiniu.
+        $key = Photo::previewFolder($albumId, $photoId);
         $url = 'https://'.$this->config['storage_host'].'/'.$this->config['zone'].'/'.$key;
 
         try {

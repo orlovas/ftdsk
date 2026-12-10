@@ -116,7 +116,7 @@ class ArchitectureTest extends TestCase
             if ($file === 'app/Services/TrashPurger.php' || str_starts_with($file, 'app/Storage/')) {
                 continue;
             }
-            foreach ($this->findAll('/(->|::)erase\s*\(/', $this->codeWithoutComments($file)) as $hit) {
+            foreach ($this->findAll('/(->|::)erase\w*\s*\(/', $this->codeWithoutComments($file)) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }

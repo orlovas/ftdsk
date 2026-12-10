@@ -133,6 +133,11 @@ final class SftpArchiveStore implements ArchiveStore
         $this->guarded('Erasing '.$key, function () use ($key): void {
             if ($this->filesystem()->fileExists($key)) {
                 $this->filesystem()->delete($key);
+
+                // Biblioteka nesėkmingo trynimo gali nepranešti.
+                if ($this->filesystem()->fileExists($key)) {
+                    throw new ArchiveStoreUnavailable('The file is still there after deleting: '.$key);
+                }
             }
 
             // Nutrūkę kopijavimai palieka „{raktas}.{ulid}.part“ su tuo pačiu turiniu.

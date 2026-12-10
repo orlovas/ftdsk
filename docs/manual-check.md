@@ -130,7 +130,8 @@ Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
 Gamyboje, prieš įjungiant (vieną kartą):
 
 2. OVH: kibire išjungtos versijos (versioning), o programos rakto politika leidžia `DeleteObject`.
-3. Hetzner Storage Box: automatiniai momentiniai vaizdai (snapshots) laikomi ne ilgiau kaip 60 dienų; rankiniai senesni ištrinti.
-4. Bunny pull zonos talpyklos galiojimas ne ilgesnis kaip 60 dienų.
-5. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
+3. Hetzner Storage Box: automatiniai momentiniai vaizdai (snapshots) laikomi ne ilgiau kaip 45 dienas (60 dienų skaičiuojama nuo ištrynimo, o 14 jų praeina šiukšlinėje); rankiniai senesni ištrinti.
+4. Bunny pull zonos talpyklos galiojimas ne ilgesnis kaip 45 dienos. Po pirmo tikro ištrynimo Bunny skydelyje patikrinti, kad nuotraukos aplanko `p/{albumas}/{nuotrauka}/` nebėra.
+5. OVH kibirui lifecycle taisyklė: nebaigtus multipart įkėlimus nutraukti po 7 dienų (`AbortIncompleteMultipartUpload`), kitaip nutrūkusių ZIP gabalai lieka.
+6. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
    Peržiūrėti skaičius; tik tada į `.env` įrašyti `FTDSK_TRASH_PURGE=true` ir paleisti `deploy.sh --restart`.

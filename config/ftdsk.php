@@ -31,7 +31,8 @@ return [
         // Atsarga po termino: atkūrimas, prasidėjęs paskutinę akimirką, turi baigtis anksčiau už trynimą.
         'purge_grace_minutes' => 60,
         // Duomenų bazės iškrovos antroje saugykloje laikomos ne ilgiau (D-365). Naujausia netrinama niekada.
-        'dump_days' => 60,
+        // 45, ne 60: „iš visų kopijų per 60 dienų“ skaičiuojama nuo ištrynimo, o ištrinta nuotrauka dar days dienų guli šiukšlinėje.
+        'dump_days' => 45,
     ],
 
     /*

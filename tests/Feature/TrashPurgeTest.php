@@ -45,6 +45,10 @@ class TrashPurgeTest extends TestCase
         $zip = ZipPart::query()->firstOrFail()->key;
         $this->originals->putContents($zip, 'zip with both photos');
         $keys = $deleted->previews->pluck('key')->all();
+        // Failas be eilutės: apdorojimas jį įrašė, o eilutės nebespėjo (nuotrauka jau buvo ištrinta).
+        $orphan = Photo::previewFolder($deleted->album_id, $deleted->id).'web-orphan.jpg';
+        file_put_contents($this->root.'/'.$orphan, 'orphan');
+        $keys[] = $orphan;
         $this->transitions->delete($this->album, [$deleted->id]);
 
         $this->travel((int) config('ftdsk.trash.days'))->days();
@@ -116,7 +120,7 @@ class TrashPurgeTest extends TestCase
     public function test_old_database_dumps_are_erased_but_never_the_newest(): void
     {
         $this->travelTo('2027-03-01 02:30:00 UTC');
-        foreach (['20261201T013000Z', '20261215T013000Z', '20270228T013000Z'] as $at) {
+        foreach (['20261201T013000Z', '20270110T013000Z', '20270228T013000Z'] as $at) {
             $this->archive->place('db/ftdsk-'.$at.'.dump.age', $at);
         }
         $this->archive->place('env/ftdsk-20261201T013000Z.env.age', 'env');

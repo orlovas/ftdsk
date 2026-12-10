@@ -234,9 +234,9 @@ class PhotoProcessorTest extends TestCase
                 $this->inner->put($key, $contents, $contentType);
             }
 
-            public function erase(string $key): void
+            public function erasePhoto(string $albumId, string $photoId): void
             {
-                $this->inner->erase($key);
+                $this->inner->erasePhoto($albumId, $photoId);
             }
         });
 
@@ -304,7 +304,7 @@ class PhotoProcessorTest extends TestCase
                 throw new PreviewStoreUnavailable('connection reset');
             }
 
-            public function erase(string $key): void
+            public function erasePhoto(string $albumId, string $photoId): void
             {
                 throw new PreviewStoreUnavailable('connection reset');
             }
