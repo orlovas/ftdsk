@@ -46,6 +46,9 @@ class Album extends Model
 {
     use HasUlids;
 
+    /** Ilgiausias galerijos pavadinimas: formos, jų patikra ir klaidos tekstas. */
+    public const TITLE_LENGTH = 200;
+
     /** Kaip stulpelio numatytoji: dar neperskaityta iš bazės eilutė neturi turėti null. */
     protected $attributes = ['sort_mode' => 'time'];
 
