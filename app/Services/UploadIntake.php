@@ -171,18 +171,23 @@ final class UploadIntake
                 ->get(['id', 'original_name', 'bytes_declared', 'status'])
                 ->groupBy(fn (Photo $photo) => mb_strtolower($photo->original_name));
 
+            // Pirma – ar tas pats failas jau yra bet kuriuo numeriu: tarpų gali likti ištrynus ar nepavykus įkėlimui.
+            $zero = preg_quote(mb_strtolower(ArchiveNames::numbered($verdict->file->name, 0)), '/');
+            $pattern = '/^'.str_replace('\(0\)', '\(\d+\)', $zero).'$/u';
+            $same = $inAlbum->filter(fn (Collection $photos, string $key) => preg_match($pattern, $key) === 1)
+                ->flatten(1)->whereStrict('bytes_declared', $verdict->file->size);
+
+            if ($same->isNotEmpty()) {
+                $verdicts[$index] = $same->contains(fn (Photo $photo) => $photo->status->isStored())
+                    ? Verdict::done($verdict->file)
+                    : Verdict::resumeAs($verdict->file, $same->first());
+
+                continue;
+            }
+
             for ($number = 2; ; $number++) {
                 $candidate = ArchiveNames::numbered($verdict->file->name, $number);
                 $key = mb_strtolower($candidate);
-                $same = ($inAlbum->get($key) ?? new Collection)->whereStrict('bytes_declared', $verdict->file->size);
-
-                if ($same->isNotEmpty()) {
-                    $verdicts[$index] = $same->contains(fn (Photo $photo) => $photo->status->isStored())
-                        ? Verdict::done($verdict->file)
-                        : Verdict::resumeAs($verdict->file, $same->first());
-
-                    break;
-                }
 
                 if (! $inAlbum->has($key) && ! isset($reserved[$key])) {
                     $reserved[$key] = true;

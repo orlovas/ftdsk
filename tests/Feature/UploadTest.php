@@ -416,6 +416,19 @@ class UploadTest extends TestCase
         $this->plan($album, [$this->file('IMG.jpg', 7 * self::MB)])->assertJsonPath('files.0.keep_as', 'IMG (3).jpg');
     }
 
+    public function test_a_kept_copy_is_recognised_even_when_an_earlier_number_is_free_again(): void
+    {
+        $album = $this->createAlbum('Vestuvės');
+        $this->store($album, $this->openOne($album, 'IMG.jpg', 5 * self::MB));
+        $second = $this->openOne($album, 'IMG (2).jpg', 6 * self::MB);
+        $this->store($album, $second);
+        $this->store($album, $this->openOne($album, 'IMG (3).jpg', 7 * self::MB));
+        $second->refresh()->forceFill(['deleted_at' => now()])->save();
+
+        $this->plan($album, [$this->file('IMG.jpg', 7 * self::MB)])->assertJsonPath('files.0.status', 'done');
+        $this->plan($album, [$this->file('IMG.jpg', 8 * self::MB)])->assertJsonPath('files.0.keep_as', 'IMG (2).jpg');
+    }
+
     public function test_an_interrupted_file_is_resumed_in_the_same_photo_row(): void
     {
         $this->travelTo('2026-11-15 12:00:00');
