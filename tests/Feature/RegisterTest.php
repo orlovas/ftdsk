@@ -59,6 +59,8 @@ class RegisterTest extends TestCase
         $english()->post(route('register.store'), $this->form(['email' => 'john@example.com', 'slug' => 'john-photo']))
             ->assertRedirect(route('register'));
         $this->assertSame('en', Account::query()->where('email', 'john@example.com')->sole()->locale);
+        $this->runLetterJobs();
+        Mail::assertSent(VerifyEmail::class, fn (VerifyEmail $letter): bool => $letter->hasTo('john@example.com') && $letter->locale === 'en');
 
         $this->asNewBrowser()->post(route('register.store'), $this->form());
         $this->assertSame('lt', Account::query()->where('email', 'jonas@example.com')->sole()->locale);
