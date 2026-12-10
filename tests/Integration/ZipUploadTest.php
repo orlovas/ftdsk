@@ -55,7 +55,7 @@ class ZipUploadTest extends TestCase
         $this->assertTrue($zip->open(stream_get_meta_data($local)['uri']));
 
         foreach ($files as $file) {
-            $this->assertSame($file->sha256, hash('sha256', (string) $zip->getFromName($file->name)));
+            $this->assertSame($file->digest, hash('sha256', (string) $zip->getFromName($file->name)));
         }
 
         $zip->close();
