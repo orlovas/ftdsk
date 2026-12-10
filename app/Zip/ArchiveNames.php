@@ -45,11 +45,24 @@ final class ArchiveNames
             $path = $folder.'/';
         }
 
-        [$stem, $extension] = $this->split($leaf);
+        [$stem, $extension] = self::split($leaf);
         $name = $this->free($path.$stem, $extension, forFile: true);
         $this->files[mb_strtolower($name)] = true;
 
         return $name;
+    }
+
+    /**
+     * Kelias su priesaga: „A/IMG.jpg“, 2 → „A/IMG (2).jpg“. Taip vardą gauna ir „palikti abi“ (D-357),
+     * todėl galerijoje ir archyve jis toks pat.
+     */
+    public static function numbered(string $name, int $number): string
+    {
+        $slash = strrpos($name, '/');
+        $folder = $slash === false ? '' : substr($name, 0, $slash + 1);
+        [$stem, $extension] = self::split(substr($name, strlen($folder)));
+
+        return $folder.$stem.' ('.$number.')'.$extension;
     }
 
     /**
@@ -63,7 +76,7 @@ final class ArchiveNames
             // Ženklai, kurių Windows vardas negali turėti (dalį jų keistų ir pats ZipStream), ir valdymo ženklai.
             $segment = (string) preg_replace('/[:*?"<>|\x00-\x1F\x7F]/', '_', $segment);
             // Windows taškų ir tarpų gale nepriima; taip dingsta ir „.“ bei „..“ (kelias neišeina iš aplanko).
-            [$stem, $extension] = $this->split(rtrim($segment, '. '));
+            [$stem, $extension] = self::split(rtrim($segment, '. '));
             $segment = rtrim(mb_strcut($stem, 0, self::SEGMENT_BYTES - strlen($extension), 'UTF-8').$extension, '. ');
 
             if ($segment !== '') {
@@ -79,7 +92,7 @@ final class ArchiveNames
     /**
      * @return array{string, string} vardas ir plėtinys su tašku; ilga „uodega“ po taško plėtiniu nelaikoma
      */
-    private function split(string $segment): array
+    private static function split(string $segment): array
     {
         $dot = strrpos($segment, '.');
 
