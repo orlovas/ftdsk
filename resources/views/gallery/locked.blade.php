@@ -5,7 +5,7 @@
 @section('content')
     {{-- Iki slaptažodžio – nė vieno peržiūros adreso (D-140): tik pavadinimas ir laukelis. --}}
     <main>
-        <form class="page page--narrow" method="post" action="{{ route('gallery.unlock', ['photographer' => $photographer, 'gallery' => $album->slug]) }}">
+        <form class="page page--narrow" method="post" action="{{ App\Support\GalleryLinks::route('gallery.unlock', ['photographer' => $photographer, 'gallery' => $album->slug]) }}">
             @csrf
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.locked.lead') }}</p>

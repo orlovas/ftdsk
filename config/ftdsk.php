@@ -12,6 +12,11 @@ $planUntil = '2028-03-31';
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
 $archiveCopyTimeout = 10 * 60;
 
+// Slapukų vardų priešdėlis (S4): „__Host-“ – naršyklė priima slapuką tik su Secure, kelio „/“ ir be domain, todėl jis
+// priklauso vienam serveriui (ftd.sk arba vienam fotografo subdomenui). Sesijos slapukas – config/session.php (ta pati
+// FTDSK_COOKIE_PREFIX); tikrina tests/Feature/SubdomainRoutingTest.
+$cookiePrefix = env('FTDSK_COOKIE_PREFIX', '__Host-');
+
 return [
 
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
@@ -27,8 +32,13 @@ return [
     |
     */
 
+    // Fotografų subdomenai (D-281, G4): šaknis – tuščia reiškia APP_URL serverį (vietoje ir CI – localhost, tad *.localhost).
+    'subdomains' => [
+        'root' => env('FTDSK_ROOT_DOMAIN'),
+    ],
+
     'device' => [
-        'cookie' => 'ftdsk_device',
+        'cookie' => $cookiePrefix.'ftdsk_device',
         'lifetime_minutes' => 60 * 24 * 365,
         'touch_after_minutes' => 5,
 
@@ -690,7 +700,7 @@ return [
 
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
     'guest_locale' => [
-        'cookie' => 'ftdsk_guest_locale',
+        'cookie' => $cookiePrefix.'ftdsk_guest_locale',
         'lifetime_minutes' => 60 * 24 * 365,
     ],
 

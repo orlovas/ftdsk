@@ -1,21 +1,24 @@
-# Serverio Caddy: HTTPS (Let's Encrypt) adresui SITE_DOMAIN, www → be www, PHP užklausos – php-fpm paslaugai „app“.
-# SITE_DOMAIN ir ACME_EMAIL ateina iš serverio .env (compose.prod.yaml). CI ir vietoje SITE_DOMAIN=localhost:
-# tada sertifikatą išduoda vidinis Caddy CA.
+# Serverio Caddy: HTTPS (Let's Encrypt) adresui SITE_DOMAIN ir pakaitiniam *.SITE_DOMAIN (fotografų subdomenai, G4/G5),
+# www → be www, PHP užklausos – php-fpm paslaugai „app“. SITE_DOMAIN ir ACME_EMAIL ateina iš serverio .env
+# (compose.prod.yaml). CI ir vietoje SITE_DOMAIN=localhost: tada sertifikatus išduoda vidinis Caddy CA.
+#
+# Pakaitinio simbolio blokas (*.SITE_DOMAIN) priklauso nuo TLS_MODE, režimai – docker/prod/tls/*.caddy:
+#   off (numatyta) – bloko nėra, serveris veikia kaip iki G5: pagrindinis adresas ir www gauna savo Let's Encrypt sertifikatus;
+#   cloudflare – Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN (www tada dengiamas pakaitiniu sertifikatu);
+#   internal – vidinis CA (CI ir vietinis paleidimas; naršyklė jam nepatikės).
+# Bloko negalima palikti „internal“ serveryje: Caddy nustoja valdyti www sertifikatą, jei jį dengia pakaitinis.
 {
 	email {$ACME_EMAIL}
 	skip_install_trust
 }
 
-www.{$SITE_DOMAIN} {
-	redir https://{$SITE_DOMAIN}{uri} permanent
-}
-
-{$SITE_DOMAIN} {
+# Bendras turinys pagrindiniam adresui ir visiems subdomenams: kas subdomene leidžiama, sprendžia programa (Subdomains::guard).
+(app_site) {
 	root * /srv/public
 	encode zstd gzip
 
 	header {
-		# Be includeSubDomains: fotografų subdomenai (D-095) dar neegzistuoja.
+		# Be includeSubDomains: tai sprendžia Sergej, kai subdomenai pradės veikti (D-351).
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
@@ -45,6 +48,16 @@ www.{$SITE_DOMAIN} {
 	}
 	file_server
 }
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+{$SITE_DOMAIN} {
+	import app_site
+}
+
+import /etc/caddy/tls/{$TLS_MODE:off}.caddy
 
 # Vidinis adresas sveikatos patikrai (compose healthcheck ir išleidimas): tik /up, jokio prievado į išorę.
 :8080 {

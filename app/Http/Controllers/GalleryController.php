@@ -9,6 +9,7 @@ use App\Models\Photo;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use App\Support\PublicLink;
 use App\Zip\ZipOffer;
@@ -54,7 +55,7 @@ class GalleryController extends Controller
             'cover' => $album->coverAmong($tiles),
             'tiles' => $tiles,
             'zip' => $access->canDownload()
-                ? route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+                ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
         ]));
     }
@@ -87,14 +88,14 @@ class GalleryController extends Controller
             'previous' => $index > 0 ? $tiles[$index - 1] : null,
             'next' => $tiles->get($index + 1),
             // Grįžtant į tinklelį naršyklė nušoka prie tos pačios miniatiūros (jos id – nuotraukos ULID).
-            'back' => route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
+            'back' => GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
             // Tik peržiūros leidimas (laikinas slaptažodis, D-139): mygtuko „Išsaugoti nuotrauką“ nėra.
             'download' => $access->canDownload()
-                ? route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
+                ? GalleryLinks::route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             // Web size (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
             'webSize' => $access->canDownload() && $tiles[$index]['web']
-                ? route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
+                ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
@@ -193,14 +194,14 @@ class GalleryController extends Controller
         $parts = array_map(fn (array $offered) => [
             'files' => $offered['files'],
             'size' => Number::fileSize($offered['bytes'], precision: 1),
-            'url' => $offered['part'] === null ? null : route('gallery.zip.download', $address + ['part' => $offered['part']->id]),
+            'url' => $offered['part'] === null ? null : GalleryLinks::route('gallery.zip.download', $address + ['part' => $offered['part']->id]),
         ], $offer->of($album));
 
         return $this->noindex(response()->view('gallery.zip', [
             'album' => $album,
             'parts' => $parts,
             'refresh' => in_array(null, array_column($parts, 'url'), true) ? (int) config('ftdsk.zip.page_refresh_seconds') : null,
-            'back' => route('gallery.show', $address),
+            'back' => GalleryLinks::route('gallery.show', $address),
         ]));
     }
 
@@ -236,7 +237,7 @@ class GalleryController extends Controller
             return $this->noindex($response);
         }
 
-        return $this->noindex(redirect()->route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]));
+        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])));
     }
 
     /**
@@ -247,7 +248,7 @@ class GalleryController extends Controller
     public function unlock(Request $request, string $photographer, string $gallery, GalleryAccess $guests): RedirectResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
-        $back = route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
+        $back = GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
         // Tyčia network() su numatytuoju /64, o ne guestNetwork(): slaptažodžio riba nepriklauso nuo pasirašytų nuorodų nustatymo.
         $limit = 'gallery-password:'.$album->id.'|'.$guests->network((string) $request->ip());
         $attempts = RateLimiter::hit($limit, (int) config('ftdsk.gallery_access.decay_seconds'));
@@ -274,7 +275,7 @@ class GalleryController extends Controller
         $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
 
         // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
-        if ($return === route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+        if ($return === GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
             && ! $guests->of($album, $request->session())->canDownload()) {
             $return = $back;
         }
@@ -295,9 +296,9 @@ class GalleryController extends Controller
         }
 
         return match ($access) {
-            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip')
-                ? redirect()->guest(route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
-                : redirect()->route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]),
+            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip', 'gallery.sub.photo', 'gallery.sub.zip')
+                ? redirect()->guest(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
+                : redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug])),
             GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
             default => abort(403),
         };
@@ -368,7 +369,7 @@ class GalleryController extends Controller
     {
         return [
             'id' => $photo->id,
-            'url' => route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
+            'url' => GalleryLinks::route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo->id]),
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'view' => $previews->url($photo->variantKey('view')),
             'web' => $photo->previews->contains('variant', 'web'),
