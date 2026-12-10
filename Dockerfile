@@ -1,6 +1,6 @@
 # Vienas failas, keli tikslai (target): „base“ – bendros bibliotekos, „prod“ – serverio programa (php-fpm, be dev
 # priklausomybių), „web“ – Caddy su viešais failais, „dev“ – vietinė aplinka. compose.yaml renkasi „dev“ aiškiai.
-FROM php:8.4-fpm AS base
+FROM php:8.6-fpm AS base
 
 # Vaizdų apdorojimas (PR 3): php-vips kalba su libvips per FFI. HEIC skaito libheif su libde265 (dekoduoti).
 # TIFF, JPEG, PNG, WebP ir lcms (spalvų profiliai) ateina su libvips42t64.
