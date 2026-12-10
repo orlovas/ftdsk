@@ -32,6 +32,9 @@ use LogicException;
  * @property Carbon $upload_expires_at
  * @property Carbon|null $archived_at
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $taken_at
+ * @property Carbon|null $purged_at
+ * @property int|null $position
  * @property-read Album $album
  */
 class Photo extends Model
@@ -56,6 +59,9 @@ class Photo extends Model
             'upload_expires_at' => 'datetime',
             'archived_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'taken_at' => 'datetime',
+            'purged_at' => 'datetime',
+            'position' => 'integer',
         ];
     }
 

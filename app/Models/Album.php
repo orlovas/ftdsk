@@ -27,6 +27,9 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $temp_password_expires_at
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
+ * @property Carbon|null $purged_at
+ * @property string $sort_mode
+ * @property list<string>|null $section_order
  * @property Carbon|null $blocked_at
  * @property string|null $blocked_reason
  * @property string|null $blocked_report_id
@@ -41,6 +44,9 @@ use Illuminate\Support\Collection;
 class Album extends Model
 {
     use HasUlids;
+
+    /** Kaip stulpelio numatytoji: dar neperskaityta iš bazės eilutė neturi turėti null. */
+    protected $attributes = ['sort_mode' => 'time'];
 
     protected $fillable = [
         'account_id',
@@ -70,6 +76,8 @@ class Album extends Model
             'published_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'trashed_at' => 'datetime',
+            'purged_at' => 'datetime',
+            'section_order' => 'array',
             'blocked_at' => 'datetime',
         ];
     }
