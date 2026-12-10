@@ -220,6 +220,18 @@ return [
             'status' => 'Būsena',
             'access' => 'Prieiga',
         ],
+        // D-367: nuotraukų tvarka galerijoje.
+        'order' => [
+            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'title' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
+            'mode' => [
+                'time' => 'Pagal fotografavimo laiką', // RU: По времени съёмки
+                'name' => 'Pagal failo vardą', // RU: По имени файла
+            ],
+            'saved' => 'Išsaugota.', // RU: Сохранено
+            'invalid' => 'Pasirink tvarką iš sąrašo.', // RU: Выбери порядок из списка
+        ],
     ],
 
     // Fotografo ekranas: kaip svečiai atidaro galeriją (D-131, D-132, D-139).

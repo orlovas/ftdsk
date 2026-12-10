@@ -57,6 +57,20 @@ class PreviewRendererTest extends TestCase
         }
     }
 
+    public function test_the_shot_time_is_read_from_exif_and_a_missing_or_unset_one_is_null(): void
+    {
+        $with = function (string $time): string {
+            $image = SyntheticImages::upright(300, 200)->copy();
+            $image->set('exif-ifd2-DateTimeOriginal', $time);
+
+            return $image->jpegsave_buffer();
+        };
+
+        $this->assertSame('2026-06-14 15:30:12', $this->render($with('2026:06:14 15:30:12'))->takenAt);
+        $this->assertNull($this->render($with('0000:00:00 00:00:00'))->takenAt);
+        $this->assertNull($this->render(SyntheticImages::jpeg(SyntheticImages::upright(300, 200)))->takenAt);
+    }
+
     public function test_previews_carry_no_metadata_while_the_original_has_gps(): void
     {
         $original = SyntheticImages::jpegWithOrientation(900, 600, 6, gps: true);

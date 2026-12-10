@@ -145,6 +145,7 @@ final class PhotoTransitions
             $locked->width = $result->width;
             $locked->height = $result->height;
             $locked->avg_color = $result->avgColor;
+            $locked->taken_at = $result->takenAt === null ? null : Carbon::parse($result->takenAt);
             $locked->save();
 
             foreach ($result->previews as $stored) {

@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
+use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\GalleryController;
@@ -101,6 +102,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
         Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
         Route::post('/cover', [AlbumCoverController::class, 'update'])->name('app.albums.cover.update');
+        Route::get('/order', [AlbumOrderController::class, 'edit'])->name('app.albums.order');
+        Route::post('/order', [AlbumOrderController::class, 'update'])->name('app.albums.order.update');
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');

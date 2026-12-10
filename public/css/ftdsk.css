@@ -210,6 +210,7 @@ a {
     text-underline-offset: 4px;
 }
 
+.link[aria-pressed='true'],
 .link[aria-current='page'] {
     font-weight: 600;
 }

@@ -13,6 +13,9 @@
         {{-- D-272: fotografas mato blokavimą ir priežastį, nuimti negali. --}}
         <p class="error prewrap" role="status">{{ $blocked }}</p>
     @endif
+    @if ($orderUrl !== null)
+        <a class="link" href="{{ $orderUrl }}">{{ __('ftdsk.albums.order.link') }}</a>
+    @endif
     @if ($access !== null)
         <a class="link" href="{{ $access['url'] }}">{{ $access['label'] }}</a>
     @endif
