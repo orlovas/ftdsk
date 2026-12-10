@@ -125,6 +125,8 @@ class UploadController extends Controller
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
             'orderUrl' => $album === null ? null : route('app.albums.order', ['album' => $album->id]),
+            'detailsUrl' => $album === null ? null : route('app.albums.details', ['album' => $album->id]),
+            'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
             // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
             'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
