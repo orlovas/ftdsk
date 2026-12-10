@@ -7,6 +7,7 @@ use App\Media\MediaRegistry;
 use App\Models\Photo;
 use App\Processing\ProcessingResult;
 use App\Storage\OriginalCopy;
+use App\Support\StreamPath;
 use RuntimeException;
 use UnexpectedValueException;
 
@@ -44,12 +45,12 @@ final class PhotoProcessor
             throw new RuntimeException('Cannot create a temporary file.');
         }
 
-        $path = stream_get_meta_data($temporary)['uri'] ?? null;
-
-        if ($path === null) {
+        try {
+            $path = StreamPath::of($temporary);
+        } catch (RuntimeException $e) {
             fclose($temporary);
 
-            throw new RuntimeException('Cannot resolve temporary file path.');
+            throw $e;
         }
 
         try {

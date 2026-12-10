@@ -75,26 +75,27 @@ class GalleryController extends Controller
 
         $tiles = $this->tiles($album, $photographer, $previews);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
+        $tile = $index === false ? null : $tiles[$index];
 
-        if ($index === false) {
+        if ($index === false || $tile === null) {
             abort(404);
         }
 
         return $this->noindex(response()->view('gallery.photo', [
             'album' => $album,
-            'tile' => $tiles[$index],
+            'tile' => $tile,
             'number' => $index + 1,
             'count' => $tiles->count(),
             'previous' => $index > 0 ? $tiles[$index - 1] : null,
             'next' => $tiles->get($index + 1),
             // Grįžtant į tinklelį naršyklė nušoka prie tos pačios miniatiūros (jos id – nuotraukos ULID).
-            'back' => GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tiles[$index]['id'],
+            'back' => GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]).'#'.$tile['id'],
             // Tik peržiūros leidimas (laikinas slaptažodis, D-139): mygtuko „Išsaugoti nuotrauką“ nėra.
             'download' => $access->canDownload()
                 ? GalleryLinks::route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             // Web size (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
-            'webSize' => $access->canDownload() && $tiles[$index]['web']
+            'webSize' => $access->canDownload() && $tile['web']
                 ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.

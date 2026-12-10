@@ -4,6 +4,7 @@ namespace App\Zip;
 
 use App\Storage\OriginalCopy;
 use App\Storage\OriginalStoreUnavailable;
+use App\Support\StreamPath;
 use DateTimeImmutable;
 use Generator;
 use RuntimeException;
@@ -37,7 +38,7 @@ final class ArchiveWriter
     {
         $chunkBytes = (int) config('ftdsk.zip.upload_chunk_bytes');
         $output = $this->temporaryFile();
-        $path = stream_get_meta_data($output)['uri'];
+        $path = StreamPath::of($output);
         $written = 0;
 
         $zip = new ZipStream(

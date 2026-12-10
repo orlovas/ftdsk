@@ -120,10 +120,10 @@ class AlbumAccessController extends Controller
         $opens = $this->access->acceptsPassword($album);
 
         return match ($album->access_mode) {
-            AccessMode::Password => $opens ? null : __('ftdsk.access.state.no_password'),
+            AccessMode::Password => $opens ? null : (string) __('ftdsk.access.state.no_password'),
             AccessMode::Temporary => $opens && $album->temp_password_expires_at !== null
-                ? __('ftdsk.access.state.valid_until', ['date' => DisplayTime::format($album->temp_password_expires_at)])
-                : __('ftdsk.access.state.expired'),
+                ? (string) __('ftdsk.access.state.valid_until', ['date' => DisplayTime::format($album->temp_password_expires_at)])
+                : (string) __('ftdsk.access.state.expired'),
             default => null,
         };
     }
