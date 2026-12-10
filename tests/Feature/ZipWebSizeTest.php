@@ -102,7 +102,7 @@ class ZipWebSizeTest extends TestCase
         $address = ['photographer' => 'jonas', 'gallery' => $this->album->slug];
         $page = route('gallery.zip', $address);
 
-        $this->get(route('gallery.zip.download', $address + ['part' => (string) Str::ulid(), 'size' => 'web']))
+        $this->get(route('gallery.zip.download', $address + ['part' => strtolower((string) Str::ulid()), 'size' => 'web']))
             ->assertRedirect($page.'?size=web');
 
         $this->album->forceFill([
