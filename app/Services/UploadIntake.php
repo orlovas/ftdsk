@@ -66,6 +66,8 @@ final class UploadIntake
         return DB::transaction(function () use ($album, $files, $expiresAt): array {
             // Paskyros eilutė užrakinama, kad dvi vienalaikės porcijos kartu neperžengtų limito.
             $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            // Po užrakto: galerija galėjo ką tik atsidurti šiukšlinėje (AlbumTrash rakina tą pačią eilutę).
+            Album::query()->whereNull('trashed_at')->findOrFail($album->id);
 
             $verdicts = $this->verdicts($album, $files);
 
