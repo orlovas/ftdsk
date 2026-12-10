@@ -66,9 +66,15 @@ class BetaTermsTest extends TestCase
         $this->get(route('invite.show', ['token' => $issued['token']]))->assertOk();
         $this->assertSame(0, $accepted->clone()->count());
 
-        $this->post(route('invite.activate', ['token' => $issued['token']]))->assertRedirect();
+        $this->activateInvite($issued['token']);
 
-        $this->assertSame(Account::query()->sole()->id, $accepted->sole()->target_id);
+        $this->assertSame(Account::query()->sole()->id, $accepted->clone()->sole()->target_id);
+
+        // Antras įrenginys tos pačios paskyros: sutikimas įrašomas iš naujo.
+        $this->activateInvite($issued['token']);
+
+        $this->assertSame(2, $accepted->count());
+        $this->assertSame(1, Account::query()->count());
     }
 
     public function test_the_terms_address_cannot_become_a_photographer_address(): void
