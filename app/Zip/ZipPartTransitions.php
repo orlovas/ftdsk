@@ -3,6 +3,7 @@
 namespace App\Zip;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Models\ZipPart;
 use App\Storage\ZipKey;
@@ -30,7 +31,8 @@ final class ZipPartTransitions
         $part->album_id = $album->id;
         $part->number = $planned->number;
         $part->manifest_hash = $hash;
-        $part->key = (new ZipKey($album, $planned->number, $hash))->value;
+        $part->variant = ZipVariant::Original;
+        $part->key = (new ZipKey($album, $planned->number, $hash, ZipVariant::Original))->value;
         $part->bytes = $planned->bytes();
         $part->files = count($planned->files);
         $part->first_seq = $planned->firstSeq();

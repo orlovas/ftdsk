@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use App\Models\ZipPart;
+use App\Storage\ZipKey;
 use App\Zip\PlannedFile;
 use App\Zip\PlannedPart;
 use App\Zip\ZipPartTransitions;
@@ -37,6 +39,29 @@ class ZipPartTest extends TestCase
         $this->album->forceFill(['epoch' => 1])->save();
         $parts->create($this->album, $planned);
         $this->assertThrows(fn () => $parts->create($this->album, $planned), UniqueConstraintViolationException::class);
+        $this->tearDownGallery();
+    }
+
+    public function test_a_new_part_is_an_original_and_the_web_variant_may_share_its_identity(): void
+    {
+        $this->setUpGallery();
+        $planned = new PlannedPart(1, [new PlannedFile('p', 'a', 'o/test', 1000, str_repeat('a', 64), '1c291ca3', 1, 0)]);
+        $original = app(ZipPartTransitions::class)->create($this->album->refresh(), $planned);
+
+        $this->assertSame(ZipVariant::Original, $original->variant);
+        $this->assertSame(ZipVariant::Original, ZipPart::query()->findOrFail($original->id)->variant);
+
+        // Ta pati sudėtis kaip web dydžio dalis: kita eilutė, nes unikalumas skiria rūšį (WS2, D-307).
+        $web = $original->replicate();
+        $web->variant = ZipVariant::Web;
+        $web->key = (new ZipKey($this->album, 1, $planned->manifestHash(), ZipVariant::Web))->value;
+        $web->save();
+
+        $this->assertSame(2, ZipPart::query()->count());
+
+        // Dubliuoti tą pačią rūšį vis tiek negalima.
+        $duplicate = $web->replicate();
+        $this->assertThrows(fn () => $duplicate->save(), UniqueConstraintViolationException::class);
         $this->tearDownGallery();
     }
 }
