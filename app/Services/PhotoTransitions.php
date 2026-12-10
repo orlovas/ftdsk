@@ -149,6 +149,7 @@ final class PhotoTransitions
             $locked->width = $result->width;
             $locked->height = $result->height;
             $locked->avg_color = $result->avgColor;
+            $locked->taken_at = $result->takenAt === null ? null : Carbon::parse($result->takenAt);
             $locked->save();
 
             foreach ($result->previews as $stored) {
@@ -426,6 +427,14 @@ final class PhotoTransitions
             ->whereNull('deleted_at')
             ->lockForUpdate()
             ->get();
+
+        // Rankinė vieta pereina naujai versijai (D-367): pakeistas failas lieka ten pat.
+        $position = $previous->first(fn (Photo $photo) => $photo->position !== null)?->position;
+
+        if ($position !== null) {
+            $accepted->position = $position;
+            $accepted->save();
+        }
 
         $this->markDeleted($previous, $account);
 

@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Album;
+use App\Models\Photo;
+use App\Storage\PreviewStore;
+use App\Support\PhotoOrder;
+use App\Support\Sections;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Fotografo ekranas: kokia tvarka svečias mato nuotraukas ir skyrius (D-367). Savininką tikrina EnsureAlbumOwner.
+ * Rankinė vieta rašoma neliečiant photos.updated_at: nuo jo priklauso Album::settled().
+ */
+class AlbumOrderController extends Controller
+{
+    public function edit(Album $album, PreviewStore $previews): View
+    {
+        $tiles = $this->displayed($album, with: 'previews')->map(fn (array $item) => [
+            'id' => $item['photo']->id,
+            'section' => $item['section'],
+            'thumb' => $previews->url($item['photo']->variantKey('thumb')),
+            'width' => (int) $item['photo']->width,
+            'height' => (int) $item['photo']->height,
+            'style' => $item['photo']->tileStyle(),
+        ]);
+
+        return view('app.order', [
+            'album' => $album,
+            'modes' => PhotoOrder::MODES,
+            'tiles' => $tiles,
+            'sections' => $this->names($tiles),
+        ]);
+    }
+
+    public function update(Request $request, Album $album): RedirectResponse
+    {
+        $invalid = __('ftdsk.albums.order.invalid');
+        $data = $request->validate(['mode' => ['required', 'string', Rule::in(PhotoOrder::MODES)]], ['mode.*' => $invalid]);
+
+        $album->sort_mode = $data['mode'];
+        $album->save();
+
+        return $this->saved($album);
+    }
+
+    /**
+     * Pažymėtos nuotraukos perkeliamos į pradžią, pabaigą arba prieš nurodytą („before“, tempimui pele). Tvarka
+     * tampa rankine. Skyriaus nuotrauka nekeičia: pradžia ir pabaiga galioja jos skyriuje.
+     */
+    public function photos(Request $request, Album $album): RedirectResponse
+    {
+        $invalid = __('ftdsk.albums.order.pick');
+        $data = $request->validate([
+            'photos' => ['required', 'array'],
+            'photos.*' => ['string', 'ulid', 'distinct'],
+            'to' => ['required', Rule::in(['start', 'end', 'before'])],
+            'before' => ['required_if:to,before', 'nullable', 'string', 'ulid'],
+        ], ['photos.*' => $invalid, 'photos.*.*' => $invalid, 'to.*' => $invalid, 'before.*' => $invalid]);
+
+        DB::transaction(function () use ($album, $data, $invalid): void {
+            $current = $this->displayed($album)->map(fn (array $item) => $item['photo']->id);
+            $picked = fn (string $id): bool => in_array($id, $data['photos'], true);
+            $moved = $current->filter($picked)->values();
+            $rest = $current->reject($picked)->values();
+
+            $at = match ($data['to']) {
+                'start' => 0,
+                'end' => $rest->count(),
+                default => $rest->search($data['before'] ?? null),
+            };
+
+            if ($moved->isEmpty() || $at === false) {
+                throw ValidationException::withMessages(['photos' => $invalid]);
+            }
+
+            $order = $rest->slice(0, $at)->concat($moved)->concat($rest->slice($at))->values();
+
+            foreach ($order as $index => $id) {
+                Photo::query()->whereKey($id)->toBase()->update(['position' => $index + 1]);
+            }
+
+            Album::query()->whereKey($album->id)->update(['sort_mode' => PhotoOrder::MANUAL]);
+        });
+
+        return $this->saved($album);
+    }
+
+    /**
+     * Skyrius pakeliamas arba nuleidžiamas per vieną vietą.
+     */
+    public function sections(Request $request, Album $album): RedirectResponse
+    {
+        $names = $this->names($this->displayed($album));
+        $invalid = __('ftdsk.albums.order.invalid');
+        $data = $request->validate([
+            'section' => ['required', 'string', Rule::in($names)],
+            'direction' => ['required', Rule::in(['up', 'down'])],
+        ], ['section.*' => $invalid, 'direction.*' => $invalid]);
+
+        $from = (int) array_search($data['section'], $names, true);
+        $to = max(0, min(count($names) - 1, $from + ($data['direction'] === 'up' ? -1 : 1)));
+        [$names[$from], $names[$to]] = [$names[$to], $names[$from]];
+
+        $album->section_order = array_values($names);
+        $album->save();
+
+        return $this->saved($album);
+    }
+
+    /**
+     * Matomos nuotraukos tokia tvarka, kokia jas mato svečias.
+     *
+     * @return Collection<int, array{photo: Photo, section: string}>
+     */
+    private function displayed(Album $album, ?string $with = null): Collection
+    {
+        $photos = $album->visiblePhotos()->with($with === null ? [] : [$with])->get();
+        $items = PhotoOrder::sort($photos, $album->sort_mode)
+            ->map(fn (Photo $photo) => ['photo' => $photo, 'section' => Sections::of($photo->original_name)]);
+
+        return Sections::sort($items, $album->section_order ?? []);
+    }
+
+    /**
+     * @template T of array{section: string}
+     *
+     * @param  Collection<int, T>  $items
+     * @return list<string> skyriai rodoma tvarka
+     */
+    private function names(Collection $items): array
+    {
+        return array_values($items->map(fn (array $item) => $item['section'])
+            ->unique()
+            ->reject(fn (string $name) => $name === '')
+            ->all());
+    }
+
+    private function saved(Album $album): RedirectResponse
+    {
+        return redirect()->route('app.albums.order', ['album' => $album->id])->with('order_saved', true);
+    }
+}

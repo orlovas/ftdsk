@@ -236,6 +236,7 @@ return [
         'column' => [
             'album' => 'Albumas', // RU: Альбом
             'number' => 'Dalies nr.', // RU: Номер части
+            'variant' => 'Dydis', // RU: Размер (original / web)
             'state' => 'Būsena', // RU: Состояние
             'bytes' => 'Baitai', // RU: Байты
             'files' => 'Failai', // RU: Файлы

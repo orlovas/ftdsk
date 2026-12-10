@@ -3,6 +3,7 @@
 namespace App\Zip;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Models\ZipPart;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,8 +40,11 @@ final class ZipReconciler
 
             $planned = [];
 
-            foreach ($this->planner->plan($album) as $part) {
-                $planned[$part->identity()] = $part;
+            // Abi rūšys (WS2): originalai ir web dydis. identity() jas skiria.
+            foreach (ZipVariant::cases() as $variant) {
+                foreach ($this->planner->plan($album, $variant) as $part) {
+                    $planned[$part->identity()] = $part;
+                }
             }
 
             $rows = $this->rows($album)->get()->keyBy(fn (ZipPart $row) => $row->identity());
@@ -66,7 +70,8 @@ final class ZipReconciler
                 }
             }
 
-            return $this->rows($album)->where('state', ZipPartState::Building)->orderBy('number')->get();
+            // Originalai statomi pirmi („original“ < „web“): darbuotojas vienas.
+            return $this->rows($album)->where('state', ZipPartState::Building)->orderBy('variant')->orderBy('number')->get();
         });
     }
 

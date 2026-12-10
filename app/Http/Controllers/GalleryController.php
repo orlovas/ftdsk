@@ -11,7 +11,9 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
+use App\Support\PhotoOrder;
 use App\Support\PublicLink;
+use App\Support\Sections;
 use App\Zip\ZipOffer;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
@@ -46,14 +48,17 @@ class GalleryController extends Controller
         }
 
         $tiles = $this->tiles($album, $photographer, $previews);
+        $sorted = Sections::sort($tiles, $album->section_order ?? []);
 
         return $this->noindex(response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
             'author' => $this->author($album->account),
             // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
-            'cover' => $album->coverAmong($tiles),
-            'tiles' => $tiles,
+            // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.
+            'cover' => $album->coverAmong($tiles->sortBy('seq')->values()),
+            'tiles' => $sorted,
+            'anchors' => Sections::anchors($sorted),
             'zip' => $access->canDownload()
                 ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
@@ -73,7 +78,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        $tiles = $this->tiles($album, $photographer, $previews);
+        $tiles = Sections::sort($this->tiles($album, $photographer, $previews), $album->section_order ?? []);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
         $tile = $index === false ? null : $tiles[$index];
 
@@ -352,11 +357,11 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
-        return $album->visiblePhotos()->with('previews')->get()
+        return PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode)
             ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
             ->values();
     }
@@ -364,7 +369,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -378,6 +383,8 @@ class GalleryController extends Controller
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,
             'style' => $photo->tileStyle(),
+            'section' => Sections::of($photo->original_name),
+            'seq' => (int) $photo->uploaded_seq,
         ];
     }
 
