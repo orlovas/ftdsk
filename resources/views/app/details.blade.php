@@ -18,7 +18,7 @@
         @csrf
         <div class="stack stack--tight">
             <label class="label" for="album-title">{{ __('ftdsk.albums.details.name') }}</label>
-            <input class="field stack__field" id="album-title" name="title" type="text" maxlength="200" required
+            <input class="field stack__field" id="album-title" name="title" type="text" maxlength="{{ \App\Models\Album::TITLE_LENGTH }}" required
                    value="{{ old('title', $album->title) }}" @error('title') aria-invalid="true" @enderror>
             @error('title')
                 <p class="error" role="alert">{{ $message }}</p>
