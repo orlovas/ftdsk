@@ -186,6 +186,10 @@ jobs:
           for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
             echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
           done
+          csp=$(echo "$headers" | tr -d '\r' | grep -iE '^content-security-policy(-report-only)?:' | head -n 1 || true)
+          if [ -z "$csp" ]; then echo "missing header: content-security-policy(-report-only)"; exit 1; fi
+          echo "CSP header found: ${csp%%:*}"
+          echo "$csp"
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
 
@@ -380,6 +384,78 @@ jobs:
         with:
           name: upload-screens
           path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Prepare targets for CSP and OWASP ZAP (LANDING_ENABLED=true)
+        run: |
+          if grep -q '^LANDING_ENABLED=' .env; then
+            sed -i 's/^LANDING_ENABLED=.*/LANDING_ENABLED=true/' .env
+          else
+            echo 'LANDING_ENABLED=true' >> .env
+          fi
+          ready=0
+          for i in $(seq 1 15); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/en)" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker compose restart app
+            docker compose up -d --wait --wait-timeout 120
+          fi
+          curl -fsS -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
+          docker compose exec -T app php tests/ci/zap-seed.php > "$RUNNER_TEMP/zap-targets.json"
+
+      - name: CSP check across public and cabinet pages (Chrome)
+        run: node tests/ci/check-csp.mjs "$RUNNER_TEMP/zap-targets.json"
+
+      - name: OWASP ZAP baseline (public + cabinet)
+        run: |
+          set -o pipefail
+          docker compose exec -T app php tests/ci/zap-check.php --self-test
+          mkdir -p "$RUNNER_TEMP/zap-out"
+          chmod 777 "$RUNNER_TEMP/zap-out"
+          cp .zap/rules.tsv "$RUNNER_TEMP/zap-out/rules.tsv"
+          docker compose exec -T app php -r '
+            $t = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+            echo "PUBLIC\n";
+            foreach ($t["public_paths"] as $p) { echo "http://localhost:8000".$p."\n"; }
+            echo "CABINET\n";
+            foreach ($t["cabinet_paths"] as $p) { echo "http://localhost:8000".$p."\n"; }
+            echo "COOKIE\n";
+            echo $t["device_cookie_name"]."=".$t["device_cookie_value"]."\n";
+          ' < "$RUNNER_TEMP/zap-targets.json" > "$RUNNER_TEMP/zap-parsed.txt"
+          sed -n '/^PUBLIC$/,/^CABINET$/{//!p}' "$RUNNER_TEMP/zap-parsed.txt" > "$RUNNER_TEMP/zap-out/public-urls.txt"
+          sed -n '/^CABINET$/,/^COOKIE$/{//!p}' "$RUNNER_TEMP/zap-parsed.txt" > "$RUNNER_TEMP/zap-out/cabinet-urls.txt"
+          cookie=$(sed -n '/^COOKIE$/,$p' "$RUNNER_TEMP/zap-parsed.txt" | tail -n 1)
+          rc_pub=0
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/zap-out:/zap/wrk:rw" \
+            -v "$PWD/.zap/hook.py:/zap/hook.py:ro" \
+            -e ZAP_URLS_FILE=/zap/wrk/public-urls.txt \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8000 -m 1 -c rules.tsv --hook=/zap/hook.py -J public.json -r public.html || rc_pub=$?
+          rc_cab=0
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/zap-out:/zap/wrk:rw" \
+            -v "$PWD/.zap/hook.py:/zap/hook.py:ro" \
+            -e ZAP_URLS_FILE=/zap/wrk/cabinet-urls.txt \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8000/app -m 1 -c rules.tsv --hook=/zap/hook.py -J cabinet.json -r cabinet.html \
+            -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Cookie -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=${cookie}" || rc_cab=$?
+          docker compose cp "$RUNNER_TEMP/zap-out" app:/tmp/zap-out
+          docker compose exec -T app php tests/ci/zap-check.php .zap/rules.tsv "${rc_pub}:/tmp/zap-out/public.json" "${rc_cab}:/tmp/zap-out/cabinet.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: ZAP reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-reports
+          path: |
+            ${{ runner.temp }}/zap-out/*.html
+            ${{ runner.temp }}/zap-out/*.json
           if-no-files-found: ignore
 
       - name: Logs
