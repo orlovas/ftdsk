@@ -46,6 +46,7 @@ return [
         'empty' => 'There are no photos in this gallery yet.',
         'count' => ':count photo|:count photos',
         'photo' => 'Photo :number',
+        'sections' => 'Sections',
         'by' => 'Photographer: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Book a shoot',

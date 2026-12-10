@@ -31,6 +31,8 @@
         message: document.getElementById('upload-message'),
         problems: document.getElementById('upload-problems'),
         problemList: document.getElementById('upload-problem-list'),
+        choice: document.getElementById('upload-choice'),
+        choiceTitle: document.getElementById('upload-choice-title'),
     };
 
     var state = {
@@ -374,17 +376,18 @@
 
         // Eilėje jau esantys failai antrą kartą nededami. „Vaiduokliai“ (atkurti be turinio)
         // išmetami: tas pats failas tuoj bus įdėtas iš naujo, jau su turiniu.
-        var queued = new Set();
+        var queued = new Map();
 
         uppy.getFiles().forEach(function (file) {
             if (file.isGhost) {
                 uppy.removeFile(file.id);
             } else {
-                queued.add(file.name);
+                queued.set(file.name, file.size);
             }
         });
 
         var fresh = [];
+        var collisions = [];
         var alreadyStored = 0;
 
         plan.data.files.forEach(function (verdict, index) {
@@ -392,20 +395,49 @@
 
             if (verdict.status === 'rejected') {
                 state.problems.set(item.name, reasonText(verdict.reason));
-            } else if (verdict.status === 'upload') {
-                state.problems.delete(item.name);
 
-                if (!queued.has(item.name)) {
-                    fresh.push(item);
-                }
-            } else {
-                state.problems.delete(item.name);
+                return;
+            }
+
+            state.problems.delete(item.name);
+
+            if (verdict.status !== 'upload') {
                 alreadyStored++;
+
+                return;
+            }
+
+            // Serveris dar nemato eilėje laukiančių failų, todėl vardai tikrinami ir čia.
+            var name = verdict.upload_as || item.name;
+            var already = [name, verdict.keep_as].some(function (candidate) {
+                return queued.has(candidate) && queued.get(candidate) === item.file.size;
+            });
+
+            if (already) {
+                return;
+            }
+
+            if (queued.has(name) || queued.has(verdict.keep_as)) {
+                state.problems.set(item.name, reasonText('busy'));
+            } else if (verdict.keep_as) {
+                collisions.push({ file: item.file, name: item.name, keepAs: verdict.keep_as });
+            } else {
+                fresh.push({ file: item.file, name: name });
             }
         });
 
+        if (collisions.length > 0) {
+            var choice = await askNames(collisions.length);
+
+            if (choice === 'keep' || choice === 'replace') {
+                collisions.forEach(function (item) {
+                    fresh.push({ file: item.file, name: choice === 'keep' ? item.keepAs : item.name });
+                });
+            }
+        }
+
         if (fresh.length === 0) {
-            if (pending().length === 0 && alreadyStored > 0) {
+            if (pending().length === 0 && alreadyStored > 0 && collisions.length === 0) {
                 state.message = texts.nothing_new;
             }
 
@@ -417,6 +449,28 @@
         }));
 
         upload();
+    }
+
+    /**
+     * „Pakeisti senąsias“, „palikti abi“ ar neįkelti (D-357). Uždarius klavišu Esc – neįkeliama.
+     */
+    function askNames(count) {
+        el.choice.onclick = function (event) {
+            var button = event.target.closest('button');
+
+            if (button) {
+                el.choice.close(button.value);
+            }
+        };
+
+        return new Promise(function (resolve) {
+            el.choiceTitle.textContent = text(texts.choice.title, { count: count });
+            el.choice.returnValue = '';
+            el.choice.addEventListener('close', function () {
+                resolve(el.choice.returnValue || 'skip');
+            }, { once: true });
+            el.choice.showModal();
+        });
     }
 
     // ---------------------------------------------------------------- Uppy

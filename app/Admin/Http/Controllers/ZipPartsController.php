@@ -24,7 +24,7 @@ final class ZipPartsController
     public function __invoke(): View
     {
         $parts = ZipPart::query()
-            ->select(['id', 'album_id', 'number', 'state', 'bytes', 'files', 'epoch', 'created_at', 'updated_at'])
+            ->select(['id', 'album_id', 'variant', 'number', 'state', 'bytes', 'files', 'epoch', 'created_at', 'updated_at'])
             ->with(['album' => fn (BelongsTo $album) => $album->select(['id', 'title'])])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -38,6 +38,7 @@ final class ZipPartsController
             $rows[] = [
                 $part->album->title,
                 (string) $part->number,
+                $part->variant->value,
                 $this->stateCell($part, $longBefore),
                 (string) $part->bytes,
                 (string) $part->files,
@@ -51,6 +52,7 @@ final class ZipPartsController
             'columns' => [
                 __('admin.zip_parts.column.album'),
                 __('admin.zip_parts.column.number'),
+                __('admin.zip_parts.column.variant'),
                 __('admin.zip_parts.column.state'),
                 __('admin.zip_parts.column.bytes'),
                 __('admin.zip_parts.column.files'),

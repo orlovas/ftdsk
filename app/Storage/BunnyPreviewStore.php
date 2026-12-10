@@ -2,13 +2,16 @@
 
 namespace App\Storage;
 
+use Closure;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * Peržiūros Bunny Storage zonoje (D-028, D-029): PUT https://{host}/{zona}/{raktas} su AccessKey antraštėje.
- * Platina per pull zoną, kurią sukonfigūruoja žmogus; čia tik įrašymas.
+ * Peržiūros Bunny Storage zonoje (D-028, D-029): PUT ir GET https://{host}/{zona}/{raktas} su AccessKey antraštėje.
+ * Svečiams platina pull zona, kurią sukonfigūruoja žmogus; čia – įrašymas ir skaitymas web dydžio ZIP sudarymui.
  */
 final class BunnyPreviewStore implements PreviewStore
 {
@@ -31,26 +34,38 @@ final class BunnyPreviewStore implements PreviewStore
 
     public function put(string $key, string $contents, string $contentType): void
     {
+        $this->send('PUT', $key, fn (PendingRequest $request, string $url) => $request->withBody($contents, $contentType)->put($url));
+    }
+
+    public function read(string $key): string
+    {
+        return $this->send('GET', $key, fn (PendingRequest $request, string $url) => $request->get($url))->body();
+    }
+
+    /**
+     * @param  Closure(PendingRequest, string): Response  $call
+     */
+    private function send(string $method, string $key, Closure $call): Response
+    {
         $url = 'https://'.$this->config['storage_host'].'/'.$this->config['zone'].'/'.$key;
 
         try {
-            $response = Http::withHeaders(['AccessKey' => $this->config['access_key']])
-                ->timeout($this->config['timeout_seconds'])
-                ->withBody($contents, $contentType)
-                ->put($url);
+            $response = $call(Http::withHeaders(['AccessKey' => $this->config['access_key']])->timeout($this->config['timeout_seconds']), $url);
         } catch (ConnectionException $e) {
             // Ryšio nutrūkimas, DNS, laiko riba: Bunny gali pakilti vėliau.
-            throw new PreviewStoreUnavailable('Bunny PUT failed for '.$key.': '.$e->getMessage(), previous: $e);
+            throw new PreviewStoreUnavailable('Bunny '.$method.' failed for '.$key.': '.$e->getMessage(), previous: $e);
         }
 
         if (HttpStatus::isRefusal($response->status())) {
-            // 401/403/404: raktas ar zona neteisingi. Pakartojimas nepadės, tad tai paprasta klaida (žr. HttpStatus).
-            throw new RuntimeException('Bunny refused PUT for '.$key.': HTTP '.$response->status());
+            // 401/403/404: raktas ar zona neteisingi (GET – ir nėra objekto). Pakartojimas nepadės, tad tai paprasta klaida (žr. HttpStatus).
+            throw new RuntimeException('Bunny refused '.$method.' for '.$key.': HTTP '.$response->status());
         }
 
         if (! $response->successful()) {
-            throw new PreviewStoreUnavailable('Bunny PUT failed for '.$key.': HTTP '.$response->status());
+            throw new PreviewStoreUnavailable('Bunny '.$method.' failed for '.$key.': HTTP '.$response->status());
         }
+
+        return $response;
     }
 
     public function erase(string $key): void

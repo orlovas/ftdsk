@@ -261,6 +261,27 @@ return [
             'status' => 'Būsena',
             'access' => 'Prieiga',
         ],
+        // D-367: nuotraukų tvarka galerijoje.
+        'order' => [
+            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'title' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
+            'mode' => [
+                'time' => 'Pagal fotografavimo laiką', // RU: По времени съёмки
+                'name' => 'Pagal failo vardą', // RU: По имени файла
+                'manual' => 'Rankinė', // RU: Вручную
+            ],
+            'sections' => 'Skyrių tvarka', // RU: Порядок разделов
+            'up' => 'Aukštyn', // RU: Вверх
+            'down' => 'Žemyn', // RU: Вниз
+            'photos' => 'Rankinė nuotraukų tvarka', // RU: Ручной порядок фото
+            'photos_lead' => 'Pažymėk nuotraukas ir perkelk jas į skyriaus pradžią arba pabaigą.', // RU: Отметь фото и перенеси в начало или конец раздела.
+            'to_start' => 'Į pradžią', // RU: В начало
+            'to_end' => 'Į pabaigą', // RU: В конец
+            'pick' => 'Pažymėk bent vieną nuotrauką.', // RU: Отметь хотя бы одно фото
+            'saved' => 'Išsaugota.', // RU: Сохранено
+            'invalid' => 'Pasirink tvarką iš sąrašo.', // RU: Выбери порядок из списка
+        ],
     ],
 
     // Fotografo ekranas: kaip svečiai atidaro galeriją (D-131, D-132, D-139).
@@ -389,6 +410,15 @@ return [
             'failed' => 'įkelti nepavyko, nutempk failą dar kartą',
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
+            'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+        ],
+        // D-357: tuo pačiu vardu jau yra kitas failas.
+        'choice' => [
+            'title' => 'Tokiu vardu galerijoje jau yra nuotraukų: :count', // RU: В галерее уже есть фото с таким именем: :count
+            'hint' => 'Palikus abi, naujosios gaus priesagą „ (2)“. Pakeitus svečiai matys tik naujas.', // RU: «Оставить оба» — новые получат « (2)». «Заменить» — гости увидят только новые.
+            'keep' => 'Palikti abi', // RU: Оставить обе
+            'replace' => 'Pakeisti senąsias', // RU: Заменить старые
+            'skip' => 'Šių neįkelti', // RU: Эти не загружать
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',
@@ -432,6 +462,7 @@ return [
         'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
+        'sections' => 'Skyriai', // RU: Разделы
         'by' => 'Fotografas: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Užsisakyti fotosesiją',

@@ -81,6 +81,7 @@ final class PhotoProcessor
                 $rendered->height,
                 $rendered->avgColor,
                 $stored,
+                $rendered->takenAt,
             ));
         } finally {
             fclose($temporary);
