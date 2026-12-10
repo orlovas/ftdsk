@@ -51,4 +51,14 @@ final class FolderPreviewStore implements PreviewStore
             throw new PreviewStoreUnavailable('Cannot write '.$path);
         }
     }
+
+    public function erase(string $key): void
+    {
+        // pathOf() atmeta kelius už aplanko ribų.
+        $path = $this->pathOf($key);
+
+        if ($path !== null && ! unlink($path)) {
+            throw new PreviewStoreUnavailable('Cannot erase '.$path);
+        }
+    }
 }

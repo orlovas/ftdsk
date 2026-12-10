@@ -52,4 +52,21 @@ final class BunnyPreviewStore implements PreviewStore
             throw new PreviewStoreUnavailable('Bunny PUT failed for '.$key.': HTTP '.$response->status());
         }
     }
+
+    public function erase(string $key): void
+    {
+        $url = 'https://'.$this->config['storage_host'].'/'.$this->config['zone'].'/'.$key;
+
+        try {
+            $response = Http::withHeaders(['AccessKey' => $this->config['access_key']])
+                ->timeout($this->config['timeout_seconds'])
+                ->delete($url);
+        } catch (ConnectionException $e) {
+            throw new PreviewStoreUnavailable('Bunny DELETE failed for '.$key.': '.$e->getMessage(), previous: $e);
+        }
+
+        if (! $response->successful() && $response->status() !== 404) {
+            throw new PreviewStoreUnavailable('Bunny DELETE failed for '.$key.': HTTP '.$response->status());
+        }
+    }
 }

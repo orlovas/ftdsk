@@ -58,6 +58,12 @@ final class AlbumTrash
         });
     }
 
+    /** Visi galerijos objektai ištrinti (TrashPurger): atkurti nebėra ko. */
+    public function markPurged(Album $album): void
+    {
+        Album::query()->whereKey($album->id)->whereNotNull('trashed_at')->toBase()->update(['purged_at' => Carbon::now()]);
+    }
+
     /** Ta pati eilių tvarka kaip visur: pirma paskyra, paskui albumas. */
     private function lock(Album $album): Album
     {

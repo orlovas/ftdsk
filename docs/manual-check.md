@@ -105,3 +105,18 @@
 3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
 4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на адрес из `LANDING_SIGNUP_URL` (задать `LANDING_SIGNUP_URL=/registracija`; пустое значение ведёт на `/login`).
 5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
+
+## Šiukšlinė ir fizinis ištrynimas (po PR `trash-purge`)
+
+Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
+
+1. Kabinete ištrinti vieną nuotrauką, tada: `docker compose exec app php artisan ftdsk:purge-trash --dry-run`
+   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased`.
+
+Gamyboje, prieš įjungiant (vieną kartą):
+
+2. OVH: kibire išjungtos versijos (versioning), o programos rakto politika leidžia `DeleteObject`.
+3. Hetzner Storage Box: automatiniai momentiniai vaizdai (snapshots) laikomi ne ilgiau kaip 60 dienų; rankiniai senesni ištrinti.
+4. Bunny pull zonos talpyklos galiojimas ne ilgesnis kaip 60 dienų.
+5. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
+   Peržiūrėti skaičius; tik tada į `.env` įrašyti `FTDSK_TRASH_PURGE=true` ir paleisti `deploy.sh --restart`.

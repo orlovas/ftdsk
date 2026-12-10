@@ -29,6 +29,12 @@ class ArchitectureTest extends TestCase
         'app/Services/AlbumBlocker.php', // pranešimo sprendimas (R2)
     ];
 
+    /** Saugyklos, kurių erase() įgyvendinime yra tikras trynimo kvietimas (D-364). */
+    private const ERASING_STORES = [
+        'app/Storage/S3OriginalStore.php',
+        'app/Storage/FolderPreviewStore.php',
+    ];
+
     /** Nuotraukų formatai, kurių repozitorijoje būti negali (37 taisyklė). */
     private const FORBIDDEN_IMAGE_EXTENSIONS = [
         'jpg', 'jpeg', 'heic', 'heif', 'webp', 'tif', 'tiff', 'cr2', 'cr3', 'arw', 'nef', 'dng',
@@ -86,17 +92,36 @@ class ArchitectureTest extends TestCase
 
     public function test_nothing_is_physically_deleted_from_storage(): void
     {
-        // 2 invariantas (alfa ir beta): tik deleted_at / trashed_at.
+        // 2 invariantas: tik deleted_at / trashed_at. Išimtis (D-364) – saugyklų erase(), žr. testą žemiau.
         $pattern = '/\b(deleteObjects?|forceDelete|unlink|rmdir|deleteDirectory)\s*\(/';
 
         $violations = [];
         foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            if (in_array($file, self::ERASING_STORES, true)) {
+                continue;
+            }
             foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }
 
-        $this->assertSame([], $violations, 'Alfoje ir betoje fizinis trynimas draudžiamas.');
+        $this->assertSame([], $violations, 'Fizinis trynimas – tik saugyklų erase(), kurį kviečia TrashPurger.');
+    }
+
+    public function test_only_the_trash_purger_erases_from_storage(): void
+    {
+        // D-364: fiziškai trina tik šiukšlinės komandos paslauga. FolderPreviewStore ir kitos saugyklos tik įgyvendina.
+        $violations = [];
+        foreach ($this->repoPhpFiles(['app', 'routes']) as $file) {
+            if ($file === 'app/Services/TrashPurger.php' || str_starts_with($file, 'app/Storage/')) {
+                continue;
+            }
+            foreach ($this->findAll('/(->|::)erase\s*\(/', $this->codeWithoutComments($file)) as $hit) {
+                $violations[] = "$file: $hit";
+            }
+        }
+
+        $this->assertSame([], $violations, 'erase() kviečia tik app/Services/TrashPurger.php.');
     }
 
     public function test_errors_are_not_silenced(): void

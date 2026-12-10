@@ -86,6 +86,24 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertSame($body, stream_get_contents($this->store->read($key)));
     }
 
+    public function test_erasing_removes_the_copy_and_its_partial_files_only(): void
+    {
+        $key = $this->prefix.'/photo';
+        $other = $this->prefix.'/photo2';
+        $body = random_bytes(100_000);
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+        $this->store->put($other, $this->stream($body), hash('sha256', $body));
+        // Kaip po nutrūkusio kopijavimo: „{raktas}.{ulid}.part“.
+        $this->store->put($key.'.01JZZZZZZZZZZZZZZZZZZZZZZZ.part', $this->stream($body), hash('sha256', $body));
+
+        $this->store->erase($key);
+
+        $this->assertFalse($this->store->exists($key));
+        $this->assertTrue($this->store->exists($other));
+        $this->assertSame([], array_filter($this->store->partialFiles(), fn (array $file) => str_starts_with($file['path'], $this->prefix.'/')));
+        $this->store->erase($key);
+    }
+
     public function test_reading_a_missing_copy_is_reported_as_unavailable(): void
     {
         $this->assertFalse($this->store->exists($this->prefix.'/missing'));

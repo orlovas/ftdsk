@@ -228,6 +228,11 @@ class PhotoProcessorTest extends TestCase
 
                 $this->inner->put($key, $contents, $contentType);
             }
+
+            public function erase(string $key): void
+            {
+                $this->inner->erase($key);
+            }
         });
 
         try {
@@ -285,6 +290,11 @@ class PhotoProcessorTest extends TestCase
             }
 
             public function put(string $key, string $contents, string $contentType): void
+            {
+                throw new PreviewStoreUnavailable('connection reset');
+            }
+
+            public function erase(string $key): void
             {
                 throw new PreviewStoreUnavailable('connection reset');
             }

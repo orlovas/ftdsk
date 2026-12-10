@@ -226,6 +226,26 @@ final class S3OriginalStore implements OriginalStore
         return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name, $fallback);
     }
 
+    public function erase(string $key): void
+    {
+        try {
+            $this->internalClient()->deleteObject([
+                'Bucket' => $this->config['bucket'],
+                'Key' => $key,
+            ]);
+        } catch (AwsException $e) {
+            if ($e->getStatusCode() === 404) {
+                return;
+            }
+
+            if ($e->getStatusCode() !== null && HttpStatus::isRefusal($e->getStatusCode())) {
+                throw new RuntimeException('The store refused to erase '.$key.': '.$e->getMessage(), previous: $e);
+            }
+
+            throw new OriginalStoreUnavailable('DELETE failed for '.$key.': '.$e->getMessage(), previous: $e);
+        }
+    }
+
     private function internalClient(): S3Client
     {
         return $this->internal ??= $this->client($this->config['endpoint']);

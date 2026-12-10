@@ -25,6 +25,13 @@ return [
     // Šiukšlinė (D-358): ištrinta nuotrauka ar galerija tiek dienų atkuriama.
     'trash' => [
         'days' => 14,
+        // Fizinis ištrynimas negrįžtamas, todėl pagal nutylėjimą išjungtas; gamyboje įjungia Sergej (.env).
+        'purge_enabled' => (bool) env('FTDSK_TRASH_PURGE', false),
+        'purge_at' => '02:30',
+        // Atsarga po termino: atkūrimas, prasidėjęs paskutinę akimirką, turi baigtis anksčiau už trynimą.
+        'purge_grace_minutes' => 60,
+        // Duomenų bazės iškrovos antroje saugykloje laikomos ne ilgiau (D-365). Naujausia netrinama niekada.
+        'dump_days' => 60,
     ],
 
     /*

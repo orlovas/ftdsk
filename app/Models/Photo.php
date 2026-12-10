@@ -163,4 +163,21 @@ class Photo extends Model
     {
         $query->whereNull('purged_at')->where('deleted_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
     }
+
+    /**
+     * Metas ištrinti fiziškai (F3): terminas ir atsarga praėjo, o galerija neužblokuota operatoriaus (užblokuoto
+     * turinio netrinam: tai gali būti įrodymas).
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeDueForPurge(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '<=', self::purgeBefore())
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
+    }
+
+    public static function purgeBefore(): Carbon
+    {
+        return now()->subDays((int) config('ftdsk.trash.days'))->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));
+    }
 }

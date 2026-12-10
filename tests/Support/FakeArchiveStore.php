@@ -109,6 +109,15 @@ final class FakeArchiveStore implements ArchiveStore
         return $stream;
     }
 
+    public function erase(string $key): void
+    {
+        if ($this->down) {
+            throw new ArchiveStoreUnavailable('The fake archive is down.');
+        }
+
+        unset($this->contents[$key]);
+    }
+
     /** Ką ten įdėtų kitas procesas ar žmogus: objektas po galutiniu raktu, kurio kopijavimas nepadarė. */
     public function place(string $key, string $contents): void
     {

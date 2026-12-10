@@ -4,7 +4,7 @@ namespace App\Storage;
 
 /**
  * Peržiūrų (variantų) saugykla: Bunny, vietoje – aplankas. Vienintelis kelias prie jos iš programos kodo
- * (B-02, 0.4, 6 invariantas). Trynimo čia nėra tyčia (2 invariantas).
+ * (B-02, 0.4, 6 invariantas). Vienintelis trinantis metodas – erase() (2 invarianto išimtis, D-364).
  */
 interface PreviewStore
 {
@@ -21,4 +21,12 @@ interface PreviewStore
      * Kol nėra pasirašytų nuorodų (Q-067), kelią saugo tik neatspėjamas raktas.
      */
     public function url(string $key): string;
+
+    /**
+     * Fiziškai ištrina variantą (D-358, D-364). Kviečia TIK App\Services\TrashPurger (tikrina architektūros testas).
+     * Objekto nebuvimas – ne klaida. Pull zonos talpykla gali jį rodyti dar iki savo galiojimo pabaigos.
+     *
+     * @throws PreviewStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function erase(string $key): void;
 }

@@ -280,6 +280,14 @@ final class PhotoTransitions
     }
 
     /**
+     * Objektai jau ištrinti iš visų saugyklų (TrashPurger). updated_at nekeičiamas.
+     */
+    public function markPurged(Photo $photo): void
+    {
+        Photo::query()->whereKey($photo->id)->whereNotNull('deleted_at')->toBase()->update(['purged_at' => Carbon::now()]);
+    }
+
+    /**
      * processing → rejected: failas nėra JPEG, HEIC, PNG ar TIFF (D-029, 1 žingsnis). Kartoti nėra prasmės.
      */
     public function reject(Photo $photo, string $reason): Photo
