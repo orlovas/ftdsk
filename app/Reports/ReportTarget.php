@@ -5,6 +5,7 @@ namespace App\Reports;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Support\Subdomains;
 
 /**
  * Pranešimo adresas (D-273): sutvarkomas vienodam pavidalui ir, jei veda į esamą ftdsk galeriją ar nuotrauką, susiejamas
@@ -54,6 +55,13 @@ final class ReportTarget
 
         $segments = array_values(array_filter(explode('/', (string) parse_url($normalized, PHP_URL_PATH)), fn (string $s): bool => $s !== ''));
 
+        // Subdomene (G4) fotografo vardas – serveris, o ne pirma kelio dalis: jonas.ftd.sk/{galerija}/{nuotrauka}.
+        $label = Subdomains::label($host);
+
+        if ($label !== null && Subdomains::eligible($label)) {
+            array_unshift($segments, $label);
+        }
+
         if (count($segments) < 2) {
             return $none;
         }
@@ -91,6 +99,6 @@ final class ReportTarget
     {
         $ours = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
 
-        return $ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true);
+        return ($ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true)) || Subdomains::label($host) !== null;
     }
 }
