@@ -81,6 +81,22 @@ return [
         ],
     ],
 
+    'slug' => [
+        'length' => 'The address part must be :min to :max characters.',
+        'format' => 'The address part can only contain lowercase Latin letters, digits and hyphens between them.',
+        'reserved' => 'This word is reserved by the system.',
+        'taken' => 'This address part is already taken.',
+        'missing' => 'No --slug given: without an address part, this account can\'t publish galleries.',
+    ],
+
+    'email' => [
+        'label' => 'Email',
+        'hint' => 'Galleries will be published once you add your email. You\'ll need it to sign in on another device.',
+        'save' => 'Save',
+        'invalid' => 'Enter a valid email address.',
+        'taken' => 'This email is already in use.',
+    ],
+
     'errors' => [
         'forbidden' => [
             'title' => 'Access denied',

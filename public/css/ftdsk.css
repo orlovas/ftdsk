@@ -24,6 +24,8 @@
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-display: 'Archivo', system-ui, sans-serif;
+    --display-tracking: -0.02em;
+    --display-leading: 1.05;
 
     --text-small: 13px;
     --text-body: 15px;
@@ -173,6 +175,19 @@ a {
     padding-top: var(--space-7);
 }
 
+.page--register .title {
+    font-size: var(--landing-h2-sm);
+    font-weight: 620;
+    letter-spacing: var(--display-tracking);
+    line-height: var(--display-leading);
+}
+
+.page--register .lead {
+    font-size: var(--landing-text-md);
+    line-height: 1.5;
+    max-width: var(--landing-lead-sample-max);
+}
+
 .title {
     font-size: var(--text-title);
     line-height: 1.2;
@@ -200,6 +215,11 @@ a {
     display: inline-flex;
     align-items: center;
     text-decoration: none;
+}
+
+.button--block {
+    width: 100%;
+    justify-content: center;
 }
 
 .link {
@@ -428,6 +448,10 @@ a {
 .field:focus-visible {
     outline: var(--line) solid var(--color-text);
     outline-offset: 2px;
+}
+
+.field[aria-invalid='true'] {
+    border-color: var(--color-error);
 }
 
 /* Galerijos adresas ir tekstas klientui: blokai vienas po kitu, veiksmas po laukeliu. */

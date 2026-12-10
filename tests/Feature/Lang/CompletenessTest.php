@@ -23,7 +23,6 @@ class CompletenessTest extends TestCase
      */
     private const array LT_ONLY_FILES = [
         'plan.php',
-        'register.php',
     ];
 
     public function test_language_files_match_and_keys_are_complete(): void
