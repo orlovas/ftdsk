@@ -24,8 +24,26 @@ compose() {
     FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk -f "releases/$tag/compose.prod.yaml" "$@"
 }
 
-# Paleidžia išleidimą ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas (pirmas sertifikatas
-# gali užtrukti, todėl kartojama iki ~3 min.). Prieš migracijas – duomenų bazės iškrova, jei ji įjungta: atsukus
+# Ar https://$1$2 per šį serverį atsako kodu $3. Sertifikatas tikrinamas (išskyrus localhost, žr. insecure);
+# pirmas sertifikatas gali užtrukti, todėl kartojama (~1 min, o kai nėra ryšio – iki ~3 min.).
+answers() {
+    code=$(curl -sS $insecure --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
+        --resolve "$1:443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$1$2") && [ "$code" = "$3" ] && return 0
+    echo "https://$1$2: atsakymas ${code:-nėra}, laukta $3."
+    return 1
+}
+
+# Visi trys adresų tipai (D-378): pagrindinis, www (nukreipimas) ir bet kuris fotografo subdomenas. Subdomeno „/“
+# programa atsako 404 (Subdomains::guard), todėl tikrinamas sertifikatas ir kelias iki PHP, o ne konkreti galerija.
+healthy() {
+    answers "$domain" /up 200 && answers "www.$domain" /up 301 || return 1
+    case $(setting TLS_MODE) in
+        '' | off) echo "Subdomenas netikrinamas (TLS_MODE=off)." ;;
+        *) answers "deploy-check.$domain" / 404 ;;
+    esac
+}
+
+# Paleidžia išleidimą ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas. Prieš migracijas – duomenų bazės iškrova, jei ji įjungta: atsukus
 # kodą schema lieka nauja, o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“
 # viduje, kur set -e neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
 start() {
@@ -33,8 +51,7 @@ start() {
         && { [ "$(setting DATABASE_DUMP_ENABLED)" != true ] || compose "$1" run --rm --no-deps app php artisan ftdsk:dump-database; } \
         && compose "$1" run --rm --no-deps app php artisan migrate --force \
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans \
-        && curl -fsS $insecure --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
-            --resolve "$domain:443:127.0.0.1" "https://$domain/up" -o /dev/null
+        && healthy
 }
 
 # Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true: po išleidimo ir po --restart (.env
