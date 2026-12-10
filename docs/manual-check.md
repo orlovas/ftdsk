@@ -1,0 +1,107 @@
+# Ручная проверка main: один день, один проход
+
+Для Sergej. Идти сверху вниз после того, как G4–G6 и PR из столбца «после PR» слиты в `main`. Каждый пункт: команда одной `&&`-цепочкой и что должно получиться. Если результат другой — остановиться и записать номер пункта.
+
+Условия: `main` свежий (`git checkout main && git pull`), локально `make up`, почта в Mailpit http://localhost:8025, сайт http://localhost:8000. Пункты, которых в `main` ещё нет, помечены «после PR …»: пропускать, пока PR не слит.
+
+Команды из этого файла автор не запускал: в среде, где он писал, нет Docker. Если команда не работает, это ошибка файла: поправить его в том же PR, где заметили.
+
+После PR `subdomain-routing`: если вход на `localhost` не держится (кука `__Host-` по http), в `.env` поставить `FTDSK_COOKIE_PREFIX=` (пусто) и `SESSION_SECURE_COOKIE=false`, затем `make down && make up`. Так подсказывает `.env.example`. То же нужно для `ftdsk:smoke` (раздел 6): его HTTP-клиент не отправляет Secure-куки по http.
+
+Админка (разделы 3 и 5): в `.env` поставить `ADMIN_ENABLED=true` и перезапустить `make up`; без этого `/admin/*` отвечает `404`.
+
+## 0. База
+
+`git checkout main && git pull && docker compose up -d --build --wait && curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/up`
+
+Ожидаем `200` в конце (миграции выполняются при старте контейнера; `--wait` ждёт готовности, на свежем клоне первый запуск занимает несколько минут). Если `/up` ещё не отвечает, подождать минуту и повторить.
+
+`make test && make lint`
+
+Ожидаем: тесты зелёные, `pint` и `phpstan` без замечаний.
+
+## 1. Регистрация, подтверждение, повтор
+
+1. Открыть http://localhost:8000/registracija, ввести email `a1@example.com` и адрес `testfoto`, отметить условия, отправить. Ожидаем страницу «Patikrink paštą».
+2. Достать ссылку из письма и открыть её в том же браузере: `curl -s http://localhost:8025/api/v1/message/latest | grep -o 'http://localhost:8000/login/[A-Za-z0-9_-]*' | head -1`
+   Ожидаем одну ссылку. Открыть её, нажать кнопку: попадаем в кабинет `/app`, аккаунт подтверждён.
+3. Повтор: на `/registracija` снова `a1@example.com` и `testfoto`. Ожидаем «адрес занят» с подсказкой про страницу входа. На `/login` ввести `a1@example.com`: в Mailpit приходит новое письмо.
+4. Неподтверждённая регистрация и чистка: зарегистрировать `a2@example.com` / `testfoto2`, ссылку не открывать, затем
+   `docker compose exec app php artisan ftdsk:prune-registrations`
+   Ожидаем строку `registered in 24 h: N, deleted: 0, kept: M` (свежая регистрация не удаляется; удаляются неподтверждённые старше `register.unverified_days`).
+5. Защита от занятых имён: `docker compose exec app php artisan ftdsk:check-reserved`
+   Ожидаем «Visi esami adresai tinka.» либо перечень существующих адресов с причиной; ничего не меняется.
+6. Служебные каталоги `public/` нельзя занять как адрес: на `/registracija` адрес `css` или `vendor` даёт «rezervuotas»; `js` и `fonts` — после PR `reserved-public-dirs`.
+7. Алерт о всплеске регистраций, после PR `register-alert`: `docker compose exec app php artisan ftdsk:register-alert`
+   Ожидаем `registered in 24 h: N, threshold: 20, alert: none`. Для проверки алерта нужны минимум две регистрации за сутки (пп. 1 и 4 их дают): в `.env` поставить `REGISTER_ALERT_THRESHOLD=1`, перезапустить `make up`, повторить: `alert: sent` один раз (сообщение смотреть в `docker compose logs app` или в Telegram, если он настроен), при повторе в те же сутки `alert: none`.
+8. Смена адреса, после PR `slug-change`: в кабинете открыть `/app/address` (ссылка из кабинета — после PR полосы A). Ввести `Testfoto-Dva`: «Adresas pakeistas», в поле `testfoto-dva`. Ввести `admin`: ошибка «rezervuotas». После публикации первой галереи (раздел 2) страница `/app/address` без поля, с пояснением.
+9. Письмо об окончании плана, после PR `plan-notice-locale`: письмо «перед окончанием» уходит только за 30, 7 или 1 день до `plan_until`, поэтому вручную его получить можно, поставив `plan_until` на сегодня+1 день через tinker и запустив `docker compose exec app php artisan ftdsk:expire-plans`. Ожидаем `notices queued: 1`, письмо в Mailpit. Текст пока только литовский (английского `plan.php` нет), даже для аккаунта с `locale=en`.
+
+## 2. Поддомены и старые пути
+
+После PR `subdomain-routing`, `subdomain-links`, `wildcard-tls`. Нужна опубликованная галерея: войти как `jonas` (`make invite ARGS="--slug=jonas"`, открыть ссылку, указать email), создать альбом, загрузить 2–3 jpg, дождаться «Paruošta».
+
+`GAL=<адрес галереи из кабинета, последняя часть>; for u in "http://localhost:8000/jonas/$GAL" "http://jonas.localhost:8000/$GAL"; do curl -s -o /dev/null -w "$u %{http_code}\n" "$u"; done`
+
+Ожидаем `200` и `200`: галерея открывается и по старому пути, и на поддомене.
+
+`for p in login app admin/login registracija salygos pranesti; do curl -s -o /dev/null -w "subdomain /$p %{http_code}\n" http://jonas.localhost:8000/$p; done`
+
+Ожидаем `404` везде: на поддомене доступна только галерея.
+
+`for s in www admin mail; do curl -s -o /dev/null -w "$s %{http_code}\n" http://$s.localhost:8000/$GAL; done`
+
+Ожидаем `404`: зарезервированные имена не работают как поддомены.
+
+В браузере: открыть `http://jonas.localhost:8000/<GAL>`, нажать на фото, на «Atsisiųsti» (ZIP), сменить язык: всё остаётся на поддомене, ссылка «Pranešti» ведёт на основной адрес. Пароль на галерею (кабинет → доступ): на поддомене запрашивается пароль, после него возвращает на ту страницу, куда шёл гость.
+
+Ссылки «поделиться» (кабинет → альбом → адрес галереи → «Kopijuoti nuorodą») по умолчанию старого вида `…/jonas/<GAL>`. Поддомены в ссылках включает `FTDSK_SUBDOMAIN_LINKS=true`: включать только после проверки wildcard на проде (раздел 7).
+
+## 3. Лимиты, ftdsk+ и истечение, условия в админке
+
+Администратор (нужен `ADMIN_ENABLED=true`): `docker compose exec app php artisan ftdsk:admin-create admin@example.com` (команда дважды спросит пароль и один раз покажет секрет TOTP; добавить его в приложение-аутентификатор), затем http://localhost:8000/admin/login.
+
+1. ftdsk+ с датой: `make invite ARGS="--plan=plus --until=$(date -d '+2 days' +%F 2>/dev/null || date -v+2d +%F) --slug=plusfoto"`
+   Ожидаем ссылку. Открыть её, указать email. Тариф и дату окончания смотреть в админке: `/admin/accounts/…` (в кабинете их до PR `cabinet-plan` нет).
+2. Условия в админке: `/admin` → Paskyros → `plusfoto`, блок «Paskyros sąlygos»: apimtis `20,5`, failas `2`, įrenginių `3`, свежий код. Ожидаем «Sąlygos išsaugotos.». На экране загрузки этого фотографа подсказка про предел файла 2 MB, в `/admin/log` строка `account_terms_changed` без текста заметки. Повторная отправка без изменений: «Nieko nepakeista.», без новой строки.
+3. Истечение: админка не принимает прошедшую дату, поэтому поставить её через tinker: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','plusfoto')->update(['plan_until'=>now()->subDay()->toDateString()]);"`, затем `docker compose exec app php artisan ftdsk:expire-plans`
+   Ожидаем `expired: 1, notices queued: 0` (письма «перед окончанием» уходят за 30, 7 и 1 день, не после); в журнале `plan_expired`; загруженное осталось, новые загрузки идут по лимитам Free.
+4. Кабинет с тарифом, лимитами и баннером окончания — после PR полосы A `cabinet-plan`.
+
+## 4. Язык, реестр медиатипов, CSP
+
+1. Язык: `curl -s http://localhost:8000/login | grep -o '<html lang="[a-z]*"'`
+   Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Тексты кабинета на английском — после PR `cabinet-en`.
+2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
+   Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
+3. CSP только в режиме отчётов: `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:'`
+   Ожидаем `1` и `0`. Затем в Chrome DevTools → Console пройти лендинг, регистрацию, кабинет, загрузку, галерею, админку: не должно быть сообщений «Content-Security-Policy-Report-Only … violates». Нарушения записать списком.
+
+## 5. Жалобы и блокировка, смена email, web size, ZIP
+
+1. Жалоба: открыть `http://localhost:8000/pranesti?url=http://localhost:8000/jonas/<GAL>`, заполнить форму, отправить. Ожидаем подтверждение. В админке `/admin/reports` новая строка, в карточке видны имя и email пожаловавшегося и снимок галереи.
+2. Блокировка: в карточке галереи `/admin/albums/…` заполнить «Faktai ir aplinkybės» и «Pagrindas», свежий код, «Užblokuoti galeriją». Ожидаем: `http://localhost:8000/jonas/<GAL>` показывает «Galerija neprieinama» и больше не отдаёт фото; фотографу ушло письмо (Mailpit) со ссылкой на галерею и текстом решения; в `/admin/log` строка `album_blocked`. «Nuimti blokavimą»: галерея снова открывается.
+3. Смена email: `/admin/accounts/…` → смена email на `new@example.com`, свежий код. Письмо приходит на новый адрес: `curl -s http://localhost:8025/api/v1/message/latest | grep -o 'http://localhost:8000/login/email/[A-Za-z0-9_-]*' | head -1`
+   Открыть ссылку, подтвердить. Ожидаем: старые устройства фотографа разлогинены, вход идёт на новый адрес, старый адрес получил только уведомление.
+4. Web-размер: `PH=<id фото из адреса просмотра>; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://localhost:8000/jonas/$GAL/$PH/web`
+   Ожидаем `302` на адрес превью `…/view` или `…/web` (файл `.jpg`). Для закрытой паролем галереи без пароля — редирект на галерею.
+5. ZIP: на странице `/jonas/<GAL>/zip` нажать «Atsisiųsti», сохранить части. `unzip -t ~/Downloads/<часть>.zip && unzip -l ~/Downloads/<часть>.zip | tail -1`
+   Ожидаем `No errors detected` и число файлов равно числу фото. Выбор «web-размер» в ZIP — после PR `zip-web-size`.
+
+## 6. Тесты и сервер из облака
+
+`docker compose exec app php artisan ftdsk:smoke --url=http://localhost:8000`
+
+Ожидаем зелёные строки по шагам (приглашение, альбом из 3 файлов, превью, галерея, скачивание); «Dvi kopijos» (вторая копия) при `ARCHIVE_COPY_ENABLED=false` печатает `SKIP second copy`, это нормально. Команда оставляет аккаунт `smoke-…` и три файла в хранилищах; на проде их можно убрать вручную.
+
+## 7. Прод (делает Sergej на сервере)
+
+1. Проверка загрузки в настоящий OVH (S1). Ждём `403`, затем `200`; объект остаётся под `o/_probe/`, удалить в панели OVH:
+   `cd /srv/ftdsk && T=$(basename "$(readlink -f current)") && URL=$(FTDSK_TAG=$T docker compose --project-directory /srv/ftdsk -f releases/$T/compose.prod.yaml run --rm -T --no-deps app php -r 'require "vendor/autoload.php"; $a = require "bootstrap/app.php"; $a->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo $a->make(App\Storage\OriginalStore::class)->uploadUrl("o/_probe/len-".time(), 1000, now()->addMinutes(5));' | tail -n1) && head -c 2000 /dev/zero > /tmp/p2000 && head -c 1000 /dev/zero > /tmp/p1000 && echo "2000 байт, ждём 403:" && curl -s -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @/tmp/p2000 "$URL" && echo "1000 байт, ждём 200:" && curl -s -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @/tmp/p1000 "$URL"`
+   Две `200` значат, что OVH не проверяет размер загрузки: записать.
+2. Wildcard-сертификат, после PR `wildcard-tls` и шагов из его описания (токен Cloudflare, запись `*`, `TLS_MODE=cloudflare`):
+   `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://test-slug.ftd.sk/`
+   Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
+3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
+4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на адрес из `LANDING_SIGNUP_URL` (задать `LANDING_SIGNUP_URL=/registracija`; пустое значение ведёт на `/login`).
+5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
