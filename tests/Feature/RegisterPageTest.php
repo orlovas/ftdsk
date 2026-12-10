@@ -46,14 +46,18 @@ class RegisterPageTest extends TestCase
                 'minutes' => 30,
             ])
                 ->assertSee('Check your email')
-                ->assertSee('jonas@example.com');
+                ->assertSee('jonas@example.com')
+                ->assertSee('display-font', false)
+                ->assertSee('page--register', false);
 
             $this->view('register.confirm', [
                 'token' => 'token-123',
                 'email' => 'jonas@example.com',
             ])
                 ->assertSee('Confirm your email?')
-                ->assertSee('Confirm and continue');
+                ->assertSee('Confirm and continue')
+                ->assertSee('display-font', false)
+                ->assertSee('page--register', false);
         } finally {
             app()->setLocale($previous);
         }
@@ -96,6 +100,34 @@ class RegisterPageTest extends TestCase
             ->assertSee('aria-invalid="true"', false)
             ->assertSee('id="register-email-error"', false)
             ->assertSee('aria-describedby="register-email-error"', false);
+
+        $this->asNewBrowser()
+            ->from(route('register'))
+            ->post(route('register.store'), $this->form(['slug' => 'Ab_c']))
+            ->assertRedirect(route('register'));
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee(__('ftdsk.slug.format'))
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('id="register-slug-error"', false)
+            ->assertSee('aria-describedby="register-slug-hint register-slug-error"', false);
+
+        $this->asNewBrowser()
+            ->post(route('register.store'), $this->form())
+            ->assertRedirect(route('register'));
+
+        $this->asNewBrowser()
+            ->from(route('register'))
+            ->post(route('register.store'), $this->form(['email' => 'kitas@example.com']))
+            ->assertRedirect(route('register'));
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee(__('register.slug_taken'))
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('id="register-slug-error"', false)
+            ->assertSee('aria-describedby="register-slug-hint register-slug-error"', false);
     }
 
     public function test_login_page_links_to_registration(): void

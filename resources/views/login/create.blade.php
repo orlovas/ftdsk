@@ -19,6 +19,5 @@
         @enderror
     </form>
 
-    <p class="muted">{{ __('ftdsk.home.text') }}</p>
     <p class="muted"><a class="link" href="{{ route('register') }}">{{ __('register.no_account') }}</a></p>
 @endsection

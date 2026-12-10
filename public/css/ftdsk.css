@@ -529,6 +529,7 @@ a {
 }
 
 .choice__label input {
+    flex-shrink: 0;
     width: var(--choice-size);
     height: var(--choice-size);
     margin: 0;
