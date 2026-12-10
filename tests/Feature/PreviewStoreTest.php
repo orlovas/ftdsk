@@ -148,6 +148,8 @@ class PreviewStoreTest extends TestCase
             $this->fail('HTTP 404 must throw.');
         } catch (RuntimeException $e) {
             $this->assertNotInstanceOf(PreviewStoreUnavailable::class, $e);
+            // fail() irgi RuntimeException: be šios eilutės patikra būtų tuščia.
+            $this->assertStringContainsString('HTTP 404', $e->getMessage());
         }
 
         $this->expectException(PreviewStoreUnavailable::class);

@@ -39,6 +39,7 @@ class AdminZipPartsTest extends TestCase
             ->assertSeeInOrder([
                 'Vestuvės',
                 '2',
+                'original',
                 'ready',
                 '987654',
                 '42',

@@ -16,7 +16,9 @@ use RuntimeException;
  *
  * Web dydžio dalys (WS2) skaičiuojamos atskirai iš web variantų. Kol bent viena matoma nuotrauka jo neturi (apdorota
  * prieš D-283 ir dar nepapildyta), web dalių nėra: archyvas jos netekėtų. Nematoma nuotrauka web dalyje vietos
- * nelaiko (jos dydis nežinomas), bet vardą gauna, todėl vardai sutampa su originalų archyvu (išskyrus plėtinį).
+ * nelaiko (jos dydis nežinomas), bet vardą gauna. Vardai tokie kaip originalų archyve, išskyrus plėtinį ir vieną atvejį:
+ * kai po pakeitimo į .jpg du vardai sutampa („a.heic“ ir „a.jpg“), vėliau įkeltas gauna „ (2)“, nors originalų archyve
+ * abu vardai lieka.
  *
  * Ribos ir vardai skaičiuojami iš priimtų nuotraukų, o ne tik iš matomų. Nematomai (dar apdorojamai,
  * nepavykusiai, po paskelbimo pakeistai) vieta dalyje paliekama, todėl jai dingus ar atsiradus keičiasi tik jos
