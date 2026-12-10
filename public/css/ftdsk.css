@@ -210,8 +210,25 @@ a {
     text-underline-offset: 4px;
 }
 
+.link[aria-pressed='true'],
 .link[aria-current='page'] {
     font-weight: 600;
+}
+
+.dialog {
+    max-width: min(28rem, calc(100vw - 2 * var(--space-3)));
+    margin: auto;
+    padding: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+
+.dialog__body {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
 }
 
 .link--button {
@@ -575,6 +592,17 @@ a {
     gap: var(--space-2) var(--space-4);
 }
 
+.gallery__sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.gallery__section {
+    margin: var(--space-5) 0 var(--space-3);
+}
+
 .grid {
     display: flex;
     flex-wrap: wrap;
@@ -627,6 +655,19 @@ a {
 /* Labai siauras kadras (vertikali panorama) irgi turi likti paspaudžiamas (D-119). */
 .grid--picker .grid__item {
     min-width: var(--touch-min);
+}
+
+/* Tvarkos puslapis: miniatiūra su žymimuoju langeliu, pažymėta – rėmelis. */
+.order-pick input {
+    position: absolute;
+    z-index: 1;
+    top: var(--space-1);
+    left: var(--space-1);
+}
+
+.order-pick:has(input:checked) {
+    outline: 3px solid var(--color-text);
+    outline-offset: -3px;
 }
 
 .pick {
