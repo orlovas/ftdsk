@@ -16,7 +16,7 @@
 
         <div class="stack stack--tight">
             <label class="label" for="register-email">{{ __('register.email') }}</label>
-            <input class="field" id="register-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email"@error('email') aria-invalid="true" aria-describedby="register-email-error"@enderror>
+            <input class="field stack__field" id="register-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email"@error('email') aria-invalid="true" aria-describedby="register-email-error"@enderror>
             @error('email')
                 <p class="error" id="register-email-error" role="alert">{{ $message }}</p>
             @enderror
@@ -24,7 +24,7 @@
 
         <div class="stack stack--tight">
             <label class="label" for="register-slug">{{ __('register.slug') }}</label>
-            <input class="field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
+            <input class="field stack__field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
                    autocomplete="off" autocapitalize="none" spellcheck="false"
                    aria-describedby="register-slug-hint{{ $errors->has('slug') ? ' register-slug-error' : '' }}"@error('slug') aria-invalid="true"@enderror>
             <p class="muted" id="register-slug-hint">{{ __('register.slug_hint', ['host' => parse_url((string) config('app.url'), PHP_URL_HOST)]) }}</p>
