@@ -62,4 +62,15 @@ class GallerySectionsTest extends TestCase
 
         $this->get($this->urlOf($this->album))->assertSee('id="s-svente"', false)->assertSee('id="s-2-svente"', false);
     }
+
+    public function test_folders_that_look_like_the_same_number_stay_separate_and_follow_the_lithuanian_alphabet(): void
+    {
+        foreach (['Vakaras/a.jpg', '1/b.jpg', '01/c.jpg', 'Šventė/d.jpg'] as $name) {
+            $this->ready($name);
+        }
+
+        $this->get($this->urlOf($this->album))->assertOk()
+            ->assertSee('id="s-1"', false)->assertSee('id="s-01"', false)
+            ->assertSeeInOrder(['id="s-svente"', 'id="s-vakaras"'], false);
+    }
 }

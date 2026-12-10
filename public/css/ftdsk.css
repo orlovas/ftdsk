@@ -682,7 +682,8 @@ a {
     cursor: pointer;
 }
 
-.pick:focus-visible {
+.pick:focus-visible,
+.pick:focus-within {
     outline: var(--line-strong) solid var(--color-text);
     outline-offset: var(--line-strong);
 }
@@ -695,11 +696,6 @@ a {
     z-index: 1;
     width: var(--space-4);
     height: var(--space-4);
-}
-
-.pick:focus-within {
-    outline: var(--line-strong) solid var(--color-text);
-    outline-offset: var(--line-strong);
 }
 
 .pick[aria-pressed='true']::after,
