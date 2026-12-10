@@ -31,6 +31,12 @@
         <p class="error" role="alert">{{ $message }}</p>
     @enderror
 
+    @foreach (['section', 'direction'] as $field)
+        @error($field)
+            <p class="error" role="alert">{{ $message }}</p>
+        @enderror
+    @endforeach
+
     @if (count($sections) > 1)
         <h2 class="label">{{ __('ftdsk.albums.order.sections') }}</h2>
         <ul class="rows">
@@ -64,7 +70,7 @@
                 <ul class="grid grid--picker">
                     @foreach ($inSection as $index => $tile)
                         <li class="grid__item" style="{{ $tile['style'] }}">
-                            <label class="pick order-pick">
+                            <label class="pick">
                                 <input type="checkbox" name="photos[]" value="{{ $tile['id'] }}">
                                 <i class="grid__ratio"></i>
                                 <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => $index + 1]) }}" loading="lazy">

@@ -657,19 +657,6 @@ a {
     min-width: var(--touch-min);
 }
 
-/* Tvarkos puslapis: miniatiūra su žymimuoju langeliu, pažymėta – rėmelis. */
-.order-pick input {
-    position: absolute;
-    z-index: 1;
-    top: var(--space-1);
-    left: var(--space-1);
-}
-
-.order-pick:has(input:checked) {
-    outline: 3px solid var(--color-text);
-    outline-offset: -3px;
-}
-
 .pick {
     display: block;
     width: 100%;
@@ -688,7 +675,7 @@ a {
     outline-offset: var(--line-strong);
 }
 
-/* Nuotraukų trynimas: žymimasis laukelis ant miniatiūros, paspaudžiama visa miniatiūra. */
+/* Nuotraukų žymėjimas (trynimas, tvarka): žymimasis laukelis ant miniatiūros, paspaudžiama visa miniatiūra. */
 .pick input {
     position: absolute;
     top: var(--space-2);
