@@ -123,6 +123,37 @@ class PreviewStoreTest extends TestCase
         $this->bunny()->put('p/album/photo/thumb-0123456789abcdef.webp', 'x', 'image/webp');
     }
 
+    public function test_the_folder_store_reads_back_what_it_wrote(): void
+    {
+        $store = new FolderPreviewStore($this->root);
+        $store->put('p/album/photo/web-0123456789abcdef.jpg', 'web-bytes', 'image/jpeg');
+
+        $this->assertSame('web-bytes', $store->read('p/album/photo/web-0123456789abcdef.jpg'));
+        $this->expectException(PreviewStoreUnavailable::class);
+        $store->read('p/album/photo/nera.jpg');
+    }
+
+    public function test_the_bunny_store_reads_the_object_from_the_storage_zone_with_the_access_key(): void
+    {
+        Http::fake(['storage.bunnycdn.com/*' => Http::sequence()->push('web-bytes')->push('', 404)->push('', 503)]);
+        $key = 'p/album/photo/web-0123456789abcdef.jpg';
+
+        $this->assertSame('web-bytes', $this->bunny()->read($key));
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET'
+            && $request->url() === 'https://storage.bunnycdn.com/ftdsk-previews/'.$key
+            && $request->header('AccessKey') === ['secret-key']);
+
+        try {
+            $this->bunny()->read($key);
+            $this->fail('HTTP 404 must throw.');
+        } catch (RuntimeException $e) {
+            $this->assertNotInstanceOf(PreviewStoreUnavailable::class, $e);
+        }
+
+        $this->expectException(PreviewStoreUnavailable::class);
+        $this->bunny()->read($key);
+    }
+
     public function test_the_folder_store_gives_a_url_on_the_apps_own_host_and_finds_only_files_inside_the_folder(): void
     {
         $store = new FolderPreviewStore($this->root);

@@ -3,6 +3,7 @@
 namespace App\Zip;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Models\ZipPart;
 
@@ -19,7 +20,7 @@ final class ZipOffer
     /**
      * @return list<array{bytes: int, files: int, part: ZipPart|null}> albumo tvarka; part null – dar ruošiama
      */
-    public function of(Album $album): array
+    public function of(Album $album, ZipVariant $variant = ZipVariant::Original): array
     {
         $ready = ZipPart::query()
             ->ofCurrentEpoch($album)
@@ -31,6 +32,6 @@ final class ZipOffer
             'bytes' => $planned->bytes(),
             'files' => count($planned->files),
             'part' => $ready->get($planned->identity()),
-        ], $this->planner->plan($album));
+        ], $this->planner->plan($album, $variant));
     }
 }

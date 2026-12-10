@@ -5,6 +5,7 @@ namespace Tests\Integration;
 use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\OriginalCopy;
+use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\ZipKey;
 use App\Zip\ArchiveWriter;
@@ -42,7 +43,7 @@ class ZipUploadTest extends TestCase
         $part = new PlannedPart(1, $files);
         $key = new ZipKey($album, 1, $part->manifestHash(), ZipVariant::Original);
 
-        $store->writeZip($key, (new ArchiveWriter(new OriginalCopy($store)))->chunks($part));
+        $store->writeZip($key, (new ArchiveWriter(new OriginalCopy($store), app(PreviewStore::class)))->chunks($part));
 
         $this->assertSame($part->bytes(), $store->size($key->value));
 
