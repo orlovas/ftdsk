@@ -129,7 +129,9 @@ class AlbumOrderController extends Controller
     }
 
     /**
-     * @param  Collection<int, array{section: string}>  $items
+     * @template T of array{section: string}
+     *
+     * @param  Collection<int, T>  $items
      * @return list<string> skyriai rodoma tvarka
      */
     private function names(Collection $items): array
