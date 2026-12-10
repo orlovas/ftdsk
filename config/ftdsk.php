@@ -78,6 +78,8 @@ return [
         // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
         'unverified_days' => 7,
         'prune_at' => '03:20',
+        // Perspėjimas operatoriui, jei per paskutines 24 val. registracijų daugiau nei tiek (D-347); ne dažniau kaip kartą per parą.
+        'alert_threshold' => (int) env('REGISTER_ALERT_THRESHOLD', 20),
     ],
 
     /*
