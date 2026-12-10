@@ -40,7 +40,8 @@ class SlugChangeTest extends TestCase
             ->assertOk()
             ->assertSee(__('ftdsk.slug.change_title'))
             ->assertSee('name="slug"', false)
-            ->assertSee('value="jonas"', false);
+            ->assertSee('value="jonas"', false)
+            ->assertSee(__('ftdsk.slug.change_warning'));
     }
 
     public function test_the_address_changes_and_the_old_one_is_free_at_once(): void
@@ -58,24 +59,24 @@ class SlugChangeTest extends TestCase
         $this->assertTrue($other->exists, 'The old address is free immediately.');
     }
 
-    public function test_the_change_is_logged_with_both_addresses_and_nothing_else(): void
+    public function test_the_change_is_logged_as_a_fact_without_the_addresses(): void
     {
         $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'jonas-foto'])->assertRedirect();
 
         $entry = ActionLogEntry::query()->where('action', LoggedAction::SlugChanged->value)->sole();
         $this->assertSame(ActorType::System, $entry->actor_type);
         $this->assertSame($this->account->id, $entry->target_id);
-        $this->assertSame(['old_slug' => 'jonas', 'new_slug' => 'jonas-foto'], $entry->meta);
+        $this->assertNull($entry->meta);
     }
 
-    public function test_an_account_without_an_address_gets_one_and_the_log_has_only_the_new_one(): void
+    public function test_an_account_without_an_address_gets_one(): void
     {
         $this->account->forceFill(['slug' => null])->save();
 
         $this->asDevice($this->device)->post(route('app.slug.update'), ['slug' => 'naujas'])->assertRedirect();
 
         $this->assertSame('naujas', $this->account->refresh()->slug);
-        $this->assertSame(['new_slug' => 'naujas'], ActionLogEntry::query()->where('action', 'slug_changed')->sole()->meta);
+        $this->assertNull(ActionLogEntry::query()->where('action', 'slug_changed')->sole()->meta);
     }
 
     public function test_capital_letters_are_lowercased_and_spaces_trimmed(): void
@@ -148,11 +149,11 @@ class SlugChangeTest extends TestCase
         $this->assertSame('jonas', $this->account->refresh()->slug);
     }
 
-    public function test_the_log_refuses_a_slug_meta_that_is_not_an_address(): void
+    public function test_the_log_refuses_an_address_in_the_meta(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        app(ActionLog::class)->record(ActorType::System, null, LoggedAction::SlugChanged, $this->account, ['new_slug' => 'jonas@example.com'], null);
+        app(ActionLog::class)->record(ActorType::System, null, LoggedAction::SlugChanged, $this->account, ['new_slug' => 'jonas-foto'], null);
     }
 
     public function test_the_address_page_is_closed_to_a_browser_without_a_device(): void

@@ -42,16 +42,15 @@ final class SlugChanger
                     throw ValidationException::withMessages(['slug' => __('ftdsk.slug.change_locked')]);
                 }
 
-                $old = $locked->slug;
-
-                if ($old === $slug) {
+                if ($locked->slug === $slug) {
                     throw ValidationException::withMessages(['slug' => __('ftdsk.slug.change_same')]);
                 }
 
                 $locked->slug = $slug;
                 $locked->save();
 
-                $this->log->record(ActorType::System, null, LoggedAction::SlugChanged, $locked, $old === null ? ['new_slug' => $slug] : ['old_slug' => $old, 'new_slug' => $slug], $request);
+                // Žurnale – tik faktas, be adresų (D-377): adreso dalyje gali būti vardas, o žurnalas nekeičiamas.
+                $this->log->record(ActorType::System, null, LoggedAction::SlugChanged, $locked, [], $request);
             });
         } catch (UniqueConstraintViolationException) {
             // Kitas fotografas ką tik paėmė tą patį adresą: tikrinimas valdiklyje tik gražesniam pranešimui.

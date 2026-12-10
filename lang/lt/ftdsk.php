@@ -288,7 +288,8 @@ return [
         'change_title' => 'Adresas', // RU: Адрес
         'change_lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
         'change_label' => 'Adreso dalis', // RU: Часть адреса
-        'change_hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart, o jau išsiųsta nuoroda su senu adresu nebeveiks.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу, а уже отправленная ссылка со старым адресом перестанет работать.
+        'change_hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
+        'change_warning' => 'Pakeitus adresą, anksčiau išduotos nuorodos nustos veikti.', // RU: После смены адреса выданные раньше ссылки перестанут работать.
         'change_save' => 'Išsaugoti adresą', // RU: Сохранить адрес
         'change_saved' => 'Adresas pakeistas.', // RU: Адрес изменён.
         'change_locked' => 'Adreso keisti nebegalima: jau paskelbta galerija, o jos nuoroda galėjo patekti klientams.', // RU: Адрес больше менять нельзя: галерея уже опубликована, а её ссылка могла попасть клиентам.

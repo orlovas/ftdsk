@@ -24,12 +24,13 @@
             <div class="stack stack--tight">
                 <label class="label" for="slug-input">{{ __('ftdsk.slug.change_label') }}</label>
                 <input class="field stack__field" id="slug-input" name="slug" type="text" value="{{ old('slug', $account->slug) }}" required
-                       autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="slug-input-hint" @error('slug') aria-invalid="true" @enderror>
+                       autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="slug-input-hint slug-input-warning" @error('slug') aria-invalid="true" @enderror>
                 <p class="muted small" id="slug-input-hint">{{ __('ftdsk.slug.change_hint', ['min' => (int) config('ftdsk.account.slug_min_length'), 'max' => (int) config('ftdsk.account.slug_max_length')]) }}</p>
                 @error('slug')
                     <p class="error" role="alert">{{ $message }}</p>
                 @enderror
             </div>
+            <p id="slug-input-warning"><strong>{{ __('ftdsk.slug.change_warning') }}</strong></p>
             <button class="button" type="submit">{{ __('ftdsk.slug.change_save') }}</button>
         </form>
     @endif

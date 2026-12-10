@@ -36,7 +36,7 @@ enum LoggedAction: string
     // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
-    // meta: old_slug, new_slug (adreso dalys, ne asmens duomenys).
+    // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
