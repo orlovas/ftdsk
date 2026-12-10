@@ -16,6 +16,7 @@ use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SlugController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
@@ -23,6 +24,7 @@ use App\Http\Middleware\EnsureAlbumOwner;
 use App\Http\Middleware\SetAccountLocale;
 use App\Http\Middleware\SetLocale;
 use App\Support\Locales;
+use App\Support\Subdomains;
 use Illuminate\Support\Facades\Route;
 
 // Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
@@ -108,6 +110,10 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/profile', [AccountController::class, 'profile'])->name('app.profile');
     Route::post('/profile', [AccountController::class, 'updateProfile'])->name('app.profile.update');
 
+    // Adreso dalies keitimas (D-346): tik kol nėra paskelbtos galerijos.
+    Route::get('/address', [SlugController::class, 'edit'])->name('app.slug');
+    Route::post('/address', [SlugController::class, 'update'])->middleware('throttle:10,1')->name('app.slug.update');
+
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');
 });
@@ -124,40 +130,55 @@ Route::post('/_locale', [GuestLocaleController::class, 'update'])->name('gallery
 // (GalleryTest: test_the_photo_route_does_not_swallow_the_apps_three_part_addresses).
 $slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
 
-Route::middleware(SetLocale::class)->group(function () use ($slug) {
-    Route::get('/{photographer}/{gallery}', [GalleryController::class, 'show'])
-        ->where(['photographer' => $slug, 'gallery' => $slug])
-        ->name('gallery.show');
+// Tie patys galerijos maršrutai dviem būdais (G4): senu keliu ftd.sk/{fotografas}/{galerija} (nuorodos jau pas klientus,
+// jos nekeičiamos) ir subdomene {fotografas}.ftd.sk/{galerija}. Subdomene „photographer“ – tas pats parametras, tik iš
+// serverio vardo, todėl GalleryController abiem atvejais gauna tuos pačius argumentus. Vardai: gallery.* ir gallery.sub.*.
+$galleryRoutes = function (string $prefix, string $name) use ($slug): void {
+    $where = ['photographer' => $slug, 'gallery' => $slug];
 
-    // Svečio slaptažodis (nuolatinis ar laikinas) tam pačiam adresui; bandymų riba – GalleryController::unlock().
-    Route::post('/{photographer}/{gallery}', [GalleryController::class, 'unlock'])
-        ->where(['photographer' => $slug, 'gallery' => $slug])
-        ->name('gallery.unlock');
+    Route::middleware(SetLocale::class)->group(function () use ($prefix, $name, $where) {
+        Route::get($prefix.'/{gallery}', [GalleryController::class, 'show'])
+            ->where($where)
+            ->name($name.'show');
 
-    // Visos galerijos ZIP: dalių sąrašas ir vienos dalies atsisiuntimas (nukreipimas į saugyklą).
-    Route::get('/{photographer}/{gallery}/zip', [GalleryController::class, 'zip'])
-        ->where(['photographer' => $slug, 'gallery' => $slug])
-        ->name('gallery.zip');
+        // Svečio slaptažodis (nuolatinis ar laikinas) tam pačiam adresui; bandymų riba – GalleryController::unlock().
+        Route::post($prefix.'/{gallery}', [GalleryController::class, 'unlock'])
+            ->where($where)
+            ->name($name.'unlock');
 
-    Route::get('/{photographer}/{gallery}/zip/{part}', [GalleryController::class, 'zipPart'])
-        ->where(['photographer' => $slug, 'gallery' => $slug, 'part' => '[0-9a-z]{26}'])
-        ->middleware('throttle:signed-links')
-        ->name('gallery.zip.download');
+        // Visos galerijos ZIP: dalių sąrašas ir vienos dalies atsisiuntimas (nukreipimas į saugyklą).
+        Route::get($prefix.'/{gallery}/zip', [GalleryController::class, 'zip'])
+            ->where($where)
+            ->name($name.'zip');
 
-    // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
-    Route::get('/{photographer}/{gallery}/{photo}', [GalleryController::class, 'photo'])
-        ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
-        ->name('gallery.photo');
+        Route::get($prefix.'/{gallery}/zip/{part}', [GalleryController::class, 'zipPart'])
+            ->where($where + ['part' => '[0-9a-z]{26}'])
+            ->middleware('throttle:signed-links')
+            ->name($name.'zip.download');
 
-    // Web size atsisiuntimas (D-283): ta pati teisė kaip originalui, nukreipimas į peržiūrų saugyklą (variantas „web“).
-    Route::get('/{photographer}/{gallery}/{photo}/web', [GalleryController::class, 'webSize'])
-        ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
-        ->middleware('throttle:signed-links')
-        ->name('gallery.photo.web');
+        // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
+        Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])
+            ->where($where + ['photo' => '[0-9a-z]{26}'])
+            ->name($name.'photo');
 
-    // Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
-    Route::get('/{photographer}/{gallery}/{photo}/download', [GalleryController::class, 'download'])
-        ->where(['photographer' => $slug, 'gallery' => $slug, 'photo' => '[0-9a-z]{26}'])
-        ->middleware('throttle:signed-links')
-        ->name('gallery.photo.download');
-});
+        // Web size atsisiuntimas (D-283): ta pati teisė kaip originalui, nukreipimas į peržiūrų saugyklą (variantas „web“).
+        Route::get($prefix.'/{gallery}/{photo}/web', [GalleryController::class, 'webSize'])
+            ->where($where + ['photo' => '[0-9a-z]{26}'])
+            ->middleware('throttle:signed-links')
+            ->name($name.'photo.web');
+
+        // Originalo atsisiuntimas: patikrina prieigą ir nukreipia į pasirašytą saugyklos nuorodą (D-033); baitai programa neina.
+        Route::get($prefix.'/{gallery}/{photo}/download', [GalleryController::class, 'download'])
+            ->where($where + ['photo' => '[0-9a-z]{26}'])
+            ->middleware('throttle:signed-links')
+            ->name($name.'photo.download');
+    });
+};
+
+// Subdomenai – prieš kelių maršrutus: {galerija}/{nuotrauka} subdomene kitaip pakliūtų į /{fotografas}/{galerija}.
+// Ką dar galima subdomene, sprendžia Subdomains::guard (RouteMatched): visa kita ten – 404.
+if (Subdomains::root() !== '') {
+    Route::domain('{photographer}.'.Subdomains::root())->group(fn () => $galleryRoutes('', 'gallery.sub.'));
+}
+
+$galleryRoutes('/{photographer}', 'gallery.');

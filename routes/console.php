@@ -11,6 +11,7 @@ use App\Console\Commands\PruneRegistrations;
 use App\Console\Commands\PruneReports;
 use App\Console\Commands\PublishAlbums;
 use App\Console\Commands\ReconcileZips;
+use App\Console\Commands\RegisterAlert;
 use App\Console\Commands\ServerStarted;
 use App\Console\Commands\SweepUploads;
 use Illuminate\Foundation\Inspiring;
@@ -71,6 +72,11 @@ Schedule::command(DumpDatabase::class)
 // Nepatvirtintos registracijos (D-316, G3): po register.unverified_days dienų ištrinamos, operatoriui – kasdienis skaičių perspėjimas.
 Schedule::command(PruneRegistrations::class)
     ->dailyAt((string) config('ftdsk.register.prune_at'))
+    ->withoutOverlapping(10);
+
+// Registracijų šuolis (D-347): kas valandą, kad perspėjimas neatsiliktų visa para; pats siunčia ne dažniau kaip kartą per parą.
+Schedule::command(RegisterAlert::class)
+    ->hourly()
     ->withoutOverlapping(10);
 
 // Išorinis heartbeat (Q-076): kol tvarkaraštis gyvas ir pasiekia duomenų bazę bei talpyklą, healthchecks.io gauna pingą.

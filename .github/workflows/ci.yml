@@ -39,10 +39,13 @@ jobs:
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, intl, mbstring, zip, ffi
-          coverage: none
+          coverage: pcov
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Security audit (Composer)
+        run: composer audit --abandoned=report
 
       - name: Prepare environment
         run: |
@@ -58,7 +61,17 @@ jobs:
 
       - name: Tests (PostgreSQL)
         if: ${{ !cancelled() }}
-        run: php artisan test --testsuite=Feature,Architecture
+        run: |
+          mkdir -p build
+          php artisan test --testsuite=Feature,Architecture --coverage-clover=build/coverage.xml
+
+      - name: Coverage ratchet self-test
+        if: ${{ !cancelled() }}
+        run: php tests/ci/coverage-ratchet.php --self-test
+
+      - name: Coverage ratchet
+        if: ${{ !cancelled() }}
+        run: php tests/ci/coverage-ratchet.php build/coverage.xml tests/coverage-baseline.txt
 
       - name: Grid layout (Chrome)
         if: ${{ !cancelled() }}
@@ -145,6 +158,7 @@ jobs:
           {
             echo "FTDSK_TAG=ci"
             echo "SITE_DOMAIN=localhost"
+            echo "TLS_MODE=internal"
             echo "ACME_EMAIL=ci@example.com"
             echo "APP_ENV=production"
             echo "APP_DEBUG=false"
@@ -168,13 +182,44 @@ jobs:
           set -o pipefail
           curl -kfsS https://localhost/up -o /dev/null -w 'https://localhost/up %{http_code}\n'
           curl -ksS -o /dev/null -w 'www %{http_code} -> %{redirect_url}\n' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login
-          test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
           headers=$(curl -ksSI https://localhost/login)
           for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
             echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
           done
+          csp=$(echo "$headers" | tr -d '\r' | grep -iE '^content-security-policy(-report-only)?:' | head -n 1 || true)
+          if [ -z "$csp" ]; then echo "missing header: content-security-policy(-report-only)"; exit 1; fi
+          echo "CSP header found: ${csp%%:*}"
+          echo "$csp"
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
+
+      # G5: fotografų subdomenai. Pakaitinio simbolio sertifikatas *.localhost (vidinis CA, curl -k), subdomeną aptarnauja
+      # programa (nėra tokio fotografo – 404, ne 5xx ir ne Caddy klaida), statika veikia, www kaip anksčiau.
+      - name: Wildcard subdomains (*.localhost)
+        run: |
+          set -o pipefail
+          san=$(echo | openssl s_client -connect 127.0.0.1:443 -servername test-slug.localhost 2>/dev/null | openssl x509 -noout -ext subjectAltName)
+          echo "$san"
+          echo "$san" | grep -q 'DNS:\*\.localhost'
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/test-gallery)" = 404
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/login)" = 404
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/css/ftdsk.css)" = 200
+          test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
+
+      # Režimai: modulis yra atvaizde, Caddyfile su juo praeina patikrą (tinklo nereikia, raktas netikras formato), o
+      # numatytame režime pakaitinio simbolio bloko nėra: kitaip Caddy nustotų valdyti www sertifikatą (jį dengtų *.SITE_DOMAIN).
+      - name: Caddyfile validates in every TLS mode; the default has no wildcard block; the Cloudflare DNS module is built in
+        run: |
+          docker run --rm ftdsk-web:ci caddy list-modules | grep -x 'dns.providers.cloudflare'
+          for mode in off internal cloudflare; do
+            docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+          default=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          echo "$default" | grep -q 'www.ftd.sk'
+          if echo "$default" | grep -qF '*.ftd.sk'; then echo "the default mode must not define *.ftd.sk"; exit 1; fi
+          cloudflare=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=cloudflare -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          echo "$cloudflare" | grep -qF '*.ftd.sk'
+          if echo "$cloudflare" | grep -q 'ci0000000000'; then echo "the token must not end up in the adapted config"; exit 1; fi
 
       - name: Only Caddy publishes ports; memory and CPU limits; restart policy; workers
         run: |
@@ -339,6 +384,78 @@ jobs:
         with:
           name: upload-screens
           path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Prepare targets for CSP and OWASP ZAP (LANDING_ENABLED=true)
+        run: |
+          if grep -q '^LANDING_ENABLED=' .env; then
+            sed -i 's/^LANDING_ENABLED=.*/LANDING_ENABLED=true/' .env
+          else
+            echo 'LANDING_ENABLED=true' >> .env
+          fi
+          ready=0
+          for i in $(seq 1 15); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/en)" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker compose restart app
+            docker compose up -d --wait --wait-timeout 120
+          fi
+          curl -fsS -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
+          docker compose exec -T app php tests/ci/zap-seed.php > "$RUNNER_TEMP/zap-targets.json"
+
+      - name: CSP check across public and cabinet pages (Chrome)
+        run: node tests/ci/check-csp.mjs "$RUNNER_TEMP/zap-targets.json"
+
+      - name: OWASP ZAP baseline (public + cabinet)
+        run: |
+          set -o pipefail
+          docker compose exec -T app php tests/ci/zap-check.php --self-test
+          mkdir -p "$RUNNER_TEMP/zap-out"
+          chmod 777 "$RUNNER_TEMP/zap-out"
+          cp .zap/rules.tsv "$RUNNER_TEMP/zap-out/rules.tsv"
+          docker compose exec -T app php -r '
+            $t = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+            echo "PUBLIC\n";
+            foreach ($t["public_paths"] as $p) { echo "http://localhost:8000".$p."\n"; }
+            echo "CABINET\n";
+            foreach ($t["cabinet_paths"] as $p) { echo "http://localhost:8000".$p."\n"; }
+            echo "COOKIE\n";
+            echo $t["device_cookie_name"]."=".$t["device_cookie_value"]."\n";
+          ' < "$RUNNER_TEMP/zap-targets.json" > "$RUNNER_TEMP/zap-parsed.txt"
+          sed -n '/^PUBLIC$/,/^CABINET$/{//!p}' "$RUNNER_TEMP/zap-parsed.txt" > "$RUNNER_TEMP/zap-out/public-urls.txt"
+          sed -n '/^CABINET$/,/^COOKIE$/{//!p}' "$RUNNER_TEMP/zap-parsed.txt" > "$RUNNER_TEMP/zap-out/cabinet-urls.txt"
+          cookie=$(sed -n '/^COOKIE$/,$p' "$RUNNER_TEMP/zap-parsed.txt" | tail -n 1)
+          rc_pub=0
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/zap-out:/zap/wrk:rw" \
+            -v "$PWD/.zap/hook.py:/zap/hook.py:ro" \
+            -e ZAP_URLS_FILE=/zap/wrk/public-urls.txt \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8000 -m 1 -c rules.tsv --hook=/zap/hook.py -J public.json -r public.html || rc_pub=$?
+          rc_cab=0
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/zap-out:/zap/wrk:rw" \
+            -v "$PWD/.zap/hook.py:/zap/hook.py:ro" \
+            -e ZAP_URLS_FILE=/zap/wrk/cabinet-urls.txt \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8000/app -m 1 -c rules.tsv --hook=/zap/hook.py -J cabinet.json -r cabinet.html \
+            -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Cookie -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=${cookie}" || rc_cab=$?
+          docker compose cp "$RUNNER_TEMP/zap-out" app:/tmp/zap-out
+          docker compose exec -T app php tests/ci/zap-check.php .zap/rules.tsv "${rc_pub}:/tmp/zap-out/public.json" "${rc_cab}:/tmp/zap-out/cabinet.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: ZAP reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-reports
+          path: |
+            ${{ runner.temp }}/zap-out/*.html
+            ${{ runner.temp }}/zap-out/*.json
           if-no-files-found: ignore
 
       - name: Logs

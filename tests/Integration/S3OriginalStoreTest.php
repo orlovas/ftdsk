@@ -2,6 +2,7 @@
 
 namespace Tests\Integration;
 
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\S3OriginalStore;
@@ -318,7 +319,7 @@ class S3OriginalStoreTest extends TestCase
         $album->id = strtolower((string) Str::ulid());
         $album->account_id = strtolower((string) Str::ulid());
 
-        return new ZipKey($album, 1, hash('sha256', random_bytes(16)));
+        return new ZipKey($album, 1, hash('sha256', random_bytes(16)), ZipVariant::Original);
     }
 
     /**

@@ -276,13 +276,24 @@ return [
         'invalid' => 'Šios nuotraukos viršeliu pasirinkti negalima: svečiai jos nemato.',
     ],
 
-    // Fotografo adreso dalis (ftd.sk/{slug}/…): rodoma tik komandos „ftdsk:invite“ klaidose.
+    // Fotografo adreso dalis (ftd.sk/{slug}/…): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
         'format' => 'Adreso dalyje gali būti tik mažosios lotyniškos raidės, skaitmenys ir brūkšneliai tarp jų.',
         'reserved' => 'Šis žodis rezervuotas sistemai.',
         'taken' => 'Tokia adreso dalis jau užimta.',
         'missing' => 'Nenurodytas --slug: be adreso dalies ši paskyra negalės skelbti galerijų.',
+
+        // Fotografo adreso keitimas kabinete (D-346).
+        'change_title' => 'Adresas', // RU: Адрес
+        'change_lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
+        'change_label' => 'Adreso dalis', // RU: Часть адреса
+        'change_hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
+        'change_warning' => 'Pakeitus adresą, anksčiau išduotos nuorodos nustos veikti.', // RU: После смены адреса выданные раньше ссылки перестанут работать.
+        'change_save' => 'Išsaugoti adresą', // RU: Сохранить адрес
+        'change_saved' => 'Adresas pakeistas.', // RU: Адрес изменён.
+        'change_locked' => 'Adreso keisti nebegalima: jau paskelbta galerija, o jos nuoroda galėjo patekti klientams.', // RU: Адрес больше менять нельзя: галерея уже опубликована, а её ссылка могла попасть клиентам.
+        'change_same' => 'Tai jau tavo adresas.', // RU: Это уже твой адрес.
     ],
 
     'email' => [

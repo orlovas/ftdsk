@@ -90,6 +90,31 @@ class ReservedNamesTest extends TestCase
         }
     }
 
+    public function test_every_public_directory_is_reserved(): void
+    {
+        $directories = collect(scandir(public_path()) ?: [])
+            ->filter(fn (string $name) => is_dir(public_path($name)))
+            // „.well-known“ ir kiti taškiniai aplankai pagal formą niekada nebūtų adresu.
+            ->filter(fn (string $name) => preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $name) === 1)
+            ->values();
+
+        // Kad palyginimas nebūtų tuščias: šie aplankai tikrai yra public/.
+        foreach (['css', 'js', 'fonts', 'img', 'vendor'] as $expected) {
+            $this->assertTrue($directories->contains($expected), $expected.' is not in public/ any more: the test no longer sees the folders');
+        }
+
+        foreach ($directories as $directory) {
+            $this->assertContains($directory, config('ftdsk.names.reserved'), 'The public/'.$directory.' folder is not in names.reserved: /'.$directory.'/… would be shadowed by the file server.');
+        }
+    }
+
+    public function test_the_check_command_is_quiet_on_an_empty_database(): void
+    {
+        $this->assertSame(0, Account::query()->count());
+
+        $this->artisan('ftdsk:check-reserved')->expectsOutputToContain('Visi esami adresai tinka.')->assertSuccessful();
+    }
+
     public function test_the_check_command_lists_existing_addresses_that_are_now_forbidden_and_changes_nothing(): void
     {
         foreach (['jonas-foto' => 'jonas@example.com', 'seb' => 'seb@example.com', 'ftdskfoto' => 'foto@example.com', 'a--b' => 'ab@example.com'] as $slug => $email) {
