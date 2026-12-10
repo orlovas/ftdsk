@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ZipPartState;
 use App\Enums\ZipVariant;
+use App\Jobs\BuildZipPart;
 use App\Models\Photo;
 use App\Models\Preview;
 use App\Models\ZipPart;
@@ -16,6 +17,7 @@ use App\Zip\ZipPartBuilder;
 use App\Zip\ZipPlanner;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -100,6 +102,24 @@ class ZipWebSizeTest extends TestCase
         $this->get($page.'?size=web')->assertOk()
             ->assertDontSee('?size=web"', false)
             ->assertSee(__('ftdsk.gallery.zip.lead'));
+    }
+
+    public function test_a_web_part_is_queued_only_when_no_original_part_is_waiting(): void
+    {
+        $this->withWebSize($this->uploaded('a.jpg'), 'small');
+        $this->settle();
+
+        $this->artisan('ftdsk:reconcile-zips')->assertSuccessful();
+        $original = ZipPart::query()->where('variant', ZipVariant::Original)->sole();
+        Queue::assertPushed(BuildZipPart::class, 1);
+        Queue::assertPushed(BuildZipPart::class, fn (BuildZipPart $job) => $job->partId === $original->id);
+
+        app(ZipPartBuilder::class)->build($original);
+        $this->artisan('ftdsk:reconcile-zips')->assertSuccessful();
+
+        $web = ZipPart::query()->where('variant', ZipVariant::Web)->sole();
+        Queue::assertPushed(BuildZipPart::class, 2);
+        Queue::assertPushed(BuildZipPart::class, fn (BuildZipPart $job) => $job->partId === $web->id);
     }
 
     public function test_there_is_no_web_part_while_a_visible_photo_lacks_the_web_size(): void
