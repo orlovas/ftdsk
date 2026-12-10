@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
+use App\Http\Controllers\AlbumDetailsController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\GalleryController;
@@ -97,6 +98,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::middleware(EnsureAlbumOwner::class)->prefix('albums/{album}')->group(function () {
         Route::get('/', [UploadController::class, 'show'])->name('app.albums.show');
         Route::get('/share', [UploadController::class, 'share'])->name('app.albums.share');
+        Route::get('/details', [AlbumDetailsController::class, 'edit'])->name('app.albums.details');
+        Route::post('/details', [AlbumDetailsController::class, 'update'])->name('app.albums.details.update');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
         Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
