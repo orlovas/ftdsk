@@ -14,6 +14,7 @@ use App\Services\InviteIssuer;
 use App\Services\PlanExpirer;
 use App\Services\Quota;
 use App\Support\Limits;
+use App\Support\Locales;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -207,6 +208,20 @@ class PlanExpiryTest extends TestCase
                 && $mail->days === 30
                 && $mail->date === '2027-07-15';
         });
+    }
+
+    public function test_the_notice_goes_out_in_the_account_language(): void
+    {
+        Mail::fake();
+        $other = Locales::other(Locales::default());
+        $account = $this->plus('kalba', Carbon::now()->addDays(7));
+
+        (new SendPlanNotice($account->id, 7))->handle();
+        Mail::assertSent(PlanEnding::class, fn (PlanEnding $mail): bool => $mail->locale === null);
+
+        $account->forceFill(['locale' => $other])->save();
+        (new SendPlanNotice($account->id, 7))->handle();
+        Mail::assertSent(PlanEnding::class, fn (PlanEnding $mail): bool => $mail->locale === $other);
     }
 
     public function test_no_mail_when_the_account_is_no_longer_plus_has_ended_or_is_gone(): void

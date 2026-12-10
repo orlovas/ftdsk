@@ -41,7 +41,8 @@ final class SendPlanNotice implements ShouldQueue
         $free = Limits::forPlan(Plan::Free);
         $contact = config('ftdsk.landing.contact_email');
 
-        Mail::to($account->email)->send(new PlanEnding(
+        // Mail::to($account): laiškas eina paskyros kalba (Account::preferredLocale, LOC1).
+        Mail::to($account)->send(new PlanEnding(
             $this->days,
             // UTC data: tarifas baigiasi UTC dienos pabaigoje (D-328), kaip ir laiškų langai bei ftdsk:expire-plans.
             $account->plan_until->copy()->utc()->format('Y-m-d'),

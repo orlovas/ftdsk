@@ -2,6 +2,7 @@
 
 namespace Tests\Integration;
 
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\OriginalCopy;
 use App\Storage\S3OriginalStore;
@@ -39,7 +40,7 @@ class ZipUploadTest extends TestCase
         $album->id = strtolower((string) Str::ulid());
         $album->account_id = strtolower((string) Str::ulid());
         $part = new PlannedPart(1, $files);
-        $key = new ZipKey($album, 1, $part->manifestHash());
+        $key = new ZipKey($album, 1, $part->manifestHash(), ZipVariant::Original);
 
         $store->writeZip($key, (new ArchiveWriter(new OriginalCopy($store)))->chunks($part));
 

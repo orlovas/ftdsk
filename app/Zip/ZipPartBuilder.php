@@ -45,7 +45,7 @@ final class ZipPartBuilder
             return;
         }
 
-        $key = new ZipKey($album, $part->number, $part->manifest_hash);
+        $key = new ZipKey($album, $part->number, $part->manifest_hash, $part->variant);
 
         // Eilutė galėjo būti sukurta seniai; raktams išsiskyrus „ready“ dalis rodytų į neegzistuojantį objektą.
         if ($part->key !== $key->value) {

@@ -78,6 +78,8 @@ return [
         // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
         'unverified_days' => 7,
         'prune_at' => '03:20',
+        // Perspėjimas operatoriui, jei per paskutines 24 val. registracijų daugiau nei tiek (D-347); ne dažniau kaip kartą per parą.
+        'alert_threshold' => (int) env('REGISTER_ALERT_THRESHOLD', 20),
     ],
 
     /*
@@ -110,7 +112,8 @@ return [
     | (App\Support\SlugPolicy). Sąrašas bendras keliams ir subdomenams, todėl čia yra ir trumpesni nei account.slug_min_length
     | vardai. Jau esantys adresai nekeičiami ir nuo to nenutrūksta: tikrina tik naujo adreso skyrimas; kuriems esamiems adresams
     | tai dabar draudžiama, rodo `php artisan ftdsk:check-reserved`. Kiekvienas pirmas programos kelio segmentas (routes/web.php)
-    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved.
+    | turi būti čia: tikrina ReservedNamesTest::test_every_first_path_segment_of_the_app_is_reserved. Tas pats su kiekvienu
+    | public/ aplanku (js, fonts, img…, D-349): ReservedNamesTest::test_every_public_directory_is_reserved.
     |
     | Šablonuose „*“ – bet kokia ženklų eilutė (ir tuščia), „\d“ – vienas skaitmuo. Šablono „turi bank“ nėra (Sergej sprendimas):
     | panašius į banką vardus gaudo tik tikslūs vardai iš sąrašo.
@@ -125,7 +128,7 @@ return [
             // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
             // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
             'en', 'lt',
-            'invite', 'login', 'tv', 'css', 'vendor', 'storage', 'salygos', 'pranesti',
+            'invite', 'login', 'tv', 'css', 'js', 'fonts', 'vendor', 'storage', 'salygos', 'pranesti',
             'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',

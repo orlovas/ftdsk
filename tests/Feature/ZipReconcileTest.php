@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ZipPartState;
+use App\Enums\ZipVariant;
 use App\Models\ZipPart;
 use App\Storage\ZipKey;
 use App\Zip\PlannedPart;
@@ -49,7 +50,7 @@ class ZipReconcileTest extends TestCase
         $planned = app(ZipPlanner::class)->plan($this->album)[0];
         $this->assertSame([$row->id], $building->modelKeys());
         $this->assertSame(
-            [ZipPartState::Building, 1, $planned->manifestHash(), (new ZipKey($this->album, 1, $planned->manifestHash()))->value, $planned->bytes(), 0],
+            [ZipPartState::Building, 1, $planned->manifestHash(), (new ZipKey($this->album, 1, $planned->manifestHash(), ZipVariant::Original))->value, $planned->bytes(), 0],
             [$row->state, $row->number, $row->manifest_hash, $row->key, $row->bytes, $row->epoch],
         );
 
