@@ -56,13 +56,14 @@
 
     {{-- D-357: klausiama vieną kartą visai pačiai failų porcijai. --}}
     <dialog class="dialog" id="upload-choice" aria-labelledby="upload-choice-title">
-        <form class="dialog__body" method="dialog">
+        {{-- Ne <form>: niekas į serverį nesiunčiama, o forma be CSRF žetono atrodytų kaip spraga (ZAP 10202). --}}
+        <div class="dialog__body">
             <h2 class="title" id="upload-choice-title"></h2>
             <p class="muted">{{ __('ftdsk.upload.choice.hint') }}</p>
-            <button class="button" value="keep">{{ __('ftdsk.upload.choice.keep') }}</button>
-            <button class="link link--button" value="replace">{{ __('ftdsk.upload.choice.replace') }}</button>
-            <button class="link link--button" value="skip">{{ __('ftdsk.upload.choice.skip') }}</button>
-        </form>
+            <button class="button" type="button" value="keep">{{ __('ftdsk.upload.choice.keep') }}</button>
+            <button class="link link--button" type="button" value="replace">{{ __('ftdsk.upload.choice.replace') }}</button>
+            <button class="link link--button" type="button" value="skip">{{ __('ftdsk.upload.choice.skip') }}</button>
+        </div>
     </dialog>
 
     <script type="application/json" id="upload-config">@json($config)</script>

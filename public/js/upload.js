@@ -455,6 +455,14 @@
      * „Pakeisti senąsias“, „palikti abi“ ar neįkelti (D-357). Uždarius klavišu Esc – neįkeliama.
      */
     function askNames(count) {
+        el.choice.onclick = function (event) {
+            var button = event.target.closest('button');
+
+            if (button) {
+                el.choice.close(button.value);
+            }
+        };
+
         return new Promise(function (resolve) {
             el.choiceTitle.textContent = text(texts.choice.title, { count: count });
             el.choice.returnValue = '';
