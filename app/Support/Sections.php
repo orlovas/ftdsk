@@ -40,7 +40,9 @@ final class Sections
     /**
      * Skyrių antraščių inkarai: „s-ceremonija“. Vienodai sutrumpėjantys ar nesutrumpėjantys vardai gauna numerį.
      *
-     * @param  Collection<int, array{section: string}>  $items
+     * @template T of array{section: string}
+     *
+     * @param  Collection<int, T>  $items
      * @return array<array-key, string> skyriaus vardas => inkaras; įrašų be aplanko čia nėra
      */
     public static function anchors(Collection $items): array
