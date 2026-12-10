@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PhotoStatus;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
 use App\Support\PhotoOrder;
 use App\Support\Sections;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -66,7 +68,7 @@ class AlbumOrderController extends Controller
         ], ['photos.*' => $invalid, 'photos.*.*' => $invalid, 'to.*' => $invalid, 'before.*' => $invalid]);
 
         DB::transaction(function () use ($album, $data, $invalid): void {
-            $current = $this->displayed($album)->map(fn (array $item) => $item['photo']->id);
+            $current = $this->displayed($album, pending: true)->map(fn (array $item) => $item['photo']->id);
             $picked = fn (string $id): bool => in_array($id, $data['photos'], true);
             $moved = $current->filter($picked)->values();
             $rest = $current->reject($picked)->values();
@@ -118,11 +120,17 @@ class AlbumOrderController extends Controller
     /**
      * Matomos nuotraukos tokia tvarka, kokia jas mato svečias.
      *
+     * @param  bool  $pending  kartu su dar neparuoštomis, kurios jau turi vietą (apdorojama pakeista nuotrauka):
+     *                         perrašant vietas jos neturi likti su senu numeriu
      * @return Collection<int, array{photo: Photo, section: string}>
      */
-    private function displayed(Album $album, ?string $with = null): Collection
+    private function displayed(Album $album, ?string $with = null, bool $pending = false): Collection
     {
-        $photos = $album->visiblePhotos()->with($with === null ? [] : [$with])->get();
+        $query = $pending
+            ? $album->photos()->whereNull('deleted_at')->where(fn (Builder $photos) => $photos
+                ->whereNotNull('position')->orWhere('status', PhotoStatus::Ready))
+            : $album->visiblePhotos();
+        $photos = $query->with($with === null ? [] : [$with])->get();
         $items = PhotoOrder::sort($photos, $album->sort_mode)
             ->map(fn (Photo $photo) => ['photo' => $photo, 'section' => Sections::of($photo->original_name)]);
 
@@ -138,7 +146,7 @@ class AlbumOrderController extends Controller
     private function names(Collection $items): array
     {
         return array_values($items->map(fn (array $item) => $item['section'])
-            ->unique()
+            ->uniqueStrict()
             ->reject(fn (string $name) => $name === '')
             ->all());
     }

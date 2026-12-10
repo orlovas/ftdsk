@@ -30,7 +30,7 @@ final class PhotoOrder
     {
         return $photos->sort(fn (Photo $a, Photo $b) => ($mode === self::MANUAL ? self::byPosition($a, $b) : 0)
             ?: ($mode === self::NAME ? 0 : self::byTime($a, $b))
-            ?: strnatcasecmp($a->original_name, $b->original_name)
+            ?: NaturalOrder::compare($a->original_name, $b->original_name)
             ?: $a->uploaded_seq <=> $b->uploaded_seq)->values();
     }
 
