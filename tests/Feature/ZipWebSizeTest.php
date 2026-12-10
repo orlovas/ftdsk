@@ -99,8 +99,9 @@ class ZipWebSizeTest extends TestCase
         $this->settle();
         $page = route('gallery.zip', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
 
+        // Adresas su ?size=web puslapyje lieka (kalbos forma grąžina į jį), todėl tikrinama, kad nėra paties pasirinkimo.
         $this->get($page.'?size=web')->assertOk()
-            ->assertDontSee('?size=web"', false)
+            ->assertDontSee('gallery__sizes', false)
             ->assertSee(__('ftdsk.gallery.zip.lead'));
     }
 
