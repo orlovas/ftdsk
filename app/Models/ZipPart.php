@@ -54,15 +54,15 @@ class ZipPart extends Model
         ];
     }
 
-    /** Pagal ką eilutė sutampa su planuojama dalimi: numeris ir sudėties maiša. */
-    public static function identityOf(int $number, string $manifestHash): string
+    /** Pagal ką eilutė sutampa su planuojama dalimi: rūšis, numeris ir sudėties maiša. */
+    public static function identityOf(ZipVariant $variant, int $number, string $manifestHash): string
     {
-        return $number.'-'.$manifestHash;
+        return $variant->value.'-'.$number.'-'.$manifestHash;
     }
 
     public function identity(): string
     {
-        return self::identityOf($this->number, $this->manifest_hash);
+        return self::identityOf($this->variant, $this->number, $this->manifest_hash);
     }
 
     /**

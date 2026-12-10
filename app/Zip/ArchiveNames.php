@@ -2,6 +2,7 @@
 
 namespace App\Zip;
 
+use App\Media\MediaRegistry;
 use Normalizer;
 
 /**
@@ -26,13 +27,15 @@ final class ArchiveNames
     /**
      * Kviesti albumo tvarka: priesagą „ (2)“ gauna vėlesnis. Tas pats original_name gauna tą patį vardą:
      * taip pakeistas failas (D-128) lieka tuo pačiu vardu, o ne „IMG (2).jpg“.
+     *
+     * @param  string|null  $extension  web dydžio archyvui (WS2): failo plėtinys, kai originalo tipas kitas (HEIC → jpg)
      */
-    public function nameFor(string $originalName): string
+    public function nameFor(string $originalName, ?string $extension = null): string
     {
-        return $this->assigned[$originalName] ??= $this->reserve($originalName);
+        return $this->assigned[$originalName] ??= $this->reserve($originalName, $extension);
     }
 
-    private function reserve(string $originalName): string
+    private function reserve(string $originalName, ?string $target): string
     {
         $segments = $this->segments($originalName);
         $leaf = (string) array_pop($segments);
@@ -46,6 +49,11 @@ final class ArchiveNames
         }
 
         [$stem, $extension] = self::split($leaf);
+
+        if ($target !== null) {
+            $extension = $this->converted($extension, $target);
+        }
+
         $name = $this->free($path.$stem, $extension, forFile: true);
         $this->files[mb_strtolower($name)] = true;
 
@@ -87,6 +95,14 @@ final class ArchiveNames
         }
 
         return $segments === [] ? ['photo'] : $segments;
+    }
+
+    /** Jau to paties tipo plėtinys lieka, koks buvo („IMG.JPG“, „IMG.jpeg“), kitas pakeičiamas. */
+    private function converted(string $extension, string $target): string
+    {
+        $media = MediaRegistry::current();
+
+        return $media->contentType(ltrim($extension, '.')) === $media->contentType($target) ? $extension : '.'.$target;
     }
 
     /**

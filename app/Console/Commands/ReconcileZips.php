@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\ZipVariant;
 use App\Jobs\BuildZipPart;
 use App\Models\Album;
 use App\Zip\ZipReconciler;
@@ -12,6 +13,9 @@ use Throwable;
 /**
  * Sulygina visų paskelbtų albumų ZIP dalis su jų sudėtimi (žr. ZipReconciler) ir „building“ dalims pastato
  * sudarymo užduotis. Pagal tvarkaraštį kas kelias minutes (routes/console.php).
+ *
+ * Sudarymo darbuotojas vienas, todėl web dydžio dalys (WS2) neturi užstoti originalų: jos statomos po vieną ir tik
+ * kai nė viena originalų dalis nelaukia.
  */
 class ReconcileZips extends Command
 {
@@ -24,10 +28,12 @@ class ReconcileZips extends Command
         $albums = 0;
         $building = 0;
         $failed = 0;
+        $originalWaiting = false;
+        $nextWeb = null;
 
         Album::query()
             ->published()
-            ->chunkById(100, function ($chunk) use ($reconciler, &$albums, &$building, &$failed): void {
+            ->chunkById(100, function ($chunk) use ($reconciler, &$albums, &$building, &$failed, &$originalWaiting, &$nextWeb): void {
                 foreach ($chunk as $album) {
                     $albums++;
 
@@ -35,10 +41,19 @@ class ReconcileZips extends Command
                         foreach ($reconciler->reconcile($album) as $part) {
                             $building++;
 
-                            // Antra užduotis tai pačiai daliai nestatoma, kol pirmoji gyva (ShouldBeUnique).
-                            if (! BuildZipPart::paused($part->id)) {
-                                BuildZipPart::dispatch($part->id);
+                            if (BuildZipPart::paused($part->id)) {
+                                continue;
                             }
+
+                            if ($part->variant === ZipVariant::Web) {
+                                $nextWeb ??= $part->id;
+
+                                continue;
+                            }
+
+                            // Antra užduotis tai pačiai daliai nestatoma, kol pirmoji gyva (ShouldBeUnique).
+                            $originalWaiting = true;
+                            BuildZipPart::dispatch($part->id);
                         }
                     } catch (Throwable $exception) {
                         // Vieno albumo klaida neturi palikti kitų be ZIP; ji įrašoma, o komanda baigiasi klaida.
@@ -47,6 +62,10 @@ class ReconcileZips extends Command
                     }
                 }
             });
+
+        if (! $originalWaiting && $nextWeb !== null) {
+            BuildZipPart::dispatch($nextWeb);
+        }
 
         $this->line('albums: '.$albums.', building: '.$building.', failed: '.$failed);
 
