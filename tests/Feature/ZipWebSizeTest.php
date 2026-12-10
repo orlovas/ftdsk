@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccessMode;
 use App\Enums\ZipPartState;
 use App\Enums\ZipVariant;
 use App\Jobs\BuildZipPart;
@@ -17,7 +18,9 @@ use App\Zip\ZipPartBuilder;
 use App\Zip\ZipPlanner;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -91,6 +94,26 @@ class ZipWebSizeTest extends TestCase
 
         // Be ?size ta pati eilutė originalų sąraše nerandama: grąžina į sąrašą.
         $this->get(route('gallery.zip.download', $address + ['part' => $web->id]))->assertRedirect($page);
+    }
+
+    public function test_a_stale_web_part_returns_to_the_web_list_and_a_view_only_guest_to_the_gallery(): void
+    {
+        $this->withWebSize($this->uploaded('a.jpg'), 'small');
+        $address = ['photographer' => 'jonas', 'gallery' => $this->album->slug];
+        $page = route('gallery.zip', $address);
+
+        $this->get(route('gallery.zip.download', $address + ['part' => (string) Str::ulid(), 'size' => 'web']))
+            ->assertRedirect($page.'?size=web');
+
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('rodyti'),
+            'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $gallery = route('gallery.show', $address);
+
+        $this->get($page.'?size=web')->assertRedirect($gallery);
+        $this->post($gallery, ['password' => 'rodyti'])->assertRedirect($gallery);
     }
 
     public function test_the_size_choice_is_absent_until_every_visible_photo_has_the_web_size(): void

@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
@@ -249,7 +250,9 @@ class GalleryController extends Controller
             return $this->noindex($response);
         }
 
-        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])));
+        // Pasenusi web dalis grąžina į web sąrašą: originalų sąraše svečias parsisiųstų kelis kartus daugiau.
+        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]
+            + ($variant === ZipVariant::Web ? ['size' => $variant->value] : []))));
     }
 
     /** Nežinoma ?size reikšmė – originalai. */
@@ -293,7 +296,8 @@ class GalleryController extends Controller
         $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
 
         // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
-        if ($return === GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+        // Be užklausos dalies: „?size=web“ yra tas pats ZIP puslapis.
+        if (Str::before($return, '?') === GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
             && ! $guests->of($album, $request->session())->canDownload()) {
             $return = $back;
         }
