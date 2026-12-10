@@ -28,16 +28,30 @@
                 </div>
             </div>
 
-            <ul class="grid">
-                @foreach ($tiles as $tile)
-                    <li class="grid__item" id="{{ $tile['id'] }}" style="{{ $tile['style'] }}">
-                        <a class="grid__link" href="{{ $tile['url'] }}">
-                            <i class="grid__ratio"></i>
-                            <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($loop->iteration)]) }}" loading="lazy">
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
+            @if ($anchors !== [])
+                <nav class="gallery__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
+                    @foreach ($anchors as $name => $anchor)
+                        <a class="link" href="#{{ $anchor }}">{{ $name }}</a>
+                    @endforeach
+                </nav>
+            @endif
+
+            {{-- Numeracija eina per visus skyrius: raktas – vieta bendrame sąraše, kaip nuotraukos puslapyje. --}}
+            @foreach ($tiles->groupBy('section', preserveKeys: true) as $name => $inSection)
+                @if ((string) $name !== '')
+                    <h2 class="gallery__section title" id="{{ $anchors[$name] }}">{{ $name }}</h2>
+                @endif
+                <ul class="grid">
+                    @foreach ($inSection as $index => $tile)
+                        <li class="grid__item" id="{{ $tile['id'] }}" style="{{ $tile['style'] }}">
+                            <a class="grid__link" href="{{ $tile['url'] }}">
+                                <i class="grid__ratio"></i>
+                                <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($index + 1)]) }}" loading="lazy">
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
         </main>
 
         <footer class="gallery__footer">
