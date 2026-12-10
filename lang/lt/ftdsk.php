@@ -228,7 +228,16 @@ return [
             'mode' => [
                 'time' => 'Pagal fotografavimo laiką', // RU: По времени съёмки
                 'name' => 'Pagal failo vardą', // RU: По имени файла
+                'manual' => 'Rankinė', // RU: Вручную
             ],
+            'sections' => 'Skyrių tvarka', // RU: Порядок разделов
+            'up' => 'Aukštyn', // RU: Вверх
+            'down' => 'Žemyn', // RU: Вниз
+            'photos' => 'Rankinė nuotraukų tvarka', // RU: Ручной порядок фото
+            'photos_lead' => 'Pažymėk nuotraukas ir perkelk jas į skyriaus pradžią arba pabaigą.', // RU: Отметь фото и перенеси в начало или конец раздела.
+            'to_start' => 'Į pradžią', // RU: В начало
+            'to_end' => 'Į pabaigą', // RU: В конец
+            'pick' => 'Pažymėk bent vieną nuotrauką.', // RU: Отметь хотя бы одно фото
             'saved' => 'Išsaugota.', // RU: Сохранено
             'invalid' => 'Pasirink tvarką iš sąrašo.', // RU: Выбери порядок из списка
         ],

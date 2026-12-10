@@ -7,8 +7,8 @@ use Illuminate\Support\Str;
 
 /**
  * Galerijos skyriai iš poaplankių (F5): skyrius – pirmas original_name aplankas. Nuotraukos be aplanko eina pirmos,
- * be antraštės. Skyriai rikiuojami pagal vardą natūralia tvarka („2 diena“ prieš „10 diena“), nuotraukų tvarka
- * skyriuje nesikeičia. ZIP tvarkos tai neliečia (D-369).
+ * be antraštės. Skyriai eina fotografo nustatyta tvarka (albums.section_order), o į ją neįrašyti – po jų, pagal
+ * vardą natūralia tvarka („2 diena“ prieš „10 diena“). Nuotraukų tvarka skyriuje nesikeičia. ZIP tvarkos tai neliečia (D-369).
  */
 final class Sections
 {
@@ -23,12 +23,17 @@ final class Sections
      * @template T of array{section: string}
      *
      * @param  Collection<int, T>  $items
+     * @param  list<string>  $order  fotografo skyrių tvarka
      * @return Collection<int, T> tie patys įrašai skyrių tvarka
      */
-    public static function sort(Collection $items): Collection
+    public static function sort(Collection $items, array $order = []): Collection
     {
+        $rank = array_flip($order);
+        $key = fn (string $name): array => [$name !== '', ! isset($rank[$name]), $rank[$name] ?? 0];
+
         // Rikiavimas PHP yra stabilus, todėl skyriaus viduje lieka paduota tvarka.
-        return $items->sort(fn (array $a, array $b) => strnatcasecmp($a['section'], $b['section'])
+        return $items->sort(fn (array $a, array $b) => ($key($a['section']) <=> $key($b['section']))
+            ?: strnatcasecmp($a['section'], $b['section'])
             ?: strcmp($a['section'], $b['section']))->values();
     }
 

@@ -48,7 +48,7 @@ class GalleryController extends Controller
         }
 
         $tiles = $this->tiles($album, $photographer, $previews);
-        $sorted = Sections::sort($tiles);
+        $sorted = Sections::sort($tiles, $album->section_order ?? []);
 
         return $this->noindex(response()->view('gallery.show', [
             'album' => $album,
@@ -78,7 +78,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        $tiles = Sections::sort($this->tiles($album, $photographer, $previews));
+        $tiles = Sections::sort($this->tiles($album, $photographer, $previews), $album->section_order ?? []);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
         $tile = $index === false ? null : $tiles[$index];
 

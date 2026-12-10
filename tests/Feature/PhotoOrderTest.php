@@ -57,6 +57,56 @@ class PhotoOrderTest extends TestCase
         $this->assertSame('name', $this->album->refresh()->sort_mode);
     }
 
+    public function test_moving_photos_makes_the_order_manual_and_later_uploads_go_to_the_end(): void
+    {
+        $a = $this->ready('a.jpg');
+        $b = $this->ready('b.jpg');
+        $c = $this->ready('c.jpg');
+        $move = route('app.albums.order.photos', ['album' => $this->album->id]);
+        $touched = $a->refresh()->updated_at;
+        $this->travel(5)->minutes();
+
+        $this->asDevice($this->ownerDevice)->post($move, ['photos' => [$c->id], 'to' => 'start'])->assertSessionHasNoErrors();
+        $this->assertSame('manual', $this->album->refresh()->sort_mode);
+        $this->assertGridOrder($c, $a, $b);
+        $this->assertTrue($a->refresh()->updated_at->equalTo($touched));
+
+        $this->asDevice($this->ownerDevice)->post($move, ['photos' => [$b->id], 'to' => 'before', 'before' => $a->id])->assertSessionHasNoErrors();
+        $this->assertGridOrder($c, $b, $a);
+
+        $late = $this->ready('0.jpg');
+        $this->assertGridOrder($c, $b, $a, $late);
+
+        $this->asDevice($this->ownerDevice)->post($move, ['photos' => [], 'to' => 'start'])->assertSessionHasErrors('photos');
+        $this->asDevice($this->ownerDevice)->post($move, ['photos' => [$a->id], 'to' => 'before', 'before' => $a->id])->assertSessionHasErrors('photos');
+    }
+
+    public function test_a_replaced_file_keeps_the_place_of_the_old_one(): void
+    {
+        $a = $this->ready('a.jpg');
+        $b = $this->ready('b.jpg');
+        $this->asDevice($this->ownerDevice)->post(route('app.albums.order.photos', ['album' => $this->album->id]), ['photos' => [$b->id], 'to' => 'start']);
+
+        $again = $this->ready('a.jpg');
+
+        $this->assertSame($a->refresh()->position, $again->refresh()->position);
+        $this->assertGridOrder($b, $again);
+    }
+
+    public function test_sections_move_up_and_down(): void
+    {
+        $first = $this->ready('A/a.jpg');
+        $second = $this->ready('B/b.jpg');
+        $move = route('app.albums.order.sections', ['album' => $this->album->id]);
+
+        $this->asDevice($this->ownerDevice)->post($move, ['section' => 'B', 'direction' => 'up'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['B', 'A'], $this->album->refresh()->section_order);
+        $this->assertGridOrder($second, $first);
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.order', ['album' => $this->album->id]))->assertOk()->assertSeeInOrder(['value="B"', 'value="A"'], false);
+        $this->asDevice($this->ownerDevice)->post($move, ['section' => 'C', 'direction' => 'up'])->assertSessionHasErrors('section');
+    }
+
     public function test_the_order_of_another_account_is_out_of_reach(): void
     {
         $other = $this->signIn();

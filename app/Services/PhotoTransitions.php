@@ -315,6 +315,12 @@ final class PhotoTransitions
             ->get();
 
         foreach ($previous as $photo) {
+            // Rankinė vieta pereina naujai versijai (D-367): pakeistas failas lieka ten pat.
+            if ($photo->position !== null) {
+                $accepted->position = $photo->position;
+                $accepted->save();
+            }
+
             $photo->deleted_at = Carbon::now();
             $photo->save();
 
