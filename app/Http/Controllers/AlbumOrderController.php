@@ -67,8 +67,9 @@ class AlbumOrderController extends Controller
 
         DB::transaction(function () use ($album, $data, $invalid): void {
             $current = $this->displayed($album)->map(fn (array $item) => $item['photo']->id);
-            [$moved, $rest] = $current->partition(fn (string $id) => in_array($id, $data['photos'], true));
-            $rest = $rest->values();
+            $picked = fn (string $id): bool => in_array($id, $data['photos'], true);
+            $moved = $current->filter($picked)->values();
+            $rest = $current->reject($picked)->values();
 
             $at = match ($data['to']) {
                 'start' => 0,
