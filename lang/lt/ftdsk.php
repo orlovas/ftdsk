@@ -218,7 +218,7 @@ return [
             'address' => 'Galerijos adresas nesikeis, klientui išsiųsta nuoroda veiks.', // RU: Адрес галереи не изменится, отправленная клиенту ссылка будет работать.
             'save' => 'Išsaugoti', // RU: Сохранить
             'saved' => 'Išsaugota.', // RU: Сохранено.
-            'title_invalid' => 'Įrašyk pavadinimą, ne ilgesnį nei 200 ženklų.', // RU: Введите название не длиннее 200 символов.
+            'title_invalid' => 'Įrašyk pavadinimą, ne ilgesnį nei :max ženklų.', // RU: Введите название не длиннее :max символов.
             'date_invalid' => 'Data neteisinga.', // RU: Неверная дата.
         ],
         // Juodraštis (Q-055): be daugiskaitos formų, kad nereikėtų linksniuoti.

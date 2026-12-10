@@ -43,6 +43,9 @@ class Album extends Model
 {
     use HasUlids;
 
+    /** Ilgiausias galerijos pavadinimas: formos, jų patikra ir klaidos tekstas. */
+    public const TITLE_LENGTH = 200;
+
     protected $fillable = [
         'account_id',
         'slug',

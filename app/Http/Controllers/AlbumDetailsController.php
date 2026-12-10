@@ -22,11 +22,11 @@ class AlbumDetailsController extends Controller
     {
         $valid = $request->validate(
             [
-                'title' => ['required', 'string', 'max:200'],
+                'title' => ['required', 'string', 'max:'.Album::TITLE_LENGTH],
                 'shot_on' => ['nullable', 'date_format:Y-m-d'],
             ],
             [
-                'title.*' => __('ftdsk.albums.details.title_invalid'),
+                'title.*' => __('ftdsk.albums.details.title_invalid', ['max' => Album::TITLE_LENGTH]),
                 'shot_on.*' => __('ftdsk.albums.details.date_invalid'),
             ],
         );
