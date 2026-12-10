@@ -106,6 +106,20 @@
 4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на адрес из `LANDING_SIGNUP_URL` (задать `LANDING_SIGNUP_URL=/registracija`; пустое значение ведёт на `/login`).
 5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
 
+## Banga 1: galerijos pagrindai (po PR #143–#151)
+
+Reikia aplanko su 5–6 savo nuotraukomis: du poaplankiai `1 Ceremonija` ir `2 Vakarėlis`, viena nuotrauka šaknyje. Įkelti jį į naują galeriją ir ją paskelbti.
+
+1. Pavadinimas ir data: kabinete atidaryti galeriją → „Pavadinimas ir data“, pakeisti abu, „Išsaugoti“. Galerijoje (kitame lange) nauji pavadinimas ir data, adresas tas pats.
+2. Skyriai: galerijoje nuotrauka iš šaknies viršuje be antraštės, toliau „1 Ceremonija“ ir „2 Vakarėlis“ su inkarais viršuje.
+3. Tvarka: „Nuotraukų tvarka“ → „Pagal failo vardą“, galerija persirikiuoja. Pažymėti paskutinę skyriaus nuotrauką → „Į pradžią“: ji skyriaus pirma, režimas „Rankinė“. Antrą skyrių pakelti „Aukštyn“: galerijoje jis pirmas.
+4. Vienodi vardai: pakeisti vienos nuotraukos turinį (pvz., pasukti ir išsaugoti tuo pačiu vardu) ir įkelti. Klausiama „Palikti abi / Pakeisti senąsias / Šių neįkelti“. Po „Palikti abi“ atsiranda „… (2)“. Tą patį failą įkėlus dar kartą nieko neklausiama ir niekas neįkeliama.
+5. Trynimas: ištrinti vieną nuotrauką (žymėjimas, „Suprantu“, „Ištrinti pažymėtas“). Galerijoje jos nebėra, meniu „Šiukšlinė“ ji yra; „Atkurti pažymėtas“ grąžina.
+6. Galerijos trynimas: „Ištrinti galeriją“ → galerijos adresas nebeatsidaro; „Šiukšlinė“ → „Atkurti“ → atsidaro.
+7. Telefone (po #141 ir #151): `/zip` rodo dydžio pasirinkimą; web dydžio ZIP atsisiunčia vardu `…-web.zip`.
+8. Pakvietimas (po `invite-terms-accepted`): `make invite`, atidaryti nuorodą, „Pradėti“; admin žurnale yra `terms_accepted` šiai paskyrai.
+9. Ilgos formos (po `max-input-vars`): `docker compose exec app php -r 'echo ini_get("max_input_vars"), PHP_EOL;'` → `10000`.
+
 ## Šiukšlinė ir fizinis ištrynimas (po PR `trash-purge`)
 
 Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
