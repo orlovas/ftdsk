@@ -19,6 +19,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SlugController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
@@ -103,6 +104,11 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/details', [AlbumDetailsController::class, 'update'])->name('app.albums.details.update');
         Route::get('/photos', [AlbumPhotosController::class, 'index'])->name('app.albums.photos');
         Route::post('/photos/delete', [AlbumPhotosController::class, 'destroy'])->name('app.albums.photos.delete');
+        // Šiukšlinė (F3): ištrintos šios galerijos nuotraukos ir pačios galerijos perkėlimas.
+        Route::get('/trash', [TrashController::class, 'photos'])->name('app.albums.trash');
+        Route::post('/trash', [TrashController::class, 'restorePhotos'])->name('app.albums.trash.restore');
+        Route::get('/delete', [TrashController::class, 'confirm'])->name('app.albums.delete');
+        Route::post('/delete', [TrashController::class, 'trashAlbum'])->name('app.albums.delete.store');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
         Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
@@ -115,6 +121,10 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
     Route::get('/profile', [AccountController::class, 'profile'])->name('app.profile');
     Route::post('/profile', [AccountController::class, 'updateProfile'])->name('app.profile.update');
+
+    // Šiukšlinė (F3). Perkelta galerija pro EnsureAlbumOwner nepraeina, todėl atkūrimas – čia, savininką tikrina valdiklis.
+    Route::get('/trash', [TrashController::class, 'index'])->name('app.trash');
+    Route::post('/trash/albums/{album}', [TrashController::class, 'restoreAlbum'])->name('app.trash.albums.restore');
 
     // Adreso dalies keitimas (D-346): tik kol nėra paskelbtos galerijos.
     Route::get('/address', [SlugController::class, 'edit'])->name('app.slug');

@@ -126,6 +126,7 @@ class UploadController extends Controller
             ],
             'detailsUrl' => $album === null ? null : route('app.albums.details', ['album' => $album->id]),
             'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
+            'deleteUrl' => $album === null ? null : route('app.albums.delete', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
             // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
             'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
