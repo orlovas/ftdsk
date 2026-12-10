@@ -2,6 +2,8 @@
 
 namespace App\Storage;
 
+use App\Models\Photo;
+
 /**
  * Peržiūros aplanke: vietinei aplinkai ir testams (Bunny vietoje). Tas pats raktų išdėstymas kaip Bunny zonoje.
  */
@@ -64,13 +66,23 @@ final class FolderPreviewStore implements PreviewStore
         }
     }
 
-    public function erase(string $key): void
+    public function erasePhoto(string $albumId, string $photoId): void
     {
-        // pathOf() atmeta kelius už aplanko ribų.
-        $path = $this->pathOf($key);
+        $directory = rtrim($this->root, '/').'/'.Photo::previewFolder($albumId, $photoId);
 
-        if ($path !== null && ! unlink($path)) {
-            throw new PreviewStoreUnavailable('Cannot erase '.$path);
+        if (! is_dir($directory)) {
+            return;
+        }
+
+        // Ir nebaigti „*.part“: aplanke tik šios nuotraukos failai.
+        foreach (glob($directory.'*') ?: [] as $path) {
+            if (! unlink($path)) {
+                throw new PreviewStoreUnavailable('Cannot erase '.$path);
+            }
+        }
+
+        if (! rmdir($directory)) {
+            throw new PreviewStoreUnavailable('Cannot erase '.$directory);
         }
     }
 }

@@ -234,10 +234,7 @@ final class S3OriginalStore implements OriginalStore
                 'Key' => $key,
             ]);
         } catch (AwsException $e) {
-            if ($e->getStatusCode() === 404) {
-                return;
-            }
-
+            // Dingusį raktą S3 trina be klaidos (204); 404 čia reiškia, kad nėra kibiro, ir „ištrinta“ būtų netiesa.
             if ($e->getStatusCode() !== null && HttpStatus::isRefusal($e->getStatusCode())) {
                 throw new RuntimeException('The store refused to erase '.$key.': '.$e->getMessage(), previous: $e);
             }

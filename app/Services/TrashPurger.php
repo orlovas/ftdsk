@@ -12,6 +12,7 @@ use App\Storage\PreviewStore;
 use App\Zip\ZipPartTransitions;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
@@ -62,6 +63,9 @@ final class TrashPurger
     {
         $this->failures = $this->consecutive = 0;
         $albums = $this->dueAlbums();
+        // Pirma duomenų bazės kopijos: nuotraukų klaidos jų neturi stabdyti.
+        $dumps = $this->purgeDumps();
+        $this->consecutive = 0;
 
         // Įkėlimas, prasidėjęs perkėlimo akimirką, galėjo palikti nuotrauką be deleted_at.
         foreach ($albums as $album) {
@@ -70,7 +74,8 @@ final class TrashPurger
 
         $photos = 0;
 
-        foreach (Photo::query()->dueForPurge()->distinct()->pluck('album_id') as $albumId) {
+        // Tvarka atsitiktinė: sustabdžius po klaidų iš eilės, nuolat krentantys objektai kitą kartą neužstos likusių.
+        foreach (Photo::query()->dueForPurge()->distinct()->pluck('album_id')->shuffle() as $albumId) {
             if ($this->stopped()) {
                 break;
             }
@@ -88,8 +93,6 @@ final class TrashPurger
                 });
             }
         }
-
-        $dumps = $this->purgeDumps();
 
         return ['photos' => $photos, 'albums' => $done, 'dumps' => $dumps, 'failed' => $this->failures];
     }
@@ -120,7 +123,7 @@ final class TrashPurger
 
     private function purgeAlbumPhotos(string $albumId): int
     {
-        $due = Photo::query()->dueForPurge()->where('album_id', $albumId)->with('previews')->orderBy('id')->get();
+        $due = Photo::query()->dueForPurge()->where('album_id', $albumId)->get()->shuffle();
         $latest = $due->max('deleted_at');
 
         // Pirma ZIP: kol jose yra bent vienos nuotraukos baitai, nė viena nežymima ištrinta.
@@ -146,9 +149,7 @@ final class TrashPurger
 
     private function erasePhoto(Photo $photo): void
     {
-        foreach ($photo->previews as $preview) {
-            $this->previews->erase($preview->key);
-        }
+        $this->previews->erasePhoto($photo->album_id, $photo->id);
 
         $this->originals->erase($photo->original_key);
 
@@ -166,6 +167,15 @@ final class TrashPurger
      * „stale“: sulyginimas dalį sudarys iš naujo iš to, kas liko albume.
      */
     private function eraseZips(string $albumId, Carbon $builtBefore): void
+    {
+        // Albumo užraktas, kaip ZipReconciler: kol objektai trinami, jis negali dalies grąžinti į statymą.
+        DB::transaction(function () use ($albumId, $builtBefore): void {
+            Album::query()->lock('for no key update')->find($albumId);
+            $this->eraseZipObjects($albumId, $builtBefore);
+        });
+    }
+
+    private function eraseZipObjects(string $albumId, Carbon $builtBefore): void
     {
         $keys = ZipPart::query()->where('album_id', $albumId)->where('created_at', '<=', $builtBefore)
             ->distinct()->pluck('key');
