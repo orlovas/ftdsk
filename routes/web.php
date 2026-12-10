@@ -16,6 +16,7 @@ use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SlugController;
 use App\Http\Controllers\UploadController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDevice;
@@ -107,6 +108,10 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
     Route::get('/profile', [AccountController::class, 'profile'])->name('app.profile');
     Route::post('/profile', [AccountController::class, 'updateProfile'])->name('app.profile.update');
+
+    // Adreso dalies keitimas (D-346): tik kol nėra paskelbtos galerijos.
+    Route::get('/address', [SlugController::class, 'edit'])->name('app.slug');
+    Route::post('/address', [SlugController::class, 'update'])->middleware('throttle:10,1')->name('app.slug.update');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');
