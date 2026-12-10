@@ -42,7 +42,10 @@ class TrashController extends Controller
             ->findOrFail($album);
 
         try {
-            $trash->restore($found);
+            if (! $trash->restore($found)) {
+                // Tarp sąrašo ir paspaudimo pasibaigė terminas: sąraše jos nebėra, „atkurta“ nesakome.
+                return redirect()->route('app.trash');
+            }
         } catch (QuotaExceeded) {
             return redirect()->route('app.trash')->withErrors(['trash' => __('ftdsk.albums.trash.no_space')]);
         }
