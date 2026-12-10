@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Collator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -28,12 +27,8 @@ final class Sections
      */
     public static function sort(Collection $items): Collection
     {
-        // Lietuviška abėcėlė („Šventė“ prieš „Vakarą“), skaičiai – pagal reikšmę.
-        $collator = new Collator('lt_LT');
-        $collator->setAttribute(Collator::NUMERIC_COLLATION, Collator::ON);
-
         // Rikiavimas PHP yra stabilus, todėl skyriaus viduje lieka paduota tvarka.
-        return $items->sort(fn (array $a, array $b) => (int) $collator->compare($a['section'], $b['section'])
+        return $items->sort(fn (array $a, array $b) => NaturalOrder::compare($a['section'], $b['section'])
             ?: strcmp($a['section'], $b['section']))->values();
     }
 

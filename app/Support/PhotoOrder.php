@@ -26,7 +26,7 @@ final class PhotoOrder
     public static function sort(Collection $photos, string $mode): Collection
     {
         return $photos->sort(fn (Photo $a, Photo $b) => ($mode === self::TIME ? self::byTime($a, $b) : 0)
-            ?: strnatcasecmp($a->original_name, $b->original_name)
+            ?: NaturalOrder::compare($a->original_name, $b->original_name)
             ?: $a->uploaded_seq <=> $b->uploaded_seq)->values();
     }
 
