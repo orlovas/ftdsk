@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
+use App\Exceptions\QuotaExceeded;
 use App\Jobs\ProcessPhoto;
 use App\Media\MediaRegistry;
 use App\Models\Account;
@@ -17,6 +18,7 @@ use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use Closure;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,7 @@ final class PhotoTransitions
     public function __construct(
         private readonly OriginalStore $originals,
         private readonly MediaRegistry $media,
+        private readonly Quota $quota,
     ) {}
 
     /**
@@ -238,6 +241,45 @@ final class PhotoTransitions
     }
 
     /**
+     * Visos albumo nuotraukos kartu su galerija (F3): deleted_at lygus albumo trashed_at, todėl atkuriant galeriją
+     * grįžta tik jos, o anksčiau po vieną ištrintos lieka šiukšlinėje. Kviečiama AlbumTrash transakcijoje.
+     */
+    public function deleteWithAlbum(Album $album, Carbon $at): void
+    {
+        DB::transaction(function () use ($album, $at): void {
+            $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            $photos = Photo::query()->where('album_id', $album->id)->whereNull('deleted_at')->lockForUpdate()->get();
+
+            $this->markDeleted($photos, $account, $at);
+        });
+    }
+
+    /**
+     * Grąžina iš šiukšlinės (D-358) po vieną pasirinktas priimtas nuotraukas. Netelpant į limitą negrąžinama nė viena.
+     * Kito albumo, neištrintos, pasenusios ar fiziškai ištrintos praleidžiamos.
+     *
+     * @param  list<string>  $ids
+     * @return int kiek grąžinta
+     *
+     * @throws QuotaExceeded
+     */
+    public function restore(Album $album, array $ids): int
+    {
+        return $this->restoreFrom($album, Photo::query()->inTrash()->whereIn('id', $ids)
+            ->whereIn('status', [PhotoStatus::Processing, PhotoStatus::Ready]));
+    }
+
+    /**
+     * Kartu su galerija ištrintos nuotraukos (deleteWithAlbum) grįžta kartu su ja.
+     *
+     * @throws QuotaExceeded
+     */
+    public function restoreWithAlbum(Album $album, Carbon $at): int
+    {
+        return $this->restoreFrom($album, Photo::query()->whereNull('purged_at')->where('deleted_at', $at));
+    }
+
+    /**
      * processing → rejected: failas nėra JPEG, HEIC, PNG ar TIFF (D-029, 1 žingsnis). Kartoti nėra prasmės.
      */
     public function reject(Photo $photo, string $reason): Photo
@@ -316,14 +358,42 @@ final class PhotoTransitions
     }
 
     /**
+     * @param  Builder<Photo>  $query  ką grąžinti (ribojama šiuo albumu)
+     *
+     * @throws QuotaExceeded
+     */
+    private function restoreFrom(Album $album, Builder $query): int
+    {
+        return DB::transaction(function () use ($album, $query): int {
+            $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            $photos = $query->where('album_id', $album->id)->lockForUpdate()->get();
+
+            $stored = (int) $photos->filter(fn (Photo $photo) => $photo->status->isStored())->sum('bytes');
+            $uploading = (int) $photos->where('status', PhotoStatus::Uploading)->sum('bytes_declared');
+            $this->quota->assertFits($account, $stored + $uploading);
+
+            foreach ($photos as $photo) {
+                $photo->deleted_at = null;
+                $photo->save();
+            }
+
+            if ($stored > 0) {
+                $account->increment('bytes_originals', $stored);
+            }
+
+            return $photos->count();
+        });
+    }
+
+    /**
      * Vienintelė vieta, kuri deda deleted_at ir grąžina vietą kvotai. Eilutės jau užrakintos kviečiančiojo transakcijoje.
      *
      * @param  EloquentCollection<int, Photo>  $photos  dar be deleted_at
      */
-    private function markDeleted(EloquentCollection $photos, Account $account): void
+    private function markDeleted(EloquentCollection $photos, Account $account, ?Carbon $at = null): void
     {
         foreach ($photos as $photo) {
-            $photo->deleted_at = Carbon::now();
+            $photo->deleted_at = $at ?? Carbon::now();
             $photo->save();
 
             if ($photo->status->isStored()) {

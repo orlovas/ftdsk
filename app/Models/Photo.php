@@ -153,4 +153,14 @@ class Photo extends Model
     {
         return $this->belongsTo(Album::class);
     }
+
+    /**
+     * Šiukšlinėje (F3, D-358): ištrinta ne seniau kaip trash.days ir dar neištrinta fiziškai. Tik tokią galima atkurti.
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeInTrash(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
+    }
 }
