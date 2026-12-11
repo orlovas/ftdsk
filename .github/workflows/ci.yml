@@ -407,7 +407,7 @@ jobs:
 
       - name: Screenshots
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: upload-screens
           path: ${{ runner.temp }}/shots
@@ -469,7 +469,7 @@ jobs:
 
       - name: ZAP reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-reports
           path: |
