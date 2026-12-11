@@ -110,6 +110,12 @@ jobs:
       # („address already in use“, ~1 iš 20 paleidimų). Šiame darbe Caddy prievadai skelbiami tik 127.0.0.1 (pakeičiama
       # tik šio darbo kopija; compose.prod.yaml repozitorijoje ir serveryje lieka 0.0.0.0). Daemon.json „ip“ čia
       # nepadeda: Compose nurodo adresą pats.
+      - name: TEMP busy 127.0.0.2:443
+        run: |
+          sudo ss -ltnH 'sport = :443' | grep -q . && { echo "runner already has one"; sudo ss -ltnp 'sport = :443'; exit 0; }
+          sudo nohup python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.2",443)); s.listen(); time.sleep(3600)' >/dev/null 2>&1 &
+          sleep 1; sudo ss -ltnp 'sport = :443'
+
       - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
           sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
@@ -277,6 +283,12 @@ jobs:
       # („address already in use“, ~1 iš 20 paleidimų). Šiame darbe Caddy prievadai skelbiami tik 127.0.0.1 (pakeičiama
       # tik šio darbo kopija; compose.prod.yaml repozitorijoje ir serveryje lieka 0.0.0.0). Daemon.json „ip“ čia
       # nepadeda: Compose nurodo adresą pats.
+      - name: TEMP busy 127.0.0.2:443
+        run: |
+          sudo ss -ltnH 'sport = :443' | grep -q . && { echo "runner already has one"; sudo ss -ltnp 'sport = :443'; exit 0; }
+          sudo nohup python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.2",443)); s.listen(); time.sleep(3600)' >/dev/null 2>&1 &
+          sleep 1; sudo ss -ltnp 'sport = :443'
+
       - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
           sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
