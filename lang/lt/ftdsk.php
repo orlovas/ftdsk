@@ -10,6 +10,7 @@ return [
         'albums' => 'Albumai',
         'devices' => 'Įrenginiai',
         'profile' => 'Profilis',
+        'trash' => 'Šiukšlinė', // RU: Корзина
     ],
 
     'home' => [
@@ -220,6 +221,24 @@ return [
             'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
             'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
             'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
+        ],
+        // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
+        'trash' => [
+            'title' => 'Šiukšlinė', // RU: Корзина
+            'empty' => 'Šiukšlinė tuščia.', // RU: Корзина пуста.
+            'until' => 'Atkurti galima iki :date', // RU: Можно восстановить до :date
+            'restore' => 'Atkurti', // RU: Восстановить
+            'restore_selected' => 'Atkurti pažymėtas', // RU: Восстановить отмеченные
+            'photos_restored' => 'Atkurta nuotraukų: :count', // RU: Восстановлено фото: :count
+            'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
+            'no_space' => 'Netelpa į vietos limitą. Atlaisvink vietos ir bandyk dar kartą.', // RU: Не помещается в лимит. Освободи место и попробуй снова.
+            'in_album' => ':title – ištrintų nuotraukų: :count', // RU: :title – удалённых фото: :count
+            'delete_album' => 'Ištrinti galeriją', // RU: Удалить галерею
+            'delete_lead' => 'Galerija iškart nebebus matoma. Dienų, per kurias ją galima atkurti: :days. Po to ji ištrinama visam laikui.', // RU: Галерея сразу перестанет быть видна. Дней на восстановление: :days. Потом она стирается навсегда.
+            'confirm' => 'Suprantu: klientai nebematys šios galerijos.', // RU: Понимаю: клиенты перестанут видеть эту галерею.
+            'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
+            'album_trashed' => 'Galerija „:title“ perkelta į šiukšlinę.', // RU: Галерея «:title» перемещена в корзину.
+            'album_restored' => 'Galerija „:title“ atkurta.', // RU: Галерея «:title» восстановлена.
         ],
         // F1: pavadinimas ir data. Juodraštis (Q-055).
         'details' => [
