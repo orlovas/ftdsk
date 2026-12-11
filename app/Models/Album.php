@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
  * @property string $account_id
  * @property string $slug
  * @property string $title
+ * @property Carbon|null $shot_on
  * @property string|null $cover_photo_id
  * @property AccessMode|null $access_mode
  * @property string|null $password_hash
@@ -44,6 +45,9 @@ use Illuminate\Support\Collection;
 class Album extends Model
 {
     use HasUlids;
+
+    /** Ilgiausias galerijos pavadinimas: formos, jų patikra ir klaidos tekstas. */
+    public const TITLE_LENGTH = 200;
 
     /** Kaip stulpelio numatytoji: dar neperskaityta iš bazės eilutė neturi turėti null. */
     protected $attributes = ['sort_mode' => 'time'];

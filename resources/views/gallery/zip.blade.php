@@ -15,7 +15,16 @@
         @if ($parts === [])
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
         @else
-            <p class="muted">{{ __(count($parts) === 1 ? 'ftdsk.gallery.zip.lead' : 'ftdsk.gallery.zip.several') }}</p>
+            @if ($sizes !== [])
+                <nav class="gallery__sizes" aria-label="{{ __('ftdsk.gallery.zip.size') }}">
+                    @foreach ($sizes as $value => $url)
+                        <a class="link" href="{{ $url }}" rel="nofollow" @if ($variant->value === $value) aria-current="page" @endif>{{ __($value === 'web' ? 'ftdsk.gallery.save_web' : 'ftdsk.gallery.save') }}</a>
+                    @endforeach
+                </nav>
+            @endif
+
+            @php($lead = count($parts) === 1 ? 'ftdsk.gallery.zip.lead' : 'ftdsk.gallery.zip.several')
+            <p class="muted">{{ __($variant->value === 'web' ? $lead.'_web' : $lead) }}</p>
 
             @if ($refresh !== null)
                 <p role="status">{{ __('ftdsk.gallery.zip.waiting') }}</p>

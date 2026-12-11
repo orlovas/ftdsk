@@ -24,18 +24,41 @@ compose() {
     FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk -f "releases/$tag/compose.prod.yaml" "$@"
 }
 
-# Paleidžia išleidimą ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas (pirmas sertifikatas
-# gali užtrukti, todėl kartojama iki ~3 min.). Prieš migracijas – duomenų bazės iškrova, jei ji įjungta: atsukus
-# kodą schema lieka nauja, o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“
-# viduje, kur set -e neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
-start() {
+# Ar https://$1$2 per šį serverį atsako kodu $3 (ir, jei nurodyta, antrašte $4). Sertifikatas tikrinamas (išskyrus
+# localhost, žr. insecure); pirmas sertifikatas gali užtrukti, todėl kartojama (~1 min, o kai nėra ryšio – iki ~3 min.).
+answers() {
+    code=$(curl -sS $insecure --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
+        --resolve "$1:443:127.0.0.1" -D .deploy.headers -o /dev/null -w '%{http_code}' "https://$1$2") \
+        && [ "$code" = "$3" ] && { [ -z "${4:-}" ] || grep -qi "^$4:" .deploy.headers; } && return 0
+    echo "https://$1$2: atsakymas ${code:-nėra}, laukta $3${4:+ su antrašte $4}."
+    return 1
+}
+
+# Visi trys adresų tipai (D-378): pagrindinis, www (nukreipimas) ir bet kuris fotografo subdomenas.
+apex() { answers "$domain" /up 200; }
+
+# Subdomeno „/“ programa atsako 404 (Subdomains::guard), todėl tikrinamas sertifikatas ir kelias iki PHP, o ne
+# konkreti galerija. Antraštę Permissions-Policy deda tik programa (SecurityHeaders): 404 iš paties Caddy netinka.
+names() {
+    answers "www.$domain" /up 301 || return 1
+    case $(setting TLS_MODE) in
+        '' | off) echo "Subdomenas netikrinamas (TLS_MODE=off)." ;;
+        *) answers "deploy-check.$domain" / 404 Permissions-Policy ;;
+    esac
+}
+
+# Paleidžia išleidimą. Prieš migracijas – duomenų bazės iškrova, jei ji įjungta: atsukus kodą schema lieka nauja,
+# o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“ viduje, kur set -e
+# neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
+bring_up() {
     compose "$1" up -d --wait postgres \
         && { [ "$(setting DATABASE_DUMP_ENABLED)" != true ] || compose "$1" run --rm --no-deps app php artisan ftdsk:dump-database; } \
         && compose "$1" run --rm --no-deps app php artisan migrate --force \
-        && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans \
-        && curl -fsS $insecure --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
-            --resolve "$domain:443:127.0.0.1" "https://$domain/up" -o /dev/null
+        && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans
 }
+
+# Paleidžia ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas.
+start() { bring_up "$1" && apex && names; }
 
 # Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true: po išleidimo ir po --restart (.env
 # pakeitimo). Nepavykus išleidimas lieka veikti, o GitHub Actions ir terminalas parodo įspėjimą.
@@ -64,12 +87,15 @@ fi
 if [ "${1:-}" = "--rollback" ]; then
     test "$previous" != none || { echo "Nėra ankstesnio išleidimo."; exit 1; }
     echo "Grąžinamas $previous (dabar $current)."
-    if ! start "$previous"; then
+    if ! { bring_up "$previous" && apex; }; then
         echo "::error::Grąžinti $previous nepavyko; nuorodos nepakeistos (current – $current). Svetainė gali neveikti: rašyk Claude."
         exit 1
     fi
+    # Nuorodos keičiamos iškart, kai ankstesnis išleidimas jau veikia: www ar subdomeno klaida (sertifikatas, DNS
+    # žetonas) nėra išleidimo klaida, o current turi rodyti tai, kas iš tikrųjų paleista.
     ln -sfn "releases/$previous" current
     ln -sfn "releases/$current" previous
+    names || { echo "::error::Veikia $previous, bet www arba subdomenas neatsako. Patikrink TLS_MODE, caddy.env ir DNS."; exit 1; }
     echo "OK: veikia $previous."
     exit 0
 fi

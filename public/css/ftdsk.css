@@ -214,6 +214,22 @@ a {
     font-weight: 600;
 }
 
+.dialog {
+    max-width: min(28rem, calc(100vw - 2 * var(--space-3)));
+    margin: auto;
+    padding: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+
+.dialog__body {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+}
+
 .link--button {
     padding: 0;
     border: 0;
@@ -575,6 +591,17 @@ a {
     gap: var(--space-2) var(--space-4);
 }
 
+.gallery__sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.gallery__section {
+    margin: var(--space-5) 0 var(--space-3);
+}
+
 .grid {
     display: flex;
     flex-wrap: wrap;
@@ -641,12 +668,24 @@ a {
     cursor: pointer;
 }
 
-.pick:focus-visible {
+.pick:focus-visible,
+.pick:focus-within {
     outline: var(--line-strong) solid var(--color-text);
     outline-offset: var(--line-strong);
 }
 
-.pick[aria-pressed='true']::after {
+/* Nuotraukų trynimas: žymimasis laukelis ant miniatiūros, paspaudžiama visa miniatiūra. */
+.pick input {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 1;
+    width: var(--space-4);
+    height: var(--space-4);
+}
+
+.pick[aria-pressed='true']::after,
+.pick:has(input:checked)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -716,6 +755,13 @@ a {
 
 .gallery__footer > .gallery__signature {
     margin-top: var(--space-5);
+}
+
+/* ZIP puslapis: originalai arba web dydis (WS2). */
+.gallery__sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
 }
 
 .gallery__lang {
