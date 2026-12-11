@@ -223,6 +223,54 @@ class RestoreOriginalTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_a_photo_past_the_trash_term_is_not_written_back(): void
+    {
+        $photo = $this->copied();
+        $this->loseOriginal($photo);
+        $this->transitions->delete($this->album, [$photo->id]);
+        $this->travel((int) config('ftdsk.trash.days'))->days();
+        $this->travel(1)->minutes();
+
+        $this->artisan('ftdsk:restore-original', ['photo' => $photo->id])
+            ->expectsOutput('past the trash term: it is erased or about to be, nothing written')
+            ->assertFailed();
+
+        $this->assertSame(0, $this->originals->restores);
+        $this->assertArrayNotHasKey($photo->original_key, $this->originals->objects);
+    }
+
+    public function test_a_gallery_past_the_trash_term_is_not_written_back(): void
+    {
+        $photo = $this->copied();
+        $this->loseOriginal($photo);
+        // Nuotrauka be deleted_at: įkėlimas, sutapęs su perkėlimu į šiukšlinę.
+        $this->album->forceFill(['trashed_at' => now()])->save();
+        $this->travel((int) config('ftdsk.trash.days') + 1)->days();
+
+        $this->artisan('ftdsk:restore-original', ['photo' => $photo->id])
+            ->expectsOutput('past the trash term: it is erased or about to be, nothing written')
+            ->assertFailed();
+
+        $this->assertSame(0, $this->originals->restores);
+    }
+
+    public function test_a_photo_still_in_the_trash_or_in_a_blocked_gallery_can_be_restored(): void
+    {
+        $photo = $this->copied();
+        $this->loseOriginal($photo);
+        $this->transitions->delete($this->album, [$photo->id]);
+        $this->travel((int) config('ftdsk.trash.days') - 1)->days();
+        $this->artisan('ftdsk:restore-original', ['photo' => $photo->id])->assertSuccessful();
+
+        // Užblokuotos galerijos netrinamos (galimas įrodymas), todėl ir po termino atkurti galima.
+        $this->loseOriginal($photo);
+        $this->album->forceFill(['blocked_at' => now()])->save();
+        $this->travel(10)->days();
+        $this->artisan('ftdsk:restore-original', ['photo' => $photo->id])->assertSuccessful();
+
+        $this->assertSame(2, $this->originals->restores);
+    }
+
     private function copied(): Photo
     {
         $photo = $this->uploaded('a.jpg', 3000);

@@ -87,13 +87,16 @@ final class FakeArchiveStore implements ArchiveStore
         return $found;
     }
 
-    public function partialFiles(): array
+    public function partialFiles(string $directory = ''): array
     {
         if ($this->down) {
             throw new ArchiveStoreUnavailable('The fake archive is down.');
         }
 
-        return $this->partials;
+        return array_values(array_filter(
+            $this->partials,
+            fn (array $file): bool => $directory === '' || str_starts_with($file['path'], $directory.'/'),
+        ));
     }
 
     public function read(string $key)
@@ -116,6 +119,11 @@ final class FakeArchiveStore implements ArchiveStore
         }
 
         unset($this->contents[$key]);
+        // Kaip SftpArchiveStore: su raktu dingsta ir jo *.part, o *.part kelią galima ištrinti ir patį.
+        $this->partials = array_values(array_filter(
+            $this->partials,
+            fn (array $file): bool => $file['path'] !== $key && ! str_starts_with($file['path'], $key.'.'),
+        ));
     }
 
     /** Ką ten įdėtų kitas procesas ar žmogus: objektas po galutiniu raktu, kurio kopijavimas nepadarė. */
