@@ -316,6 +316,33 @@ jobs:
           test "$(basename "$(readlink /srv/ftdsk/current)") $(basename "$(readlink /srv/ftdsk/previous)")" = "a b"
           curl -kfsS https://localhost/up -o /dev/null -w 'after rollback %{http_code}\n'
 
+      # D-378: apex ir www tikrinami visada, subdomenas – tik kai įjungtas TLS_MODE; be pakaitinio bloko išleidimas
+      # turi nepraeiti ir grąžinti ankstesnį.
+      - name: Health check covers www and a subdomain
+        run: |
+          sh /srv/ftdsk/current/deploy.sh --restart > off.log
+          grep -F 'Subdomenas netikrinamas' off.log
+          echo "TLS_MODE=internal" >> /srv/ftdsk/.env
+          sh /srv/ftdsk/current/deploy.sh --restart > on.log
+          if grep -F 'Subdomenas netikrinamas' on.log; then exit 1; fi
+          mkdir -p /srv/ftdsk/releases/d && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/d/
+          docker tag ftdsk-app:a ftdsk-app:d
+          printf 'FROM ftdsk-web:a\nRUN : > /etc/caddy/tls/internal.caddy\n' | docker build -t ftdsk-web:d -
+          if sh /srv/ftdsk/releases/d/deploy.sh d > broken.log 2>&1; then cat broken.log; echo "release without wildcard passed"; exit 1; fi
+          cat broken.log
+          grep -F 'https://deploy-check.localhost/: atsakymas' broken.log
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = a
+          if grep -F 'irgi nepavyko' broken.log; then exit 1; fi
+          docker inspect "$(docker compose -p ftdsk ps -q caddy)" --format '{{.Config.Image}}' | grep -x 'ftdsk-web:a'
+          # Tas pats su www: be nukreipimo išleidimas nepraeina.
+          mkdir -p /srv/ftdsk/releases/e && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/e/
+          docker tag ftdsk-app:a ftdsk-app:e
+          printf 'FROM ftdsk-web:a\nRUN sed -i "s/redir https.*/respond 404/" /etc/caddy/Caddyfile\n' | docker build -t ftdsk-web:e -
+          if sh /srv/ftdsk/releases/e/deploy.sh e > www.log 2>&1; then cat www.log; echo "release without www passed"; exit 1; fi
+          cat www.log
+          grep -F 'https://www.localhost/up: atsakymas 404' www.log
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = a
+
       - name: Logs
         if: ${{ failure() }}
         run: docker compose -p ftdsk logs --tail=80
