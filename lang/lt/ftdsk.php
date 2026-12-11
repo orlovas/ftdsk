@@ -210,6 +210,17 @@ return [
         'usage' => 'Užimta :used iš :limit.',
         'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
         'published' => 'Paskelbta',
+        // F2: nuotraukų trynimas. Juodraštis (Q-055).
+        'photos' => [
+            'title' => 'Ištrinti nuotraukas', // RU: Удалить фото
+            'lead' => 'Pažymėk nuotraukas, kurias nori pašalinti iš galerijos.', // RU: Отметь фото, которые хочешь убрать из галереи.
+            'confirm' => 'Suprantu: pažymėtos nuotraukos dings iš galerijos.', // RU: Понимаю: отмеченные фото исчезнут из галереи.
+            'delete' => 'Ištrinti pažymėtas', // RU: Удалить отмеченные
+            'deleted' => 'Ištrinta nuotraukų: :count', // RU: Удалено фото: :count
+            'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
+            'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
+            'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
+        ],
         // F1: pavadinimas ir data. Juodraštis (Q-055).
         'details' => [
             'title' => 'Pavadinimas ir data', // RU: Название и дата
