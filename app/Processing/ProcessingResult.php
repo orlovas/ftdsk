@@ -17,5 +17,6 @@ final readonly class ProcessingResult
         public int $height,
         public string $avgColor,
         public array $previews,
+        public ?string $takenAt = null,
     ) {}
 }

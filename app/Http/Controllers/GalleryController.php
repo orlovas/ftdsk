@@ -12,6 +12,7 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
+use App\Support\PhotoOrder;
 use App\Support\PublicLink;
 use App\Support\Sections;
 use App\Zip\ZipOffer;
@@ -56,7 +57,8 @@ class GalleryController extends Controller
             'photographer' => $photographer,
             'author' => $this->author($album->account),
             // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
-            'cover' => $album->coverAmong($tiles),
+            // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.
+            'cover' => $album->coverAmong($tiles->sortBy('seq')->values()),
             'tiles' => $sorted,
             'anchors' => Sections::anchors($sorted),
             'zip' => $access->canDownload()
@@ -376,11 +378,11 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
-        return $album->visiblePhotos()->with('previews')->get()
+        return PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode)
             ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
             ->values();
     }
@@ -388,7 +390,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -403,6 +405,7 @@ class GalleryController extends Controller
             'color' => $photo->avg_color,
             'style' => $photo->tileStyle(),
             'section' => Sections::of($photo->original_name),
+            'seq' => (int) $photo->uploaded_seq,
         ];
     }
 

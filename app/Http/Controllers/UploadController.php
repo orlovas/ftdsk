@@ -124,6 +124,7 @@ class UploadController extends Controller
                 'url' => route('app.albums.access', ['album' => $album->id]),
                 'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
             ],
+            'orderUrl' => $album === null ? null : route('app.albums.order', ['album' => $album->id]),
             'detailsUrl' => $album === null ? null : route('app.albums.details', ['album' => $album->id]),
             'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),

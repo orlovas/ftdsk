@@ -346,6 +346,18 @@ class PhotoProcessorTest extends TestCase
         $this->assertSame([900, 600], [$image->width, $image->height]);
     }
 
+    /** Grandinė iki galerijos tvarkos (D-367): EXIF laikas iš failo atsiduria photos.taken_at. */
+    public function test_the_shot_time_from_exif_is_saved_with_the_photo(): void
+    {
+        $image = SyntheticImages::upright(300, 200)->copy();
+        $image->set('exif-ifd2-DateTimeOriginal', '2026:06:14 15:30:12');
+        $photo = $this->accepted('IMG_0002.jpg', $image->jpegsave_buffer());
+
+        $this->process($photo);
+
+        $this->assertSame('2026-06-14 15:30:12', $photo->refresh()->taken_at?->format('Y-m-d H:i:s'));
+    }
+
     private function accepted(string $name, string $bytes): Photo
     {
         $transitions = app(PhotoTransitions::class);
