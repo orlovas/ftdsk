@@ -370,6 +370,15 @@ return [
             'failed' => 'įkelti nepavyko, nutempk failą dar kartą',
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
+            'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+        ],
+        // D-357: tuo pačiu vardu jau yra kitas failas.
+        'choice' => [
+            'title' => 'Tokiu vardu galerijoje jau yra nuotraukų: :count', // RU: В галерее уже есть фото с таким именем: :count
+            'hint' => 'Palikus abi, naujosios gaus priesagą „ (2)“. Pakeitus svečiai matys tik naujas.', // RU: «Оставить оба» — новые получат « (2)». «Заменить» — гости увидят только новые.
+            'keep' => 'Palikti abi', // RU: Оставить обе
+            'replace' => 'Pakeisti senąsias', // RU: Заменить старые
+            'skip' => 'Šių neįkelti', // RU: Эти не загружать
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',

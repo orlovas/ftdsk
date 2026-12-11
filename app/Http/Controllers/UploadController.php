@@ -165,12 +165,15 @@ class UploadController extends Controller
     }
 
     /**
-     * @return array{name: string, status: string, reason?: string}
+     * @return array{name: string, status: string, reason?: string, keep_as?: string, upload_as?: string}
      */
     private function verdictJson(Verdict $verdict): array
     {
         return ['name' => $verdict->file->name, 'status' => $verdict->status]
-            + ($verdict->reason === null ? [] : ['reason' => $verdict->reason]);
+            + array_filter(
+                ['reason' => $verdict->reason, 'keep_as' => $verdict->keepAs, 'upload_as' => $verdict->uploadAs],
+                fn (?string $value) => $value !== null,
+            );
     }
 
     private function quotaMessage(QuotaExceeded $e): string
