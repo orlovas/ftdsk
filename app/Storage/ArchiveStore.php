@@ -50,7 +50,6 @@ interface ArchiveStore
      * Tarp jų gali būti ir šiuo metu rašomas.
      *
      * @param  string  $directory  tik šiame kataloge ir jo pakatalogiuose; tuščia – visa saugykla. Dar nesukurtas katalogas – tuščias sąrašas
-     *
      * @return list<array{path: string, bytes: int|null, modified: int|null}> kelias nuo saugyklos šaknies, dydis baitais, pakeitimo laikas (Unix)
      *
      * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta ar kurio nors katalogo neperskaito
