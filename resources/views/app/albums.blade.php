@@ -40,7 +40,7 @@
                                 @endif
                             </td>
                             <td><a class="table__title" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ $album->title }}</a></td>
-                            <td class="muted">{{ $album->created_at?->format('Y-m-d') }}</td>
+                            <td class="muted">{{ ($album->shot_on ?? $album->created_at)?->format('Y-m-d') }}</td>
                             <td>
                                 @if ($album->photos_uploading > 0)
                                     {{ __('ftdsk.upload.count', ['done' => $album->storedCount(), 'total' => $album->storedCount() + $album->photos_uploading]) }}
