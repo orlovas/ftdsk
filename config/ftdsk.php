@@ -22,6 +22,11 @@ return [
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
     'display_timezone' => 'Europe/Vilnius',
 
+    // Šiukšlinė (D-358): ištrinta nuotrauka ar galerija tiek dienų atkuriama.
+    'trash' => [
+        'days' => 14,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Įrenginio sesija

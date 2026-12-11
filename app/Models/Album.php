@@ -277,4 +277,14 @@ class Album extends Model
     {
         return (int) $this->photos_processing + (int) $this->photos_ready;
     }
+
+    /**
+     * Galerija šiukšlinėje (F3, D-358): ne seniau kaip trash.days ir dar neištrinta fiziškai.
+     *
+     * @param  Builder<Album>  $query
+     */
+    public function scopeInTrash(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('trashed_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
+    }
 }
