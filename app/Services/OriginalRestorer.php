@@ -77,6 +77,11 @@ final class OriginalRestorer
                 return RestoreOutcome::WouldRestore;
             }
 
+            // Antrą kartą: skaitymas galėjo užtrukti ilgiau už atsargą, o galerija – būti atblokuota.
+            if ($this->pastTrashTerm($photo->refresh())) {
+                return RestoreOutcome::PastTrashTerm;
+            }
+
             $written = $this->originals->restore($key, StreamPath::of($temporary));
         } finally {
             fclose($temporary);
@@ -111,7 +116,7 @@ final class OriginalRestorer
         $removed = $photo->deleted_at ?? $album->trashed_at;
 
         return $album->blocked_at === null && $removed !== null
-            && $removed <= now()->subDays((int) config('ftdsk.trash.days'));
+            && $removed <= Photo::trashTermEnd();
     }
 
     private function checkWritten(Photo $photo, int $bytes, string $sha256): RestoreOutcome

@@ -166,8 +166,9 @@ final class TrashPurger
      * ZIP dalys, sudarytos iki trynimo, gali turėti ištrintos nuotraukos baitus. Objektas ištrinamas, o eilutė tampa
      * „stale“: sulyginimas dalį sudarys iš naujo iš to, kas liko albume.
      *
-     * Dalis liečiama tik tada, kai jos įkėlimo numerių ruožas (first_seq–last_seq) apima kurią nors iš $photos: kitoje
-     * jos baitų būti negali. Be $photos (ištrinta visa galerija) – visos.
+     * Dalis liečiama tik tada, kai jos įkėlimo numerių ruožas (first_seq–last_seq) apima kurią nors iš $photos. Už
+     * ruožo tie patys baitai gali likti tik tada, kai dalis perstatyta su tokiu pat failu (tas pats vardas ir turinys):
+     * ją ištrins to antrojo failo valymas. Be $photos (ištrinta visa galerija) – visos.
      *
      * @param  Collection<int, Photo>|null  $photos
      */

@@ -134,25 +134,25 @@ class TrashPurgeTest extends TestCase
 
     public function test_zip_parts_that_cannot_hold_the_deleted_photo_stay(): void
     {
-        config(['ftdsk.zip.max_files' => 1]);
-        [, $deleted] = [$this->copied('a.jpg'), $this->copied('b.jpg'), $this->copied('c.jpg')];
+        config(['ftdsk.zip.max_files' => 3]);
+        $photos = array_map(fn (string $name): Photo => $this->copied($name.'.jpg'), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
         $this->travel(2)->hours();
         app(ZipReconciler::class)->reconcile($this->album);
-        $parts = ZipPart::query()->where('variant', 'original')->orderBy('number')->get();
-        $this->assertCount(3, $parts);
+        $parts = ZipPart::query()->get();
+        $this->assertSame([1, 2, 3], $parts->pluck('number')->unique()->sort()->values()->all());
         foreach ($parts as $part) {
             $this->originals->putContents($part->key, 'zip '.$part->number);
         }
-        $this->transitions->delete($this->album, [$deleted->id]);
+        // „e“ – antros dalies viduryje.
+        $this->transitions->delete($this->album, [$photos[4]->id]);
         $this->travel((int) config('ftdsk.trash.days') + 1)->days();
 
         $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('photos: 1')->assertSuccessful();
 
-        $this->assertArrayNotHasKey($parts[1]->key, $this->originals->objects);
-        $this->assertSame('stale', $parts[1]->refresh()->state->value);
-        foreach ([$parts[0], $parts[2]] as $kept) {
-            $this->assertArrayHasKey($kept->key, $this->originals->objects);
-            $this->assertSame('building', $kept->refresh()->state->value);
+        foreach ($parts as $part) {
+            $erased = $part->number === 2;
+            $this->assertSame($erased, ! isset($this->originals->objects[$part->key]), 'part '.$part->number);
+            $this->assertSame($erased ? 'stale' : 'building', $part->refresh()->state->value);
         }
     }
 

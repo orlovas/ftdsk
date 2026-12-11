@@ -239,6 +239,23 @@ class RestoreOriginalTest extends TestCase
         $this->assertArrayNotHasKey($photo->original_key, $this->originals->objects);
     }
 
+    public function test_a_term_that_ends_while_the_copy_is_read_stops_the_write(): void
+    {
+        $photo = $this->copied();
+        $this->loseOriginal($photo);
+        $this->transitions->delete($this->album, [$photo->id]);
+        $this->travel((int) config('ftdsk.trash.days') - 1)->days();
+        $this->archive->onRead = function (): void {
+            $this->travel(2)->days();
+        };
+
+        $this->artisan('ftdsk:restore-original', ['photo' => $photo->id])
+            ->expectsOutput('past the trash term: it is erased or about to be, nothing written')
+            ->assertFailed();
+
+        $this->assertSame(0, $this->originals->restores);
+    }
+
     public function test_a_gallery_past_the_trash_term_is_not_written_back(): void
     {
         $photo = $this->copied();
