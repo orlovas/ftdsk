@@ -110,6 +110,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/cover', [AlbumCoverController::class, 'update'])->name('app.albums.cover.update');
         Route::get('/order', [AlbumOrderController::class, 'edit'])->name('app.albums.order');
         Route::post('/order', [AlbumOrderController::class, 'update'])->name('app.albums.order.update');
+        Route::post('/order/photos', [AlbumOrderController::class, 'photos'])->name('app.albums.order.photos');
+        Route::post('/order/sections', [AlbumOrderController::class, 'sections'])->name('app.albums.order.sections');
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');

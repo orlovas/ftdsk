@@ -358,6 +358,14 @@ final class PhotoTransitions
             ->lockForUpdate()
             ->get();
 
+        // Rankinė vieta pereina naujai versijai (D-367): pakeistas failas lieka ten pat.
+        $position = $previous->first(fn (Photo $photo) => $photo->position !== null)?->position;
+
+        if ($position !== null) {
+            $accepted->position = $position;
+            $accepted->save();
+        }
+
         $this->markDeleted($previous, $account);
 
         Album::query()

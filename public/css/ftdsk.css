@@ -675,7 +675,7 @@ a {
     outline-offset: var(--line-strong);
 }
 
-/* Nuotraukų trynimas: žymimasis laukelis ant miniatiūros, paspaudžiama visa miniatiūra. */
+/* Nuotraukų žymėjimas (trynimas, tvarka): žymimasis laukelis ant miniatiūros, paspaudžiama visa miniatiūra. */
 .pick input {
     position: absolute;
     top: var(--space-2);
