@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccessMode;
 use App\Enums\ZipPartState;
 use App\Enums\ZipVariant;
 use App\Jobs\BuildZipPart;
@@ -17,7 +18,9 @@ use App\Zip\ZipPartBuilder;
 use App\Zip\ZipPlanner;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 use UnexpectedValueException;
@@ -70,6 +73,59 @@ class ZipWebSizeTest extends TestCase
         $this->assertSame($web->id, app(ZipOffer::class)->of($this->album, ZipVariant::Web)[0]['part']?->id);
         $this->assertNull(app(ZipOffer::class)->of($this->album)[0]['part']);
         $this->assertCount(1, app(ZipReconciler::class)->reconcile($this->album));
+    }
+
+    public function test_a_guest_chooses_web_size_and_downloads_it_under_a_web_name(): void
+    {
+        $this->withWebSize($this->uploaded('a.jpg'), 'small');
+        $web = $this->webRow();
+        app(ZipPartBuilder::class)->build($web);
+        $address = ['photographer' => 'jonas', 'gallery' => $this->album->slug];
+        $page = route('gallery.zip', $address);
+        $part = route('gallery.zip.download', $address + ['part' => $web->id, 'size' => 'web']);
+
+        $this->get($page)->assertOk()
+            ->assertSee('href="'.$page.'?size=web"', false)
+            ->assertDontSee($part, false);
+        $this->get($page.'?size=web')->assertOk()
+            ->assertSee('href="'.$part.'"', false)
+            ->assertSee(__('ftdsk.gallery.zip.lead_web'));
+        $this->assertStringContainsString('name='.$this->album->slug.'-web.zip', (string) $this->get($part)->headers->get('Location'));
+
+        // Be ?size ta pati eilutė originalų sąraše nerandama: grąžina į sąrašą.
+        $this->get(route('gallery.zip.download', $address + ['part' => $web->id]))->assertRedirect($page);
+    }
+
+    public function test_a_stale_web_part_returns_to_the_web_list_and_a_view_only_guest_to_the_gallery(): void
+    {
+        $this->withWebSize($this->uploaded('a.jpg'), 'small');
+        $address = ['photographer' => 'jonas', 'gallery' => $this->album->slug];
+        $page = route('gallery.zip', $address);
+
+        $this->get(route('gallery.zip.download', $address + ['part' => strtolower((string) Str::ulid()), 'size' => 'web']))
+            ->assertRedirect($page.'?size=web');
+
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('rodyti'),
+            'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $gallery = route('gallery.show', $address);
+
+        $this->get($page.'?size=web')->assertRedirect($gallery);
+        $this->post($gallery, ['password' => 'rodyti'])->assertRedirect($gallery);
+    }
+
+    public function test_the_size_choice_is_absent_until_every_visible_photo_has_the_web_size(): void
+    {
+        $this->uploaded('a.jpg');
+        $this->settle();
+        $page = route('gallery.zip', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+
+        // Adresas su ?size=web puslapyje lieka (kalbos forma grąžina į jį), todėl tikrinama, kad nėra paties pasirinkimo.
+        $this->get($page.'?size=web')->assertOk()
+            ->assertDontSee('gallery__sizes', false)
+            ->assertSee(__('ftdsk.gallery.zip.lead'));
     }
 
     public function test_a_web_part_is_queued_only_when_no_original_part_is_waiting(): void
