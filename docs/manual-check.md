@@ -103,7 +103,7 @@
    `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://test-slug.ftd.sk/`
    Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
 3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
-4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на адрес из `LANDING_SIGNUP_URL` (задать `LANDING_SIGNUP_URL=/registracija`; пустое значение ведёт на `/login`).
+4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
 5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
 
 ## Šiukšlinė ir fizinis ištrynimas (po PR `trash-purge`)
