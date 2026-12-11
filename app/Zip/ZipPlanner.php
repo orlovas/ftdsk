@@ -2,14 +2,23 @@
 
 namespace App\Zip;
 
+use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\Preview;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
  * Suskirsto albumo nuotraukas į ZIP dalis (D-041): įkėlimo tvarka, dalyje ne daugiau ftdsk.zip.max_part_bytes
  * baitų ir max_files failų. Nieko neįrašo.
+ *
+ * Web dydžio dalys (WS2) skaičiuojamos atskirai iš web variantų. Kol bent viena matoma nuotrauka jo neturi (apdorota
+ * prieš D-283 ir dar nepapildyta), web dalių nėra: archyvas jos netekėtų. Nematoma nuotrauka web dalyje vietos
+ * nelaiko (jos dydis nežinomas), bet vardą gauna. Vardai tokie kaip originalų archyve, išskyrus plėtinį ir vieną atvejį:
+ * kai po pakeitimo į .jpg du vardai sutampa („a.heic“ ir „a.jpg“), vėliau įkeltas gauna „ (2)“, nors originalų archyve
+ * abu vardai lieka.
  *
  * Ribos ir vardai skaičiuojami iš priimtų nuotraukų, o ne tik iš matomų. Nematomai (dar apdorojamai,
  * nepavykusiai, po paskelbimo pakeistai) vieta dalyje paliekama, todėl jai dingus ar atsiradus keičiasi tik jos
@@ -24,10 +33,24 @@ final class ZipPlanner
     /**
      * @return list<PlannedPart> numeriai gali turėti tarpų: dalies be nė vienos matomos nuotraukos sąraše nėra
      */
-    public function plan(Album $album): array
+    public function plan(Album $album, ZipVariant $variant = ZipVariant::Original): array
     {
         // Pirma matomos: tarp dviejų užklausų priimta nuotrauka tiesiog liks kitam kartui.
         $visibleIds = $album->visiblePhotos()->pluck('id')->all();
+        $web = null;
+
+        if ($variant === ZipVariant::Web) {
+            $web = Preview::query()
+                ->where('variant', ZipVariant::Web->value)
+                ->whereIn('photo_id', $album->photos()->select('id'))
+                ->get()
+                ->keyBy('photo_id');
+
+            if (array_diff($visibleIds, $web->keys()->all()) !== []) {
+                return [];
+            }
+        }
+
         $publishedAt = $album->published_at ?? Carbon::now();
         $accepted = $album->photos()
             ->whereNotNull('uploaded_seq')
@@ -36,20 +59,23 @@ final class ZipPlanner
             ->orderBy('id')
             ->cursor();
 
-        return $this->split($accepted, $visibleIds);
+        return $this->split($accepted, $visibleIds, $web);
     }
 
     /**
      * @param  iterable<Photo>  $accepted  nuotraukos, kurioms skiriama vieta, uploaded_seq tvarka
      * @param  array<int, mixed>  $visibleIds  Album::visiblePhotos() raktai
+     * @param  Collection<int|string, Preview>|null  $web  web variantai pagal photo_id; null – originalų dalys
      * @return list<PlannedPart>
      */
-    public function split(iterable $accepted, array $visibleIds): array
+    public function split(iterable $accepted, array $visibleIds, ?Collection $web = null): array
     {
         $maxBytes = (int) config('ftdsk.zip.max_part_bytes');
         $maxFiles = (int) config('ftdsk.zip.max_files');
         $visible = array_flip($visibleIds);
         $names = new ArchiveNames;
+        $variant = $web === null ? ZipVariant::Original : ZipVariant::Web;
+        $extension = $web === null ? null : (string) config('ftdsk.processing.variants.web.format');
         $parts = [];
         $files = [];
         $number = 1;
@@ -57,20 +83,27 @@ final class ZipPlanner
         $slots = 0;
 
         foreach ($accepted as $photo) {
+            $name = $names->nameFor($photo->original_name, $extension);
+
+            if ($web !== null && ! isset($visible[$photo->id])) {
+                continue;
+            }
+
+            $preview = $web?->get($photo->id);
             $file = new PlannedFile(
                 $photo->id,
-                $names->nameFor($photo->original_name),
-                $photo->original_key,
-                (int) $photo->bytes,
-                (string) $photo->sha256,
-                (string) $photo->crc32,
+                $name,
+                $preview === null ? $photo->original_key : $preview->key,
+                (int) ($preview === null ? $photo->bytes : $preview->bytes),
+                $preview === null ? (string) $photo->sha256 : $preview->contentHash(),
+                $preview === null ? (string) $photo->crc32 : null,
                 (int) $photo->uploaded_seq,
                 (int) $photo->created_at?->getTimestamp(),
             );
 
             if ($slots > 0 && ($slots === $maxFiles || $bytes + $file->archivedBytes() > $maxBytes)) {
                 if ($files !== []) {
-                    $parts[] = new PlannedPart($number, $files);
+                    $parts[] = new PlannedPart($number, $files, $variant);
                 }
 
                 [$number, $files, $bytes, $slots] = [$number + 1, [], PlannedPart::END_BYTES, 0];
@@ -90,7 +123,7 @@ final class ZipPlanner
         }
 
         if ($files !== []) {
-            $parts[] = new PlannedPart($number, $files);
+            $parts[] = new PlannedPart($number, $files, $variant);
         }
 
         return $parts;

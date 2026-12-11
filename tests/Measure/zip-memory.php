@@ -13,6 +13,7 @@
 use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Storage\OriginalCopy;
+use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\ZipKey;
 use App\Zip\ArchiveWriter;
@@ -47,7 +48,7 @@ $album = new Album;
 $album->id = strtolower((string) Str::ulid());
 $album->account_id = 'measure';
 
-$writer = new ArchiveWriter(new OriginalCopy($store));
+$writer = new ArchiveWriter(new OriginalCopy($store), app(PreviewStore::class));
 
 // Atminties pikas tik auga, todėl pirma maža dalis, paskui didelė: skaičiai turi sutapti.
 foreach ([4, 143] as $count) {

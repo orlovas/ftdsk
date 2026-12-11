@@ -204,9 +204,9 @@ class ZipPlannerTest extends TestCase
         $this->assertSame([[1], [4]], $this->seqs($parts));
         $this->assertSame(['Ceremonija/b.jpg'], array_column($parts[0]->files, 'name'));
         $this->assertSame(['a.jpg'], array_column($parts[1]->files, 'name'));
-        $this->assertSame([$first->original_key, $replacement->original_key], [$parts[0]->files[0]->originalKey, $parts[1]->files[0]->originalKey]);
+        $this->assertSame([$first->original_key, $replacement->original_key], [$parts[0]->files[0]->sourceKey, $parts[1]->files[0]->sourceKey]);
         $file = $parts[0]->files[0];
-        $this->assertSame([str_repeat('ab', 32), '1c291ca3', 1000], [$file->sha256, $file->crc32, $file->bytes]);
+        $this->assertSame([str_repeat('ab', 32), '1c291ca3', 1000], [$file->digest, $file->crc32, $file->bytes]);
 
         $stored = app(ZipPartTransitions::class)->create($this->album, $parts[1]);
 
