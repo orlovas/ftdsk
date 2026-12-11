@@ -57,6 +57,7 @@ class RestoreOriginal extends Command
             RestoreOutcome::WouldRestore => 'would restore: the object is missing, the second copy matches the database',
             RestoreOutcome::AlreadyPresent => 'already in storage and matches the database, nothing written',
             RestoreOutcome::NoCopy => 'the object is missing and there is no second copy',
+            RestoreOutcome::PastTrashTerm => 'past the trash term: it is erased or about to be, nothing written',
             RestoreOutcome::WrittenDiffers => 'WRITTEN BUT WRONG: the new object differs from the database, remove it by hand before running again',
             RestoreOutcome::WrittenUnverified => 'written but not verified, run again to check it',
         });

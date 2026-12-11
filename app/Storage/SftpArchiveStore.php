@@ -113,10 +113,15 @@ final class SftpArchiveStore implements ArchiveStore
         });
     }
 
-    public function partialFiles(): array
+    public function partialFiles(string $directory = ''): array
     {
-        return $this->guarded('Listing partial files', function (): array {
-            $found = $this->partialFilesIn('');
+        return $this->guarded('Listing partial files', function () use ($directory): array {
+            // Dingusi šaknis – klaida (listing), o dar nesukurtas pakatalogis – tuščias sąrašas, kaip files().
+            if ($directory !== '' && ! $this->filesystem()->directoryExists($directory)) {
+                return [];
+            }
+
+            $found = $this->partialFilesIn($directory);
             usort($found, fn (array $a, array $b): int => $a['path'] <=> $b['path']);
 
             return $found;

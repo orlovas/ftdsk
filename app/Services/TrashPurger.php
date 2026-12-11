@@ -127,7 +127,7 @@ final class TrashPurger
         $latest = $due->max('deleted_at');
 
         // Pirma ZIP: kol jose yra bent vienos nuotraukos baitai, nė viena nežymima ištrinta.
-        if ($latest === null || ! $this->attempt('zip '.$albumId, fn () => $this->eraseZips($albumId, $latest))) {
+        if ($latest === null || ! $this->attempt('zip '.$albumId, fn () => $this->eraseZips($albumId, $latest, $due))) {
             return 0;
         }
 
@@ -165,20 +165,38 @@ final class TrashPurger
     /**
      * ZIP dalys, sudarytos iki trynimo, gali turėti ištrintos nuotraukos baitus. Objektas ištrinamas, o eilutė tampa
      * „stale“: sulyginimas dalį sudarys iš naujo iš to, kas liko albume.
+     *
+     * Dalis liečiama tik tada, kai jos įkėlimo numerių ruožas (first_seq–last_seq) apima kurią nors iš $photos: kitoje
+     * jos baitų būti negali. Be $photos (ištrinta visa galerija) – visos.
+     *
+     * @param  Collection<int, Photo>|null  $photos
      */
-    private function eraseZips(string $albumId, Carbon $builtBefore): void
+    private function eraseZips(string $albumId, Carbon $builtBefore, ?Collection $photos = null): void
     {
         // Albumo užraktas, kaip ZipReconciler: kol objektai trinami, jis negali dalies grąžinti į statymą.
-        DB::transaction(function () use ($albumId, $builtBefore): void {
+        DB::transaction(function () use ($albumId, $builtBefore, $photos): void {
             Album::query()->lock('for no key update')->find($albumId);
-            $this->eraseZipObjects($albumId, $builtBefore);
+            $this->eraseZipObjects($albumId, $builtBefore, $photos);
         });
     }
 
-    private function eraseZipObjects(string $albumId, Carbon $builtBefore): void
+    /**
+     * @param  Collection<int, Photo>|null  $photos
+     */
+    private function eraseZipObjects(string $albumId, Carbon $builtBefore, ?Collection $photos): void
     {
-        $keys = ZipPart::query()->where('album_id', $albumId)->where('created_at', '<=', $builtBefore)
-            ->distinct()->pluck('key');
+        $built = ZipPart::query()->where('album_id', $albumId)->where('created_at', '<=', $builtBefore)->get();
+
+        if ($photos !== null) {
+            // Be numerio nuotrauka niekada nebuvo priimta: jokiame ZIP jos nėra.
+            $built = $built->filter(fn (ZipPart $part): bool => $photos->contains(
+                fn (Photo $photo): bool => $photo->uploaded_seq !== null
+                    && $photo->uploaded_seq >= $part->first_seq && $photo->uploaded_seq <= $part->last_seq,
+            ));
+        }
+
+        // Raktas bendras kelioms eilutėms (kitos epochos): „stale“ tampa visos, rodančios į trinamą objektą.
+        $keys = $built->pluck('key')->unique()->values();
 
         foreach (ZipPart::query()->where('album_id', $albumId)->whereIn('key', $keys)->get() as $part) {
             // Būsena keičiama prieš trynimą: svečiui nebeduodama nuoroda į dingstantį objektą.
@@ -210,17 +228,26 @@ final class TrashPurger
             return [];
         }
 
-        $keys = array_values(array_filter(
-            $archive->files((string) config('ftdsk.database_dump.directory')),
+        $directory = (string) config('ftdsk.database_dump.directory');
+        $complete = array_values(array_filter(
+            $archive->files($directory),
             fn (string $key): bool => preg_match('/ftdsk-\d{8}T\d{6}Z\.dump\.age$/', $key) === 1,
         ));
-        sort($keys);
-        array_pop($keys);
+        sort($complete);
+        array_pop($complete);
+
+        // Nepavykusių iškrovų *.part turi tuos pačius duomenis, o files() jų nerodo. Naujausios kopijos jie nepakeičia,
+        // todėl trinami pagal tą patį terminą visi.
+        $keys = [...$complete, ...array_column($archive->partialFiles($directory), 'path')];
 
         // Diena atsargos: trinama kartą per parą, o riba – „ne ilgiau“.
-        $before = 'ftdsk-'.Carbon::now('UTC')->subDays((int) config('ftdsk.trash.dump_days') - 1)->format('Ymd\THis\Z');
+        $before = Carbon::now('UTC')->subDays((int) config('ftdsk.trash.dump_days') - 1)->format('Ymd\THis\Z');
 
-        return array_values(array_filter($keys, fn (string $key): bool => basename($key, '.dump.age') <= $before));
+        return array_values(array_filter(
+            $keys,
+            fn (string $key): bool => preg_match('/ftdsk-(\d{8}T\d{6}Z)\.dump\.age(\.\w+\.part)?$/', $key, $match) === 1
+                && $match[1] <= $before,
+        ));
     }
 
     /** Antra saugykla – tik kai sukonfigūruota (vietoje jos gali nebūti). */
