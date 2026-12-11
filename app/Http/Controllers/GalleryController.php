@@ -82,11 +82,12 @@ class GalleryController extends Controller
 
         $tiles = Sections::sort($this->tiles($album, $photographer, $previews), $album->section_order ?? []);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
-        $tile = $index === false ? null : $tiles[$index];
 
-        if ($index === false || $tile === null) {
+        if ($index === false) {
             abort(404);
         }
+
+        $tile = $tiles[$index];
 
         return $this->noindex(response()->view('gallery.photo', [
             'album' => $album,
