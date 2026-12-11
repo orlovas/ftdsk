@@ -1,4 +1,4 @@
-# ВРЕМЕННО, в итоговый PR не войдёт: смотрим, что занимает порты 80 и 443 на раннере до запуска Docker-проекта.
+# ВРЕМЕННО, в итоговый PR не войдёт: воспроизводит занятый 127.0.0.2:443 и проверяет правку.
 name: port-probe
 
 on:
@@ -6,25 +6,35 @@ on:
     branches: [ci-port-443]
 
 jobs:
-  probe:
+  repro:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
-      - name: Listeners on 80 and 443 right after the start, and again after 3 minutes
+      - name: Listener on 127.0.0.2:443 like the runner's egress proxy (only if the runner does not have one)
         run: |
-          busy=0
-          for round in start later; do
-            echo "=== $round $(date -u +%T)"
-            sudo ss -ltnpH '( sport = :80 or sport = :443 )' || true
-            sudo ss -lunpH '( sport = :443 )' || true
-            if sudo ss -ltnH '( sport = :80 or sport = :443 )' | grep -q .; then busy=1; echo "BUSY in round $round"; fi
-            echo "--- all listeners"; sudo ss -ltnpH | cut -c1-160
-            echo "--- docker"; docker ps -a --format '{{.Names}} {{.Ports}}'
-            echo "--- running services"; systemctl list-units --type=service --state=running --no-legend | cut -c1-110
-            [ "$round" = start ] && sleep 180
-          done
-          exit $busy
+          sudo ss -ltnH 'sport = :443' | grep -q . && { echo "runner already has one:"; sudo ss -ltnp 'sport = :443'; exit 0; }
+          sudo nohup python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.2",443)); s.listen(); time.sleep(3600)' >/dev/null 2>&1 &
+          sleep 1
+          sudo ss -ltnp 'sport = :443'
+
+      - name: Before the fix, docker run -p 443:443 must fail
+        run: |
+          if docker run -d --name before -p 443:443 busybox httpd -f -p 443; then echo "published without the fix, the repro does not reproduce"; exit 1; fi
+          docker rm -f before >/dev/null 2>&1 || true
+
+      - name: Publish Docker ports on 127.0.0.1 only
+        run: |
+          f=/etc/docker/daemon.json
+          [ -s "$f" ] || echo '{}' | sudo tee "$f" >/dev/null
+          jq '. + {ip: "127.0.0.1"}' "$f" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$f"
+          cat "$f"
+          sudo systemctl restart docker
+
+      - name: After the fix, the same command works and answers on 127.0.0.1:443
+        run: |
+          docker run -d --name after -p 443:443 busybox sh -c 'mkdir -p /w && echo ok > /w/index.html && httpd -f -p 443 -h /w'
+          sleep 2
+          docker ps --format '{{.Names}} {{.Ports}}'
+          curl -fsS http://127.0.0.1:443/
+          docker rm -f after
