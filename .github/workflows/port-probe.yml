@@ -1,0 +1,30 @@
+# ВРЕМЕННО, в итоговый PR не войдёт: смотрим, что занимает порты 80 и 443 на раннере до запуска Docker-проекта.
+name: port-probe
+
+on:
+  push:
+    branches: [ci-port-443]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Listeners on 80 and 443 right after the start, and again after 3 minutes
+        run: |
+          busy=0
+          for round in start later; do
+            echo "=== $round $(date -u +%T)"
+            sudo ss -ltnpH '( sport = :80 or sport = :443 )' || true
+            sudo ss -lunpH '( sport = :443 )' || true
+            if sudo ss -ltnH '( sport = :80 or sport = :443 )' | grep -q .; then busy=1; echo "BUSY in round $round"; fi
+            echo "--- all listeners"; sudo ss -ltnpH | cut -c1-160
+            echo "--- docker"; docker ps -a --format '{{.Names}} {{.Ports}}'
+            echo "--- running services"; systemctl list-units --type=service --state=running --no-legend | cut -c1-110
+            [ "$round" = start ] && sleep 180
+          done
+          exit $busy
