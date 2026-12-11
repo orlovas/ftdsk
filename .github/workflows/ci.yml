@@ -420,19 +420,10 @@ jobs:
           else
             echo 'LANDING_ENABLED=true' >> .env
           fi
-          ready=0
-          for i in $(seq 1 15); do
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/en)" = "200" ]; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" -ne 1 ]; then
-            docker compose restart app
-            docker compose up -d --wait --wait-timeout 120
-          fi
-          # artisan serve, pamatęs pakeistą .env, persikrauna pats: ši užklausa gali pataikyti į tą tarpą.
+          # artisan serve, pamatęs pakeistą .env, persikrauna pats ir bet kada vėliau (CSP ar ZAP metu), todėl
+          # perkraunama visada: naujas procesas jau skaito pakeistą .env. Kartojama, kol atsidaro prievadas.
+          docker compose restart app
+          docker compose up -d --wait --wait-timeout 120
           curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
           docker compose exec -T app php tests/ci/zap-seed.php > "$RUNNER_TEMP/zap-targets.json"
 

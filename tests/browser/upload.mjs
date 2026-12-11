@@ -425,6 +425,7 @@ try {
     before = puts();
     // Perkrovus atkuriama naršyklės eilė; kol ji tikrinama, nutempimas praleidžiamas, todėl laukiama, kol tinklas nurims.
     await page.reload({ waitUntil: 'networkidle0' });
+    const sent = requests.length;
     await drop(page, wedding);
     await page.waitForFunction(() => !document.getElementById('upload-message').hidden, { timeout: 60000 }).catch(async (error) => {
         console.log(`  [laiko riba] po perkrovimo: ${JSON.stringify(await page.evaluate(() => ({
@@ -433,6 +434,8 @@ try {
             state: document.documentElement.dataset.uploadState,
             choice: document.getElementById('upload-choice').open,
         })))}`);
+        // Ar nutempimas pasiekė programą (po jo išėjo „plan“) ir kas liko naršyklės eilėje.
+        console.log(`  [laiko riba] užklausos po nutempimo: ${JSON.stringify(requests.slice(sent).map((request) => `${request.method} ${request.url.replace(/[?].*/, '').slice(-60)}`))}; eilė: ${JSON.stringify(await savedQueue(page, albumOf(page)))}`);
         throw error;
     });
     check('D-357: pakartotinai nutempus neklausiama ir nekeliama', puts() === before && !(await page.$('#upload-choice[open]')));
