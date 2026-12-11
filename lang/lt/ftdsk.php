@@ -408,6 +408,9 @@ return [
         'zip' => [
             'lead' => 'Visos galerijos nuotraukos originalios kokybės viename ZIP archyve.',
             'several' => 'Visos galerijos nuotraukos originalios kokybės, padalytos į kelis ZIP archyvus. Atsisiųsk visus.',
+            'lead_web' => 'Visos galerijos nuotraukos web dydžio viename ZIP archyve.', // RU: Все фотографии галереи в web-размере в одном ZIP-архиве.
+            'several_web' => 'Visos galerijos nuotraukos web dydžio, padalytos į kelis ZIP archyvus. Atsisiųsk visus.', // RU: Все фотографии галереи в web-размере, разделены на несколько ZIP-архивов. Скачайте все.
+            'size' => 'Nuotraukų dydis', // RU: Размер фотографий
             'single' => 'ZIP archyvas',
             'part' => ':number dalis iš :count',
             'download' => 'Atsisiųsti',
