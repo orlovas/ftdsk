@@ -423,9 +423,18 @@ try {
     check('D-357 palikti abi: įkeltas tik vienas failas', puts() === before + 1, `${puts() - before} PUT`);
     check('D-357 palikti abi: abi eilutės galerijoje', sql(`select count(*) from photos where album_id = '${album}' and deleted_at is null and original_name in ('IMG_0004.jpg', 'IMG_0004 (2).jpg')`) === '2');
     before = puts();
-    await page.reload();
+    // Perkrovus atkuriama naršyklės eilė; kol ji tikrinama, nutempimas praleidžiamas, todėl laukiama, kol tinklas nurims.
+    await page.reload({ waitUntil: 'networkidle0' });
     await drop(page, wedding);
-    await page.waitForFunction(() => !document.getElementById('upload-message').hidden, { timeout: 60000 });
+    await page.waitForFunction(() => !document.getElementById('upload-message').hidden, { timeout: 60000 }).catch(async (error) => {
+        console.log(`  [laiko riba] po perkrovimo: ${JSON.stringify(await page.evaluate(() => ({
+            count: document.getElementById('upload-count').textContent,
+            status: document.getElementById('upload-status')?.textContent,
+            state: document.documentElement.dataset.uploadState,
+            choice: document.getElementById('upload-choice').open,
+        })))}`);
+        throw error;
+    });
     check('D-357: pakartotinai nutempus neklausiama ir nekeliama', puts() === before && !(await page.$('#upload-choice[open]')));
 
     // Albumų sąrašas.

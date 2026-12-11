@@ -432,7 +432,8 @@ jobs:
             docker compose restart app
             docker compose up -d --wait --wait-timeout 120
           fi
-          curl -fsS -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
+          # artisan serve, pamatęs pakeistą .env, persikrauna pats: ši užklausa gali pataikyti į tą tarpą.
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
           docker compose exec -T app php tests/ci/zap-seed.php > "$RUNNER_TEMP/zap-targets.json"
 
       - name: CSP check across public and cabinet pages (Chrome)
