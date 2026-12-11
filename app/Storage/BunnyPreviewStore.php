@@ -2,6 +2,7 @@
 
 namespace App\Storage;
 
+use App\Models\Photo;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -66,5 +67,24 @@ final class BunnyPreviewStore implements PreviewStore
         }
 
         return $response;
+    }
+
+    public function erasePhoto(string $albumId, string $photoId): void
+    {
+        // „/“ gale: Bunny ištrina aplanką su visu turiniu.
+        $key = Photo::previewFolder($albumId, $photoId);
+        $url = 'https://'.$this->config['storage_host'].'/'.$this->config['zone'].'/'.$key;
+
+        try {
+            $response = Http::withHeaders(['AccessKey' => $this->config['access_key']])
+                ->timeout($this->config['timeout_seconds'])
+                ->delete($url);
+        } catch (ConnectionException $e) {
+            throw new PreviewStoreUnavailable('Bunny DELETE failed for '.$key.': '.$e->getMessage(), previous: $e);
+        }
+
+        if (! $response->successful() && $response->status() !== 404) {
+            throw new PreviewStoreUnavailable('Bunny DELETE failed for '.$key.': HTTP '.$response->status());
+        }
     }
 }

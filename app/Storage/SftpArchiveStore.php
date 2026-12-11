@@ -128,6 +128,35 @@ final class SftpArchiveStore implements ArchiveStore
         return $this->guarded('Reading '.$key, fn () => $this->filesystem()->readStream($key));
     }
 
+    public function erase(string $key): void
+    {
+        $this->guarded('Erasing '.$key, function () use ($key): void {
+            if ($this->filesystem()->fileExists($key)) {
+                $this->filesystem()->delete($key);
+
+                // Biblioteka nesėkmingo trynimo gali nepranešti.
+                if ($this->filesystem()->fileExists($key)) {
+                    throw new ArchiveStoreUnavailable('The file is still there after deleting: '.$key);
+                }
+            }
+
+            // Nutrūkę kopijavimai palieka „{raktas}.{ulid}.part“ su tuo pačiu turiniu.
+            $directory = dirname($key);
+
+            if (! $this->filesystem()->directoryExists($directory)) {
+                return;
+            }
+
+            foreach (array_keys($this->listing($directory)) as $name) {
+                $name = (string) $name;
+
+                if (str_starts_with($name, basename($key).'.') && str_ends_with($name, self::TEMPORARY_SUFFIX)) {
+                    $this->filesystem()->delete($directory.'/'.$name);
+                }
+            }
+        });
+    }
+
     /**
      * Biblioteka ne visas ryšio klaidas apgaubia savo išimtimis (readStream), todėl čia gaudoma viskas: kas nėra
      * sutapimo klaida, yra „saugykla neatsako“, o pirminė išimtis lieka matoma (previous).

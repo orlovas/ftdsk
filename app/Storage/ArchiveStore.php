@@ -6,8 +6,8 @@ use InvalidArgumentException;
 
 /**
  * Antroji originalų kopija kitame tiekėjui (D-110, D-167): Hetzner Storage Box per SFTP. Vienintelis kelias prie jos
- * iš programos kodo (B-02, 0.4, 6 invariantas). Metodų, kurie trina ar perrašo objektą, čia nėra tyčia
- * (1 ir 2 invariantai). Originalo raktas tas pats, kaip OriginalStore (5 invariantas). Čia pat, po „db/“, guli ir
+ * iš programos kodo (B-02, 0.4, 6 invariantas). Perrašančių metodų čia nėra tyčia
+ * (1 invariantas); vienintelis trinantis – erase() (2 invarianto išimtis, D-364). Originalo raktas tas pats, kaip OriginalStore (5 invariantas). Čia pat, po „db/“, guli ir
  * užšifruotos duomenų bazės iškrovos (D-147), o po „env/“ – užšifruotos serverio .env kopijos (D-051).
  */
 interface ArchiveStore
@@ -63,4 +63,12 @@ interface ArchiveStore
      * @throws ArchiveStoreUnavailable kai saugykla neatsako, klysta arba objekto nėra
      */
     public function read(string $key);
+
+    /**
+     * Fiziškai ištrina kopiją ir to paties rakto nebaigtus *.part failus (D-358, D-364). Kviečia TIK
+     * App\Services\TrashPurger (tikrina architektūros testas). Objekto nebuvimas – ne klaida.
+     *
+     * @throws ArchiveStoreUnavailable kai saugykla neatsako ar klysta
+     */
+    public function erase(string $key): void;
 }

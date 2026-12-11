@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 
 /**
@@ -75,12 +77,25 @@ class Photo extends Model
     }
 
     /**
+     * Visų vienos nuotraukos peržiūrų aplankas, su „/“ gale. Trinant pagal jį, ne identifikatorius (tuščia eilutė,
+     * „..“) reikštų daug platesnį aplanką, todėl priimami tik ULID.
+     */
+    public static function previewFolder(string $albumId, string $photoId): string
+    {
+        if (! Str::isUlid($albumId) || ! Str::isUlid($photoId)) {
+            throw new InvalidArgumentException('Not a photo: '.$albumId.'/'.$photoId);
+        }
+
+        return 'p/'.$albumId.'/'.$photoId.'/';
+    }
+
+    /**
      * Varianto raktas: p/{album}/{photo}/{variant}-{hash}.{ext} (B-02, 0.2). Bunny peržiūras atiduoda viešai,
      * todėl kelio negalima atspėti: albumo ir nuotraukos ULID plius turinio maiša. Naujas variantas – naujas raktas.
      */
     public static function previewKey(string $albumId, string $photoId, string $variant, string $contentHash, string $extension): string
     {
-        return 'p/'.$albumId.'/'.$photoId.'/'.$variant.'-'.$contentHash.'.'.$extension;
+        return self::previewFolder($albumId, $photoId).$variant.'-'.$contentHash.'.'.$extension;
     }
 
     /**
@@ -162,5 +177,22 @@ class Photo extends Model
     public function scopeInTrash(Builder $query): void
     {
         $query->whereNull('purged_at')->where('deleted_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
+    }
+
+    /**
+     * Metas ištrinti fiziškai (F3): terminas ir atsarga praėjo, o galerija neužblokuota operatoriaus (užblokuoto
+     * turinio netrinam: tai gali būti įrodymas).
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeDueForPurge(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '<=', self::purgeBefore())
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
+    }
+
+    public static function purgeBefore(): Carbon
+    {
+        return now()->subDays((int) config('ftdsk.trash.days'))->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));
     }
 }

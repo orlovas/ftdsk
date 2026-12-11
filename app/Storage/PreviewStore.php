@@ -2,9 +2,11 @@
 
 namespace App\Storage;
 
+use InvalidArgumentException;
+
 /**
  * Peržiūrų (variantų) saugykla: Bunny, vietoje – aplankas. Vienintelis kelias prie jos iš programos kodo
- * (B-02, 0.4, 6 invariantas). Trynimo čia nėra tyčia (2 invariantas).
+ * (B-02, 0.4, 6 invariantas). Vienintelis trinantis metodas – erasePhoto() (2 invarianto išimtis, D-364).
  */
 interface PreviewStore
 {
@@ -29,4 +31,15 @@ interface PreviewStore
      * Kol nėra pasirašytų nuorodų (Q-067), kelią saugo tik neatspėjamas raktas.
      */
     public function url(string $key): string;
+
+    /**
+     * Fiziškai ištrina visus vienos nuotraukos variantus (D-358, D-364) – ir tuos, kurių eilučių duomenų bazėje nėra:
+     * apdorojimas failus įrašo anksčiau už eilutes, todėl trinant pagal eilutes likčių liktų. Kviečia TIK
+     * App\Services\TrashPurger (tikrina architektūros testas). Nieko neradus – ne klaida. Pull zonos talpykla failą
+     * gali rodyti dar iki savo galiojimo pabaigos.
+     *
+     * @throws PreviewStoreUnavailable kai saugykla neatsako ar klysta
+     * @throws InvalidArgumentException kai tai ne nuotraukos identifikatoriai
+     */
+    public function erasePhoto(string $albumId, string $photoId): void;
 }
