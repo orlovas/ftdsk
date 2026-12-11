@@ -106,6 +106,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Kai kuriuose raunderiuose „egress-outbound-proxy“ klauso 127.0.0.2:443, o Docker tada negali užimti 0.0.0.0:443
+      # („address already in use“, ~1 iš 20 paleidimų). Todėl šiame darbe Docker skelbia prievadus tik 127.0.0.1;
+      # compose.prod.yaml ir deploy.sh lieka tokie, kokie serveryje.
+      - name: Publish Docker ports on 127.0.0.1 only
+        run: |
+          f=/etc/docker/daemon.json
+          [ -s "$f" ] || echo '{}' | sudo tee "$f" >/dev/null
+          jq '. + {ip: "127.0.0.1"}' "$f" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$f"
+          sudo systemctl restart docker
+
       - name: Build the server images (prod, web)
         run: |
           docker build --target prod -t ftdsk-app:ci .
@@ -261,6 +272,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      # Kai kuriuose raunderiuose „egress-outbound-proxy“ klauso 127.0.0.2:443, o Docker tada negali užimti 0.0.0.0:443
+      # („address already in use“, ~1 iš 20 paleidimų). Todėl šiame darbe Docker skelbia prievadus tik 127.0.0.1;
+      # compose.prod.yaml ir deploy.sh lieka tokie, kokie serveryje.
+      - name: Publish Docker ports on 127.0.0.1 only
+        run: |
+          f=/etc/docker/daemon.json
+          [ -s "$f" ] || echo '{}' | sudo tee "$f" >/dev/null
+          jq '. + {ip: "127.0.0.1"}' "$f" > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" "$f"
+          sudo systemctl restart docker
 
       - name: Images for releases a, b and a broken c
         run: |
