@@ -107,15 +107,14 @@ jobs:
       - uses: actions/checkout@v7
 
       # Kai kuriuose raunderiuose „egress-outbound-proxy“ klauso 127.0.0.2:443, o Docker tada negali užimti 0.0.0.0:443
-      # („address already in use“, ~1 iš 20 paleidimų). Todėl šiame darbe Docker skelbia prievadus tik 127.0.0.1;
-      # compose.prod.yaml ir deploy.sh lieka tokie, kokie serveryje.
-      - name: Publish Docker ports on 127.0.0.1 only
+      # („address already in use“, ~1 iš 20 paleidimų). Šiame darbe Caddy prievadai skelbiami tik 127.0.0.1 (pakeičiama
+      # tik šio darbo kopija; compose.prod.yaml repozitorijoje ir serveryje lieka 0.0.0.0). Daemon.json „ip“ čia
+      # nepadeda: Compose nurodo adresą pats.
+      - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
-          f=/etc/docker/daemon.json
-          [ -s "$f" ] || echo '{}' | sudo tee "$f" >/dev/null
-          jq '. + {ip: "127.0.0.1"}' "$f" > "$RUNNER_TEMP/daemon.json"
-          sudo cp "$RUNNER_TEMP/daemon.json" "$f"
-          sudo systemctl restart docker
+          sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
+          grep -n "127.0.0.1" compose.prod.yaml
+          test "$(grep -c "127.0.0.1:" compose.prod.yaml)" = 3
 
       - name: Build the server images (prod, web)
         run: |
@@ -274,15 +273,14 @@ jobs:
       - uses: actions/checkout@v7
 
       # Kai kuriuose raunderiuose „egress-outbound-proxy“ klauso 127.0.0.2:443, o Docker tada negali užimti 0.0.0.0:443
-      # („address already in use“, ~1 iš 20 paleidimų). Todėl šiame darbe Docker skelbia prievadus tik 127.0.0.1;
-      # compose.prod.yaml ir deploy.sh lieka tokie, kokie serveryje.
-      - name: Publish Docker ports on 127.0.0.1 only
+      # („address already in use“, ~1 iš 20 paleidimų). Šiame darbe Caddy prievadai skelbiami tik 127.0.0.1 (pakeičiama
+      # tik šio darbo kopija; compose.prod.yaml repozitorijoje ir serveryje lieka 0.0.0.0). Daemon.json „ip“ čia
+      # nepadeda: Compose nurodo adresą pats.
+      - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
-          f=/etc/docker/daemon.json
-          [ -s "$f" ] || echo '{}' | sudo tee "$f" >/dev/null
-          jq '. + {ip: "127.0.0.1"}' "$f" > "$RUNNER_TEMP/daemon.json"
-          sudo cp "$RUNNER_TEMP/daemon.json" "$f"
-          sudo systemctl restart docker
+          sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
+          grep -n "127.0.0.1" compose.prod.yaml
+          test "$(grep -c "127.0.0.1:" compose.prod.yaml)" = 3
 
       - name: Images for releases a, b and a broken c
         run: |
