@@ -113,8 +113,9 @@ jobs:
       - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
           sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
-          grep -n "127.0.0.1" compose.prod.yaml
-          test "$(grep -c "127.0.0.1:" compose.prod.yaml)" = 3
+          grep -n -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml
+          test "$(grep -c -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml)" = 3
+          test "$(grep -c -E "^ +- '(80|443):" compose.prod.yaml)" = 0
 
       - name: Build the server images (prod, web)
         run: |
@@ -279,8 +280,9 @@ jobs:
       - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
         run: |
           sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
-          grep -n "127.0.0.1" compose.prod.yaml
-          test "$(grep -c "127.0.0.1:" compose.prod.yaml)" = 3
+          grep -n -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml
+          test "$(grep -c -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml)" = 3
+          test "$(grep -c -E "^ +- '(80|443):" compose.prod.yaml)" = 0
 
       - name: Images for releases a, b and a broken c
         run: |
