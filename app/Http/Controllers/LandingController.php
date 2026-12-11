@@ -100,7 +100,7 @@ final class LandingController extends Controller
         $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
         $savingsCents = 12 * $monthlyCents - $yearlyCents;
 
-        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('login');
+        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register');
         $contactEmail = $this->nonEmpty(config('ftdsk.landing.contact_email'));
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
         $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
