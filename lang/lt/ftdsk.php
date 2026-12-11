@@ -422,6 +422,7 @@ return [
         'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
+        'sections' => 'Skyriai', // RU: Разделы
         'by' => 'Fotografas: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Užsisakyti fotosesiją',
