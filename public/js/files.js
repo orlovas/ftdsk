@@ -6,6 +6,8 @@ window.ftdskFiles = (function () {
     'use strict';
 
     var wakeLock = null;
+    // Kas dabar prašo neužmigti: tame pačiame puslapyje įkėlimas ir atsisiuntimas gali eiti kartu.
+    var awakeFor = new Set();
 
     function text(template, params) {
         return Object.keys(params || {}).reduce(function (result, key) {
@@ -121,7 +123,9 @@ window.ftdskFiles = (function () {
         };
     }
 
-    function holdAwake() {
+    function holdAwake(holder) {
+        awakeFor.add(holder || 'upload');
+
         if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') {
             return;
         }
@@ -136,8 +140,10 @@ window.ftdskFiles = (function () {
         });
     }
 
-    function releaseAwake() {
-        if (wakeLock) {
+    function releaseAwake(holder) {
+        awakeFor.delete(holder || 'upload');
+
+        if (wakeLock && awakeFor.size === 0) {
             wakeLock.release().catch(function () {});
         }
     }

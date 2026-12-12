@@ -164,6 +164,46 @@ class RawDownloadTest extends TestCase
         $this->assertSame(0, $this->originals->downloadUrlsIssued);
     }
 
+    public function test_the_guest_page_exists_only_where_raw_is_offered_and_returns_there_after_the_password(): void
+    {
+        $page = route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+        $this->get($page)->assertNotFound();
+
+        $this->offer();
+        $this->get($page)->assertRedirect($this->urlOf($this->album));
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas'])->assertRedirect($page);
+        $this->get($page)->assertOk()->assertSee('id="raw-download-config"', false)->assertSee('js/raw-download.js', false);
+    }
+
+    public function test_the_photographer_page_offers_the_download_the_switch_and_the_guest_link(): void
+    {
+        $page = route('app.albums.raw', $this->album);
+        $this->asDevice($this->ownerDevice)->get($page)->assertDontSee('id="raw-download-config"', false)
+            ->assertSee('name="raw_for_guests"', false);
+
+        $this->raw('IMG_1.CR3');
+        $this->offer();
+        $html = (string) $this->asDevice($this->ownerDevice)->get($page)
+            ->assertSee('id="raw-download-config"', false)
+            ->assertSee(route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]))->getContent();
+        $this->assertSame(1, substr_count($html, 'js/files.js'));
+    }
+
+    public function test_the_page_is_refused_like_the_files(): void
+    {
+        $url = route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary, 'raw_for_guests' => true,
+            'temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
+        $this->get($url)->assertNotFound();
+
+        $this->offer();
+        $this->album->forceFill(['blocked_at' => now()])->save();
+        $this->get($url)->assertStatus(451);
+    }
+
     private function offer(): void
     {
         $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'raw_for_guests' => true])->save();

@@ -32,5 +32,5 @@
 </div>
 
 <script type="application/json" id="raw-config">@json($upload)</script>
-<script src="{{ asset('js/files.js') }}"></script>
+@include('partials.files-js')
 <script src="{{ asset('js/raw.js') }}"></script>

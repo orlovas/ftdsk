@@ -26,6 +26,24 @@
         <p class="error" role="alert">{{ $message }}</p>
     @endforeach
 
+    @if (session('raw_guests_saved'))
+        <p role="status">{{ __('ftdsk.raw.guests.saved') }}</p>
+    @endif
+    @if ($download !== null)
+        @include('partials.raw-download')
+    @endif
+    @if ($guests !== null)
+        <form class="stack" method="post" action="{{ route('app.albums.raw.guests', ['album' => $album->id]) }}">
+            @csrf
+            <label><input type="checkbox" name="raw_for_guests" value="1" @checked($guests['allowed'])> {{ __('ftdsk.raw.guests.label') }}</label>
+            <p class="muted small">{{ __('ftdsk.raw.guests.hint') }}</p>
+            <button class="link link--button" type="submit">{{ __('ftdsk.raw.guests.save') }}</button>
+        </form>
+        @if ($guests['url'] !== null)
+            <p class="muted small">{{ __('ftdsk.raw.guests.link') }}: <a class="link" href="{{ $guests['url'] }}">{{ $guests['url'] }}</a></p>
+        @endif
+    @endif
+
     @if ($upload !== null)
         @include('app._raw-upload')
     @endif

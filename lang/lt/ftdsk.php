@@ -459,6 +459,25 @@ return [
     ],
 
     'gallery' => [
+        'raw' => [
+            'lead' => 'Originalūs kameros failai. Pasirink tuščią aplanką – visi failai bus atsisiųsti į jį.',
+            'start' => 'Atsisiųsti visus į aplanką',
+            'unsupported' => 'RAW atsisiųsti galima tik kompiuteriu, naršyklėje Chrome arba Edge.',
+            'count' => ':done iš :total',
+            'checking' => 'Gaunamas sąrašas…',
+            'downloading' => 'Siunčiama. Neuždaryk šio lango.',
+            'retrying' => 'Ryšys nutrūko, bandoma dar kartą…',
+            'offline' => 'Nėra interneto ryšio. Atsisiuntimas tęsis pats.',
+            'done' => 'Visi failai atsisiųsti.',
+            'done_with_problems' => 'Baigta, bet ne visi failai atsisiųsti. Sąrašas žemiau.',
+            'exists' => 'aplanke jau yra kitas failas tokiu vardu',
+            'failed' => 'atsisiųsti nepavyko, pasirink tą patį aplanką dar kartą',
+            'disk' => 'Nepavyko įrašyti į diską. Patikrink laisvą vietą ir pasirink tą patį aplanką dar kartą.',
+            'error' => 'Įvyko klaida. Perkrauk puslapį ir pasirink tą patį aplanką dar kartą.',
+            'unwritable' => 'nepavyko įrašyti šio failo į aplanką',
+            'pending' => 'Atsisiųsta. Dar tikrinama failų: :count – po kelių minučių pasirink tą patį aplanką dar kartą.',
+            'empty' => 'RAW failų dar nėra.',
+        ],
         'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
@@ -531,6 +550,13 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'guests' => [
+            'label' => 'Leisti galerijos svečiams atsisiųsti RAW',
+            'hint' => 'Veikia tik galerijose su nuolatiniu slaptažodžiu.',
+            'save' => 'Išsaugoti',
+            'saved' => 'Išsaugota.',
+            'link' => 'Nuoroda svečiams',
+        ],
         'upload' => [
             'stopped' => 'Įkėlimas nutrūko: ne visi failai įkelti. Pasirink tą patį aplanką dar kartą.',
             'busy' => 'Šie failai nepridėti: dar keliami ankstesni. Įkelk juos, kai įkėlimas baigsis.',
@@ -560,7 +586,7 @@ return [
         ],
         'link' => 'RAW failai',
         'title' => 'RAW failai',
-        'lead' => 'Originalūs kameros failai. Galerijos svečiai jų nemato.',
+        'lead' => 'Originalūs kameros failai.',
         'usage' => 'Užimta :used iš :limit',
         'empty' => 'RAW failų šioje galerijoje nėra.',
         'refused' => 'Šie failai neįkelti: tai ne RAW arba įkėlimas nutrūko. Pasirink aplanką dar kartą.',
