@@ -5,7 +5,7 @@ namespace App\Storage;
 use Aws\Signature\S3SignatureV4;
 
 /**
- * Pasirašytam PUT įtraukia Content-Length į pasirašytas antraštes (If-None-Match kol kas lieka nepasirašomas).
+ * Pasirašytam PUT įtraukia Content-Length ir If-None-Match į pasirašytas antraštes.
  *
  * AWS SDK šios antraštės pasirašomose nuorodose nepasirašo (SignatureV4::getHeaderBlacklist(): content-length,
  * if-none-match ir kt.), todėl „ContentLength“ PutObject komandoje pats savaime nieko neriboja: SignedHeaders
@@ -23,7 +23,7 @@ final class PutSignature extends S3SignatureV4
     {
         $blacklist = parent::getHeaderBlacklist();
 
-        unset($blacklist['content-length']);
+        unset($blacklist['content-length'], $blacklist['if-none-match']);
 
         return $blacklist;
     }

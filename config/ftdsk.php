@@ -513,6 +513,9 @@ return [
         'key' => env('ORIGINALS_KEY'),
         'secret' => env('ORIGINALS_SECRET'),
         'path_style' => (bool) env('ORIGINALS_PATH_STYLE', true),
+        // Įkėlimo nuorodos su „If-None-Match: *“. Įjungti tik kai kibiro CORS leidžia šią antraštę, kitaip
+        // naršyklė neįkels nė vieno failo.
+        'conditional_put' => (bool) env('ORIGINALS_CONDITIONAL_PUT', false),
     ],
 
     /*

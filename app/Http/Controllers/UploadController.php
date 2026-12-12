@@ -12,6 +12,7 @@ use App\Models\Photo;
 use App\Services\GalleryShare;
 use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
+use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\DisplayTime;
 use App\Support\Limits;
@@ -144,6 +145,7 @@ class UploadController extends Controller
                 'progress' => $album === null ? null : $this->progress($album),
                 'csrf' => csrf_token(),
                 'locale' => app()->getLocale(),
+                'putHeaders' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'urls' => [
                     'createAlbum' => route('app.albums.store'),
                     'album' => route('app.albums.show', ['album' => '__ALBUM__']),

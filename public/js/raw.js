@@ -147,6 +147,9 @@
             var request = new XMLHttpRequest();
 
             request.open('PUT', url);
+            Object.keys(config.putHeaders).forEach(function (name) {
+                request.setRequestHeader(name, config.putHeaders[name]);
+            });
             request.upload.onprogress = function (event) {
                 state.sending.set(file, event.loaded);
                 queueRender();
@@ -163,7 +166,8 @@
     async function send(item, opened) {
         var status = await put(opened.url, item.file);
 
-        if (status < 200 || status >= 300) {
+        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        if (status !== 412 && (status < 200 || status >= 300)) {
             return false;
         }
 
