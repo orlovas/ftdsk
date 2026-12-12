@@ -91,7 +91,7 @@ final class Quota
         $used = $this->rawUsedBytes($account);
 
         if ($used + $newBytes > $limit) {
-            throw new QuotaExceeded($limit, $used, $newBytes);
+            throw new QuotaExceeded($limit, $used, $newBytes, raw: true);
         }
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +41,27 @@ class RawFile extends Model
             'deleted_at' => 'datetime',
             'purged_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Šiukšlinėje, kaip nuotrauka (Photo::scopeInTrash): atkurti galima tik priimtą failą.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeInTrash(Builder $query): void
+    {
+        $query->whereNull('purged_at')->whereNotNull('uploaded_at')->where('deleted_at', '>', Photo::trashTermEnd());
+    }
+
+    /**
+     * Metas ištrinti fiziškai, kaip Photo::scopeDueForPurge; atmesti ir nebaigti įkėlimai – taip pat.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeDueForPurge(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '<=', Photo::purgeBefore())
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
     }
 
     /**

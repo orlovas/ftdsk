@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\RawFile;
 use App\Models\ZipPart;
 use App\Storage\ArchiveStore;
 use App\Storage\ArchiveStoreUnavailable;
@@ -22,7 +23,8 @@ use Throwable;
  *
  * Trinama tik tai, kas šiukšlinėje išbuvo trash.days ir dar purge_grace_minutes (Photo::dueForPurge); operatoriaus
  * užblokuotos galerijos neliečiamos. Nuotrauka pažymima purged_at tik po to, kai ištrinti visi jos objektai: peržiūros,
- * originalas, antra kopija ir albumo ZIP dalys, kuriose ji galėjo būti. Bet kuri klaida palieka ją kitam kartui.
+ * originalas, antra kopija ir albumo ZIP dalys, kuriose ji galėjo būti; RAW failas – tik objektas saugykloje. Bet kuri
+ * klaida palieka juos kitam kartui.
  * Eilutės duomenų bazėje lieka.
  */
 final class TrashPurger
@@ -40,24 +42,26 @@ final class TrashPurger
         private readonly PhotoTransitions $transitions,
         private readonly AlbumTrash $albums,
         private readonly ZipPartTransitions $parts,
+        private readonly RawTransitions $raw,
     ) {}
 
     /**
      * Ką trintų: skaičiai be jokių pakeitimų.
      *
-     * @return array{photos: int, albums: int, dumps: int}
+     * @return array{photos: int, raw: int, albums: int, dumps: int}
      */
     public function pending(): array
     {
         return [
             'photos' => Photo::query()->dueForPurge()->count(),
+            'raw' => RawFile::query()->dueForPurge()->count(),
             'albums' => $this->dueAlbums()->count(),
             'dumps' => count($this->expiredDumps()),
         ];
     }
 
     /**
-     * @return array{photos: int, albums: int, dumps: int, failed: int}
+     * @return array{photos: int, raw: int, albums: int, dumps: int, failed: int}
      */
     public function purge(): array
     {
@@ -70,6 +74,7 @@ final class TrashPurger
         // Įkėlimas, prasidėjęs perkėlimo akimirką, galėjo palikti nuotrauką be deleted_at.
         foreach ($albums as $album) {
             $this->transitions->deleteWithAlbum($album, $album->trashed_at ?? Carbon::now());
+            $this->raw->deleteWithAlbum($album, $album->trashed_at ?? Carbon::now());
         }
 
         $photos = 0;
@@ -83,10 +88,14 @@ final class TrashPurger
             $photos += $this->purgeAlbumPhotos((string) $albumId);
         }
 
+        // Nuotraukų klaidos (pvz., antros saugyklos) neturi stabdyti RAW, kuriems jos nereikia.
+        $this->consecutive = 0;
+        $raw = $this->purgeRaw();
         $done = 0;
 
         foreach ($albums as $album) {
-            if (! $this->stopped() && ! $album->photos()->whereNull('purged_at')->exists()) {
+            if (! $this->stopped() && ! $album->photos()->whereNull('purged_at')->exists()
+                && ! $album->rawFiles()->whereNull('purged_at')->exists()) {
                 $done += (int) $this->attempt('album '.$album->id, function () use ($album): void {
                     $this->eraseZips($album->id, Carbon::now());
                     $this->albums->markPurged($album);
@@ -94,7 +103,29 @@ final class TrashPurger
             }
         }
 
-        return ['photos' => $photos, 'albums' => $done, 'dumps' => $dumps, 'failed' => $this->failures];
+        return ['photos' => $photos, 'raw' => $raw, 'albums' => $done, 'dumps' => $dumps, 'failed' => $this->failures];
+    }
+
+    /** RAW turi tik vieną objektą: nei peržiūrų, nei antros kopijos, nei ZIP. */
+    private function purgeRaw(): int
+    {
+        $purged = 0;
+
+        // Tvarka atsitiktinė, kaip nuotraukų: nuolat krentantys objektai neužstoja likusių.
+        foreach (RawFile::query()->dueForPurge()->pluck('id')->shuffle()->chunk(500) as $ids) {
+            foreach (RawFile::query()->dueForPurge()->whereIn('id', $ids)->get() as $raw) {
+                if ($this->stopped()) {
+                    return $purged;
+                }
+
+                $purged += (int) $this->attempt('raw '.$raw->id, function () use ($raw): void {
+                    $this->originals->erase($raw->original_key);
+                    $this->raw->markPurged($raw);
+                });
+            }
+        }
+
+        return $purged;
     }
 
     private function purgeDumps(): int
