@@ -8,11 +8,14 @@ use App\Models\Account;
 use App\Models\Album;
 use App\Models\RawFile;
 use App\Services\RawTransitions;
+use App\Storage\OriginalStore;
 use App\Uploads\RawSignature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -61,6 +64,9 @@ class RawVerifyTest extends TestCase
             'mp4 as cr3' => ['cr3', "\0\0\0\x18ftypisom\0\0\0\x01", false],
             'zip as arw' => ['arw', "PK\x03\x04\x14\0", false],
             'raw as xmp' => ['xmp', "II*\0\x08\0\0\0", false],
+            'xmp with a comment first' => ['xmp', "<!-- exported -->\n<x:xmpmeta", true],
+            'xmp utf-16' => ['xmp', "\xFF\xFE<\0?\0x\0", true],
+            'xmp after long blank' => ['xmp', str_repeat(' ', 200).'<x:xmpmeta', true],
             'empty' => ['dng', '', false],
         ];
     }
@@ -122,6 +128,32 @@ class RawVerifyTest extends TestCase
         $this->verify($raw)->assertReleased();
 
         $this->assertNull($raw->refresh()->sha256);
+    }
+
+    public function test_a_refusal_by_the_store_is_reported_and_not_retried_at_once(): void
+    {
+        $raw = $this->uploaded('a.cr3', self::CR3);
+        $this->mock(OriginalStore::class)->shouldReceive('read')->once()->andThrow(new RuntimeException('403'));
+        Log::spy();
+
+        $this->verify($raw)->assertNotReleased()->assertNotFailed();
+
+        Log::shouldHaveReceived('error')->once();
+        $this->assertNull($raw->refresh()->sha256);
+        $this->assertNull($raw->deleted_at);
+    }
+
+    public function test_a_file_deleted_meanwhile_is_not_touched(): void
+    {
+        $raw = $this->uploaded('a.cr3', self::CR3);
+        $raw->forceFill(['deleted_at' => now()->startOfSecond()])->save();
+        $deletedAt = $raw->refresh()->deleted_at;
+
+        $this->app->make(RawTransitions::class)->reject($raw, str_repeat('0', 64));
+
+        $this->assertNull($raw->refresh()->sha256);
+        $this->assertNotNull($raw->uploaded_at);
+        $this->assertEquals($deletedAt, $raw->deleted_at);
     }
 
     public function test_the_sweeper_confirms_what_the_browser_did_not(): void
