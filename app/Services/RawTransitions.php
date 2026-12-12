@@ -10,9 +10,11 @@ use App\Models\RawFile;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\Limits;
+use App\Uploads\RawName;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -232,6 +234,8 @@ final class RawTransitions
                 $this->quota->assertRawFits($account, (int) $files->sum(fn (RawFile $raw) => $raw->bytes ?? $raw->bytes_declared));
             }
 
+            $this->freeNames($album, $files);
+
             foreach ($files as $raw) {
                 $raw->deleted_at = null;
                 $raw->save();
@@ -239,6 +243,35 @@ final class RawTransitions
 
             return $files->count();
         });
+    }
+
+    /**
+     * Grąžinamas failas negauna gyvo failo vardo: kol jis buvo šiukšlinėje, tuo vardu galėjo būti įkeltas kitas.
+     * .xmp gauna tą patį numerį kaip jo kadras. Objekto raktas nesikeičia.
+     *
+     * @param  Collection<int, RawFile>  $files
+     */
+    private function freeNames(Album $album, Collection $files): void
+    {
+        $taken = $album->rawFiles()->whereNull('deleted_at')->pluck('original_name')
+            ->mapWithKeys(fn (string $name): array => [mb_strtolower($name) => true])->all();
+        $numbers = [];
+
+        // Pirma kadrai, paskui .xmp: numerį parenka kadras.
+        foreach ($files->sortBy(fn (RawFile $raw): bool => RawName::isSidecar($raw->original_name)) as $raw) {
+            $stem = mb_strtolower(RawName::stem($raw->original_name));
+            $number = $numbers[$stem] ?? 1;
+            $name = RawName::numbered($raw->original_name, $number);
+
+            for ($next = 2; isset($taken[mb_strtolower($name)]); $next++) {
+                $number = $next;
+                $name = RawName::numbered($raw->original_name, $number);
+            }
+
+            $numbers[$stem] = $number;
+            $taken[mb_strtolower($name)] = true;
+            $raw->original_name = $name;
+        }
     }
 
     /**

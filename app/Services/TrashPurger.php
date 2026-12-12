@@ -88,6 +88,8 @@ final class TrashPurger
             $photos += $this->purgeAlbumPhotos((string) $albumId);
         }
 
+        // Nuotraukų klaidos (pvz., antros saugyklos) neturi stabdyti RAW, kuriems jos nereikia.
+        $this->consecutive = 0;
         $raw = $this->purgeRaw();
         $done = 0;
 
