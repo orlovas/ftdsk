@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
 @section('title', __('register.title'))
-@section('page-class', 'page--narrow')
+@section('page-class', 'page--narrow page--register')
 
 @section('content')
-    <h1 class="title">{{ __('register.title') }}</h1>
-    <p>{{ __('register.lead') }}</p>
+    <h1 class="title display-font">{{ __('register.title') }}</h1>
+    <p class="lead">{{ __('register.lead') }}</p>
 
     <form class="form-contents stack" method="post" action="{{ route('register.store') }}" novalidate>
         @csrf
@@ -16,29 +16,30 @@
 
         <div class="stack stack--tight">
             <label class="label" for="register-email">{{ __('register.email') }}</label>
-            <input class="field" id="register-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email">
+            <input class="field stack__field" id="register-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email"@error('email') aria-invalid="true" aria-describedby="register-email-error"@enderror>
             @error('email')
-                <p class="error" role="alert">{{ $message }}</p>
+                <p class="error" id="register-email-error" role="alert">{{ $message }}</p>
             @enderror
         </div>
 
         <div class="stack stack--tight">
             <label class="label" for="register-slug">{{ __('register.slug') }}</label>
-            <input class="field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
-                   autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="register-slug-hint">
+            <input class="field stack__field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
+                   autocomplete="off" autocapitalize="none" spellcheck="false"
+                   aria-describedby="register-slug-hint{{ $errors->has('slug') ? ' register-slug-error' : '' }}"@error('slug') aria-invalid="true"@enderror>
             <p class="muted" id="register-slug-hint">{{ __('register.slug_hint', ['host' => parse_url((string) config('app.url'), PHP_URL_HOST)]) }}</p>
             @error('slug')
-                <p class="error" role="alert">{{ $message }}</p>
+                <p class="error" id="register-slug-error" role="alert">{{ $message }}</p>
             @enderror
         </div>
 
         <div>
             <label class="choice__label">
-                <input type="checkbox" name="terms" value="1" @checked(old('terms'))>
-                {{ __('register.terms_before') }} <a class="link" href="{{ route('beta.terms') }}" target="_blank" rel="noopener">{{ __('register.terms_link') }}</a>
+                <input type="checkbox" name="terms" value="1" @checked(old('terms'))@error('terms') aria-invalid="true" aria-describedby="register-terms-error"@enderror>
+                <span>{{ __('register.terms_before') }} <a class="link" href="{{ route('beta.terms') }}" target="_blank" rel="noopener">{{ __('register.terms_link') }}</a></span>
             </label>
             @error('terms')
-                <p class="error" role="alert">{{ $message }}</p>
+                <p class="error" id="register-terms-error" role="alert">{{ $message }}</p>
             @enderror
         </div>
 
@@ -46,7 +47,7 @@
             <p class="error" role="alert">{{ $message }}</p>
         @enderror
 
-        <button class="button" type="submit">{{ __('register.submit') }}</button>
+        <button class="button button--block" type="submit">{{ __('register.submit') }}</button>
     </form>
 
     <p class="muted"><a class="link" href="{{ route('login') }}">{{ __('register.have_account') }}</a></p>
