@@ -221,6 +221,26 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertSame($found, $mine());
     }
 
+    public function test_partial_files_of_one_directory_can_be_listed_and_erased_by_their_own_path(): void
+    {
+        try {
+            $this->store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'y'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch) {
+            // Laukiama: lieka vienas *.part failas.
+        }
+
+        $found = $this->store->partialFiles($this->prefix);
+
+        $this->assertCount(1, $found);
+        $this->assertStringStartsWith($this->prefix.'/photo.', $found[0]['path']);
+        $this->assertSame([], $this->store->partialFiles($this->prefix.'/nera'));
+
+        $this->store->erase($found[0]['path']);
+
+        $this->assertSame([], $this->store->partialFiles($this->prefix));
+    }
+
     public function test_a_missing_root_directory_is_an_error_not_an_empty_list(): void
     {
         $store = new SftpArchiveStore(['root' => '/archive/nera-'.Str::ulid()] + config('ftdsk.archive'));

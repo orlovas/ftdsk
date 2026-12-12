@@ -132,6 +132,48 @@ class TrashPurgeTest extends TestCase
         $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('database dumps: 0')->assertSuccessful();
     }
 
+    public function test_zip_parts_that_cannot_hold_the_deleted_photo_stay(): void
+    {
+        config(['ftdsk.zip.max_files' => 3]);
+        $photos = array_map(fn (string $name): Photo => $this->copied($name.'.jpg'), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+        $this->travel(2)->hours();
+        app(ZipReconciler::class)->reconcile($this->album);
+        $parts = ZipPart::query()->get();
+        $this->assertSame([1, 2, 3], $parts->pluck('number')->unique()->sort()->values()->all());
+        foreach ($parts as $part) {
+            $this->originals->putContents($part->key, 'zip '.$part->number);
+        }
+        // „e“ – antros dalies viduryje.
+        $this->transitions->delete($this->album, [$photos[4]->id]);
+        $this->travel((int) config('ftdsk.trash.days') + 1)->days();
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('photos: 1')->assertSuccessful();
+
+        foreach ($parts as $part) {
+            $erased = $part->number === 2;
+            $this->assertSame($erased, ! isset($this->originals->objects[$part->key]), 'part '.$part->number);
+            $this->assertSame($erased ? 'stale' : 'building', $part->refresh()->state->value);
+        }
+    }
+
+    public function test_leftovers_of_failed_database_dumps_are_erased_by_the_same_term(): void
+    {
+        $this->travelTo('2027-03-01 02:30:00 UTC');
+        // Naujausia užbaigta kopija sena: ji lieka, o nebaigti failai jos nepakeičia.
+        $this->archive->place('db/ftdsk-20261201T013000Z.dump.age', 'dump');
+        $old = 'db/ftdsk-20261205T013000Z.dump.age.01JE0000000000000000000000.part';
+        $fresh = 'db/ftdsk-20270228T013000Z.dump.age.01JN0000000000000000000000.part';
+        $env = 'env/ftdsk-20261201T013000Z.env.age.01JE0000000000000000000000.part';
+        foreach ([$old, $fresh, $env] as $path) {
+            $this->archive->partials[] = ['path' => $path, 'bytes' => 1, 'modified' => null];
+        }
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('database dumps: 1')->assertSuccessful();
+
+        $this->assertSame([$fresh, $env], array_column($this->archive->partials, 'path'));
+        $this->assertSame(['db/ftdsk-20261201T013000Z.dump.age'], array_keys($this->archive->contents));
+    }
+
     /** Apdorota nuotrauka su antra kopija. */
     private function copied(string $name): Photo
     {

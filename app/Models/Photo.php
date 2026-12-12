@@ -176,7 +176,7 @@ class Photo extends Model
      */
     public function scopeInTrash(Builder $query): void
     {
-        $query->whereNull('purged_at')->where('deleted_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
+        $query->whereNull('purged_at')->where('deleted_at', '>', self::trashTermEnd());
     }
 
     /**
@@ -193,6 +193,12 @@ class Photo extends Model
 
     public static function purgeBefore(): Carbon
     {
-        return now()->subDays((int) config('ftdsk.trash.days'))->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));
+        return self::trashTermEnd()->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));
+    }
+
+    /** Kas pateko į šiukšlinę šiuo metu ar anksčiau, to atkurti nebegalima: trash.days praėjo. */
+    public static function trashTermEnd(): Carbon
+    {
+        return now()->subDays((int) config('ftdsk.trash.days'));
     }
 }
