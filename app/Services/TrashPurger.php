@@ -97,6 +97,18 @@ final class TrashPurger
         return ['photos' => $photos, 'albums' => $done, 'dumps' => $dumps, 'failed' => $this->failures];
     }
 
+    /**
+     * Tik duomenų bazės kopijos (D-365): jų senėjimas nepriklauso nuo šiukšlinės trynimo jungiklio.
+     *
+     * @return array{dumps: int, failed: int}
+     */
+    public function rotateDumps(): array
+    {
+        $this->failures = $this->consecutive = 0;
+
+        return ['dumps' => $this->purgeDumps(), 'failed' => $this->failures];
+    }
+
     private function purgeDumps(): int
     {
         if ($this->stopped()) {

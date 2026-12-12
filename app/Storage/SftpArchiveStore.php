@@ -157,6 +157,10 @@ final class SftpArchiveStore implements ArchiveStore
 
                 if (str_starts_with($name, basename($key).'.') && str_ends_with($name, self::TEMPORARY_SUFFIX)) {
                     $this->filesystem()->delete($directory.'/'.$name);
+
+                    if ($this->filesystem()->fileExists($directory.'/'.$name)) {
+                        throw new ArchiveStoreUnavailable('The partial file is still there after deleting: '.$directory.'/'.$name);
+                    }
                 }
             }
         });
