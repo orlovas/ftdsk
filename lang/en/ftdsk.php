@@ -91,6 +91,15 @@ return [
         'reserved' => 'This word is reserved by the system.',
         'taken' => 'This address part is already taken.',
         'missing' => 'No --slug given: without an address part, this account can\'t publish galleries.',
+        'change_title' => 'Address',
+        'change_lead' => 'Your galleries are available at :host/address/… You can change the address until you publish your first gallery.',
+        'change_label' => 'Address part',
+        'change_hint' => ':min to :max characters: lowercase letters without diacritics, digits and hyphens between them. Once your first gallery is published, you can\'t change the address. The old address is released immediately.',
+        'change_warning' => 'After you change the address, links you shared earlier will stop working.',
+        'change_save' => 'Save address',
+        'change_saved' => 'Address changed.',
+        'change_locked' => 'The address can no longer be changed: a gallery has been published and clients may have its link.',
+        'change_same' => 'This is already your address.',
     ],
 
     'email' => [
