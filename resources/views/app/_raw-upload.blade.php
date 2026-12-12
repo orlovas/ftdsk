@@ -33,4 +33,4 @@
 
 <script type="application/json" id="raw-config">@json($upload)</script>
 @include('partials.files-js')
-<script src="{{ asset('js/raw.js') }}"></script>
+<script src="{{ asset('js/raw.js') }}?v={{ filemtime(public_path('js/raw.js')) }}"></script>

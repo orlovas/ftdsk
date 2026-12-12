@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { rawChecks } from './raw.mjs';
 
 const FILES = Number(process.env.FILES || 453);
 const PHOTOS = process.env.PHOTOS || path.join(path.dirname(new URL(import.meta.url).pathname), 'photos');
@@ -519,6 +520,9 @@ try {
     const logged = Number(execFileSync('docker', ['compose', 'exec', '-T', 'app', 'sh', '-c', `grep -c "Photo processing failed.*${brokenId}" storage/logs/laravel.log 2>/dev/null || true`], { encoding: 'utf8' }).trim() || 0);
     check('PR3-5: klaida įrašyta į žurnalą (būtent šios nuotraukos)', /^[0-9A-Za-z]+$/.test(brokenId) && logged > 0, `įrašų: ${logged}`);
     check('PR3-5: nepavykusi nuotrauka kvotos neberiboja', sql(`select a.bytes_originals = (select coalesce(sum(p.bytes), 0) from photos p join albums b on b.id = p.album_id where b.account_id = a.id and p.deleted_at is null and p.status in ('processing', 'ready')) from accounts a join albums b on b.account_id = a.id where b.id = '${brokenAlbum}'`) === 't');
+
+    // RAW: įkėlimas, 412 ir atsisiuntimas (raw.mjs).
+    await rawChecks({ page: await openPage(`${APP}/app`), album: brokenAlbum, app: APP, storage: S3, root, sql, check });
 
     // S2: ar kuris nors puslapis ar užklausa pažeidė Content-Security-Policy (S2b: antraštė jau blokuoja).
     const cspLines = [...violations.values()].map((v) => `${v.directive} ← ${v.blocked} (${v.page}, ${v.disposition})`);

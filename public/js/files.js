@@ -148,6 +148,28 @@ window.ftdskFiles = (function () {
         }
     }
 
+    /** POST į programą su JSON. Grąžina atsakymą arba null, kai nėra ryšio. */
+    function post(url, csrf, body) {
+        return fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify(body || {}),
+        }).catch(function () {
+            return null;
+        });
+    }
+
+    /** Kiek sekundžių laukti prieš kitą bandymą: paskutinė pauzė kartojama. */
+    function retryDelay(delays, attempt) {
+        return delays[Math.min(attempt, delays.length - 1)];
+    }
+
+    /** Ar pasirašyta nuoroda dar galios bent tiek minučių. */
+    function isFresh(expiresAt, marginMinutes) {
+        return expiresAt - Date.now() > marginMinutes * 60000;
+    }
+
     var hashing = Promise.resolve();
 
     /**
@@ -173,6 +195,9 @@ window.ftdskFiles = (function () {
     }
 
     return {
+        post: post,
+        retryDelay: retryDelay,
+        isFresh: isFresh,
         sha256: sha256,
         text: text,
         formatBytes: formatBytes,

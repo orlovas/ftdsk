@@ -22,6 +22,10 @@ Apdorojimo laikas priklauso nuo mašinos: darbuotojų du, po vieną libvips gij�
 
 GitHub Actions šį testą paleidžia darbe „stack“.
 
+## RAW
+
+`raw.mjs` (paleidžia `upload.mjs` pabaigoje): RAW įkėlimas, 412 su tuo pačiu ir kitu turiniu, atsisiuntimas į aplanką su nutrūkimu.
+
 ## Tinklelio išdėstymas
 
 `grid.mjs` tikrina tikrą `public/css/ftdsk.css`: galerijos ir viršelio pasirinkimo eilės užpildo plotį, kadrai neapkarpyti, paskutinė eilė netempiama.

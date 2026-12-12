@@ -98,9 +98,7 @@
     }
 
     function retryDelay(attempt) {
-        var delays = limits.retryDelaysSeconds;
-
-        return delays[Math.min(attempt, delays.length - 1)];
+        return common.retryDelay(limits.retryDelaysSeconds, attempt);
     }
 
     function fail(error) {
@@ -120,23 +118,8 @@
      */
     async function api(target, body) {
         for (var attempt = 0; ; attempt++) {
-            var response = null;
-
-            try {
-                response = await fetch(target, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': config.csrf,
-                    },
-                    body: JSON.stringify(body || {}),
-                });
-            } catch (networkError) {
-                // Nėra ryšio: laukiama ir bandoma vėl.
-                response = null;
-            }
+            // Nėra ryšio – null: laukiama ir bandoma vėl.
+            var response = await common.post(target, config.csrf, body);
 
             if (response !== null && response.status === 419) {
                 // Baigėsi puslapio seansas. Perkrovus eilė atkuriama, todėl perkrauname vieną kartą.
@@ -443,7 +426,7 @@
     function hasFreshUrl(fileId) {
         var entry = signed.get(fileId);
 
-        return Boolean(entry) && entry.expiresAt - Date.now() > limits.urlReuseMarginMinutes * 60000;
+        return Boolean(entry) && common.isFresh(entry.expiresAt, limits.urlReuseMarginMinutes);
     }
 
     async function signOne(fileId) {

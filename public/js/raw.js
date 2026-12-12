@@ -30,10 +30,8 @@
     }
 
     function wait(attempt) {
-        var delays = limits.retryDelaysSeconds;
-
         return new Promise(function (resolve) {
-            var timer = setTimeout(finish, delays[Math.min(attempt, delays.length - 1)] * 1000);
+            var timer = setTimeout(finish, common.retryDelay(limits.retryDelaysSeconds, attempt) * 1000);
 
             function finish() {
                 clearTimeout(timer);
@@ -113,18 +111,7 @@
     /** POST į programą. Kol nėra ryšio ar serveris laikinai neatsako, kartoja. */
     async function api(url, body) {
         for (var attempt = 0; ; attempt++) {
-            var response = null;
-
-            try {
-                response = await fetch(url, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf },
-                    body: JSON.stringify(body || {}),
-                });
-            } catch (networkError) {
-                response = null;
-            }
+            var response = await common.post(url, config.csrf, body);
 
             if (response !== null && response.status < 500 && response.status !== 429) {
                 if (response.ok || response.status === 422) {
@@ -169,8 +156,21 @@
         });
     }
 
+    /**
+     * Nuoroda galėjo pasenti, kol failas laukė eilėje (lėtas ryšys, dideli failai). Ką tik gauta naudojama visada:
+     * kitaip skubantis naršyklės laikrodis neleistų įkelti nieko.
+     */
+    function isStale(opened) {
+        return Date.now() - opened.received > 60000
+            && !common.isFresh(Date.parse(opened.expires_at), limits.urlReuseMarginMinutes);
+    }
+
     /** true – failas sutvarkytas (priimtas ar galutinai atmestas), false – reikia naujos nuorodos ar kito bandymo. */
     async function send(item, opened) {
+        if (isStale(opened)) {
+            return false;
+        }
+
         var status = await put(opened.url, item.file, opened.headers);
 
         // 412: objektas jau yra (If-None-Match). Paprastai tai ankstesnis to paties failo PUT, kurio atsakymas nebeatėjo.
@@ -244,6 +244,7 @@
                 }
 
                 if (verdict.status === 'upload') {
+                    verdict.received = Date.now();
                     queue.push({ item: item, opened: verdict });
                 } else if (verdict.status === 'done') {
                     state.done++;
