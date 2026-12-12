@@ -149,6 +149,18 @@ class RawScreenTest extends TestCase
         $this->assertNull($raw->refresh()->deleted_at);
     }
 
+    public function test_only_plus_gets_the_uploader(): void
+    {
+        $this->asDevice($this->device)->get(route('app.albums.raw', $this->album))
+            ->assertSee('id="raw-config"', false)->assertSee('js/raw.js', false);
+
+        $this->ready('IMG_1.CR3');
+        $this->accountOf($this->device)->forceFill(['plan' => Plan::Free])->save();
+
+        $this->asDevice($this->device)->get(route('app.albums.raw', $this->album))
+            ->assertOk()->assertDontSee('id="raw-config"', false)->assertDontSee('js/raw.js', false);
+    }
+
     public function test_nobody_else_sees_or_touches_the_files(): void
     {
         $raw = $this->ready('IMG_1.CR3');

@@ -33,6 +33,8 @@ class RawFilesController extends Controller
 
         return view('app.raw', [
             'album' => $album,
+            // Įkelti gali tik ftdsk+.
+            'upload' => $limit === 0 ? null : $this->uploadConfig($album),
             'usage' => $limit === 0 ? null : __('ftdsk.raw.usage', [
                 'used' => Number::fileSize($quota->rawUsedBytes($album->account), precision: 1),
                 'limit' => Number::fileSize($limit, precision: 1),
@@ -88,6 +90,36 @@ class RawFilesController extends Controller
         return $album->rawFiles()->whereNull('uploaded_at')->whereNull('purged_at')
             ->where('deleted_at', '>', Photo::trashTermEnd())
             ->orderBy('original_name')->pluck('original_name')->unique()->diff($live)->values();
+    }
+
+    /**
+     * Viskas, ko reikia public/js/raw.js: jokių tekstų ar skaičių pačiame scenarijuje.
+     *
+     * @return array<string, mixed>
+     */
+    private function uploadConfig(Album $album): array
+    {
+        $route = fn (string $name, array $extra = []): string => route($name, ['album' => $album->id] + $extra);
+
+        return [
+            'csrf' => csrf_token(),
+            'locale' => app()->getLocale(),
+            'urls' => [
+                'plan' => $route('app.albums.raw.plan'),
+                'open' => $route('app.albums.raw.open'),
+                'uploaded' => $route('app.albums.raw.uploaded', ['raw' => '__RAW__']),
+            ],
+            'limits' => [
+                'extensions' => config('ftdsk.raw.extensions'),
+                'sidecarExtensions' => config('ftdsk.raw.sidecar_extensions'),
+                'fileBytes' => (int) config('ftdsk.raw.file_bytes'),
+                'batchSize' => (int) config('ftdsk.raw.batch_size'),
+                'maxFiles' => (int) config('ftdsk.upload.max_plan_files'),
+                'parallel' => (int) config('ftdsk.raw.parallel'),
+                'retryDelaysSeconds' => config('ftdsk.upload.retry_delays_seconds'),
+            ],
+            'texts' => __('ftdsk.raw.upload'),
+        ];
     }
 
     /**

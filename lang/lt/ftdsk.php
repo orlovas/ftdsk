@@ -531,6 +531,31 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'upload' => [
+            'hint' => 'Nutempk aplanką su RAW failais arba pasirink jį. Tinka kameros RAW iki :mb MB ir .xmp.',
+            'count' => ':done iš :total',
+            'checking' => 'Tikrinama, ką reikia įkelti…',
+            'uploading' => 'Keliama',
+            'keep_open' => 'Neuždaryk šio lango, kol įkėlimas baigsis. Nutrūkus ryšiui, įkėlimas tęsis pats.',
+            'offline' => 'Nėra interneto ryšio. Įkėlimas tęsis pats, kai ryšys atsiras.',
+            'done' => 'Visi failai įkelti.',
+            'done_with_problems' => 'Įkėlimas baigtas, bet ne visi failai įkelti. Sąrašas žemiau.',
+            'nothing_new' => 'Naujų failų nėra – viskas jau įkelta.',
+            'nothing_found' => 'Tarp pasirinktų nėra RAW failų.',
+            'skipped' => 'Praleista ne RAW failų: :count',
+            'refresh' => 'Atnaujinti sąrašą',
+            'server_down' => 'Serveris neatsako. Bandoma dar kartą – skirtuko neuždaryk.',
+            'error' => 'Įvyko klaida. Perkrauk puslapį ir pasirink tą patį aplanką dar kartą.',
+            'too_many' => 'Aplanke per daug failų: daugiausia :max.',
+            'reason' => [
+                'type' => 'netinkamas failo tipas',
+                'size' => 'failas per didelis',
+                'empty' => 'tuščias failas',
+                'name' => 'per ilgas failo vardas',
+                'failed' => 'įkelti nepavyko, pasirink aplanką dar kartą',
+                'rejected' => 'nepriimta, pasirink aplanką dar kartą',
+            ],
+        ],
         'link' => 'RAW failai',
         'title' => 'RAW failai',
         'lead' => 'Originalūs kameros failai. Galerijos svečiai jų nemato.',
