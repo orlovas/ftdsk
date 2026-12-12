@@ -486,7 +486,7 @@
                 var id = batch[index];
 
                 if (item.status === 'upload') {
-                    signed.set(id, { photo: item.photo, url: item.url, expiresAt: Date.parse(item.expires_at) });
+                    signed.set(id, { photo: item.photo, url: item.url, headers: item.headers, expiresAt: Date.parse(item.expires_at) });
                     // Nuotraukos id išsaugomas faile: jo prireiks patvirtinimui ir perkrovus skirtuką.
                     uppy.setFileMeta(id, { photo: item.photo });
                 } else if (id !== fileId) {
@@ -497,7 +497,7 @@
             });
         }
 
-        return { url: signed.get(fileId).url };
+        return { url: signed.get(fileId).url, headers: signed.get(fileId).headers };
     }
 
     function refusal(status, reason) {
@@ -545,7 +545,7 @@
     /**
      * Failas įkeltas į saugyklą: serveris patikrina objektą ir pasako, ar nuotrauka priimta (D-027).
      */
-    async function confirm(fileId) {
+    async function confirm(fileId, existed) {
         var file = uppy.getFile(fileId);
         var photo = file && file.meta ? file.meta.photo : null;
 
@@ -572,7 +572,7 @@
             // įkėlimas su savo eiga, jo čia išmesti negalima.
             var current = uppy.getFile(fileId);
 
-            if (!current || current.isGhost || current.progress.uploadComplete) {
+            if (!current || current.isGhost || current.progress.uploadComplete || existed) {
                 forget(fileId);
             }
         } finally {
@@ -592,6 +592,14 @@
         if (error && error.ftdsk) {
             // Serveris atsisakė: kartoti nėra prasmės.
             settle(fileId, error.ftdsk);
+
+            return;
+        }
+
+        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        if (error && error.status === 412) {
+            attempts.delete(fileId);
+            confirm(fileId, true);
 
             return;
         }

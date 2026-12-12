@@ -142,11 +142,14 @@
     }
 
     /** Vienas PUT į saugyklą. Grąžina HTTP būseną, 0 – kai nutrūko ryšys. */
-    function put(url, file) {
+    function put(url, file, headers) {
         return new Promise(function (resolve) {
             var request = new XMLHttpRequest();
 
             request.open('PUT', url);
+            Object.keys(headers).forEach(function (name) {
+                request.setRequestHeader(name, headers[name]);
+            });
             request.upload.onprogress = function (event) {
                 state.sending.set(file, event.loaded);
                 queueRender();
@@ -161,9 +164,10 @@
 
     /** true – failas sutvarkytas (priimtas ar galutinai atmestas), false – reikia naujos nuorodos ar kito bandymo. */
     async function send(item, opened) {
-        var status = await put(opened.url, item.file);
+        var status = await put(opened.url, item.file, opened.headers);
 
-        if (status < 200 || status >= 300) {
+        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        if (status !== 412 && (status < 200 || status >= 300)) {
             return false;
         }
 

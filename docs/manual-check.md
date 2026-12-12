@@ -166,3 +166,19 @@ Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` 
 
 Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
 `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`
+
+## Sąlyginis įkėlimas (po PR `s1b`)
+
+Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINALS_CONDITIONAL_PUT=false`.
+
+1. Patikrinti CORS (vietoj SERVER – adresas): atsakyme `access-control-allow-headers` turi būti `if-none-match` arba `*`.
+   `ssh deploy@SERVER 'E=$(grep ^ORIGINALS_ENDPOINT= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && B=$(grep ^ORIGINALS_BUCKET= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && curl -s -i -X OPTIONS "$E/$B/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: if-none-match" | head -12'`
+2. Įjungti:
+   `ssh deploy@SERVER "sed -i '/^ORIGINALS_CONDITIONAL_PUT=/d' /srv/ftdsk/.env && printf '\nORIGINALS_CONDITIONAL_PUT=true\n' >> /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`
+3. Įkelti nuotrauką ir RAW. Naršyklės „Network“: PUT į saugyklą turi antraštę `If-None-Match: *` ir atsakymą 200.
+4. Svarbiausia, nes be šito apsaugos nėra arba įkėlimas sukasi be galo: „Network“ ant to PUT dešiniu klavišu → „Copy as fetch“,
+   įklijuoti į to paties puslapio „Console“, gale pridėjus `.then(r => r.status)`. `fetch` neturi failo, todėl prieš tai
+   pridėti `body: new Blob([new Uint8Array(N)])`, kur N – to failo dydis baitais. Turi grąžinti **412**. Jei 200 – saugykla
+   antraštės nepaiso; jei „CORS error“ – 412 naršyklė nemato. Abiem atvejais grąžinti `false`.
+   Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
+5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.

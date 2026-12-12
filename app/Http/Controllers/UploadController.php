@@ -12,6 +12,7 @@ use App\Models\Photo;
 use App\Services\GalleryShare;
 use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
+use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\DisplayTime;
 use App\Support\Limits;
@@ -83,6 +84,8 @@ class UploadController extends Controller
             'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['photo'] === null ? [] : [
                 'photo' => $item['photo']->id,
                 'url' => $item['url'],
+                // Kartu su nuoroda, ne puslapio nustatymuose: jungiklį perjungus atidarytas puslapis gauna tai, kas pasirašyta.
+                'headers' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'expires_at' => $item['photo']->upload_expires_at->toIso8601String(),
             ]), $opened),
             'progress' => $this->progress($album),

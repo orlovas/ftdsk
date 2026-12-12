@@ -56,6 +56,14 @@ final class FakeOriginalStore implements OriginalStore
         return 'https://originals.test/'.$key.'?expires='.$expiresAt->getTimestamp();
     }
 
+    /** @var array<string, string> */
+    public array $uploadHeaders = [];
+
+    public function uploadHeaders(): array
+    {
+        return $this->uploadHeaders;
+    }
+
     public function downloadUrl(string $key, string $filename, string $contentType, DateTimeInterface $expiresAt): string
     {
         $this->downloadUrlsIssued++;
