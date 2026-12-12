@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Account;
+use App\Models\Album;
+use App\Models\RawFile;
+use App\Storage\OriginalStore;
+use App\Storage\OriginalStoreUnavailable;
+use DateTimeInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Vienintelė vieta, kuri keičia RAW failo būseną (Q-106): uploaded_at, bytes ir deleted_at.
+ *
+ * „Keliama“ – uploaded_at tuščias; „Paruošta“ – saugykloje rastas lygiai deklaruoto dydžio objektas. Atmestas ar
+ * apleistas failas turi deleted_at ir tuščią uploaded_at: atkurti jo nėra ko. Iš saugyklos čia niekas netrinama.
+ */
+final class RawTransitions
+{
+    public function __construct(private readonly OriginalStore $originals) {}
+
+    /**
+     * Nauja eilutė su galutiniu, nebekeičiamu objekto raktu (5 invariantas). $name – vardas, kurį parinko RawIntake.
+     */
+    public function startUpload(Album $album, string $name, int $bytes, DateTimeInterface $expiresAt): RawFile
+    {
+        $raw = new RawFile;
+        $raw->id = $raw->newUniqueId();
+        $raw->album_id = $album->id;
+        $raw->original_key = RawFile::originalKey($album, $raw->id);
+        $raw->original_name = $name;
+        $raw->bytes_declared = $bytes;
+        $raw->upload_expires_at = Carbon::instance($expiresAt);
+        $raw->save();
+
+        return $raw;
+    }
+
+    /** Tam pačiam failui išduota nauja nuoroda. */
+    public function extendUpload(RawFile $raw, DateTimeInterface $expiresAt): RawFile
+    {
+        $raw->upload_expires_at = Carbon::instance($expiresAt);
+        $raw->save();
+
+        return $raw;
+    }
+
+    /**
+     * Objektas saugykloje ir jo dydis sutampa su deklaruotu – „Paruošta“; kito dydžio – atmetamas. Kol objekto nėra,
+     * nieko nekeičia. Kviesti galima kelis kartus.
+     *
+     * @throws OriginalStoreUnavailable kai saugykla neatsako; būsena tada nekeičiama
+     */
+    public function confirmUpload(RawFile $raw): RawFile
+    {
+        if (! $this->isUploading($raw)) {
+            return $raw;
+        }
+
+        // Į saugyklą kreipiamasi prieš transakciją, kad tinklo užklausa nelaikytų užrakto.
+        $actual = $this->originals->size($raw->original_key);
+
+        if ($actual === null) {
+            return $raw;
+        }
+
+        return DB::transaction(function () use ($raw, $actual): RawFile {
+            // Ta pati užraktų tvarka kaip visur: pirma paskyra.
+            Account::query()->lockForUpdate()->findOrFail($raw->album->account_id);
+            $locked = RawFile::query()->lockForUpdate()->findOrFail($raw->id);
+
+            if (! $this->isUploading($locked)) {
+                return $locked;
+            }
+
+            if ($actual !== $locked->bytes_declared) {
+                $locked->deleted_at = Carbon::now();
+                $locked->save();
+                Log::warning('RAW upload has an unexpected size.', ['raw' => $locked->id, 'declared' => $locked->bytes_declared, 'actual' => $actual]);
+
+                return $locked;
+            }
+
+            $locked->bytes = $actual;
+            $locked->uploaded_at = Carbon::now();
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    private function isUploading(RawFile $raw): bool
+    {
+        return $raw->uploaded_at === null && $raw->deleted_at === null;
+    }
+}
