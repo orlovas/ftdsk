@@ -75,6 +75,17 @@ class RawQuotaTest extends TestCase
         $quota->assertRawFits($account, 6 * self::MB + 1);
     }
 
+    public function test_resuming_a_started_upload_passes_even_over_the_quota(): void
+    {
+        // Riba sumažinta po to, kai failai jau pradėti kelti: nauja vieta neprašoma, todėl juos užbaigti galima.
+        $account = $this->account(Plan::Plus, ['raw_quota_bytes' => self::MB]);
+        $this->raw($this->album($account), declared: 4 * self::MB);
+
+        (new Quota)->assertRawFits($account, 0);
+
+        $this->expectNotToPerformAssertions();
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */

@@ -34,6 +34,20 @@ class RawSchemaTest extends TestCase
         $this->assertFalse(collect(Schema::getColumns('albums'))->keyBy('name')['raw_for_guests']['nullable']);
     }
 
+    public function test_the_keys_indexes_and_the_guest_default_are_in_the_database(): void
+    {
+        $indexes = collect(Schema::getIndexes('raw_files'));
+        $this->assertTrue($indexes->contains(fn (array $index) => $index['columns'] === ['original_key'] && $index['unique']));
+        $this->assertTrue($indexes->contains(fn (array $index) => $index['columns'] === ['album_id', 'deleted_at']));
+
+        $foreign = collect(Schema::getForeignKeys('raw_files'))->sole();
+        $this->assertSame(['album_id'], $foreign['columns']);
+        $this->assertSame('albums', $foreign['foreign_table']);
+
+        $default = collect(Schema::getColumns('albums'))->keyBy('name')['raw_for_guests']['default'];
+        $this->assertContains(trim((string) $default, "'"), ['0', 'false']);
+    }
+
     public function test_guests_get_no_raw_until_the_photographer_switches_it_on(): void
     {
         $this->assertFalse((new Album)->raw_for_guests);
