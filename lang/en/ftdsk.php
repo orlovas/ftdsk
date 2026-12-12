@@ -178,6 +178,8 @@ return [
                 'name' => 'the file name is too long',
                 'failed' => 'upload failed, choose the folder again',
                 'rejected' => 'not accepted, choose the folder again',
+                'different' => 'NOT uploaded: a different file with this name and size is already stored. Rename this file and upload it again',
+                'unverified' => 'NOT uploaded: the file could not be read, choose the folder again',
             ],
         ],
         'link' => 'RAW files',

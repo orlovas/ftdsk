@@ -558,14 +558,34 @@
         confirming++;
 
         try {
-            var confirmed = await api(url('uploaded', photo), {});
+            var body = {};
+
+            // Po 412 saugykloje gali būti kitas failas: serveris sulygina turinį.
+            if (existed) {
+                body.sha256 = await common.sha256(file.data);
+
+                if (body.sha256 === null) {
+                    state.problems.set(file.name, reasonText('unverified'));
+                    forget(fileId);
+
+                    return;
+                }
+            }
+
+            var confirmed = await api(url('uploaded', photo), body);
 
             applyProgress(confirmed.data.progress);
+
+            if (confirmed.data.retry) {
+                retry(fileId);
+
+                return;
+            }
 
             if (confirmed.data.stored) {
                 state.problems.delete(file.name);
             } else {
-                state.problems.set(file.name, reasonText('failed'));
+                state.problems.set(file.name, reasonText(confirmed.data.different ? 'different' : 'failed'));
             }
 
             // Kol laukta atsakymo, „vaiduoklį“ galėjo nutempti iš naujo: failo id tas pats, bet tai jau naujas
@@ -596,7 +616,7 @@
             return;
         }
 
-        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        // 412: objektas jau yra (If-None-Match). Paprastai tai ankstesnis to paties failo PUT, kurio atsakymas nebeatėjo.
         if (error && error.status === 412) {
             attempts.delete(fileId);
             confirm(fileId, true);
