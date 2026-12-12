@@ -548,7 +548,7 @@ return [
         ],
         'expired' => [
             'title' => 'Puslapis paseno', // RU: страница устарела
-            'text' => 'Atnaujink puslapį ir bandyk dar kartą.', // RU: обнови страницу и попробуй ещё раз
+            'text' => 'Grįžk atgal, atnaujink puslapį ir bandyk dar kartą.', // RU: вернись назад, обнови страницу и попробуй ещё раз
         ],
         'server_error' => [
             'title' => 'Kažkas nepavyko', // RU: что-то не получилось

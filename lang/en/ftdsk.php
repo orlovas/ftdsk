@@ -144,7 +144,7 @@ return [
         ],
         'expired' => [
             'title' => 'This page has expired',
-            'text' => 'Reload the page and try again.',
+            'text' => 'Go back, reload the page and try again.',
         ],
         'server_error' => [
             'title' => 'Something went wrong',
