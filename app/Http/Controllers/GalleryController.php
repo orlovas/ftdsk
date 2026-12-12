@@ -7,6 +7,7 @@ use App\Enums\ZipVariant;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
@@ -309,6 +310,44 @@ class GalleryController extends Controller
         }
 
         return redirect()->to($return);
+    }
+
+    /**
+     * RAW failų sąrašas svečiui (Q-104): tik patikrinti failai (parašas ir SHA-256). Ar RAW apskritai siūlomi,
+     * sprendžia GalleryAccess; be teisės atsisiųsti – tas pats atsakymas kaip originalams.
+     */
+    public function rawFiles(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        abort_unless($guests->offersRaw($album), 404);
+
+        $files = $album->rawFiles()->downloadable()->whereNotNull('sha256')->orderBy('original_name')->get();
+
+        return $this->noindex(response()->json(['files' => $files->map(fn (RawFile $raw) => $raw->listing())->all()])
+            ->header('Cache-Control', 'no-store'));
+    }
+
+    /** Vieno RAW pasirašyta nuoroda (D-372): naršyklė iš saugyklos siunčiasi pati, dalimis. */
+    public function rawDownload(Request $request, string $photographer, string $gallery, string $raw, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        abort_unless($guests->offersRaw($album), 404);
+
+        $found = $album->rawFiles()->downloadable()->whereNotNull('sha256')->whereKey($raw)->firstOrFail();
+
+        return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
     }
 
     /**

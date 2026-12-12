@@ -8,9 +8,11 @@ use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\Quota;
 use App\Services\RawTransitions;
+use App\Storage\OriginalStore;
 use App\Support\DisplayTime;
 use App\Support\Limits;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -76,6 +78,32 @@ class RawFilesController extends Controller
         } catch (QuotaExceeded) {
             return $back->withErrors(['raw' => __('ftdsk.raw.no_space')]);
         }
+    }
+
+    /** Ką atsisiųs naršyklė (D-371): visi įkelti galerijos RAW. Veikia ir ftdsk+ pasibaigus, kol failai laikomi. */
+    public function files(Album $album): JsonResponse
+    {
+        $files = $album->rawFiles()->downloadable()->orderBy('original_name')->get();
+
+        return response()->json(['files' => $files->map(fn (RawFile $raw) => $raw->listing())->all()])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function download(Album $album, string $raw, OriginalStore $originals): JsonResponse
+    {
+        $found = $album->rawFiles()->downloadable()->whereKey($raw)->firstOrFail();
+
+        return response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store');
+    }
+
+    /** Ar svečiai gali atsisiųsti šios galerijos RAW (D-374); įjungti gali tik ftdsk+. */
+    public function guests(Request $request, Album $album): RedirectResponse
+    {
+        abort_if(Limits::for($album->account)->rawQuotaBytes() === 0, 404);
+
+        $album->forceFill(['raw_for_guests' => $request->boolean('raw_for_guests')])->save();
+
+        return redirect()->route('app.albums.raw', ['album' => $album->id])->with('raw_guests_saved', true);
     }
 
     /**

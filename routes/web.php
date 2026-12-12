@@ -130,6 +130,9 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::get('/raw', [RawFilesController::class, 'show'])->name('app.albums.raw');
         Route::post('/raw/delete', [RawFilesController::class, 'destroy'])->name('app.albums.raw.delete');
         Route::post('/raw/restore', [RawFilesController::class, 'restore'])->name('app.albums.raw.restore');
+        Route::get('/raw/files', [RawFilesController::class, 'files'])->name('app.albums.raw.files');
+        Route::get('/raw/{raw}/download', [RawFilesController::class, 'download'])->name('app.albums.raw.download');
+        Route::post('/raw/guests', [RawFilesController::class, 'guests'])->name('app.albums.raw.guests');
         Route::post('/raw/plan', [RawUploadController::class, 'plan'])->name('app.albums.raw.plan');
         Route::post('/raw', [RawUploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.raw.open');
         Route::post('/raw/{raw}/uploaded', [RawUploadController::class, 'uploaded'])->name('app.albums.raw.uploaded');
@@ -188,6 +191,16 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
             ->where($where + ['part' => '[0-9a-z]{26}'])
             ->middleware('throttle:signed-links')
             ->name($name.'zip.download');
+
+        // RAW svečiui (Q-104): sąrašas ir vieno failo pasirašyta nuoroda; teisę tikrina GalleryController ir GalleryAccess.
+        Route::get($prefix.'/{gallery}/raw/files', [GalleryController::class, 'rawFiles'])
+            ->where($where)
+            ->name($name.'raw.files');
+
+        Route::get($prefix.'/{gallery}/raw/{raw}', [GalleryController::class, 'rawDownload'])
+            ->where($where + ['raw' => '[0-9a-z]{26}'])
+            ->middleware('throttle:signed-links')
+            ->name($name.'raw.download');
 
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
         Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])

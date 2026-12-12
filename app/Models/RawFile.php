@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Storage\OriginalStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,37 @@ class RawFile extends Model
             'deleted_at' => 'datetime',
             'purged_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Ką galima atsisiųsti: įkelta ir neištrinta.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeDownloadable(Builder $query): void
+    {
+        $query->whereNull('deleted_at')->whereNotNull('uploaded_at');
+    }
+
+    /** Pasirašyta saugyklos nuoroda; vardas – be poaplankių, juos kuria pati naršyklė. */
+    public function downloadUrl(OriginalStore $originals): string
+    {
+        return $originals->downloadUrl(
+            $this->original_key,
+            basename($this->original_name),
+            'application/octet-stream',
+            now()->addMinutes((int) config('ftdsk.download.url_ttl_minutes')),
+        );
+    }
+
+    /**
+     * Eilutė atsisiuntimo sąraše (public/js/raw-download.js).
+     *
+     * @return array{id: string, name: string, bytes: int}
+     */
+    public function listing(): array
+    {
+        return ['id' => $this->id, 'name' => $this->original_name, 'bytes' => (int) $this->bytes];
     }
 
     /**
