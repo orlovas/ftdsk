@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Storage\OriginalStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,49 @@ class RawFile extends Model
             'deleted_at' => 'datetime',
             'purged_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Ką galima atsisiųsti: įkelta ir neištrinta.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeDownloadable(Builder $query): void
+    {
+        $query->whereNull('deleted_at')->whereNotNull('uploaded_at');
+    }
+
+    /**
+     * Ką mato svečias: tik patikrinti failai (parašas ir SHA-256). Vienas apibrėžimas sąrašui ir nuorodai.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeForGuests(Builder $query): void
+    {
+        $this->scopeDownloadable($query);
+        $query->whereNotNull('sha256');
+    }
+
+    /** Pasirašyta saugyklos nuoroda; vardas – be poaplankių, juos kuria pati naršyklė. */
+    public function downloadUrl(OriginalStore $originals): string
+    {
+        return $originals->downloadUrl(
+            $this->original_key,
+            basename($this->original_name),
+            'application/octet-stream',
+            now()->addMinutes((int) config('ftdsk.download.url_ttl_minutes')),
+        );
+    }
+
+    /**
+     * Eilutė atsisiuntimo sąraše (public/js/raw-download.js). sha256 – kad diske jau esantis failas tuo pačiu vardu ir
+     * dydžiu nebūtų palaikytas šiuo; null, kol nepatikrinta.
+     *
+     * @return array{id: string, name: string, bytes: int, sha256: string|null}
+     */
+    public function listing(): array
+    {
+        return ['id' => $this->id, 'name' => $this->original_name, 'bytes' => (int) $this->bytes, 'sha256' => $this->sha256];
     }
 
     /**

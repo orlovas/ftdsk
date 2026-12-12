@@ -424,6 +424,8 @@ return [
         'signed_links_per_minute' => 120,
         'guest_ipv6_prefix' => 64,
         'upload_links_per_minute' => 60,
+        // RAW nuorodos svečiui – atskirai, kad visų RAW atsisiuntimas neužimtų originalų ir ZIP ribos tam pačiam tinklui.
+        'raw_links_per_minute' => 300,
     ],
 
     'gallery_access' => [

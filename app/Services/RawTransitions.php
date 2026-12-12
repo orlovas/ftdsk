@@ -109,7 +109,7 @@ final class RawTransitions
         });
     }
 
-    /** Turinys patikrintas: įrašoma SHA-256, kurią gauna ir atsisiunčiantis. */
+    /** Turinys patikrintas: įrašoma SHA-256; ji yra atsisiuntimo sąraše (RawFile::listing). */
     public function markVerified(RawFile $raw, string $sha256): void
     {
         $this->locked($raw, function (RawFile $locked) use ($sha256): RawFile {
