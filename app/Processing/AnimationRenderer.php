@@ -15,7 +15,8 @@ use RuntimeException;
 final class AnimationRenderer
 {
     /**
-     * Nukirstą failą libvips gali priimti su mažiau kadrų (GifStructure). GIF drobė dekoduojama į atmintį visa, todėl kelių baitų failas su milžiniška drobe užmuštų darbuotoją.
+     * Nukirstą failą libvips gali priimti su mažiau kadrų (GifStructure).
+     * GIF drobė dekoduojama į atmintį visa, todėl kelių baitų failas su milžiniška drobe užmuštų darbuotoją.
      * Matmenys skaitomi iš antraštės, pikseliai dar nedekoduojami. Kviečiama prieš bet kurį variantą.
      *
      * @throws RuntimeException nuotrauka tampa „failed“

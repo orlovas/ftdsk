@@ -17,6 +17,9 @@ final class GifStructure
 
     private const IMAGE = "\x2C";
 
+    /** Kadro valdymo plėtinys: po jo visada eina kadras. */
+    private const FRAME_CONTROL = "\xF9";
+
     private const PADDING = "\x00";
 
     /** @param  resource  $file */
@@ -35,7 +38,7 @@ final class GifStructure
 
     private function isWhole(): bool
     {
-        // Antraštė („GIF89a“) ir ekrano aprašas; jo penktas nuo galo baitas sako, ar toliau eina spalvų lentelė.
+        // Antraštė („GIF89a“) ir ekrano aprašas; jo 11-asis baitas sako, ar toliau eina spalvų lentelė.
         $header = $this->take(13);
 
         if ($header === null || ! $this->skipColors(ord($header[10]))) {
@@ -43,11 +46,11 @@ final class GifStructure
         }
 
         $images = 0;
+        $awaitsImage = false;
 
         while (($block = $this->take(1)) !== null) {
             $whole = match ($block) {
-                // Po įvado – vienas plėtinio rūšies baitas.
-                self::EXTENSION => $this->skip(1) && $this->skipSubBlocks(),
+                self::EXTENSION => $this->skipExtension($awaitsImage),
                 self::IMAGE => $this->skipImage(),
                 self::PADDING => true,
                 // „;“ – pabaiga; nežinomas baitas – ne nukirtimas, tegu sprendžia dekoderis.
@@ -62,10 +65,22 @@ final class GifStructure
                 return false;
             }
 
-            $images += (int) ($block === self::IMAGE);
+            if ($block === self::IMAGE) {
+                $images++;
+                $awaitsImage = false;
+            }
         }
 
-        return $images > 0;
+        return $images > 0 && ! $awaitsImage;
+    }
+
+    private function skipExtension(bool &$awaitsImage): bool
+    {
+        // Po įvado – vienas plėtinio rūšies baitas.
+        $label = $this->take(1);
+        $awaitsImage = $awaitsImage || $label === self::FRAME_CONTROL;
+
+        return $label !== null && $this->skipSubBlocks();
     }
 
     private function skipImage(): bool
@@ -91,7 +106,8 @@ final class GifStructure
             }
 
             if (! $this->skip(ord($length))) {
-                return false;
+                // Kai kurie įrankiai praleidžia nulinį bloką prieš „;“ (libvips tokį failą skaito visą).
+                return $length === ';' && ftell($this->file) === $this->size;
             }
         }
 
