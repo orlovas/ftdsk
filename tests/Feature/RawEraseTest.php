@@ -37,7 +37,7 @@ class RawEraseTest extends TestCase
         parent::setUp();
 
         Carbon::setTestNow('2027-06-15 12:00:00');
-        config(['ftdsk.trash.purge_enabled' => true, 'ftdsk.archive.host' => null]);
+        config(['ftdsk.trash.purge_enabled' => true, 'ftdsk.raw.expiry_purge_enabled' => true, 'ftdsk.archive.host' => null]);
     }
 
     protected function tearDown(): void
@@ -171,6 +171,19 @@ class RawEraseTest extends TestCase
         $this->originals->down = false;
         $this->artisan('ftdsk:purge-trash')->assertSuccessful();
         $this->assertNotNull($raw->refresh()->purged_at);
+    }
+
+    public function test_without_its_own_switch_nothing_is_erased_by_date(): void
+    {
+        config(['ftdsk.raw.expiry_purge_enabled' => false]);
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
     }
 
     public function test_the_switch_stops_this_erasing_too(): void
