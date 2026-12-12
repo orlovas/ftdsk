@@ -551,7 +551,7 @@ try {
     await drop(page, takenDir);
     await finished(page, '2 iš 2', 120000);
     const takenAlbum = albumOf(page);
-    const takenRows = () => sql(`select original_name || '=' || (case when deleted_at is null then coalesce(sha256, status) else 'pakeista' end) from photos where album_id = '${takenAlbum}' order by original_name collate "C", deleted_at nulls last`).split('\n').join(', ');
+    const takenRows = () => sql(`select original_name || '=' || (case when deleted_at is null then coalesce(sha256, status) else 'pakeista' end) from photos where album_id = '${takenAlbum}' order by original_name collate "C", deleted_at nulls first`).split('\n').join(', ');
     const takenExpected = `other.jpg=${fixture('small-2.jpg').sha256}, other.jpg=pakeista, same.jpg=${fixture('small-1.jpg').sha256}`;
     await waitFor(() => takenRows() === takenExpected, 120000, 3000);
     check('S1b: po 412 tas pats turinys priimtas, kitas įkeltas nauju raktu', takenRows() === takenExpected, takenRows());
