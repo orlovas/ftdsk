@@ -215,6 +215,11 @@ class PhotoProcessorTest extends TestCase
 
             public function __construct(private readonly PreviewStore $inner) {}
 
+            public function read(string $key): string
+            {
+                return $this->inner->read($key);
+            }
+
             public function url(string $key): string
             {
                 return $this->inner->url($key);
@@ -227,6 +232,11 @@ class PhotoProcessorTest extends TestCase
                 }
 
                 $this->inner->put($key, $contents, $contentType);
+            }
+
+            public function erasePhoto(string $albumId, string $photoId): void
+            {
+                $this->inner->erasePhoto($albumId, $photoId);
             }
         });
 
@@ -279,12 +289,22 @@ class PhotoProcessorTest extends TestCase
         $photo = $this->accepted('IMG_0001.jpg', SyntheticImages::jpeg(SyntheticImages::upright(1200, 800)));
         $this->app->instance(PreviewStore::class, new class implements PreviewStore
         {
+            public function read(string $key): string
+            {
+                throw new PreviewStoreUnavailable('connection reset');
+            }
+
             public function url(string $key): string
             {
                 return '/'.$key;
             }
 
             public function put(string $key, string $contents, string $contentType): void
+            {
+                throw new PreviewStoreUnavailable('connection reset');
+            }
+
+            public function erasePhoto(string $albumId, string $photoId): void
             {
                 throw new PreviewStoreUnavailable('connection reset');
             }
@@ -334,6 +354,18 @@ class PhotoProcessorTest extends TestCase
         $web = $photo->previews()->where('variant', 'web')->sole();
         $image = Image::newFromBuffer((string) file_get_contents($this->previewRoot.'/'.$web->key));
         $this->assertSame([900, 600], [$image->width, $image->height]);
+    }
+
+    /** Grandinė iki galerijos tvarkos (D-367): EXIF laikas iš failo atsiduria photos.taken_at. */
+    public function test_the_shot_time_from_exif_is_saved_with_the_photo(): void
+    {
+        $image = SyntheticImages::upright(300, 200)->copy();
+        $image->set('exif-ifd2-DateTimeOriginal', '2026:06:14 15:30:12');
+        $photo = $this->accepted('IMG_0002.jpg', $image->jpegsave_buffer());
+
+        $this->process($photo);
+
+        $this->assertSame('2026-06-14 15:30:12', $photo->refresh()->taken_at?->format('Y-m-d H:i:s'));
     }
 
     private function accepted(string $name, string $bytes): Photo

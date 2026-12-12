@@ -1,0 +1,4 @@
+# OWASP ZAP baseline exclusions (S5). Format: <plugin_id>\tIGNORE\t<justification>
+# High and Medium alerts fail CI via tests/ci/zap-check.php; only strictly explainable dev-stack / pre-S2b items belong here.
+10038	IGNORE	CSP is sent as Content-Security-Policy-Report-Only until S2b enables CSP_ENFORCE=true (enforced CSP header presence verified in CI prod job)
+10020	IGNORE	Anti-clickjacking X-Frame-Options: SAMEORIGIN is set by Caddy in prod (verified in CI prod job) and frame-ancestors 'self' is in report-only CSP until S2b; dev stack serves without Caddy

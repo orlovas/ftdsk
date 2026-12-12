@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
  * @property string $account_id
  * @property string $slug
  * @property string $title
+ * @property Carbon|null $shot_on
  * @property string|null $cover_photo_id
  * @property AccessMode|null $access_mode
  * @property string|null $password_hash
@@ -27,6 +28,9 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $temp_password_expires_at
  * @property Carbon|null $published_at
  * @property Carbon|null $trashed_at
+ * @property Carbon|null $purged_at
+ * @property string $sort_mode
+ * @property list<string>|null $section_order
  * @property Carbon|null $blocked_at
  * @property string|null $blocked_reason
  * @property string|null $blocked_report_id
@@ -41,6 +45,12 @@ use Illuminate\Support\Collection;
 class Album extends Model
 {
     use HasUlids;
+
+    /** Ilgiausias galerijos pavadinimas: formos, jų patikra ir klaidos tekstas. */
+    public const TITLE_LENGTH = 200;
+
+    /** Kaip stulpelio numatytoji: dar neperskaityta iš bazės eilutė neturi turėti null. */
+    protected $attributes = ['sort_mode' => 'time'];
 
     protected $fillable = [
         'account_id',
@@ -70,6 +80,8 @@ class Album extends Model
             'published_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'trashed_at' => 'datetime',
+            'purged_at' => 'datetime',
+            'section_order' => 'array',
             'blocked_at' => 'datetime',
         ];
     }
@@ -264,5 +276,15 @@ class Album extends Model
     public function storedCount(): int
     {
         return (int) $this->photos_processing + (int) $this->photos_ready;
+    }
+
+    /**
+     * Galerija šiukšlinėje (F3, D-358): ne seniau kaip trash.days ir dar neištrinta fiziškai.
+     *
+     * @param  Builder<Album>  $query
+     */
+    public function scopeInTrash(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('trashed_at', '>', Photo::trashTermEnd());
     }
 }

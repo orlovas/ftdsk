@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Storage\ArchiveStore;
+use App\Support\StreamPath;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,7 @@ final class DatabaseDump
         }
 
         try {
-            $path = stream_get_meta_data($temporary)['uri'];
+            $path = StreamPath::of($temporary);
 
             $this->shell($script, [
                 'AGE_RECIPIENT' => (string) $recipient,
@@ -190,7 +191,7 @@ final class DatabaseDump
             // patikros bazėje nelieka pusės duomenų.
             $this->shell('age --decrypt --identity "$AGE_IDENTITY" "$DUMP_FILE" | pg_restore --single-transaction --no-owner --no-privileges --dbname="$PGDATABASE"', [
                 'AGE_IDENTITY' => $identity,
-                'DUMP_FILE' => stream_get_meta_data($temporary)['uri'],
+                'DUMP_FILE' => StreamPath::of($temporary),
                 'PGDATABASE' => $database,
             ]);
         } finally {

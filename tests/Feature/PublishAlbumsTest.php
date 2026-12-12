@@ -140,6 +140,21 @@ class PublishAlbumsTest extends TestCase
         $this->assertNull($otherAlbum->fresh()->published_at);
     }
 
+    public function test_without_a_named_account_the_finished_albums_of_every_account_are_published(): void
+    {
+        $this->ready('a.jpg');
+        $other = $this->accountOf($this->signIn());
+        $other->forceFill(['slug' => 'ona', 'email' => 'ona@example.com'])->save();
+        $otherAlbum = app(AlbumCreator::class)->createDraft($other, 'Krikštynos');
+        $this->ready('b.jpg', $otherAlbum);
+        $this->travel(3)->minutes();
+
+        $this->assertSame(2, $this->publish());
+        $this->assertNotNull($this->album->fresh()->published_at);
+        $this->assertNotNull($otherAlbum->fresh()->published_at);
+        $this->assertSame(0, $this->publish());
+    }
+
     public function test_the_command_publishes_and_is_scheduled(): void
     {
         $this->ready('a.jpg');

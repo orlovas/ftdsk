@@ -39,7 +39,7 @@ final class BlockAlbumController
         // Pranešimas – tik šio albumo ir dar nespręstas: kitaip vieno pranešimo sprendimas atsidurtų kito albumo istorijoje
         // arba būtų perrašytas jau priimtas sprendimas (ir pranešėjas gautų antrą laišką).
         $report = ($validated['report_id'] ?? null) === null ? null
-            : ContentReport::query()->where('album_id', $album->id)->findOrFail($validated['report_id']);
+            : ContentReport::query()->where('album_id', $album->id)->findOrFail((string) $validated['report_id']);
         abort_if($report !== null && $report->status !== ReportStatus::New, 409);
 
         if ($blocker->block($request, $admin, $album, self::sentence($validated['facts']), self::sentence($validated['basis']), $report)) {

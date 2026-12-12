@@ -1,0 +1,5 @@
+# Pakaitinio simbolio sertifikatą išduoda vidinis Caddy CA (CI ir vietinis paleidimas). Serveryje nenaudoti: www prarastų Let's Encrypt sertifikatą.
+*.{$SITE_DOMAIN} {
+	tls internal
+	import app_site
+}

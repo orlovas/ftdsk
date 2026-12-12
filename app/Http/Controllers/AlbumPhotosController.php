@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Album;
+use App\Models\Photo;
+use App\Services\PhotoTransitions;
+use App\Storage\PreviewStore;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Fotografo ekranas: vienos ar kelių nuotraukų trynimas (F2). Rodoma tai, ką mato svečias (Album::visiblePhotos);
+ * trina tik PhotoTransitions. Savininką tikrina EnsureAlbumOwner.
+ */
+class AlbumPhotosController extends Controller
+{
+    public function index(Album $album, PreviewStore $previews): View
+    {
+        return view('app.photos', [
+            'album' => $album,
+            'tiles' => $album->visiblePhotos()->with('previews')->get()->map(fn (Photo $photo) => [
+                'id' => $photo->id,
+                'name' => $photo->original_name,
+                'thumb' => $previews->url($photo->variantKey('thumb')),
+                'width' => (int) $photo->width,
+                'height' => (int) $photo->height,
+                'style' => $photo->tileStyle(),
+            ]),
+        ]);
+    }
+
+    public function destroy(Request $request, Album $album, PhotoTransitions $transitions): RedirectResponse
+    {
+        $none = __('ftdsk.albums.photos.none_selected');
+
+        $valid = $request->validate(
+            [
+                'photos' => ['required', 'array', 'max:'.(int) config('ftdsk.upload.max_plan_files')],
+                'photos.*' => ['string', 'ulid'],
+                'confirm' => ['accepted'],
+            ],
+            ['photos.*' => $none, 'confirm.*' => __('ftdsk.albums.photos.not_confirmed')],
+        );
+
+        $deleted = $transitions->delete($album, array_values($valid['photos']));
+
+        return redirect()->route('app.albums.photos', ['album' => $album->id])->with('photos_deleted', $deleted);
+    }
+}

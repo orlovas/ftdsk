@@ -23,7 +23,8 @@ enum LoggedAction: string
     case EmailChangeRequested = 'email_change_requested';
     // Fotografas patvirtino nuorodą ir el. paštas pakeistas (W5b, D-208); veikėjas – sistema, taikinys – paskyra, be meta.
     case EmailChanged = 'email_changed';
-    // Naujas fotografas registracijos formoje sutiko su sąlygomis (G2, D-319); veikėjas – sistema, taikinys – paskyra, be meta.
+    // Fotografas sutiko su sąlygomis: registracijos formoje (G2, D-319) arba pakvietimo mygtuku „Pradėti“; veikėjas – sistema,
+    // taikinys – paskyra, be meta.
     // Laikas – eilutės created_at; IP nerašomas (ActionLog::record be užklausos). Sąlygų versijos žurnale nėra.
     case TermsAccepted = 'terms_accepted';
     // Operatorius užblokavo galeriją (D-272) ir nuėmė blokavimą; taikinys – albumas, meta: report_id (jei pagal pranešimą).
@@ -35,6 +36,9 @@ enum LoggedAction: string
     // Administratorius pakeitė paskyros sąlygas (LIM3, D-326); taikinys – paskyra, meta: tik pakeisti laukai
     // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
+    // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
+    // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
+    case SlugChanged = 'slug_changed';
 
     // Administratorius atidarė fotografo duomenis (D-198, D-205): rašoma per ActionLog::viewed(), ne dažniau kaip kas valandą.
     case ViewAccount = 'view_account';
