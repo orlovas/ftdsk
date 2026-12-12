@@ -2,21 +2,39 @@
  * Naršyklės testas: RAW įkėlimas, ankstesnio PUT atsakymas 412 (tas pats ir kitas turinys) ir atsisiuntimas į aplanką,
  * nutrūkus – nuo to paties baito. Paleidžia upload.mjs, tame pačiame prisijungime.
  *
- * Failai – atsitiktiniai baitai kameros plėtiniu: serveris RAW turinio neskaito. Aplanko pasirinkimo lango naršyklėje
- * be ekrano nėra, todėl showDirectoryPicker grąžina jos pačios failų sistemą (OPFS).
+ * Failai – atsitiktiniai baitai su kameros antrašte: kitokius fono darbuotojas atmeta (RawSignature). Aplanko
+ * pasirinkimo lango naršyklėje be ekrano nėra, todėl showDirectoryPicker grąžina jos pačios failų sistemą (OPFS).
  */
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
+/** Atsitiktinis turinys, kurį serveris laiko RAW (CR3 antraštė) ar .xmp (XML pradžia). */
+function content(name) {
+    const sidecar = name.endsWith('.xmp');
+    const bytes = crypto.randomBytes(sidecar ? 2000 : 3 * 1024 * 1024);
+
+    bytes.write(sidecar ? '<x>' : '\0\0\0\x18ftypcrx ', 0, 'latin1');
+
+    return bytes;
+}
+
+/** PUT vietoj naršyklės: saugyklos atsisakymas turi matytis iš karto, ne vėlesniame patikrinime. */
+async function put(url, body) {
+    const response = await fetch(url, { method: 'PUT', body });
+
+    assert.ok(response.ok, `PUT į saugyklą: ${response.status}`);
+}
+
 export async function rawChecks({ page, album, app, storage, root, sql, check }) {
     sql(`update accounts set plan = 'plus' where id = (select account_id from albums where id = '${album}')`);
 
     const dir = path.join(root, 'raw');
     const bytes = new Map(['A.cr3', 'B.cr3', 'A.xmp', 'SAME.cr3', 'KITAS.cr3']
-        .map((name) => [name, crypto.randomBytes(name.endsWith('.xmp') ? 2000 : 3 * 1024 * 1024)]));
+        .map((name) => [name, content(name)]));
 
     fs.mkdirSync(dir, { recursive: true });
     bytes.forEach((content, name) => fs.writeFileSync(path.join(dir, name), content));
@@ -47,7 +65,7 @@ export async function rawChecks({ page, album, app, storage, root, sql, check })
 
     const other = path.join(root, 'raw-other');
     fs.mkdirSync(other, { recursive: true });
-    fs.writeFileSync(path.join(other, 'A.cr3'), crypto.randomBytes(bytes.get('A.cr3').length));
+    fs.writeFileSync(path.join(other, 'A.cr3'), content('A.cr3'));
     await page.goto(`${app}/app/albums/${album}/raw`);
     await (await page.$('#raw-pick-files')).uploadFile(path.join(other, 'A.cr3'), path.join(dir, 'B.cr3'));
     await page.waitForFunction(() => document.querySelectorAll('#raw-problem-list li').length > 0
@@ -68,9 +86,7 @@ export async function rawChecks({ page, album, app, storage, root, sql, check })
             const key = decodeURIComponent(new URL(url).pathname);
             const name = sql(`select original_name || '|' || original_key from raw_files where album_id = '${album}' and uploaded_at is null and deleted_at is null`)
                 .split('\n').map((line) => line.split('|')).find((row) => key.endsWith(row[1]))?.[0];
-            const content = name === 'KITAS.cr3' ? crypto.randomBytes(bytes.get(name).length) : bytes.get(name);
-
-            await fetch(url, { method: 'PUT', body: content });
+            await put(url, name === 'KITAS.cr3' ? content(name) : bytes.get(name));
             await request.respond({ status: 412, headers: { 'Access-Control-Allow-Origin': app } });
 
             return;
@@ -99,8 +115,9 @@ export async function rawChecks({ page, album, app, storage, root, sql, check })
     lost = false;
 
     const problems = await page.$$eval('#raw-problem-list li', (rows) => rows.map((row) => row.textContent));
-    check('RAW 412: tas pats turinys – įkelta', stored() === 'A.cr3, A.xmp, B.cr3, SAME.cr3', stored());
-    check('RAW 412: kitas turinys – neįkelta ir apie tai pasakyta', problems.length === 1 && problems[0].startsWith('KITAS.cr3'), problems.join('; '));
+    // Kito turinio objektas priimamas kaip pirmasis failas (jis saugykloje), o apie antrąjį pasakoma, kad neįkeltas.
+    check('RAW 412: abi eilutės priimtos', stored() === 'A.cr3, A.xmp, B.cr3, KITAS.cr3, SAME.cr3', stored());
+    check('RAW 412: apie neįkeltą kitą turinį pasakyta, apie tą patį – ne', problems.length === 1 && problems[0].startsWith('KITAS.cr3'), problems.join('; '));
 
     await page.evaluateOnNewDocument(() => {
         window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('raw', { create: true });

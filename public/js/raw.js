@@ -161,7 +161,7 @@
      * kitaip skubantis naršyklės laikrodis neleistų įkelti nieko.
      */
     function isStale(opened) {
-        return Date.now() - opened.received > 60000
+        return Date.now() - opened.received > limits.urlTrustSeconds * 1000
             && !common.isFresh(Date.parse(opened.expires_at), limits.urlReuseMarginMinutes);
     }
 
