@@ -8,8 +8,8 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * RAW būsena keičiama vienoje vietoje (Q-106): kada priimta (uploaded_at), kada ištrinta (deleted_at) ir patikrinta
- * suma – tik App\Services\RawTransitions. deleted_at visiems kitiems failams draudžia ArchitectureTest.
+ * RAW būsena keičiama vienoje vietoje (Q-106). Čia tikrinama, kad uploaded_at rašo tik App\Services\RawTransitions, o
+ * pats jis neliečia nuotraukų: ArchitectureTest jam leidžia deleted_at, ir ši išimtis skirta tik RAW eilutėms.
  */
 class RawStateTest extends TestCase
 {
@@ -17,6 +17,13 @@ class RawStateTest extends TestCase
 
     /** Modelis aprašo tik stulpelio tipą ('uploaded_at' => 'datetime'), nieko nerašo. */
     private const MODEL = 'app/Models/RawFile.php';
+
+    public function test_raw_transitions_never_touches_photos(): void
+    {
+        $code = (string) file_get_contents(dirname(__DIR__, 2).'/'.self::OWNER);
+
+        $this->assertDoesNotMatchRegularExpression('/\bPhoto\b|\bphotos\b|PhotoTransitions/', $code);
+    }
 
     public function test_uploaded_at_is_written_only_by_raw_transitions(): void
     {
