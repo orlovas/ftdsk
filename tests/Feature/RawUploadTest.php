@@ -179,15 +179,70 @@ class RawUploadTest extends TestCase
 
         $this->openRaw([['name' => '100CANON/IMG_1.CR3', 'size' => 600]])
             ->assertJsonPath('files.0.status', 'upload')
-            ->assertJsonPath('files.0.stored_as', '100CANON/IMG_1 (2).CR3');
-        // Tą patį aplanką pasirinkus iš naujo, „(2)“ atpažįstamas pagal dydį, o ne kuriamas „(3)“.
+            ->assertJsonPath('files.0.stored_as', '100CANON/IMG_1 [2].CR3');
+        // Tą patį aplanką pasirinkus iš naujo, „[2]“ atpažįstamas pagal dydį, o ne kuriamas „[3]“.
         $this->openRaw([['name' => '100CANON/IMG_1.CR3', 'size' => 600]])
-            ->assertJsonPath('files.0.stored_as', '100CANON/IMG_1 (2).CR3');
+            ->assertJsonPath('files.0.stored_as', '100CANON/IMG_1 [2].CR3');
         // Didžiosios ir mažosios raidės nesiskiria.
         $this->openRaw([['name' => '100canon/img_1.cr3', 'size' => 700]])
-            ->assertJsonPath('files.0.stored_as', '100canon/img_1 (3).cr3');
+            ->assertJsonPath('files.0.stored_as', '100canon/img_1 [3].cr3');
 
         $this->assertSame(3, RawFile::query()->count());
+    }
+
+    public function test_a_file_the_system_numbered_itself_is_not_taken_for_the_original(): void
+    {
+        // Windows kopijas vadina „IMG (2).CR3“, o nesuspaustų RAW dydžiai vienodi: originalas turi būti įkeltas.
+        $copy = $this->opened('IMG (2).CR3', 500);
+        $this->originals->put($copy->original_key, 500);
+        $this->confirm($copy);
+
+        $this->openRaw([['name' => 'IMG.CR3', 'size' => 500]])
+            ->assertJsonPath('files.0.status', 'upload')
+            ->assertJsonMissingPath('files.0.stored_as');
+
+        $this->assertSame(2, RawFile::query()->count());
+    }
+
+    public function test_two_files_of_one_portion_never_share_an_object(): void
+    {
+        $this->opened('IMG (2).CR3', 500);
+
+        $response = $this->openRaw([['name' => 'IMG.CR3', 'size' => 500], ['name' => 'IMG (2).CR3', 'size' => 500]]);
+
+        $this->assertNotSame($response->json('files.0.raw'), $response->json('files.1.raw'));
+        $this->assertSame(2, RawFile::query()->count());
+    }
+
+    public function test_a_started_file_is_resumed_rather_than_taken_for_a_numbered_one(): void
+    {
+        $this->opened('IMG.CR3', 400);
+        $numbered = $this->opened('IMG.CR3', 500);
+        $this->originals->put($numbered->original_key, 500);
+        $this->confirm($numbered);
+        $started = $this->opened('IMG.CR3', 600);
+
+        $this->openRaw([['name' => 'IMG.CR3', 'size' => 600]])->assertJsonPath('files.0.raw', $started->id);
+    }
+
+    public function test_an_xmp_follows_the_number_of_its_raw(): void
+    {
+        $this->opened('IMG.CR3', 400);
+
+        $response = $this->openRaw([['name' => 'IMG.xmp', 'size' => 10], ['name' => 'IMG.CR3', 'size' => 500]]);
+
+        $response->assertJsonPath('files.0.stored_as', 'IMG [2].xmp')->assertJsonPath('files.1.stored_as', 'IMG [2].CR3');
+        $this->openRaw([['name' => 'IMG.xmp', 'size' => 10], ['name' => 'IMG.CR3', 'size' => 500]])
+            ->assertJsonPath('files.0.stored_as', 'IMG [2].xmp');
+        $this->assertSame(3, RawFile::query()->count());
+    }
+
+    public function test_a_name_too_long_to_number_is_refused_alone(): void
+    {
+        $this->openRaw([['name' => str_repeat('a', 500).'.cr3', 'size' => 5], ['name' => 'b.cr3', 'size' => 5]])
+            ->assertOk()
+            ->assertJsonPath('files.0.reason', 'name')
+            ->assertJsonPath('files.1.status', 'upload');
     }
 
     public function test_a_trashed_album_takes_nothing(): void
