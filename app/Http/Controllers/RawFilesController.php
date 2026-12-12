@@ -141,7 +141,8 @@ class RawFilesController extends Controller
             return null;
         }
 
-        return GalleryLinks::route('gallery.raw', ['photographer' => $photographer, 'gallery' => $album->slug]);
+        // Kaip kitos nuorodos klientams (D-318): subdomenas, kai jis įjungtas.
+        return GalleryLinks::shared($photographer, $album->slug).'/raw';
     }
 
     /**

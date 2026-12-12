@@ -189,6 +189,21 @@ class RawDownloadTest extends TestCase
         $this->assertSame(1, substr_count($html, 'js/files.js'));
     }
 
+    public function test_the_page_is_refused_like_the_files(): void
+    {
+        $url = route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary, 'raw_for_guests' => true,
+            'temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
+        $this->get($url)->assertNotFound();
+
+        $this->offer();
+        $this->album->forceFill(['blocked_at' => now()])->save();
+        $this->get($url)->assertStatus(451);
+    }
+
     private function offer(): void
     {
         $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'raw_for_guests' => true])->save();
