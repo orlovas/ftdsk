@@ -26,12 +26,15 @@ class TrashController extends Controller
     {
         $account = CurrentDevice::of($request)->account;
         $photos = fn ($query) => $query->inTrash()->whereIn('status', ['processing', 'ready']);
+        $raw = fn ($query) => $query->inTrash();
 
         return view('app.trash', [
             'albums' => Album::query()->inTrash()->where('account_id', $account->id)->orderByDesc('trashed_at')->get()
                 ->map(fn (Album $album) => ['id' => $album->id, 'title' => $album->title, 'until' => $this->until($album->trashed_at)]),
             'withPhotos' => Album::query()->whereNull('trashed_at')->where('account_id', $account->id)
                 ->whereHas('photos', $photos)->withCount(['photos as trashed_count' => $photos])->orderByDesc('id')->get(),
+            'withRaw' => Album::query()->whereNull('trashed_at')->where('account_id', $account->id)
+                ->whereHas('rawFiles', $raw)->withCount(['rawFiles as trashed_count' => $raw])->orderByDesc('id')->get(),
         ]);
     }
 

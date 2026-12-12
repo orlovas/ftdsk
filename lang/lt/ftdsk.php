@@ -531,6 +531,19 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'link' => 'RAW failai',
+        'title' => 'RAW failai',
+        'lead' => 'Originalūs kameros failai. Galerijos svečiai jų nemato.',
+        'usage' => 'Užimta :used iš :limit',
+        'empty' => 'RAW failų šioje galerijoje nėra.',
+        'refused' => 'Šie failai nepriimti: tai ne RAW. Įkelk tikrus failus dar kartą.',
+        'confirm' => 'Suprantu: pažymėti failai bus perkelti į šiukšlinę.',
+        'not_confirmed' => 'Pažymėk, kad supranti.',
+        'none_selected' => 'Nepažymėtas nė vienas failas.',
+        'delete_selected' => 'Ištrinti pažymėtus',
+        'deleted' => 'Į šiukšlinę perkelta failų: :count. Atkurti galima dienų: :days.',
+        'restored' => 'Atkurta failų: :count',
+        'in_album' => ':title – ištrintų RAW failų: :count',
         'plus_only' => 'RAW failai įeina tik į ftdsk+.',
         'quota' => 'RAW failai netelpa į limitą (:limit). Užimta :used, bandoma įkelti :requested.',
     ],

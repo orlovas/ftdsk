@@ -127,6 +127,19 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'link' => 'RAW files',
+        'title' => 'RAW files',
+        'lead' => 'Original camera files. Gallery guests do not see them.',
+        'usage' => ':used of :limit used',
+        'empty' => 'This gallery has no RAW files.',
+        'refused' => 'These files were not accepted: they are not RAW. Upload the real files again.',
+        'confirm' => 'I understand: the selected files will be moved to the trash.',
+        'not_confirmed' => 'Tick the box to confirm.',
+        'none_selected' => 'No file selected.',
+        'delete_selected' => 'Delete selected',
+        'deleted' => 'Files moved to the trash: :count. Days to restore them: :days.',
+        'restored' => 'Files restored: :count',
+        'in_album' => ':title – deleted RAW files: :count',
         'plus_only' => 'RAW files are part of ftdsk+ only.',
         'quota' => 'The RAW files do not fit within the limit (:limit). Used :used, trying to upload :requested.',
     ],
