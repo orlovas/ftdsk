@@ -38,6 +38,23 @@ export async function rawChecks({ page, album, app, storage, root, sql, check })
     await settled();
     check('RAW: trys failai įkelti', stored() === 'A.cr3, A.xmp, B.cr3', stored());
 
+    // Q-117: tas pats vardas ir dydis – „jau yra“ tik tada, kai sutampa ir turinys. Sumas skaičiuoja fono darbuotojas.
+    const hashed = () => Number(sql(`select count(*) from raw_files where album_id = '${album}' and sha256 is not null`));
+
+    for (let waited = 0; hashed() < 3 && waited < 120; waited += 3) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+
+    const other = path.join(root, 'raw-other');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(path.join(other, 'A.cr3'), crypto.randomBytes(bytes.get('A.cr3').length));
+    await page.goto(`${app}/app/albums/${album}/raw`);
+    await (await page.$('#raw-pick-files')).uploadFile(path.join(other, 'A.cr3'), path.join(dir, 'B.cr3'));
+    await page.waitForFunction(() => document.querySelectorAll('#raw-problem-list li').length > 0
+        && !document.getElementById('raw-drop').hidden, { timeout: 60000 });
+    const compared = await page.$$eval('#raw-problem-list li', (rows) => rows.map((row) => row.textContent));
+    check('RAW: kitas turinys tuo pačiu vardu ir dydžiu įvardytas, tas pats – ne', compared.length === 1 && compared[0].startsWith('A.cr3 – NEĮKELTA'), compared.join('; '));
+
     // 412: objektą į saugyklą įdeda testas (kaip ankstesnis PUT, kurio atsakymas nebeatėjo), naršyklei atsakoma 412.
     const ranges = [];
     let cutNext = false;
