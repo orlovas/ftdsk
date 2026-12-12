@@ -351,9 +351,13 @@ class GalleryController extends Controller
 
         abort_unless($guests->offersRaw($album), 404);
 
-        $files = $album->rawFiles()->downloadable()->whereNotNull('sha256')->orderBy('original_name')->get();
+        $files = $album->rawFiles()->forGuests()->orderBy('original_name')->get();
 
-        return $this->noindex(response()->json(['files' => $files->map(fn (RawFile $raw) => $raw->listing())->all()])
+        // pending – dar netikrinti: kitaip svečias gautų dalį ir manytų, kad tai viskas.
+        return $this->noindex(response()->json([
+            'files' => $files->map(fn (RawFile $raw) => $raw->listing())->all(),
+            'pending' => $album->rawFiles()->downloadable()->whereNull('sha256')->count(),
+        ])
             ->header('Cache-Control', 'no-store'));
     }
 
@@ -369,7 +373,7 @@ class GalleryController extends Controller
 
         abort_unless($guests->offersRaw($album), 404);
 
-        $found = $album->rawFiles()->downloadable()->whereNotNull('sha256')->whereKey($raw)->firstOrFail();
+        $found = $album->rawFiles()->forGuests()->whereKey($raw)->firstOrFail();
 
         return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
     }
