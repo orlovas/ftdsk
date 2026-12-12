@@ -35,7 +35,7 @@
         var params = { done: state.done, total: state.total };
 
         el.count.textContent = text(texts.count, params);
-        el.bytes.textContent = text(texts.count, {
+        el.bytes.textContent = '· ' + text(texts.count, {
             done: common.formatBytes(state.doneBytes + state.currentBytes, config.locale),
             total: common.formatBytes(state.totalBytes, config.locale),
         });

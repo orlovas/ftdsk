@@ -37,7 +37,7 @@
             @csrf
             <label><input type="checkbox" name="raw_for_guests" value="1" @checked($guests['allowed'])> {{ __('ftdsk.raw.guests.label') }}</label>
             <p class="muted small">{{ __('ftdsk.raw.guests.hint') }}</p>
-            <button class="link" type="submit">{{ __('ftdsk.raw.guests.save') }}</button>
+            <button class="link link--button" type="submit">{{ __('ftdsk.raw.guests.save') }}</button>
         </form>
         @if ($guests['url'] !== null)
             <p class="muted small">{{ __('ftdsk.raw.guests.link') }}: <a class="link" href="{{ $guests['url'] }}">{{ $guests['url'] }}</a></p>
