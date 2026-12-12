@@ -30,8 +30,8 @@ class ArchitectureTest extends TestCase
     ];
 
     /**
-     * RAW failo deleted_at keičia tik RawTransitions (Q-106). Šiame faile netikrinamas tik deleted_at;
-     * nuotraukos „status“ ir „archived_at“ jam draudžiami kaip visiems.
+     * RAW failo deleted_at keičia tik RawTransitions (Q-118, dėl Q-106). Šiame faile netikrinamas tik deleted_at;
+     * „status“ ir „archived_at“ jam draudžiami kaip visiems, o kad jis neliestų nuotraukų, tikrina RawStateTest.
      */
     private const RAW_STATE_OWNER = 'app/Services/RawTransitions.php';
 

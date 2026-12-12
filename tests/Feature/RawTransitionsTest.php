@@ -10,6 +10,7 @@ use App\Services\RawTransitions;
 use App\Storage\OriginalStoreUnavailable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use LogicException;
 use Tests\TestCase;
 
 /**
@@ -84,6 +85,42 @@ class RawTransitionsTest extends TestCase
         $this->assertNotNull($raw->deleted_at);
         $this->assertNull($raw->uploaded_at);
         $this->assertNull($raw->bytes);
+    }
+
+    public function test_only_a_started_upload_can_be_extended(): void
+    {
+        // Paruošto failo nuoroda leistų originalą perrašyti (1 invariantas), atmesto – įkelti į niekur.
+        $ready = $this->started(500);
+        $this->originals->put($ready->original_key, 500);
+        $this->transitions()->confirmUpload($ready->fresh() ?? $ready);
+        $refused = $this->started(500);
+        $this->originals->put($refused->original_key, 499);
+        $this->transitions()->confirmUpload($refused);
+
+        foreach ([$ready->fresh(), $refused->fresh()] as $raw) {
+            $expires = $raw?->upload_expires_at->timestamp;
+
+            try {
+                $this->transitions()->extendUpload($raw ?? $ready, now()->addHours(5));
+                $this->fail('Turėjo atsisakyti.');
+            } catch (LogicException) {
+                $this->assertSame($expires, $raw?->refresh()->upload_expires_at->timestamp);
+            }
+        }
+    }
+
+    public function test_a_stale_copy_does_not_decide_again(): void
+    {
+        $raw = $this->started(500);
+        $stale = RawFile::query()->findOrFail($raw->id);
+        $this->originals->put($raw->original_key, 500);
+        $ready = $this->transitions()->confirmUpload($raw);
+        $this->originals->put($raw->original_key, 499);
+
+        $again = $this->transitions()->confirmUpload($stale);
+
+        $this->assertNull($again->deleted_at);
+        $this->assertEquals($ready->uploaded_at?->timestamp, $again->uploaded_at?->timestamp);
     }
 
     public function test_an_unavailable_store_changes_nothing(): void

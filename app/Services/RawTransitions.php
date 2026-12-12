@@ -13,6 +13,7 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 
 /**
  * Vienintelė vieta, kuri keičia RAW failo būseną (Q-106): uploaded_at, bytes, sha256 ir deleted_at.
@@ -42,13 +43,24 @@ final class RawTransitions
         return $raw;
     }
 
-    /** Tam pačiam failui išduota nauja nuoroda. */
+    /**
+     * Tam pačiam, dar keliamam failui išduodama nauja nuoroda. Paruoštam ar atmestam – ne: nauja nuoroda leistų
+     * perrašyti originalą (1 invariantas).
+     *
+     * @throws LogicException kai failas jau ne keliamas
+     */
     public function extendUpload(RawFile $raw, DateTimeInterface $expiresAt): RawFile
     {
-        $raw->upload_expires_at = Carbon::instance($expiresAt);
-        $raw->save();
+        return $this->locked($raw, function (RawFile $locked) use ($expiresAt): RawFile {
+            if (! $this->isUploading($locked)) {
+                throw new LogicException('Only a RAW upload in progress can be extended: '.$locked->id);
+            }
 
-        return $raw;
+            $locked->upload_expires_at = Carbon::instance($expiresAt);
+            $locked->save();
+
+            return $locked;
+        });
     }
 
     /**
