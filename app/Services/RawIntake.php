@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class RawIntake
 {
-    private const NAME_LENGTH = 500;
+    public const NAME_LENGTH = 500;
 
     public function __construct(
         private readonly Quota $quota,
