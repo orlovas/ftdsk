@@ -198,8 +198,8 @@ jobs:
           for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
             echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
           done
-          csp=$(echo "$headers" | tr -d '\r' | grep -iE '^content-security-policy(-report-only)?:' | head -n 1 || true)
-          if [ -z "$csp" ]; then echo "missing header: content-security-policy(-report-only)"; exit 1; fi
+          csp=$(echo "$headers" | tr -d '\r' | grep -iE '^content-security-policy:' | head -n 1 || true)
+          if [ -z "$csp" ]; then echo "missing header: content-security-policy"; exit 1; fi
           echo "CSP header found: ${csp%%:*}"
           echo "$csp"
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi

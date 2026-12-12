@@ -705,12 +705,12 @@ return [
         'en' => ['og' => 'en_US', 'date' => 'D MMMM YYYY'],
     ],
 
-    // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy pradžioje tik
-    // pranešamuoju režimu (Content-Security-Policy-Report-Only): CSP_ENFORCE=true pakeičia antraštę į
-    // Content-Security-Policy, kai naršyklės testai nebemato pažeidimų. Politikos adresai imami iš previews.bunny.public_url
-    // ir originals.public_endpoint (jei jo nėra – originals.endpoint).
+    // Naršyklės saugos antraštės (app/Http/Middleware/SecurityHeaders.php). Content-Security-Policy įjungta tikrai (S2b);
+    // CSP_ENFORCE=false grąžina pranešamąjį režimą (Content-Security-Policy-Report-Only), jei politika ką nors
+    // užblokuotų serveryje. Politikos adresai imami iš previews.bunny.public_url ir originals.public_endpoint
+    // (jei jo nėra – originals.endpoint).
     'security' => [
-        'csp_enforce' => (bool) env('CSP_ENFORCE', false),
+        'csp_enforce' => (bool) env('CSP_ENFORCE', true),
     ],
 
     // Svečio kalba viešosiose galerijose (D-062, D-096): pirmą kartą – pagal Accept-Language, vėliau – slapuke.
