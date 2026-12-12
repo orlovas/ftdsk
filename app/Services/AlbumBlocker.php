@@ -86,6 +86,8 @@ final class AlbumBlocker
     public function unblock(Request $request, Admin $admin, Album $album): bool
     {
         return DB::transaction(function () use ($request, $admin, $album): bool {
+            // Ta pati eilių tvarka kaip visur: pirma paskyra, paskui albumas.
+            $account = Account::query()->whereIn('id', Album::query()->select('account_id')->whereKey($album->id))->lockForUpdate()->firstOrFail();
             $locked = Album::query()->lockForUpdate()->findOrFail($album->id);
 
             if ($locked->blocked_at === null) {
@@ -97,8 +99,7 @@ final class AlbumBlocker
 
             // Kol galerija buvo užblokuota, apie jos RAW laiškų nebuvo (D-354): diena atsargos virš ilgiausio įspėjimo.
             if ($locked->rawFiles()->whereNull('deleted_at')->exists()) {
-                Account::query()->lockForUpdate()->findOrFail($locked->account_id)
-                    ->postponeRawErasure((int) max([0, ...(array) config('ftdsk.raw.erase_notice_days')]) + 1);
+                $account->postponeRawErasure((int) max([0, ...(array) config('ftdsk.raw.erase_notice_days')]) + 1);
             }
 
             $this->log->admin($request, $admin, LoggedAction::AlbumUnblocked, $locked, $reportId === null ? [] : ['report_id' => $reportId]);

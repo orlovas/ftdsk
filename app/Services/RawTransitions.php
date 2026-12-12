@@ -283,6 +283,11 @@ final class RawTransitions
                 $raw->save();
             }
 
+            // Pasibaigus ftdsk+ terminas galėjo praeiti, kol failas buvo šiukšlinėje: atkurtas lieka tiek, kiek truktų šiukšlinėje.
+            if ($files->isNotEmpty()) {
+                $account->postponeRawErasure((int) config('ftdsk.trash.days'));
+            }
+
             return $files->count();
         });
     }
