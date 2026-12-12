@@ -19,7 +19,7 @@
         <p class="error" role="alert">{{ $message }}</p>
     @endforeach
 
-    @if ($albums->isEmpty() && $withPhotos->isEmpty())
+    @if ($albums->isEmpty() && $withPhotos->isEmpty() && $withRaw->isEmpty())
         <p class="muted">{{ __('ftdsk.albums.trash.empty') }}</p>
     @endif
 
@@ -33,5 +33,9 @@
 
     @foreach ($withPhotos as $album)
         <p><a class="link" href="{{ route('app.albums.trash', ['album' => $album->id]) }}">{{ __('ftdsk.albums.trash.in_album', ['title' => $album->title, 'count' => $album->trashed_count]) }}</a></p>
+    @endforeach
+
+    @foreach ($withRaw as $album)
+        <p><a class="link" href="{{ route('app.albums.raw', ['album' => $album->id]) }}">{{ __('ftdsk.raw.in_album', ['title' => $album->title, 'count' => $album->trashed_count]) }}</a></p>
     @endforeach
 @endsection

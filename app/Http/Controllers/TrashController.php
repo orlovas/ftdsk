@@ -10,7 +10,6 @@ use App\Services\AlbumTrash;
 use App\Services\PhotoTransitions;
 use App\Storage\PreviewStore;
 use App\Support\DisplayTime;
-use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +25,15 @@ class TrashController extends Controller
     {
         $account = CurrentDevice::of($request)->account;
         $photos = fn ($query) => $query->inTrash()->whereIn('status', ['processing', 'ready']);
+        $raw = fn ($query) => $query->inTrash();
 
         return view('app.trash', [
             'albums' => Album::query()->inTrash()->where('account_id', $account->id)->orderByDesc('trashed_at')->get()
-                ->map(fn (Album $album) => ['id' => $album->id, 'title' => $album->title, 'until' => $this->until($album->trashed_at)]),
+                ->map(fn (Album $album) => ['id' => $album->id, 'title' => $album->title, 'until' => DisplayTime::trashUntil($album->trashed_at)]),
             'withPhotos' => Album::query()->whereNull('trashed_at')->where('account_id', $account->id)
                 ->whereHas('photos', $photos)->withCount(['photos as trashed_count' => $photos])->orderByDesc('id')->get(),
+            'withRaw' => Album::query()->whereNull('trashed_at')->where('account_id', $account->id)
+                ->whereHas('rawFiles', $raw)->withCount(['rawFiles as trashed_count' => $raw])->orderByDesc('id')->get(),
         ]);
     }
 
@@ -83,7 +85,7 @@ class TrashController extends Controller
                     // Ištrinta dar apdorojama nuotrauka peržiūros neturi.
                     'thumb' => $photo->previews->firstWhere('variant', 'thumb') === null
                         ? null : $previews->url($photo->variantKey('thumb')),
-                    'until' => $this->until($photo->deleted_at),
+                    'until' => DisplayTime::trashUntil($photo->deleted_at),
                 ]),
         ]);
     }
@@ -105,11 +107,5 @@ class TrashController extends Controller
         } catch (QuotaExceeded) {
             return $back->withErrors(['trash' => __('ftdsk.albums.trash.no_space')]);
         }
-    }
-
-    /** Iki kada galima atkurti, fotografo laiku. */
-    private function until(?CarbonInterface $deletedAt): ?string
-    {
-        return DisplayTime::format($deletedAt?->copy()->addDays((int) config('ftdsk.trash.days')));
     }
 }
