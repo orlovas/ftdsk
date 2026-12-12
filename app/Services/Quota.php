@@ -6,10 +6,12 @@ use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Account;
 use App\Models\Photo;
+use App\Models\RawFile;
 use App\Support\Limits;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Paskyros originalų apimtis ir riba (D-006, D-026): kiek užimta ir ar telpa nauji failai.
+ * Paskyros originalų apimtis ir riba (D-006, D-026): kiek užimta ir ar telpa nauji failai. RAW skaičiuojami atskirai (D-352).
  * Rizikos zonoje: klaida čia – arba nemokamas neribotas saugojimas, arba fotografas be galimybės įkelti.
  */
 final class Quota
@@ -56,6 +58,30 @@ final class Quota
         }
 
         $used = $this->usedBytes($account);
+
+        if ($used + $newBytes > $limit) {
+            throw new QuotaExceeded($limit, $used, $newBytes);
+        }
+    }
+
+    /**
+     * Užimta RAW: visi neištrinti failai, priimtų – tikras dydis, keliamų – deklaruotas.
+     */
+    public function rawUsedBytes(Account $account): int
+    {
+        return (int) RawFile::query()
+            ->whereNull('deleted_at')
+            ->whereIn('album_id', $account->albums()->select('id'))
+            ->sum(DB::raw('coalesce(bytes, bytes_declared)'));
+    }
+
+    /**
+     * @throws QuotaExceeded
+     */
+    public function assertRawFits(Account $account, int $newBytes): void
+    {
+        $limit = Limits::for($account)->rawQuotaBytes();
+        $used = $this->rawUsedBytes($account);
 
         if ($used + $newBytes > $limit) {
             throw new QuotaExceeded($limit, $used, $newBytes);

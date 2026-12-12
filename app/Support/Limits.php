@@ -6,10 +6,11 @@ use App\Enums\Plan;
 use App\Models\Account;
 
 /**
- * Vienintelė vieta, kuri sako, kiek paskyra gali (D-326): originalų apimtis, vieno failo dydis, įrenginių skaičius.
+ * Vienintelė vieta, kuri sako, kiek paskyra gali (D-326): originalų apimtis, vieno failo dydis, įrenginių skaičius,
+ * RAW apimtis (D-352).
  *
- * Tarifo skaičiai – `config/ftdsk.php` (quota, upload.max_file_bytes, device.max_per_account). Paskyros stulpelis
- * (`quota_bytes`, `max_file_bytes`, `max_devices`), jei užpildytas, tarifo skaičių pakeičia: operatorius gali sutarti kitaip
+ * Tarifo skaičiai – `config/ftdsk.php` (quota, upload.max_file_bytes, device.max_per_account, raw.quota_bytes). Paskyros
+ * stulpelis (`quota_bytes`, `max_file_bytes`, `max_devices`, `raw_quota_bytes`), jei užpildytas, tarifo skaičių pakeičia: operatorius gali sutarti kitaip
  * su konkrečiu fotografu, nekeisdamas tarifo visiems. Stulpelio reikšmė – tiksli: ir tikrinama, ir rodoma.
  *
  * Ne mažiau svarbu: niekur kitur šių config raktų neskaitome (tests/Architecture/LimitsTest.php).
@@ -21,17 +22,21 @@ final class Limits
         private readonly ?int $quotaShownBytes,
         private readonly int $maxFileBytes,
         private readonly int $maxDevices,
+        private readonly int $rawQuotaBytes,
     ) {}
 
     public static function for(Account $account): self
     {
-        $tariff = self::forPlan($account->effectivePlan());
+        $plan = $account->effectivePlan();
+        $tariff = self::forPlan($plan);
 
         return new self(
             $account->quota_bytes ?? $tariff->quotaBytes,
             $account->quota_bytes ?? $tariff->quotaShownBytes,
             $account->max_file_bytes ?? $tariff->maxFileBytes,
             $account->max_devices ?? $tariff->maxDevices,
+            // Sutarta RAW riba galioja tik ftdsk+: pasibaigus planui ji RAW neatveria.
+            $plan === Plan::Plus ? $account->raw_quota_bytes ?? $tariff->rawQuotaBytes : 0,
         );
     }
 
@@ -47,6 +52,7 @@ final class Limits
             $plan === Plan::Free ? $free : null,
             (int) config('ftdsk.upload.max_file_bytes'),
             (int) config('ftdsk.device.max_per_account'),
+            $plan === Plan::Plus ? (int) config('ftdsk.raw.quota_bytes') : 0,
         );
     }
 
@@ -74,5 +80,13 @@ final class Limits
     public function maxDevices(): int
     {
         return $this->maxDevices;
+    }
+
+    /**
+     * Kiek RAW paskyra gali laikyti; 0 – RAW neįeina į tarifą.
+     */
+    public function rawQuotaBytes(): int
+    {
+        return $this->rawQuotaBytes;
     }
 }

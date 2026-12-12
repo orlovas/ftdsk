@@ -34,6 +34,7 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $blocked_at
  * @property string|null $blocked_reason
  * @property string|null $blocked_report_id
+ * @property bool $raw_for_guests
  * @property Carbon|null $created_at
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
@@ -49,8 +50,8 @@ class Album extends Model
     /** Ilgiausias galerijos pavadinimas: formos, jų patikra ir klaidos tekstas. */
     public const TITLE_LENGTH = 200;
 
-    /** Kaip stulpelio numatytoji: dar neperskaityta iš bazės eilutė neturi turėti null. */
-    protected $attributes = ['sort_mode' => 'time'];
+    /** Kaip stulpelių numatytosios: dar neperskaityta iš bazės eilutė neturi turėti null. */
+    protected $attributes = ['sort_mode' => 'time', 'raw_for_guests' => false];
 
     protected $fillable = [
         'account_id',
@@ -83,6 +84,7 @@ class Album extends Model
             'purged_at' => 'datetime',
             'section_order' => 'array',
             'blocked_at' => 'datetime',
+            'raw_for_guests' => 'boolean',
         ];
     }
 
@@ -102,6 +104,16 @@ class Album extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(Photo::class);
+    }
+
+    /**
+     * Albumo RAW failai, įskaitant ištrintus (D-352). Nuotraukų užklausos jų nemato.
+     *
+     * @return HasMany<RawFile, $this>
+     */
+    public function rawFiles(): HasMany
+    {
+        return $this->hasMany(RawFile::class);
     }
 
     /**
