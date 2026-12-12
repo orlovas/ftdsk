@@ -285,6 +285,6 @@ class Album extends Model
      */
     public function scopeInTrash(Builder $query): void
     {
-        $query->whereNull('purged_at')->where('trashed_at', '>', now()->subDays((int) config('ftdsk.trash.days')));
+        $query->whereNull('purged_at')->where('trashed_at', '>', Photo::trashTermEnd());
     }
 }

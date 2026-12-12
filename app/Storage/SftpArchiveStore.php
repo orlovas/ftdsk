@@ -16,8 +16,8 @@ use Throwable;
  *
  * Kopija rašoma po laikinu, kiekvienam bandymui savu vardu, perskaitoma ir tik sutapus SHA-256 pervadinama į galutinį
  * raktą: po galutiniu raktu niekada nėra nepatikrinto objekto. Nesėkmės laikinas failas lieka (niekas netrinama,
- * 2 invariantas); galutinio rakto jis niekada neužima. Tokie `*.part` failai kaupiasi ir užima Storage Box kvotą, kol juos
- * išvalo žmogus; bet kokia archyvo peržiūra ar sulyginimas turi juos ignoruoti.
+ * 2 invariantas); galutinio rakto jis niekada neužima. Tokius `*.part` failus trina tik TrashPurger (ištrintų nuotraukų ir
+ * senų duomenų bazės iškrovų), kiti kaupiasi, kol juos išvalo žmogus; archyvo peržiūra ar sulyginimas turi juos ignoruoti.
  *
  * Pervadinama žemo lygio „rename“, ne Filesystem::move(): pastarasis, nepavykus pervadinti, ištrina esamą paskirties
  * failą ir bando dar kartą, t. y. galėtų sunaikinti jau patikrintą kopiją.
@@ -113,10 +113,15 @@ final class SftpArchiveStore implements ArchiveStore
         });
     }
 
-    public function partialFiles(): array
+    public function partialFiles(string $directory = ''): array
     {
-        return $this->guarded('Listing partial files', function (): array {
-            $found = $this->partialFilesIn('');
+        return $this->guarded('Listing partial files', function () use ($directory): array {
+            // Dingusi šaknis – klaida (listing), o dar nesukurtas pakatalogis – tuščias sąrašas, kaip files().
+            if ($directory !== '' && ! $this->filesystem()->directoryExists($directory)) {
+                return [];
+            }
+
+            $found = $this->partialFilesIn($directory);
             usort($found, fn (array $a, array $b): int => $a['path'] <=> $b['path']);
 
             return $found;
