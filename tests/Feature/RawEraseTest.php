@@ -125,6 +125,23 @@ class RawEraseTest extends TestCase
         $this->assertArrayNotHasKey($raw->original_key, $this->originals->objects);
     }
 
+    public function test_a_file_restored_after_the_date_is_not_erased_the_same_night(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(85)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $this->travel(10)->days();
+
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+        $this->assertSame(now()->addDays(14)->format('Y-m-d'), $account->refresh()->raw_erase_after?->format('Y-m-d'));
+    }
+
     public function test_an_unblocked_gallery_gets_a_month_before_its_raw_goes(): void
     {
         $account = $this->account();
