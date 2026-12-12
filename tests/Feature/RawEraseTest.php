@@ -10,13 +10,16 @@ use App\Mail\RawErasing;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\RawFile;
+use App\Services\AlbumBlocker;
 use App\Services\PlanExpirer;
 use App\Services\RawTransitions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Feature\Admin\CreatesAdmins;
 use Tests\TestCase;
 
 /**
@@ -24,6 +27,7 @@ use Tests\TestCase;
  */
 class RawEraseTest extends TestCase
 {
+    use CreatesAdmins;
     use RefreshDatabase;
 
     private const MB = 1024 * 1024;
@@ -103,6 +107,72 @@ class RawEraseTest extends TestCase
         $this->assertNull($raw->refresh()->deleted_at);
     }
 
+    public function test_a_file_deleted_shortly_before_the_date_keeps_its_14_days(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+
+        $this->travel(2)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+
+        $this->travel(13)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertArrayNotHasKey($raw->original_key, $this->originals->objects);
+    }
+
+    public function test_an_unblocked_gallery_gets_a_month_before_its_raw_goes(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $album->forceFill(['blocked_at' => now()])->save();
+        $this->leave($account);
+        $this->travel(120)->days();
+
+        $this->assertTrue(app(AlbumBlocker::class)->unblock(Request::create('/'), $this->createAdmin(), $album));
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+        $this->assertSame(now()->addDays(31)->format('Y-m-d'), $account->refresh()->raw_erase_after?->format('Y-m-d'));
+    }
+
+    public function test_a_plan_that_returned_in_the_meantime_is_checked_again_under_the_lock(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+        $account->plan = Plan::Plus;
+        $account->save();
+
+        $erased = app(RawTransitions::class)->eraseExpired($raw, fn () => $this->fail('Trinti negalima.'));
+
+        $this->assertFalse($erased);
+        $this->assertNull($raw->refresh()->deleted_at);
+    }
+
+    public function test_a_store_that_fails_leaves_the_file_for_the_next_run(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+        $this->originals->down = true;
+
+        $this->artisan('ftdsk:purge-trash')->assertFailed();
+        $this->assertNull($raw->refresh()->deleted_at);
+        $this->assertNull($raw->purged_at);
+
+        $this->originals->down = false;
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertNotNull($raw->refresh()->purged_at);
+    }
+
     public function test_the_switch_stops_this_erasing_too(): void
     {
         $account = $this->account();
@@ -155,6 +225,9 @@ class RawEraseTest extends TestCase
         Mail::fake();
         $account = $this->account();
         $this->ready($this->album($account));
+        $this->leave($account);
+        $account->plan = Plan::Plus;
+        $account->save();
 
         (new SendRawEraseNotice($account->id, 7))->handle();
 
