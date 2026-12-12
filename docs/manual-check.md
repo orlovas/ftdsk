@@ -144,7 +144,7 @@ Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan
 Vietoje, kasdienis kelias:
 
 1. Galerija → „RAW failai“, pasirinkti aplanką su keliais savo RAW ir vienu JPEG. Ekrane: „Visi failai įkelti.“, „Praleista ne RAW failų: 1“; po „Atnaujinti sąrašą“ visi „Paruošta“.
-2. Tas pats aplankas dar kartą: „Tikrinama, ar jau įkelti failai sutampa“, paskui „Naujų failų nėra“. Tada vieną failą pakeisti to paties dydžio turiniu (`printf 'X' | dd of=FAILAS bs=1 seek=100 conv=notrunc`, tik kopijoje) ir pasirinkti dar kartą: prie jo „NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas“.
+2. Palaukti, kol fono eilė apskaičiuos sumas (kelios minutės; anksčiau prie failų bus „NEPATIKRINTA“). Tas pats aplankas dar kartą: „Tikrinama, ar jau įkelti failai sutampa“, paskui „Naujų failų nėra“. Tada vieną failą pakeisti to paties dydžio turiniu (`printf 'X' | dd of=FAILAS bs=1 seek=100 conv=notrunc`, tik kopijoje) ir pasirinkti dar kartą: prie jo „NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas“.
 3. „Atsisiųsti visus į aplanką“ į tuščią aplanką: „Visi failai atsisiųsti.“; antrą kartą – tas pats, niekas nesiunčiama.
 4. Vieną failą ištrinti, atkurti šiukšlinėje; pasiekti, kad 14 dienų terminas jo nepaliestų (`ftdsk:purge-trash --dry-run` rodo `RAW files: 0`).
 5. Galerijai nuolatinis slaptažodis, įjungti „Leisti galerijos svečiams atsisiųsti RAW“, „Nuoroda svečiams“ atidaryti privačiame lange: slaptažodis, tada tas pats atsisiuntimas.

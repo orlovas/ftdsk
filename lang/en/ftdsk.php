@@ -180,7 +180,7 @@ return [
                 'name' => 'the file name is too long',
                 'failed' => 'upload failed, choose the folder again',
                 'rejected' => 'not accepted, choose the folder again',
-                'different' => 'NOT uploaded: a different file with this name and size is already stored. Rename this file and upload it again',
+                'different' => 'NOT uploaded: a different file with this name and size is already stored. Put this one (with its .xmp) into a subfolder and choose the folder again',
                 'unverified' => 'NOT uploaded: the file could not be read, choose the folder again',
                 'unchecked' => 'NOT checked: this name and size already exist, but the content is not compared yet. Choose the folder again later',
             ],

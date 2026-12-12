@@ -307,13 +307,27 @@
      * sakoma „nepatikrinta“, o ne „jau yra“.
      */
     async function compareExisting() {
+        if (existing.length === 0) {
+            return;
+        }
+
+        // Eiga rašoma tik į tuščią vietą: kitų pranešimų („šie failai nepridėti“, kvota) ištrinti negalima.
+        var shown = null;
+        var note = function (message) {
+            if (el.message.hidden || el.message.textContent === shown) {
+                say(message, false);
+                shown = message;
+            }
+        };
+
         state.comparing = true;
+        render();
 
         for (var index = 0; index < existing.length; index++) {
             var found = existing[index];
             var local = null;
 
-            say(text(texts.comparing, { done: index + 1, total: existing.length }), false);
+            note(text(texts.comparing, { done: index + 1, total: existing.length }));
 
             if (found.sha256) {
                 local = await common.sha256(found.item.file);
@@ -330,8 +344,21 @@
             }
         }
 
-        say('', false);
+        note('');
         state.comparing = false;
+    }
+
+    /** Nieko nekėlus eigos bloko nėra, todėl išvada sakoma pranešimu; „šie failai nepridėti“ lieka šalia. */
+    function conclude() {
+        var clean = state.problems.size === 0;
+        var message = clean ? texts.nothing_new
+            : state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems;
+
+        if (el.message.textContent === texts.busy) {
+            say(message + ' ' + texts.busy, true);
+        } else {
+            say(message, !clean);
+        }
     }
 
     /** Porcijos, kuriose RAW ir jo .xmp lieka kartu: tik tada serveris duoda jiems tą patį numerį. */
@@ -427,6 +454,12 @@
             var plan = await api(config.urls.plan, declared(items));
 
             if (plan.status === 422 || plan.data.quota) {
+                // Netilpus į kvotą „jau esančius“ vis tiek reikia sulyginti: fotografas gali trinti kortelę.
+                (plan.data.files || []).forEach(function (verdict, index) {
+                    if (verdict.status === 'done') {
+                        existing.push({ item: items[index], sha256: verdict.sha256 });
+                    }
+                });
                 say(plan.data.quota || texts.error, true);
 
                 return;
@@ -467,18 +500,6 @@
                     await sendBatch(batch);
                 }
 
-                el.refresh.hidden = false;
-            }
-
-            await compareExisting();
-
-            // Nieko nekėlus eigos bloko nėra, todėl išvada sakoma pranešimu.
-            if (fresh === 0) {
-                if (state.problems.size === 0) {
-                    say(texts.nothing_new, false);
-                } else {
-                    say(state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems, true);
-                }
             }
         } catch (error) {
             state.aborted = true;
@@ -489,7 +510,14 @@
 
             console.error(error);
         } finally {
-            state.comparing = false;
+            // Ir nutrūkus: vardai failų, kurių nekėlėme, turi būti pasakyti visada.
+            await compareExisting();
+
+            if (fresh === 0 && !state.aborted) {
+                conclude();
+            }
+
+            el.refresh.hidden = !(fresh > 0) || state.aborted;
             state.working = false;
             common.releaseAwake();
             render();
