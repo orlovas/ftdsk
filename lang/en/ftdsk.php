@@ -43,6 +43,22 @@ return [
     ],
 
     'gallery' => [
+        'raw' => [
+            'lead' => 'Original camera files. Choose an empty folder – all files will be downloaded into it.',
+            'start' => 'Download all into a folder',
+            'unsupported' => 'RAW files can only be downloaded on a computer, in Chrome or Edge.',
+            'count' => ':done of :total',
+            'checking' => 'Getting the list…',
+            'downloading' => 'Downloading. Keep this window open.',
+            'retrying' => 'The connection dropped, trying again…',
+            'offline' => 'No internet connection. The download resumes by itself.',
+            'done' => 'All files downloaded.',
+            'done_with_problems' => 'Finished, but not every file was downloaded. See the list below.',
+            'exists' => 'the folder already has a different file with this name',
+            'failed' => 'download failed, choose the same folder again',
+            'disk' => 'Could not write to the disk. Check free space and choose the same folder again.',
+            'error' => 'Something went wrong. Reload the page and choose the same folder again.',
+        ],
         'empty' => 'There are no photos in this gallery yet.',
         'count' => ':count photo|:count photos',
         'photo' => 'Photo :number',
@@ -127,6 +143,13 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'guests' => [
+            'label' => 'Allow gallery guests to download RAW files',
+            'hint' => 'Works only in galleries with a permanent password.',
+            'save' => 'Save',
+            'saved' => 'Saved.',
+            'link' => 'Link for guests',
+        ],
         'upload' => [
             'hint' => 'Drop a folder with RAW files or choose it. Camera RAW up to :mb MB and .xmp are accepted.',
             'count' => ':done of :total',
@@ -154,7 +177,7 @@ return [
         ],
         'link' => 'RAW files',
         'title' => 'RAW files',
-        'lead' => 'Original camera files. Gallery guests do not see them.',
+        'lead' => 'Original camera files.',
         'usage' => ':used of :limit used',
         'empty' => 'This gallery has no RAW files.',
         'refused' => 'These files were not uploaded: not RAW, or the upload was interrupted. Choose the folder again.',

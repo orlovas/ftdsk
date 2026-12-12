@@ -193,6 +193,10 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
             ->name($name.'zip.download');
 
         // RAW svečiui (Q-104): sąrašas ir vieno failo pasirašyta nuoroda; teisę tikrina GalleryController ir GalleryAccess.
+        Route::get($prefix.'/{gallery}/raw', [GalleryController::class, 'raw'])
+            ->where($where)
+            ->name($name.'raw');
+
         Route::get($prefix.'/{gallery}/raw/files', [GalleryController::class, 'rawFiles'])
             ->where($where)
             ->name($name.'raw.files');

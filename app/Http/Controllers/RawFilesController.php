@@ -6,11 +6,14 @@ use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Models\RawFile;
+use App\Services\GalleryAccess;
 use App\Services\Quota;
 use App\Services\RawTransitions;
 use App\Storage\OriginalStore;
 use App\Support\DisplayTime;
+use App\Support\GalleryLinks;
 use App\Support\Limits;
+use App\Support\RawDownloadScreen;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  */
 class RawFilesController extends Controller
 {
-    public function show(Album $album, Quota $quota): View
+    public function show(Album $album, Quota $quota, GalleryAccess $guests): View
     {
         $limit = Limits::for($album->account)->rawQuotaBytes();
         // Pasibaigus ftdsk+ puslapis lieka, kol yra ką matyti ar atkurti.
@@ -35,6 +38,15 @@ class RawFilesController extends Controller
 
         return view('app.raw', [
             'album' => $album,
+            'download' => $album->rawFiles()->downloadable()->exists() ? RawDownloadScreen::config(
+                route('app.albums.raw.files', ['album' => $album->id]),
+                route('app.albums.raw.download', ['album' => $album->id, 'raw' => '__RAW__']),
+            ) : null,
+            // Jungiklį mato tik ftdsk+; nuorodą svečiams – kai galerija RAW iš tikrųjų siūlo.
+            'guests' => $limit === 0 ? null : [
+                'allowed' => $album->raw_for_guests,
+                'url' => $this->guestUrl($album, $guests),
+            ],
             // Įkelti gali tik ftdsk+.
             'upload' => $limit === 0 ? null : $this->uploadConfig($album),
             'usage' => $limit === 0 ? null : __('ftdsk.raw.usage', [
@@ -118,6 +130,17 @@ class RawFilesController extends Controller
         return $album->rawFiles()->whereNull('uploaded_at')->whereNull('purged_at')
             ->where('deleted_at', '>', Photo::trashTermEnd())
             ->orderBy('original_name')->pluck('original_name')->unique()->diff($live)->values();
+    }
+
+    private function guestUrl(Album $album, GalleryAccess $guests): ?string
+    {
+        $photographer = $album->account->slug;
+
+        if ($photographer === null || $album->published_at === null || ! $guests->offersRaw($album)) {
+            return null;
+        }
+
+        return GalleryLinks::route('gallery.raw', ['photographer' => $photographer, 'gallery' => $album->slug]);
     }
 
     /**

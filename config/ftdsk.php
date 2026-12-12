@@ -481,6 +481,8 @@ return [
         'url_ttl_minutes' => 60,
         // Naršyklė: kiek failų keliama vienu metu. Mažiau nei nuotraukų – vienas RAW iki 200 MB.
         'parallel' => 3,
+        // Atsisiunčiant: kiek sekundžių be nė vieno baito laikoma, kad ryšys „pakibo“, ir užklausa kartojama.
+        'download_stall_seconds' => 60,
         // Po tiek valandų nuo nuorodos galiojimo pabaigos neatsiradęs failas laikomas neįkeltu.
         'abandon_after_hours' => 6,
     ],
