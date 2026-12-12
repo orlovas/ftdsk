@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Plan;
 use App\Models\Photo;
 use App\Models\ZipPart;
 use App\Services\AlbumTrash;
+use App\Services\RawTransitions;
 use App\Storage\ArchiveStore;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,6 +117,24 @@ class TrashPurgeTest extends TestCase
         $this->archive->down = false;
         $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('photos: 1')->assertSuccessful();
         $this->assertNotNull($photo->refresh()->purged_at);
+    }
+
+    public function test_photos_that_keep_failing_do_not_hold_back_raw_files(): void
+    {
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $raws = $this->app->make(RawTransitions::class);
+        $raw = $raws->startUpload($this->album, 'a.cr3', 1000, now()->addHour());
+        $this->originals->put($raw->original_key, 1000);
+        $raws->confirmUpload($raw);
+        $raws->delete($this->album, [$raw->id]);
+        $photos = array_map(fn (int $i) => $this->copied('p'.$i.'.jpg')->id, range(1, 5));
+        $this->transitions->delete($this->album, $photos);
+        $this->travel((int) config('ftdsk.trash.days') + 1)->days();
+        $this->archive->down = true;
+
+        $this->artisan('ftdsk:purge-trash')->assertFailed();
+
+        $this->assertNotNull($raw->refresh()->purged_at);
     }
 
     public function test_old_database_dumps_are_erased_but_never_the_newest(): void

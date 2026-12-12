@@ -182,14 +182,91 @@ class RawTrashTest extends TestCase
         $this->assertNotNull($raw->refresh()->purged_at);
     }
 
+    public function test_a_restored_file_never_takes_the_name_of_a_newer_one(): void
+    {
+        $old = $this->ready($this->album, 'IMG.CR3');
+        $xmp = $this->ready($this->album, 'IMG.CR3.xmp');
+        $this->raw()->delete($this->album, [$old->id, $xmp->id]);
+        $new = $this->ready($this->album, 'IMG.CR3');
+
+        $this->assertSame(2, $this->raw()->restore($this->album, [$old->id, $xmp->id]));
+
+        $this->assertSame('IMG.CR3', $new->refresh()->original_name);
+        $this->assertSame('IMG [2].CR3', $old->refresh()->original_name);
+        // Sidecar lieka su savo kadru, nors jo paties vardas buvo laisvas.
+        $this->assertSame('IMG [2].CR3.xmp', $xmp->refresh()->original_name);
+        $this->assertArrayHasKey($old->original_key, $this->originals->objects);
+    }
+
+    public function test_two_deleted_files_of_one_name_come_back_apart(): void
+    {
+        $first = $this->ready($this->album, 'a.cr3');
+        $this->raw()->delete($this->album, [$first->id]);
+        $second = $this->ready($this->album, 'a.cr3');
+        $this->raw()->delete($this->album, [$second->id]);
+
+        $this->raw()->restore($this->album, [$first->id, $second->id]);
+
+        $names = [$first->refresh()->original_name, $second->refresh()->original_name];
+        sort($names);
+        $this->assertSame(['a [2].cr3', 'a.cr3'], $names);
+    }
+
+    public function test_refused_and_abandoned_uploads_are_erased_after_the_term(): void
+    {
+        $abandoned = $this->raw()->startUpload($this->album, 'a.cr3', self::MB, now()->addHour());
+        $this->originals->put($abandoned->original_key, self::MB);
+        $this->travel(2)->hours();
+        $this->raw()->abandon($abandoned, now());
+        $refused = $this->ready($this->album);
+        $this->raw()->reject($refused, str_repeat('0', 64));
+        $this->travel(15)->days();
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('RAW files: 2')->assertSuccessful();
+
+        $this->assertSame([], $this->originals->objects);
+    }
+
+    public function test_a_refused_file_does_not_come_back_with_its_gallery(): void
+    {
+        $refused = $this->ready($this->album);
+        $trash = $this->app->make(AlbumTrash::class);
+        $this->freezeSecond();
+        $this->raw()->reject($refused, str_repeat('0', 64));
+        $trash->trash($this->album);
+
+        $trash->restore($this->album->refresh());
+
+        $this->assertNotNull($refused->refresh()->deleted_at);
+    }
+
+    public function test_a_gallery_whose_raw_files_do_not_fit_stays_in_the_trash_whole(): void
+    {
+        $raw = $this->ready($this->album);
+        $trash = $this->app->make(AlbumTrash::class);
+        $trash->trash($this->album);
+        $this->account->forceFill(['raw_quota_bytes' => self::MB])->save();
+        $this->ready($this->album());
+
+        try {
+            $trash->restore($this->album->refresh());
+            $this->fail('Turėjo netilpti.');
+        } catch (QuotaExceeded $e) {
+            $this->assertTrue($e->raw);
+        }
+
+        $this->assertNotNull($this->album->refresh()->trashed_at);
+        $this->assertNotNull($raw->refresh()->deleted_at);
+    }
+
     private function album(): Album
     {
         return Album::query()->create(['account_id' => $this->account->id, 'slug' => 'a-'.Str::lower(Str::random(8)), 'title' => 'RAW'])->refresh();
     }
 
-    private function ready(Album $album): RawFile
+    private function ready(Album $album, ?string $name = null): RawFile
     {
-        $raw = $this->raw()->startUpload($album, Str::random(6).'.cr3', self::MB, now()->addHour());
+        $raw = $this->raw()->startUpload($album, $name ?? Str::random(6).'.cr3', self::MB, now()->addHour());
         $this->originals->put($raw->original_key, self::MB);
 
         return $this->raw()->confirmUpload($raw);
