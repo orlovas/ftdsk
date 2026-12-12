@@ -27,7 +27,7 @@ final class GifStructure
         $file = fopen($path, 'rb') ?: throw new RuntimeException('Cannot open '.$path);
 
         try {
-            return ! (new self($file, (int) fstat($file)['size']))->isWhole();
+            return ! (new self($file, (int) filesize($path)))->isWhole();
         } finally {
             fclose($file);
         }
@@ -46,8 +46,9 @@ final class GifStructure
 
         while (($block = $this->take(1)) !== null) {
             $whole = match ($block) {
-                self::EXTENSION => $this->take(1) !== null && $this->skipSubBlocks(),
-                self::IMAGE => $this->skipImage() && ++$images > 0,
+                // Po įvado – vienas plėtinio rūšies baitas.
+                self::EXTENSION => $this->skip(1) && $this->skipSubBlocks(),
+                self::IMAGE => $this->skipImage(),
                 self::PADDING => true,
                 // „;“ – pabaiga; nežinomas baitas – ne nukirtimas, tegu sprendžia dekoderis.
                 default => null,
@@ -60,6 +61,8 @@ final class GifStructure
             if (! $whole) {
                 return false;
             }
+
+            $images += (int) ($block === self::IMAGE);
         }
 
         return $images > 0;
@@ -71,7 +74,7 @@ final class GifStructure
         $descriptor = $this->take(9);
 
         return $descriptor !== null && $this->skipColors(ord($descriptor[8]))
-            && $this->take(1) !== null && $this->skipSubBlocks();
+            && $this->skip(1) && $this->skipSubBlocks();
     }
 
     private function skipColors(int $flags): bool
@@ -95,6 +98,7 @@ final class GifStructure
         return false;
     }
 
+    /** @param  positive-int  $bytes */
     private function take(int $bytes): ?string
     {
         $data = (string) fread($this->file, $bytes);
