@@ -17,6 +17,7 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\RawUploadController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SlugController;
@@ -124,6 +125,10 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
+        // RAW (D-352): tik ftdsk+ (tikrina valdiklis); failai eina tiesiai į saugyklą.
+        Route::post('/raw/plan', [RawUploadController::class, 'plan'])->name('app.albums.raw.plan');
+        Route::post('/raw', [RawUploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.raw.open');
+        Route::post('/raw/{raw}/uploaded', [RawUploadController::class, 'uploaded'])->name('app.albums.raw.uploaded');
     });
 
     Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');

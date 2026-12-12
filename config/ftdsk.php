@@ -476,6 +476,9 @@ return [
         // Redagavimo programų šalutiniai failai (Q-105): be jų dingtų Lightroom pakeitimai.
         'sidecar_extensions' => ['xmp'],
         'sidecar_bytes' => 1024 * 1024,
+        // Kiek nuorodų vienoje porcijoje ir kiek minučių jos galioja: lėtu ryšiu didelė porcija nespėtų.
+        'batch_size' => 10,
+        'url_ttl_minutes' => 60,
     ],
 
     /*

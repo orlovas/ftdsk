@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\QuotaExceeded;
+use App\Models\Album;
+use App\Models\RawFile;
+use App\Services\RawIntake;
+use App\Services\RawTransitions;
+use App\Storage\OriginalStoreUnavailable;
+use App\Support\Limits;
+use App\Uploads\DeclaredFile;
+use App\Uploads\RawVerdict;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Number;
+
+/**
+ * RAW įkėlimo užklausos. Failų baitai per programą neina (4 invariantas). Tik ftdsk+.
+ */
+class RawUploadController extends Controller
+{
+    public function plan(Request $request, Album $album, RawIntake $intake): JsonResponse
+    {
+        $this->requireRaw($album);
+        $plan = $intake->plan($album, DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.max_plan_files')));
+
+        return response()->json([
+            'files' => array_map(fn (RawVerdict $verdict) => $this->verdictJson($verdict), $plan['verdicts']),
+            'quota' => $plan['quota'] === null ? null : $this->quotaMessage($plan['quota']),
+        ]);
+    }
+
+    public function open(Request $request, Album $album, RawIntake $intake): JsonResponse
+    {
+        $this->requireRaw($album);
+        $files = DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.raw.batch_size'));
+
+        try {
+            $opened = $intake->open($album, $files);
+        } catch (QuotaExceeded $e) {
+            return response()->json(['quota' => $this->quotaMessage($e)], 422);
+        }
+
+        return response()->json([
+            'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['raw'] === null ? [] : [
+                'raw' => $item['raw']->id,
+                'url' => $item['url'],
+                'expires_at' => $item['raw']->upload_expires_at->toIso8601String(),
+            ]), $opened),
+        ]);
+    }
+
+    /**
+     * Naršyklė praneša, kad failas įkeltas; serveris pats patikrina objektą.
+     */
+    public function uploaded(Album $album, RawFile $raw, RawTransitions $transitions): JsonResponse
+    {
+        abort_unless($raw->album_id === $album->id, 404);
+
+        try {
+            $raw = $transitions->confirmUpload($raw);
+        } catch (OriginalStoreUnavailable $e) {
+            report($e);
+
+            return response()->json(['status' => 'uploading'], 503);
+        }
+
+        return response()->json(['status' => match (true) {
+            $raw->deleted_at !== null => 'rejected',
+            $raw->uploaded_at !== null => 'ready',
+            default => 'uploading',
+        }]);
+    }
+
+    private function requireRaw(Album $album): void
+    {
+        abort_if(Limits::for($album->account)->rawQuotaBytes() === 0, 403, __('ftdsk.raw.plus_only'));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function verdictJson(RawVerdict $verdict): array
+    {
+        return ['name' => $verdict->file->name, 'status' => $verdict->status]
+            + array_filter([
+                'reason' => $verdict->reason,
+                'stored_as' => in_array($verdict->storedName, ['', $verdict->file->name], true) ? null : $verdict->storedName,
+            ], fn (?string $value) => $value !== null);
+    }
+
+    private function quotaMessage(QuotaExceeded $e): string
+    {
+        return __('ftdsk.raw.quota', [
+            'limit' => Number::fileSize($e->limitBytes, precision: 1),
+            'used' => Number::fileSize($e->usedBytes, precision: 1),
+            'requested' => Number::fileSize($e->requestedBytes, precision: 1),
+        ]);
+    }
+}
