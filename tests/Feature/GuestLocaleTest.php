@@ -594,33 +594,41 @@ class GuestLocaleTest extends TestCase
         /** @var array<string, mixed> $en */
         $en = require lang_path('en/ftdsk.php');
 
-        $guestLt = array_intersect_key($lt, array_flip(['brand', 'gallery', 'errors']));
-        $guestLt['report'] = array_intersect_key(
-            $lt['report'] ?? [],
-            array_flip([
-                'link',
-                'title',
-                'lead',
-                'url',
-                'category_label',
-                'category',
-                'explanation',
-                'name',
-                'email',
-                'email_hint',
-                'good_faith',
-                'submit',
-                'sent',
-                'contact',
-                'error',
-            ]),
-        );
-        $guestLt['blocked'] = [
-            'title' => $lt['blocked']['title'] ?? null,
-            'guest' => $lt['blocked']['guest'] ?? null,
-        ];
+        // Tik svečio raktai: likusio failo pilnumą tikrina Lang/CompletenessTest (LOC3).
+        $guestSlice = static function (array $messages): array {
+            $slice = array_intersect_key($messages, array_flip(['brand', 'gallery', 'errors']));
+            $report = $messages['report'];
+            $blocked = $messages['blocked'];
+            assert(is_array($report) && is_array($blocked));
+            $slice['report'] = array_intersect_key(
+                $report,
+                array_flip([
+                    'link',
+                    'title',
+                    'lead',
+                    'url',
+                    'category_label',
+                    'category',
+                    'explanation',
+                    'name',
+                    'email',
+                    'email_hint',
+                    'good_faith',
+                    'submit',
+                    'sent',
+                    'contact',
+                    'error',
+                ]),
+            );
+            $slice['blocked'] = [
+                'title' => $blocked['title'],
+                'guest' => $blocked['guest'],
+            ];
 
-        $this->assertTranslationTreesMatch($guestLt, $en, 'ftdsk');
+            return $slice;
+        };
+
+        $this->assertTranslationTreesMatch($guestSlice($lt), $guestSlice($en), 'ftdsk');
 
         foreach (ReportCategory::cases() as $category) {
             $key = 'ftdsk.report.category.'.$category->value;

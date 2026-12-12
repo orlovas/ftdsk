@@ -20,8 +20,6 @@ return [
     'ftdsk.albums.*',
     'ftdsk.access.*',
     'ftdsk.cover.*',
-    'ftdsk.slug.*',
-    'ftdsk.email.*',
     'ftdsk.profile.*',
     'ftdsk.upload.*',
     'ftdsk.share.*',
