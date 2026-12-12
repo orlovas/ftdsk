@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\Plan;
 use App\Mail\PlanEnding;
 use App\Models\Account;
+use App\Models\Album;
 use App\Support\Limits;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,6 +50,8 @@ final class SendPlanNotice implements ShouldQueue
             Number::fileSize((int) $free->quotaShownBytes()),
             intdiv($free->maxFileBytes(), 1024 * 1024),
             is_string($contact) && $contact !== '' ? $contact : null,
+            Album::titlesWithRaw($account->id),
+            (int) config('ftdsk.raw.erase_after_days'),
         ));
     }
 }

@@ -11,5 +11,15 @@ return [
         'after' => 'Po šios datos nauji failai bus keliami pagal nemokamo plano ribas: iki :quota originalų ir iki :mb MB vienam failui. Jau įkeltos nuotraukos lieka matomos.',
         // RU: «Если хочешь продолжить или есть вопросы, напиши на :email.»
         'contact' => 'Jei nori tęsti ar turi klausimų, parašyk: :email',
+        // RU: «RAW-файлы из этих галерей будем хранить ещё :days дн. после окончания плана, потом удалим. Скачай их:»
+        'raw' => 'RAW failus iš šių galerijų saugosime dar :days d. po plano pabaigos, paskui ištrinsime. Atsisiųsk juos:',
+    ],
+    'raw_mail' => [
+        // RU: «RAW-файлы будут удалены через :days дн.»
+        'subject' => 'RAW failai bus ištrinti po :days d.',
+        // RU: «Твой ftdsk+ закончился. :date удалим RAW-файлы из этих галерей (фотографии остаются):»
+        'lead' => 'Tavo ftdsk+ baigėsi. :date ištrinsime RAW failus iš šių galerijų (nuotraukos lieka):',
+        // RU: «Чтобы сохранить, скачай на компьютере в Chrome или Edge: галерея → «RAW failai». Либо вернись на ftdsk+.»
+        'how' => 'Kad neprarastum, atsisiųsk juos kompiuteryje per Chrome ar Edge: galerija → „RAW failai“. Arba grįžk į ftdsk+.',
     ],
 ];

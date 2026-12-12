@@ -20,6 +20,14 @@ interface OriginalStore
     public function uploadUrl(string $key, int $bytes, DateTimeInterface $expiresAt): string;
 
     /**
+     * Antraštės, kurias naršyklė privalo siųsti kartu su uploadUrl nuoroda (jos pasirašytos). Su „If-None-Match: *“
+     * saugykla atsako 412, jei objektas jau yra: nuoroda, dar galiojanti po įkėlimo, originalo neperrašo (1 invariantas).
+     *
+     * @return array<string, string>
+     */
+    public function uploadHeaders(): array;
+
+    /**
      * Pasirašyta nuoroda, kuria naršyklė pati atsisiunčia originalą (GET, D-033): baitai į programą nepatenka
      * (4 invariantas). Rakte failo vardo nėra, todėl vardą nurodo pati nuoroda: atsakymas gauna
      * Content-Disposition su originaliu vardu (D-141, Q-022) ir Content-Type pagal jį, nepriklausomai nuo to,

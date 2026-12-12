@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AccessMode;
 use App\Enums\GuestAccess;
 use App\Models\Album;
+use App\Support\Limits;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,17 @@ class GalleryAccess
                 : $this->guarded($album, $session, $album->temp_password_hash, GuestAccess::View),
             AccessMode::Closed, null => GuestAccess::Closed,
         };
+    }
+
+    /**
+     * RAW svečiui (D-374, Q-104): tik kai fotografas įjungė šiai galerijai, ji su nuolatiniu slaptažodžiu, o
+     * fotografas dar turi ftdsk+. Atvira galerija RAW neduoda: kitaip bet kas su nuoroda parsisiųstų šimtus GB.
+     * Ar svečias slaptažodį įvedė, sako of().
+     */
+    public function offersRaw(Album $album): bool
+    {
+        return $album->raw_for_guests && $album->access_mode === AccessMode::Password
+            && Limits::for($album->account)->rawQuotaBytes() > 0;
     }
 
     /**

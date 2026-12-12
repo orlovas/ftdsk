@@ -28,7 +28,7 @@ final class S3OriginalStore implements OriginalStore
     private ?S3Client $public = null;
 
     /**
-     * @param  array{endpoint: string, public_endpoint: string|null, region: string, bucket: string, key: string, secret: string, path_style: bool}  $config
+     * @param  array{endpoint: string, public_endpoint: string|null, region: string, bucket: string, key: string, secret: string, path_style: bool, conditional_put?: bool}  $config
      */
     public function __construct(private readonly array $config) {}
 
@@ -42,9 +42,14 @@ final class S3OriginalStore implements OriginalStore
             'Bucket' => $this->config['bucket'],
             'Key' => $key,
             'ContentLength' => $bytes,
-        ]);
+        ] + ($this->uploadHeaders() === [] ? [] : ['IfNoneMatch' => '*']));
 
         return (string) $client->createPresignedRequest($command, $expiresAt)->getUri();
+    }
+
+    public function uploadHeaders(): array
+    {
+        return ($this->config['conditional_put'] ?? false) ? ['If-None-Match' => '*'] : [];
     }
 
     public function downloadUrl(string $key, string $filename, string $contentType, DateTimeInterface $expiresAt): string

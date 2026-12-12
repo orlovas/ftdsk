@@ -12,6 +12,7 @@ use App\Models\Photo;
 use App\Services\GalleryShare;
 use App\Services\PhotoTransitions;
 use App\Services\UploadIntake;
+use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\DisplayTime;
 use App\Support\Limits;
@@ -83,6 +84,8 @@ class UploadController extends Controller
             'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['photo'] === null ? [] : [
                 'photo' => $item['photo']->id,
                 'url' => $item['url'],
+                // Kartu su nuoroda, ne puslapio nustatymuose: jungiklį perjungus atidarytas puslapis gauna tai, kas pasirašyta.
+                'headers' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'expires_at' => $item['photo']->upload_expires_at->toIso8601String(),
             ]), $opened),
             'progress' => $this->progress($album),
@@ -129,6 +132,9 @@ class UploadController extends Controller
             'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
             'deleteUrl' => $album === null ? null : route('app.albums.delete', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
+            // RAW: tik ftdsk+, o pasibaigus planui – kol dar yra failų.
+            'rawUrl' => $album !== null && ($accountLimits->rawQuotaBytes() > 0 || $album->rawFiles()->whereNull('purged_at')->exists())
+                ? route('app.albums.raw', ['album' => $album->id]) : null,
             // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
             'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
                 'date' => DisplayTime::format($album->blocked_at),
