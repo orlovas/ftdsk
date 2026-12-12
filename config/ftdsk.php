@@ -477,6 +477,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | RAW (D-352…D-355)
+    |--------------------------------------------------------------------------
+    |
+    | Tik ftdsk+: atskira nuo nuotraukų kvota paskyrai, viena kopija originalų saugykloje, įkėlimas tiesiai iš naršyklės.
+    |
+    */
+
+    'raw' => [
+        'quota_bytes' => 1024 ** 4,
+        'file_bytes' => 200 * 1024 * 1024,
+        'extensions' => ['cr2', 'cr3', 'nef', 'nrw', 'arw', 'raf', 'rw2', 'orf', 'dng', 'pef'],
+        // Redagavimo programų šalutiniai failai (Q-105): be jų dingtų Lightroom pakeitimai.
+        'sidecar_extensions' => ['xmp'],
+        'sidecar_bytes' => 1024 * 1024,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Originalų saugykla
     |--------------------------------------------------------------------------
     |

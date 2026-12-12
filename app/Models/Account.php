@@ -29,6 +29,8 @@ use Illuminate\Support\Str;
  * @property string|null $website_url
  * @property string|null $instagram
  * @property string|null $booking_url
+ * @property int|null $raw_quota_bytes Sutarta RAW riba; null – kaip tarifo (Limits)
+ * @property Carbon|null $raw_erase_after Kada ištrinami RAW pasibaigus ftdsk+ (D-354); null – netrinami
  */
 class Account extends Model implements HasLocalePreference
 {
@@ -55,6 +57,8 @@ class Account extends Model implements HasLocalePreference
             'max_file_bytes' => 'integer',
             'max_devices' => 'integer',
             'email_verified_at' => 'datetime',
+            'raw_quota_bytes' => 'integer',
+            'raw_erase_after' => 'datetime',
         ];
     }
 
