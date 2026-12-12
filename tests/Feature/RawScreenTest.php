@@ -95,6 +95,60 @@ class RawScreenTest extends TestCase
         $this->asDevice($this->device)->get(route('app.albums.show', $this->album))->assertSee(route('app.albums.raw', $this->album));
     }
 
+    public function test_an_unfinished_upload_cannot_be_deleted_into_nowhere(): void
+    {
+        $uploading = $this->app->make(RawTransitions::class)->startUpload($this->album, 'HALF.CR3', 1000, now()->addHour());
+
+        $page = route('app.albums.raw', $this->album);
+        $this->asDevice($this->device)->get($page)->assertSee('HALF.CR3')->assertDontSee('value="'.$uploading->id.'"', false);
+        $this->asDevice($this->device)->post(route('app.albums.raw.delete', $this->album), ['raw' => [$uploading->id], 'confirm' => '1'])
+            ->assertSessionHasErrors('raw');
+
+        $this->assertNull($uploading->refresh()->deleted_at);
+    }
+
+    public function test_every_file_that_did_not_arrive_is_listed_once(): void
+    {
+        $transitions = $this->app->make(RawTransitions::class);
+        $abandoned = $transitions->startUpload($this->album, 'LOST.CR3', 1000, now()->subHour());
+        $transitions->abandon($abandoned, now());
+
+        foreach ([1, 2] as $attempt) {
+            $transitions->reject($this->ready('FAKE.CR3'), str_repeat('0', 64));
+        }
+
+        // Kitą kartą įkeltas sėkmingai: apie ankstesnį nepavykimą nebesakoma.
+        $transitions->reject($this->ready('LATER.CR3'), str_repeat('0', 64));
+        $this->ready('LATER.CR3');
+
+        $this->asDevice($this->device)->get(route('app.albums.raw', $this->album))->assertViewHas(
+            'refused', fn ($names) => $names->all() === ['FAKE.CR3', 'LOST.CR3'],
+        );
+    }
+
+    public function test_a_forgotten_confirmation_keeps_the_choice(): void
+    {
+        $raw = $this->ready('IMG_1.CR3');
+        $page = route('app.albums.raw', $this->album);
+
+        $this->asDevice($this->device)->get($page)->assertSee('name="confirm" value="1" required', false);
+        $this->asDevice($this->device)->from($page)->followingRedirects()
+            ->post(route('app.albums.raw.delete', $this->album), ['raw' => [$raw->id]])
+            ->assertSee('value="'.$raw->id.'" checked', false);
+    }
+
+    public function test_after_plus_ends_files_can_still_be_deleted_and_restored(): void
+    {
+        $raw = $this->ready('IMG_1.CR3');
+        $this->accountOf($this->device)->forceFill(['plan' => Plan::Free])->save();
+
+        $this->asDevice($this->device)->post(route('app.albums.raw.delete', $this->album), ['raw' => [$raw->id], 'confirm' => '1']);
+        $this->assertNotNull($raw->refresh()->deleted_at);
+        $this->asDevice($this->device)->post(route('app.albums.raw.restore', $this->album), ['raw' => [$raw->id]]);
+
+        $this->assertNull($raw->refresh()->deleted_at);
+    }
+
     public function test_nobody_else_sees_or_touches_the_files(): void
     {
         $raw = $this->ready('IMG_1.CR3');
