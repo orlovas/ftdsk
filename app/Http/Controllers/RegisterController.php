@@ -112,6 +112,8 @@ final class RegisterController extends Controller
                 $account = new Account(['plan' => Plan::Free]);
                 $account->slug = $slug;
                 $account->email = $email;
+                // Formos kalba lieka paskyrai: ja siunčiamas patvirtinimo laiškas ir rodomas kabinetas.
+                $account->locale = app()->getLocale();
                 $account->save();
 
                 $log->record(ActorType::System, null, LoggedAction::TermsAccepted, $account, [], null);

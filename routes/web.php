@@ -49,10 +49,13 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
 });
 
-// Atvira registracija (D-316…D-319, G2): tik lietuviškai (D-323). Patvirtinimo nuoroda – /login/{token}. Riba vienam tinklui
-// nėra (D-319): šlamštą atsijoja paslėptas laukas ir pildymo laikas, laiškų riba – tik adresui (LoginMailLimiter).
-Route::get('/registracija', [RegisterController::class, 'create'])->name('register');
-Route::post('/registracija', [RegisterController::class, 'store'])->name('register.store');
+// Atvira registracija (D-316…D-319, G2): kalba – kaip svečio (slapukas, Accept-Language). Patvirtinimo nuoroda –
+// /login/{token}. Ribos vienam tinklui nėra (D-319): šlamštą atsijoja paslėptas laukas ir pildymo laikas, laiškų riba –
+// tik adresui (LoginMailLimiter).
+Route::middleware(SetLocale::class)->group(function () {
+    Route::get('/registracija', [RegisterController::class, 'create'])->name('register');
+    Route::post('/registracija', [RegisterController::class, 'store'])->name('register.store');
+});
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
