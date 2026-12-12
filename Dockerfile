@@ -23,8 +23,8 @@ RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-a
 
 # Serverio programa. Tas pats atvaizdas ir php-fpm (paslauga „app“), ir darbuotojams bei tvarkaraščiui (php CLI).
 FROM base AS prod
-RUN docker-php-ext-install opcache \
-    && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# OPcache nuo PHP 8.5 įkompiliuotas į patį PHP, atskirai diegti nereikia.
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-ftdsk.ini"
 COPY docker/prod/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-ftdsk.conf
 COPY --from=prod-vendor /usr/bin/composer /usr/bin/composer
