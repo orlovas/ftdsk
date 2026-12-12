@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * RAW objektą perskaito vieną kartą: formato antraštė ir SHA-256. Eilė – paskutinė (processing.backfill_queue), todėl
@@ -32,7 +33,8 @@ class VerifyRawFile implements ShouldBeUnique, ShouldQueue
     /** Mažiau už eilės retry_after (300 s), kad ta pati užduotis nebūtų atiduota antrą kartą. */
     public int $timeout = 240;
 
-    public int $uniqueFor = 3600;
+    /** Ilgiau už šlavėjo valandą: atsiliekanti eilė negauna tos pačios užduoties antrą kartą. */
+    public int $uniqueFor = 6 * 3600;
 
     public function __construct(public readonly string $rawId)
     {
@@ -57,6 +59,12 @@ class VerifyRawFile implements ShouldBeUnique, ShouldQueue
         } catch (OriginalStoreUnavailable $e) {
             Log::warning('Storage unavailable, RAW verification postponed.', ['raw' => $raw->id, 'error' => $e->getMessage()]);
             $this->release(self::RETRY_SECONDS);
+
+            return;
+        } catch (RuntimeException $e) {
+            // Objekto nėra ar nėra teisės skaityti: priimtas failas dingo. Kartoti iškart nėra prasmės; kol neišspręsta,
+            // šlavėjas užduotį stato iš naujo ir klaida kartojasi žurnale.
+            Log::error('A stored RAW file cannot be read.', ['raw' => $raw->id, 'error' => $e->getMessage()]);
 
             return;
         }

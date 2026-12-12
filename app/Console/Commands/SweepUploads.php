@@ -77,7 +77,11 @@ class SweepUploads extends Command
             ->chunkById(200, function ($files) use ($transitions, $giveUpBefore, &$unavailable): void {
                 foreach ($files as $raw) {
                     try {
-                        $transitions->abandon($transitions->confirmUpload($raw), $giveUpBefore);
+                        $raw = $transitions->confirmUpload($raw);
+
+                        if ($raw->uploaded_at === null && $raw->upload_expires_at->lessThan($giveUpBefore)) {
+                            $transitions->abandon($raw, $giveUpBefore);
+                        }
                     } catch (OriginalStoreUnavailable $e) {
                         report($e);
                         $unavailable++;
