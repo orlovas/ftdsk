@@ -203,7 +203,7 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
 
         Route::get($prefix.'/{gallery}/raw/{raw}', [GalleryController::class, 'rawDownload'])
             ->where($where + ['raw' => '[0-9a-z]{26}'])
-            ->middleware('throttle:signed-links')
+            ->middleware('throttle:raw-links')
             ->name($name.'raw.download');
 
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).

@@ -45,8 +45,8 @@ class RawDownloadTest extends TestCase
 
         $this->asDevice($this->ownerDevice)->getJson(route('app.albums.raw.files', $this->album))->assertOk()
             ->assertExactJson(['files' => [
-                ['id' => $ready->id, 'name' => '100CANON/IMG_1.CR3', 'bytes' => 500],
-                ['id' => $unverified->id, 'name' => 'IMG_2.CR3', 'bytes' => 500],
+                ['id' => $ready->id, 'name' => '100CANON/IMG_1.CR3', 'bytes' => 500, 'sha256' => str_repeat('a', 64)],
+                ['id' => $unverified->id, 'name' => 'IMG_2.CR3', 'bytes' => 500, 'sha256' => null],
             ]]);
 
         $response = $this->asDevice($this->ownerDevice)
@@ -72,6 +72,11 @@ class RawDownloadTest extends TestCase
         $this->account->forceFill(['plan' => Plan::Free])->save();
         $post('1')->assertNotFound();
         $this->assertFalse($this->album->refresh()->raw_for_guests);
+
+        // Išjungti galima ir planui pasibaigus: kitaip pratęsus svečių prieiga įsijungtų pati.
+        $this->album->forceFill(['raw_for_guests' => true])->save();
+        $post('0')->assertRedirect(route('app.albums.raw', $this->album));
+        $this->assertFalse($this->album->refresh()->raw_for_guests);
     }
 
     public function test_a_guest_with_the_password_gets_verified_files_when_the_gallery_allows_it(): void
@@ -82,7 +87,7 @@ class RawDownloadTest extends TestCase
         $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
 
         $this->getJson($this->filesUrl())->assertOk()
-            ->assertExactJson(['files' => [['id' => $raw->id, 'name' => 'IMG_1.CR3', 'bytes' => 500]]]);
+            ->assertExactJson(['files' => [['id' => $raw->id, 'name' => 'IMG_1.CR3', 'bytes' => 500, 'sha256' => str_repeat('a', 64)]], 'pending' => 1]);
         $this->getJson($this->fileUrl($raw))->assertOk()->assertJsonStructure(['url']);
         $this->getJson($this->fileUrl($unverified))->assertNotFound();
     }
@@ -101,21 +106,19 @@ class RawDownloadTest extends TestCase
     {
         $raw = $this->raw('IMG_1.CR3');
 
-        foreach ([['access_mode' => AccessMode::Open, 'raw_for_guests' => true], ['access_mode' => AccessMode::Open]] as $state) {
-            $this->album->forceFill($state)->save();
-            $this->getJson($this->filesUrl())->assertNotFound();
-            $this->getJson($this->fileUrl($raw))->assertNotFound();
+        foreach ([true, false] as $switch) {
+            $this->album->forceFill(['access_mode' => AccessMode::Open, 'raw_for_guests' => $switch])->save();
+            $this->assertNothing($raw, 404);
         }
 
         $this->offer();
         $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
         $this->album->forceFill(['raw_for_guests' => false])->save();
-        $this->getJson($this->fileUrl($raw))->assertNotFound();
+        $this->assertNothing($raw, 404);
 
         $this->album->forceFill(['raw_for_guests' => true])->save();
         $this->account->forceFill(['plan' => Plan::Free])->save();
-        $this->getJson($this->fileUrl($raw))->assertNotFound();
-        $this->assertSame(0, $this->originals->downloadUrlsIssued);
+        $this->assertNothing($raw, 404);
     }
 
     public function test_the_temporary_password_and_a_closed_or_blocked_gallery_give_no_raw(): void
@@ -126,14 +129,38 @@ class RawDownloadTest extends TestCase
             'temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay(),
         ])->save();
         $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
-        $this->getJson($this->fileUrl($raw))->assertForbidden();
+        $this->assertNothing($raw, 403);
 
         $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
-        $this->getJson($this->fileUrl($raw))->assertForbidden();
+        $this->assertNothing($raw, 403);
 
         $this->offer();
         $this->album->forceFill(['blocked_at' => now()])->save();
-        $this->getJson($this->fileUrl($raw))->assertStatus(451);
+        $this->assertNothing($raw, 451);
+    }
+
+    public function test_a_guest_never_gets_a_deleted_file_or_one_of_another_gallery(): void
+    {
+        $deleted = $this->raw('IMG_1.CR3');
+        $this->raws()->delete($this->album, [$deleted->id]);
+        $this->offer();
+        $other = $this->publishedAlbum('Kita');
+        $foreign = $this->raws()->startUpload($other, 'IMG_9.CR3', 500, now()->addHour());
+        $this->originals->put($foreign->original_key, 500);
+        $this->raws()->markVerified($this->raws()->confirmUpload($foreign), str_repeat('b', 64));
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
+
+        $this->getJson($this->filesUrl())->assertOk()->assertExactJson(['files' => [], 'pending' => 0]);
+        $this->getJson($this->fileUrl($deleted))->assertNotFound();
+        $this->getJson($this->fileUrl($foreign))->assertNotFound();
+        $this->assertSame(0, $this->originals->downloadUrlsIssued);
+    }
+
+    /** Nei sąrašo, nei nuorodos. */
+    private function assertNothing(RawFile $raw, int $status): void
+    {
+        $this->getJson($this->filesUrl())->assertStatus($status);
+        $this->getJson($this->fileUrl($raw))->assertStatus($status);
         $this->assertSame(0, $this->originals->downloadUrlsIssued);
     }
 
@@ -160,6 +187,21 @@ class RawDownloadTest extends TestCase
             ->assertSee('id="raw-download-config"', false)
             ->assertSee(route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]))->getContent();
         $this->assertSame(1, substr_count($html, 'js/files.js'));
+    }
+
+    public function test_the_page_is_refused_like_the_files(): void
+    {
+        $url = route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary, 'raw_for_guests' => true,
+            'temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
+        $this->get($url)->assertNotFound();
+
+        $this->offer();
+        $this->album->forceFill(['blocked_at' => now()])->save();
+        $this->get($url)->assertStatus(451);
     }
 
     private function offer(): void

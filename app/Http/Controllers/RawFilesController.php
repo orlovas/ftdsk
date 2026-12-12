@@ -111,10 +111,10 @@ class RawFilesController extends Controller
         return response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store');
     }
 
-    /** Ar svečiai gali atsisiųsti šios galerijos RAW (D-374); įjungti gali tik ftdsk+. */
+    /** Ar svečiai gali atsisiųsti šios galerijos RAW (D-374); įjungti gali tik ftdsk+, išjungti – visada. */
     public function guests(Request $request, Album $album): RedirectResponse
     {
-        abort_if(Limits::for($album->account)->rawQuotaBytes() === 0, 404);
+        abort_if($request->boolean('raw_for_guests') && Limits::for($album->account)->rawQuotaBytes() === 0, 404);
 
         $album->forceFill(['raw_for_guests' => $request->boolean('raw_for_guests')])->save();
 
@@ -143,7 +143,8 @@ class RawFilesController extends Controller
             return null;
         }
 
-        return GalleryLinks::route('gallery.raw', ['photographer' => $photographer, 'gallery' => $album->slug]);
+        // Kaip kitos nuorodos klientams (D-318): subdomenas, kai jis įjungtas.
+        return GalleryLinks::shared($photographer, $album->slug).'/raw';
     }
 
     /**
