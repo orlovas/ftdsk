@@ -32,6 +32,22 @@ class BetaTermsTest extends TestCase
         $this->assertCount(9, (array) __('ftdsk.beta_terms.sections'));
     }
 
+    public function test_the_terms_say_when_raw_files_are_erased_and_that_there_is_one_copy(): void
+    {
+        // Terminai tekste turi sutapti su tais, pagal kuriuos programa siunčia laiškus ir trina (Q-122).
+        $promise = sprintf(
+            'Pasibaigus ftdsk+, RAW failus saugome %d dienų, perspėję likus %s dienoms; tada juos ištriname.',
+            config('ftdsk.raw.erase_after_days'),
+            implode(' ir ', (array) config('ftdsk.raw.erase_notice_days')),
+        );
+
+        $this->get('/salygos')
+            ->assertOk()
+            ->assertSeeText($promise)
+            ->assertSeeText('RAW failų saugome tik vieną kopiją.')
+            ->assertDontSeeText('Kitko automatiškai netriname');
+    }
+
     public function test_the_report_address_is_a_link_to_the_form_and_the_company_code_comes_only_from_the_environment(): void
     {
         config(['ftdsk.landing.company_name' => 'MB Jodian', 'ftdsk.landing.company_code' => null]);
