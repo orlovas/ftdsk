@@ -8,6 +8,7 @@ use App\Models\Album;
 use App\Models\RawFile;
 use App\Storage\OriginalStore;
 use App\Uploads\DeclaredFile;
+use App\Uploads\RawName;
 use App\Uploads\RawVerdict;
 use App\Uploads\Verdict;
 use Illuminate\Support\Carbon;
@@ -138,7 +139,7 @@ final class RawIntake
             $name = $wanted;
 
             for ($number = 2; isset($existing[mb_strtolower($name)]) || isset($taken[mb_strtolower($name)]); $number++) {
-                $candidate = $this->numberedName($file->name, $number);
+                $candidate = RawName::numbered($file->name, $number);
                 $name = isset($declared[mb_strtolower($candidate)]) ? $name : $candidate;
             }
 
@@ -182,12 +183,6 @@ final class RawIntake
         return $same[0] ?? null;
     }
 
-    /** „IMG.CR3“, 2 → „IMG [2].CR3“. Laužtiniai skliaustai: „(2)“ sistemos deda pačios, ir vardai susimaišytų. */
-    private function numberedName(string $name, int $number): string
-    {
-        return (string) preg_replace('/(\.[^.\/]*)$/u', ' ['.$number.']$1', $name);
-    }
-
     /**
      * @param  array<string, int>  $renamed
      */
@@ -207,16 +202,8 @@ final class RawIntake
     private function paired(string $name, array $renamed): string
     {
         $stem = (string) preg_replace('/\.[^.\/]*$/u', '', $name);
-        $number = $renamed[mb_strtolower($stem)] ?? null;
 
-        if ($number === null) {
-            return $name;
-        }
-
-        // „IMG.CR3.xmp“: numeris dedamas prie „IMG“, o ne prie „IMG.CR3“.
-        $full = preg_match('/\.('.implode('|', (array) config('ftdsk.raw.extensions')).')$/iu', $stem) === 1;
-
-        return $full ? $this->numberedName($stem, $number).substr($name, strlen($stem)) : $this->numberedName($name, $number);
+        return RawName::numbered($name, $renamed[mb_strtolower($stem)] ?? 1);
     }
 
     private function isSidecar(DeclaredFile $file): bool
@@ -258,7 +245,7 @@ final class RawIntake
         foreach ($album->rawFiles()->whereNull('deleted_at')->get() as $raw) {
             $lower = mb_strtolower($raw->original_name);
             $byName[$lower][] = $raw;
-            // Atvirkščiai numberedName: „ [n]“ prieš plėtinį („IMG [2].CR3.xmp“ – prieš abu).
+            // Atvirkščiai RawName::numbered: „ [n]“ prieš plėtinį („IMG [2].CR3.xmp“ – prieš abu).
             $base = (string) preg_replace('/ \[\d+\](?=(\.[^.\/]*){1,2}$)/u', '', $lower);
 
             if ($base !== $lower) {

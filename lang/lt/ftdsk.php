@@ -544,6 +544,7 @@ return [
         'deleted' => 'Į šiukšlinę perkelta failų: :count. Atkurti galima dienų: :days.',
         'restored' => 'Atkurta failų: :count',
         'in_album' => ':title – ištrintų RAW failų: :count',
+        'no_space' => 'Netelpa į RAW failų vietos limitą: ji skaičiuojama atskirai nuo nuotraukų. Atlaisvink RAW vietos ir bandyk dar kartą.',
         'plus_only' => 'RAW failai įeina tik į ftdsk+.',
         'quota' => 'RAW failai netelpa į limitą (:limit). Užimta :used, bandoma įkelti :requested.',
     ],

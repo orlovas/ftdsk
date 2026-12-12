@@ -140,6 +140,7 @@ return [
         'deleted' => 'Files moved to the trash: :count. Days to restore them: :days.',
         'restored' => 'Files restored: :count',
         'in_album' => ':title – deleted RAW files: :count',
+        'no_space' => 'Not enough space for RAW files: it is counted separately from photos. Free some RAW space and try again.',
         'plus_only' => 'RAW files are part of ftdsk+ only.',
         'quota' => 'The RAW files do not fit within the limit (:limit). Used :used, trying to upload :requested.',
     ],

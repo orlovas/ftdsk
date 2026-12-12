@@ -49,8 +49,11 @@ class TrashController extends Controller
                 // Tarp sąrašo ir paspaudimo pasibaigė terminas: sąraše jos nebėra, „atkurta“ nesakome.
                 return redirect()->route('app.trash');
             }
-        } catch (QuotaExceeded) {
-            return redirect()->route('app.trash')->withErrors(['trash' => __('ftdsk.albums.trash.no_space')]);
+        } catch (QuotaExceeded $e) {
+            // RAW vieta skaičiuojama atskirai: atlaisvinus nuotraukų vietą galerija vis tiek netilptų.
+            $message = $e->raw ? 'ftdsk.raw.no_space' : 'ftdsk.albums.trash.no_space';
+
+            return redirect()->route('app.trash')->withErrors(['trash' => __($message)]);
         }
 
         return redirect()->route('app.trash')->with('trash_restored', $found->title);
