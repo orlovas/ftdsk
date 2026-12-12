@@ -184,6 +184,7 @@ return [
         'title' => 'RAW files',
         'lead' => 'Original camera files.',
         'usage' => ':used of :limit used',
+        'erase_after' => 'ftdsk+ has ended. These RAW files will be erased on :date – download them before then.',
         'empty' => 'This gallery has no RAW files.',
         'refused' => 'These files were not uploaded: not RAW, or the upload was interrupted. Choose the folder again.',
         'confirm' => 'I understand: the selected files will be moved to the trash.',

@@ -588,6 +588,7 @@ return [
         'title' => 'RAW failai',
         'lead' => 'Originalūs kameros failai.',
         'usage' => 'Užimta :used iš :limit',
+        'erase_after' => 'ftdsk+ baigėsi. :date ištrinsime šiuos RAW failus – atsisiųsk juos iki tol.',
         'empty' => 'RAW failų šioje galerijoje nėra.',
         'refused' => 'Šie failai neįkelti: tai ne RAW arba įkėlimas nutrūko. Pasirink aplanką dar kartą.',
         'confirm' => 'Suprantu: pažymėti failai bus perkelti į šiukšlinę.',

@@ -39,6 +39,8 @@ class RawFilesController extends Controller
 
         return view('app.raw', [
             'album' => $album,
+            // D-354: pasibaigus ftdsk+ – kada ištrinsim; grįžus datos nebėra.
+            'eraseAfter' => $album->account->raw_erase_after?->copy()->utc()->format('Y-m-d'),
             'download' => $album->rawFiles()->downloadable()->exists() ? RawDownloadScreen::config(
                 route('app.albums.raw.files', ['album' => $album->id]),
                 route('app.albums.raw.download', ['album' => $album->id, 'raw' => '__RAW__']),

@@ -135,3 +135,34 @@ Gamyboje, prieš įjungiant (vieną kartą):
 5. OVH kibirui lifecycle taisyklė: nebaigtus multipart įkėlimus nutraukti po 7 dienų (`AbortIncompleteMultipartUpload`), kitaip nutrūkusių ZIP gabalai lieka.
 6. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
    Peržiūrėti skaičius; tik tada į `.env` įrašyti `FTDSK_TRASH_PURGE=true` ir paleisti `deploy.sh --restart`.
+
+## RAW (po PR `raw-r1` … `raw-r5`)
+
+Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus --slug=rawfoto`. Kompiuterio Chrome arba Edge.
+
+Vietoje, kasdienis kelias:
+
+1. Galerija → „RAW failai“, pasirinkti aplanką su keliais savo RAW ir vienu JPEG. Ekrane: „Visi failai įkelti.“, „Praleista ne RAW failų: 1“; po „Atnaujinti sąrašą“ visi „Paruošta“.
+2. Tas pats aplankas dar kartą: „Naujų failų nėra“.
+3. „Atsisiųsti visus į aplanką“ į tuščią aplanką: „Visi failai atsisiųsti.“; antrą kartą – tas pats, niekas nesiunčiama.
+4. Vieną failą ištrinti, atkurti šiukšlinėje; pasiekti, kad 14 dienų terminas jo nepaliestų (`ftdsk:purge-trash --dry-run` rodo `RAW files: 0`).
+5. Galerijai nuolatinis slaptažodis, įjungti „Leisti galerijos svečiams atsisiųsti RAW“, „Nuoroda svečiams“ atidaryti privačiame lange: slaptažodis, tada tas pats atsisiuntimas.
+
+Priėmimas gamyboje (D-355, iki jo RAW viešai nežadamas). Failai sintetiniai – svetimų nuotraukų ir vestuvių archyvo nekeliame. 1000 failų po 100 MB (apie 100 GB, tiek pat vietos dar kartą atsisiuntimui):
+
+6. Sugeneruoti (Mac ar Linux): `mkdir -p raw-test && cd raw-test && for i in $(seq -w 1 1000); do (printf '\000\000\000\030ftypcrx \000\000\000\001'; head -c 104857600 /dev/urandom) > IMG_$i.CR3; done`
+7. Įkelti aplanką `raw-test`; įpusėjus minutei išjungti tinklą, paskui uždaryti skirtuką ir pasirinkti tą patį aplanką. Laukiama: 1000 „Paruošta“, dublių nėra.
+8. Atsisiųsti į tuščią aplanką `raw-back`; taip pat nutraukti tinklą ir uždaryti skirtuką. Laukiama: 1000 failų.
+9. Sutikrinti: `diff <(cd raw-test && find . -type f -exec shasum -a 256 {} + | sort -k2) <(cd raw-back && find . -type f -exec shasum -a 256 {} + | sort -k2) && echo SUTAPO`
+10. Užrašyti laiką į abi puses (Q-041) ir pagal OVH sąskaitą – išeinantį srautą (Q-100).
+11. Vienas beta fotografas pakartoja 1–3 su savo RAW (Q-108).
+
+ftdsk+ pabaiga (vietoje):
+
+12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','rawfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
+13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.
+
+Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Jo neįjungti, kol `/salygos` sako „Kitko automatiškai netriname“.
+
+Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
+`docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`

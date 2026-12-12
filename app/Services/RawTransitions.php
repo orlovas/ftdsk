@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Plan;
 use App\Exceptions\QuotaExceeded;
 use App\Jobs\VerifyRawFile;
 use App\Models\Account;
@@ -204,6 +205,47 @@ final class RawTransitions
     }
 
     /**
+     * Kam metas trinti pasibaigus ftdsk+ (D-354): gyvi failai paskyrų, kurių tarifas Free IR data praėjo (grįžusiai į
+     * ftdsk+ data nieko nebereiškia). Šiukšlinėje esantys čia nepatenka – jiems lieka jų 14 dienų. Užblokuotos galerijos
+     * neliečiamos. Sąlyga – čia, raudonoje zonoje: ji sprendžia, kas bus negrįžtamai ištrinta.
+     *
+     * @return Builder<RawFile>
+     */
+    public function expired(): Builder
+    {
+        return RawFile::query()->whereNull('purged_at')->whereNull('deleted_at')
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at')
+                ->whereHas('account', fn (Builder $account) => $account->where('plan', Plan::Free)
+                    ->where('raw_erase_after', '<=', Carbon::now())));
+    }
+
+    /**
+     * Trina vieną iš expired(): po paskyros užraktu dar kartą patikrinama, ar vis dar metas –
+     * tarifas galėjo būti ką tik grąžintas. $erase ištrina objektą (TrashPurger); klaida palieka eilutę kaip buvo.
+     *
+     * @param  Closure(RawFile): void  $erase
+     * @return bool ar ištrinta
+     */
+    public function eraseExpired(RawFile $raw, Closure $erase): bool
+    {
+        return DB::transaction(function () use ($raw, $erase): bool {
+            Account::query()->lockForUpdate()->findOrFail($raw->album->account_id);
+            $locked = $this->expired()->lockForUpdate()->find($raw->id);
+
+            if ($locked === null) {
+                return false;
+            }
+
+            $erase($locked);
+            $locked->deleted_at = Carbon::now();
+            $locked->purged_at = Carbon::now();
+            $locked->save();
+
+            return true;
+        });
+    }
+
+    /**
      * @param  Builder<RawFile>  $query
      */
     private function markDeleted(Builder $query, Carbon $at): int
@@ -239,6 +281,11 @@ final class RawTransitions
             foreach ($files as $raw) {
                 $raw->deleted_at = null;
                 $raw->save();
+            }
+
+            // Pasibaigus ftdsk+ terminas galėjo praeiti, kol failas buvo šiukšlinėje: atkurtas lieka tiek, kiek truktų šiukšlinėje.
+            if ($files->isNotEmpty()) {
+                $account->postponeRawErasure((int) config('ftdsk.trash.days'));
             }
 
             return $files->count();
