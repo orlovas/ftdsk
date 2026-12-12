@@ -1,0 +1,86 @@
+name: Mutation
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Always run on workflow_dispatch
+        if: github.event_name == 'workflow_dispatch'
+        id: dispatch
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+
+      - name: Check if PR touches red zone or mutation config
+        if: github.event_name == 'pull_request'
+        id: pr
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git diff --name-only "origin/${BASE_REF}...HEAD" | php tests/ci/mutation.php --should-run >> "$GITHUB_OUTPUT"
+
+      - name: Resolve scope output
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=${{ steps.dispatch.outputs.run }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=${{ steps.pr.outputs.run }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  mutation:
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: pdo_sqlite, sqlite3, intl, mbstring, zip, ffi
+          coverage: pcov
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Mutation helper self-test
+        run: php tests/ci/mutation.php --self-test
+
+      - name: Run Infection
+        run: |
+          mkdir -p "$RUNNER_TEMP/infection"
+          php tests/ci/mutation.php --run --threads=4 \
+            --json-log="$RUNNER_TEMP/infection/log.json" \
+            --text-log="$RUNNER_TEMP/infection/text.log" \
+            --summary-json="$RUNNER_TEMP/infection/summary.json"
+
+      - name: Mutation report
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/infection/log.json" ]; then
+            php tests/ci/mutation.php --report "$RUNNER_TEMP/infection/log.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload mutation reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: ${{ runner.temp }}/infection/*
+          if-no-files-found: ignore
