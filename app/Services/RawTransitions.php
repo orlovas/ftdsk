@@ -2,14 +2,17 @@
 
 namespace App\Services;
 
+use App\Exceptions\QuotaExceeded;
 use App\Jobs\VerifyRawFile;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\RawFile;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
+use App\Support\Limits;
 use Closure;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +27,7 @@ use LogicException;
  */
 final class RawTransitions
 {
-    public function __construct(private readonly OriginalStore $originals) {}
+    public function __construct(private readonly OriginalStore $originals, private readonly Quota $quota) {}
 
     /**
      * Nauja eilutė su galutiniu, nebekeičiamu objekto raktu (5 invariantas). $name – vardas, kurį parinko RawIntake.
@@ -148,6 +151,104 @@ final class RawTransitions
 
             return $locked;
         });
+    }
+
+    /**
+     * Fotografas trina pasirinktus failus (Q-102): 14 dienų jie šiukšlinėje, vieta kvotoje atsilaisvina iškart.
+     *
+     * @param  list<string>  $ids
+     * @return int kiek ištrinta
+     */
+    public function delete(Album $album, array $ids): int
+    {
+        return $this->inAccount($album, fn (): int => $this->markDeleted(
+            RawFile::query()->where('album_id', $album->id)->whereIn('id', $ids), Carbon::now(),
+        ));
+    }
+
+    /** Visi albumo RAW kartu su galerija: deleted_at lygus jos trashed_at. Kviečia AlbumTrash ir TrashPurger. */
+    public function deleteWithAlbum(Album $album, Carbon $at): int
+    {
+        return $this->inAccount($album, fn (): int => $this->markDeleted(RawFile::query()->where('album_id', $album->id), $at));
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return int kiek grąžinta; pasenę, ištrinti fiziškai ar niekada neįkelti praleidžiami
+     *
+     * @throws QuotaExceeded
+     */
+    public function restore(Album $album, array $ids): int
+    {
+        return $this->restoreFrom($album, RawFile::query()->inTrash()->whereIn('id', $ids));
+    }
+
+    /**
+     * Kartu su galerija ištrinti failai grįžta kartu su ja, ir tie, kurie tada dar buvo keliami.
+     *
+     * @throws QuotaExceeded
+     */
+    public function restoreWithAlbum(Album $album, Carbon $at): int
+    {
+        // Atmestas dėl turinio (uploaded_at tuščias, sha256 yra) negrįžta.
+        return $this->restoreFrom($album, RawFile::query()->whereNull('purged_at')->where('deleted_at', $at)
+            ->where(fn (Builder $query) => $query->whereNotNull('uploaded_at')->orWhereNull('sha256')));
+    }
+
+    /** Objektas jau ištrintas iš saugyklos (TrashPurger). */
+    public function markPurged(RawFile $raw): void
+    {
+        RawFile::query()->whereKey($raw->id)->whereNotNull('deleted_at')->toBase()->update(['purged_at' => Carbon::now()]);
+    }
+
+    /**
+     * @param  Builder<RawFile>  $query
+     */
+    private function markDeleted(Builder $query, Carbon $at): int
+    {
+        $files = $query->whereNull('deleted_at')->lockForUpdate()->get();
+
+        foreach ($files as $raw) {
+            $raw->deleted_at = $at;
+            $raw->save();
+        }
+
+        return $files->count();
+    }
+
+    /**
+     * Netelpant į limitą negrąžinamas nė vienas. Pasibaigus ftdsk+ (limitas 0) tai, kas jau buvo laikoma, grąžinama.
+     *
+     * @param  Builder<RawFile>  $query
+     *
+     * @throws QuotaExceeded
+     */
+    private function restoreFrom(Album $album, Builder $query): int
+    {
+        return $this->inAccount($album, function (Account $account) use ($album, $query): int {
+            $files = $query->where('album_id', $album->id)->lockForUpdate()->get();
+
+            if (Limits::for($account)->rawQuotaBytes() > 0) {
+                $this->quota->assertRawFits($account, (int) $files->sum(fn (RawFile $raw) => $raw->bytes ?? $raw->bytes_declared));
+            }
+
+            foreach ($files as $raw) {
+                $raw->deleted_at = null;
+                $raw->save();
+            }
+
+            return $files->count();
+        });
+    }
+
+    /**
+     * Transakcija su užrakinta paskyra.
+     *
+     * @param  Closure(Account): int  $change
+     */
+    private function inAccount(Album $album, Closure $change): int
+    {
+        return DB::transaction(fn (): int => $change(Account::query()->lockForUpdate()->findOrFail($album->account_id)));
     }
 
     /**

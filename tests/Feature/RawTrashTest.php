@@ -32,7 +32,8 @@ class RawTrashTest extends TestCase
     {
         parent::setUp();
 
-        config(['ftdsk.trash.purge_enabled' => true]);
+        // Antros saugyklos čia nėra: RAW jos neturi, o duomenų bazės kopijų valymą tikrina TrashPurgeTest.
+        config(['ftdsk.trash.purge_enabled' => true, 'ftdsk.archive.host' => null]);
         $this->account = new Account(['plan' => Plan::Plus]);
         $this->account->forceFill(['slug' => 'raw-'.Str::lower(Str::random(8)), 'bytes_originals' => 0])->save();
         $this->album = $this->album();
