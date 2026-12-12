@@ -16,6 +16,8 @@ require_once dirname(__DIR__).'/ci/mutation.php';
  */
 class MutationSourcesTest extends TestCase
 {
+    private const MIN_MSI_FLOOR = 74;
+
     private const KNOWN_RISKY_TEST_EXCLUDE = '--exclude-filter=test_every_reserved_slug_fails_with_reserved_message';
 
     public function test_every_non_route_red_zone_file_and_zip_file_is_in_mutation_sources(): void
@@ -24,16 +26,10 @@ class MutationSourcesTest extends TestCase
         $this->assertNotSame([], $sources);
         $this->assertSame($sources, array_values(array_unique($sources)), 'Infection šaltiniuose yra dublikatų.');
 
-        $claude = (string) file_get_contents($this->repoPath('CLAUDE.md'));
-        $sections = preg_split('/^### /m', $claude) ?: [];
-        $redSection = array_find($sections, static fn (string $section): bool => str_starts_with($section, 'Raudona zona'));
-        $this->assertIsString($redSection, 'CLAUDE.md neturi skyriaus ### Raudona zona.');
+        $redZone = redZoneFiles($this->repoPath(''));
+        $this->assertNotSame([], $redZone);
 
-        $redBody = explode("\n#", $redSection, 2)[0];
-        preg_match_all('/^- `([^`]+)`/m', $redBody, $matches);
-        $this->assertNotSame([], $matches[1]);
-
-        foreach ($matches[1] as $redFile) {
+        foreach ($redZone as $redFile) {
             if (str_starts_with($redFile, 'routes/')) {
                 $this->assertNotContains($redFile, $sources, 'Maršrutų failai neturi būti mutuojami.');
 
@@ -92,7 +88,19 @@ class MutationSourcesTest extends TestCase
 
         $minMsi = $config['minMsi'] ?? null;
         $this->assertIsInt($minMsi, 'minMsi turi būti sveikasis skaičius (floor).');
-        $this->assertGreaterThanOrEqual(1, $minMsi);
+        $this->assertGreaterThanOrEqual(self::MIN_MSI_FLOOR, $minMsi, 'minMsi slenkstis gali tik kilti.');
+    }
+
+    public function test_mutation_workflow_runs_on_schedule_and_fails_on_git_diff_error(): void
+    {
+        $workflow = (string) file_get_contents($this->repoPath('.github/workflows/mutation.yml'));
+
+        $this->assertMatchesRegularExpression('/^\s*workflow_dispatch:/m', $workflow);
+        $this->assertMatchesRegularExpression('/^\s*schedule:/m', $workflow);
+        $this->assertMatchesRegularExpression('/^\s*pull_request:/m', $workflow);
+        $this->assertMatchesRegularExpression('/set\s+-[^\n]*o\s+pipefail[^\n]*\n[^\n]*git\s+diff\b/', $workflow);
+        $this->assertStringContainsString("github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'", $workflow);
+        $this->assertStringContainsString('github.event_name == "schedule"', str_replace("'", '"', $workflow));
     }
 
     public function test_mutation_ci_helper_self_test_passes(): void

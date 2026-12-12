@@ -2,6 +2,9 @@ name: Mutation
 
 on:
   workflow_dispatch:
+  schedule:
+    # Kartą per savaitę (sekmadieniais 03:00 UTC) ant main.
+    - cron: '0 3 * * 0'
   pull_request:
 
 jobs:
@@ -10,28 +13,36 @@ jobs:
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
-      - name: Always run on workflow_dispatch
-        if: github.event_name == 'workflow_dispatch'
-        id: dispatch
-        run: echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Always run on workflow_dispatch or schedule
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+        id: non_pr
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
 
-      - name: Check if PR touches red zone or mutation config
+      - name: Check if PR touches red zone, tests, or mutation config
         if: github.event_name == 'pull_request'
         id: pr
+        shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: git diff --name-only "origin/${BASE_REF}...HEAD" | php tests/ci/mutation.php --should-run >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          git diff --name-only "origin/${BASE_REF}...HEAD" | php tests/ci/mutation.php --should-run >> "$GITHUB_OUTPUT"
 
       - name: Resolve scope output
         id: check
+        shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run=${{ steps.dispatch.outputs.run }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "run=${{ steps.non_pr.outputs.run }}" >> "$GITHUB_OUTPUT"
           else
             echo "run=${{ steps.pr.outputs.run }}" >> "$GITHUB_OUTPUT"
           fi

@@ -19,6 +19,7 @@
         "symfony/clock": "^8.1"
     },
     "require-dev": {
+        "colinodell/json5": "^3.1",
         "fakerphp/faker": "^1.23",
         "infection/infection": "^0.35.15",
         "larastan/larastan": "^3.0",

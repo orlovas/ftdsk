@@ -114,6 +114,10 @@ function shouldRunForChangedFiles(array $changedFiles, string $repoRoot): bool
             return true;
         }
 
+        if (str_starts_with($path, 'tests/')) {
+            return true;
+        }
+
         if (str_starts_with($path, 'app/Zip/') && str_ends_with($path, '.php')) {
             return true;
         }
@@ -460,6 +464,9 @@ function runMutationSelfTest(string $repoRoot): void
     }
     if (! shouldRunForChangedFiles(['phpunit.xml'], $repoRoot) || ! shouldRunForChangedFiles(['composer.json'], $repoRoot)) {
         throw new RuntimeException('Expected phpunit.xml and composer.json changes to trigger mutation run.');
+    }
+    if (! shouldRunForChangedFiles(['tests/Feature/QuotaTest.php'], $repoRoot)) {
+        throw new RuntimeException('Expected tests/ changes to trigger mutation run.');
     }
     if (shouldRunForChangedFiles(['resources/views/app/albums.blade.php', 'README.md'], $repoRoot)) {
         throw new RuntimeException('Expected unrelated file changes not to trigger mutation run.');
