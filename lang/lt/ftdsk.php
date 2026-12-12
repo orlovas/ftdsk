@@ -586,7 +586,7 @@ return [
                 'name' => 'per ilgas failo vardas',
                 'failed' => 'įkelti nepavyko, pasirink aplanką dar kartą',
                 'rejected' => 'nepriimta, pasirink aplanką dar kartą',
-                'different' => 'NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas. Pervadink šį failą ir įkelk dar kartą', // RU: НЕ загружен: под этим именем и размером уже загружен другой файл. Переименуй этот файл и загрузи ещё раз
+                'different' => 'NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas. Įdėk šį (su jo .xmp) į poaplankį ir pasirink aplanką dar kartą', // RU: НЕ загружен: под этим именем и размером уже загружен другой файл. Положи этот (вместе с его .xmp) в подпапку и выбери папку ещё раз
                 'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, pasirink aplanką dar kartą', // RU: НЕ загружен: не удалось прочитать файл, выбери папку ещё раз
                 'unchecked' => 'NEPATIKRINTA: toks vardas ir dydis jau yra, bet turinys dar nesulygintas. Pasirink aplanką vėliau', // RU: НЕ проверено: такое имя и размер уже есть, но содержимое ещё не сверено. Выбери папку позже
             ],
