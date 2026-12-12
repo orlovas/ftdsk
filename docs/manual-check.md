@@ -74,8 +74,8 @@
    Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Тексты кабинета на английском — после PR `cabinet-en`.
 2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
    Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
-3. CSP только в режиме отчётов: `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:'`
-   Ожидаем `1` и `0`. Затем в Chrome DevTools → Console пройти лендинг, регистрацию, кабинет, загрузку, галерею, админку: не должно быть сообщений «Content-Security-Policy-Report-Only … violates». Нарушения записать списком.
+3. CSP включён (S2b). В локальном `.env` строка `CSP_ENFORCE` должна быть `true` или отсутствовать. `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:'`
+   Ожидаем `1` и `0`. Затем в Chrome DevTools → Console пройти лендинг, регистрацию, кабинет, загрузку, галерею, админку: не должно быть сообщений «Refused to … Content Security Policy». Админку CI в Chrome не обходит.
 
 ## 5. Жалобы и блокировка, смена email, web size, ZIP
 
@@ -104,7 +104,7 @@
    Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
 3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
 4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
-5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
+5. CSP: включён по умолчанию (S2b). Если в `/srv/ftdsk/.env` осталась строка `CSP_ENFORCE=false`, заменить и перезапустить: `ssh deploy@SERVER "sed -i 's/^CSP_ENFORCE=.*/CSP_ENFORCE=true/' /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`. Проверка: `curl -sI https://www.ftd.sk/login | grep -i '^content-security-policy'` (без `-report-only`).
 
 ## Banga 1: galerijos pagrindai (po PR #143–#151)
 
