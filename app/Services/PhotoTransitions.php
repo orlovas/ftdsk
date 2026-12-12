@@ -16,6 +16,7 @@ use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\Limits;
 use App\Uploads\DeclaredFile;
+use App\Zip\ArchiveNames;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -381,6 +382,8 @@ final class PhotoTransitions
             $uploading = (int) $photos->where('status', PhotoStatus::Uploading)->sum('bytes_declared');
             $this->quota->assertFits($account, $stored + $uploading);
 
+            $this->freeNames($album, $photos);
+
             foreach ($photos as $photo) {
                 $photo->deleted_at = null;
                 $photo->save();
@@ -392,6 +395,30 @@ final class PhotoTransitions
 
             return $photos->count();
         });
+    }
+
+    /**
+     * Grąžinama nuotrauka negauna gyvos vardo: kol ji buvo šiukšlinėje, tuo vardu galėjo būti įkelta kita (D-128), o dvi
+     * gyvos tuo pačiu vardu ZIP faile perrašytų viena kitą. Numeris – kaip „palikti abi“ (D-357).
+     *
+     * @param  EloquentCollection<int, Photo>  $photos  dar su deleted_at
+     */
+    private function freeNames(Album $album, EloquentCollection $photos): void
+    {
+        $taken = Photo::query()->where('album_id', $album->id)->whereNull('deleted_at')
+            ->pluck('original_name')->flip();
+
+        // Naujausia versija pirma: jei visos grįžta į laisvą vardą, jį gauna ji.
+        foreach ($photos->sortByDesc('uploaded_seq') as $photo) {
+            $name = $photo->original_name;
+
+            for ($number = 2; $taken->has($name); $number++) {
+                $name = ArchiveNames::numbered($photo->original_name, $number);
+            }
+
+            $taken->put($name, true);
+            $photo->original_name = $name;
+        }
     }
 
     /**
