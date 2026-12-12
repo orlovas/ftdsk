@@ -26,6 +26,9 @@
         <a class="link" href="{{ $photosUrl }}">{{ __('ftdsk.albums.photos.title') }}</a>
         <a class="link" href="{{ $deleteUrl }}">{{ __('ftdsk.albums.trash.delete_album') }}</a>
     @endif
+    @if ($rawUrl !== null)
+        <a class="link" href="{{ $rawUrl }}">{{ __('ftdsk.raw.link') }}</a>
+    @endif
     @if ($coverUrl !== null)
         <a class="link" href="{{ $coverUrl }}">{{ __('ftdsk.cover.link') }}</a>
     @endif
@@ -78,6 +81,7 @@
 
     <script type="application/json" id="upload-config">@json($config)</script>
     <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
+    <script src="{{ asset('js/files.js') }}"></script>
     <script src="{{ asset('js/share.js') }}"></script>
     <script src="{{ asset('js/upload.js') }}"></script>
 @endsection

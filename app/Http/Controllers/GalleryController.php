@@ -7,6 +7,7 @@ use App\Enums\ZipVariant;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
@@ -14,6 +15,7 @@ use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use App\Support\PhotoOrder;
 use App\Support\PublicLink;
+use App\Support\RawDownloadScreen;
 use App\Support\Sections;
 use App\Zip\ZipOffer;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -311,6 +313,71 @@ class GalleryController extends Controller
         return redirect()->to($return);
     }
 
+    /** Puslapis su mygtuku „atsisiųsti į aplanką“ (D-374). Kur RAW nesiūlomi, jo nėra ir su slaptažodžiu. */
+    public function raw(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        abort_unless($guests->offersRaw($album), 404);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $address = ['photographer' => $photographer, 'gallery' => $album->slug];
+
+        return $this->noindex(response()->view('gallery.raw', [
+            'album' => $album,
+            'download' => RawDownloadScreen::config(
+                GalleryLinks::route('gallery.raw.files', $address),
+                GalleryLinks::route('gallery.raw.download', $address + ['raw' => '__RAW__']),
+            ),
+            'back' => GalleryLinks::route('gallery.show', $address),
+        ]));
+    }
+
+    /**
+     * RAW failų sąrašas svečiui (Q-104): tik patikrinti failai (parašas ir SHA-256). Ar RAW apskritai siūlomi,
+     * sprendžia GalleryAccess; be teisės atsisiųsti – tas pats atsakymas kaip originalams.
+     */
+    public function rawFiles(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        abort_unless($guests->offersRaw($album), 404);
+
+        $files = $album->rawFiles()->forGuests()->orderBy('original_name')->get();
+
+        // pending – dar netikrinti: kitaip svečias gautų dalį ir manytų, kad tai viskas.
+        return $this->noindex(response()->json([
+            'files' => $files->map(fn (RawFile $raw) => $raw->listing())->all(),
+            'pending' => $album->rawFiles()->downloadable()->whereNull('sha256')->count(),
+        ])
+            ->header('Cache-Control', 'no-store'));
+    }
+
+    /** Vieno RAW pasirašyta nuoroda (D-372): naršyklė iš saugyklos siunčiasi pati, dalimis. */
+    public function rawDownload(Request $request, string $photographer, string $gallery, string $raw, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    {
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        abort_unless($guests->offersRaw($album), 404);
+
+        $found = $album->rawFiles()->forGuests()->whereKey($raw)->firstOrFail();
+
+        return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
+    }
+
     /**
      * Svečias negali to, ko prašo (nuotraukos ar ZIP puslapis, originalas ar ZIP dalis). Scenarijui (JSON) – tik 403,
      * be jokios nuorodos. Naršyklei: be slaptažodžio – į galerijos puslapį su slaptažodžio laukeliu, įsimenant
@@ -324,7 +391,7 @@ class GalleryController extends Controller
         }
 
         return match ($access) {
-            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip', 'gallery.sub.photo', 'gallery.sub.zip')
+            GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip', 'gallery.raw', 'gallery.sub.photo', 'gallery.sub.zip', 'gallery.sub.raw')
                 ? redirect()->guest(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
                 : redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug])),
             GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),

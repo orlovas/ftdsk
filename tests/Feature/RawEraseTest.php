@@ -1,0 +1,326 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Plan;
+use App\Jobs\SendPlanNotice;
+use App\Jobs\SendRawEraseNotice;
+use App\Mail\PlanEnding;
+use App\Mail\RawErasing;
+use App\Models\Account;
+use App\Models\Album;
+use App\Models\RawFile;
+use App\Services\AlbumBlocker;
+use App\Services\PlanExpirer;
+use App\Services\RawTransitions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Tests\Feature\Admin\CreatesAdmins;
+use Tests\TestCase;
+
+/**
+ * RAW po ftdsk+ pabaigos (D-354, Q-103): saugomi 90 dienų, prieš tai laiškai, paskui trina TrashPurger.
+ */
+class RawEraseTest extends TestCase
+{
+    use CreatesAdmins;
+    use RefreshDatabase;
+
+    private const MB = 1024 * 1024;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow('2027-06-15 12:00:00');
+        config(['ftdsk.trash.purge_enabled' => true, 'ftdsk.raw.expiry_purge_enabled' => true, 'ftdsk.archive.host' => null]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_leaving_plus_sets_the_date_and_coming_back_removes_it(): void
+    {
+        $account = $this->account(['plan_until' => Carbon::now()->subMinute()]);
+
+        app(PlanExpirer::class)->expire();
+
+        $this->assertSame('2027-09-13 12:00:00', $account->refresh()->raw_erase_after?->format('Y-m-d H:i:s'));
+
+        $account->plan = Plan::Plus;
+        $account->plan_until = Carbon::now()->addYear();
+        $account->save();
+
+        $this->assertNull($account->refresh()->raw_erase_after);
+    }
+
+    public function test_raw_files_are_erased_only_after_the_date(): void
+    {
+        $left = $this->account();
+        $album = $this->album($left);
+        $live = $this->ready($album);
+        $trashed = $this->ready($album);
+        app(RawTransitions::class)->delete($album, [$trashed->id]);
+        $blockedAlbum = $this->album($left);
+        $blocked = $this->ready($blockedAlbum);
+        $blockedAlbum->forceFill(['blocked_at' => now()])->save();
+        $staying = $this->ready($this->album($this->account()));
+        $this->leave($left);
+
+        $this->travel(89)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertNull($live->refresh()->purged_at);
+        $this->assertArrayHasKey($live->original_key, $this->originals->objects);
+
+        $this->travel(2)->days();
+        $this->artisan('ftdsk:purge-trash --dry-run')->expectsOutputToContain('RAW files: 1')->assertSuccessful();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertNotNull($live->refresh()->purged_at);
+        $this->assertNotNull($live->deleted_at);
+        $this->assertArrayNotHasKey($live->original_key, $this->originals->objects);
+        $this->assertArrayHasKey($blocked->original_key, $this->originals->objects);
+        $this->assertArrayHasKey($staying->original_key, $this->originals->objects);
+        $this->assertNull($blocked->refresh()->deleted_at);
+        $this->assertNull($staying->refresh()->deleted_at);
+    }
+
+    public function test_an_account_that_is_plus_again_keeps_its_raw_even_with_a_stale_date(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        // Data, likusi nuo ankstesnio karto: tarifas sprendžia, ne vien ji.
+        Account::query()->whereKey($account->id)->toBase()->update(['raw_erase_after' => now()->subDay()]);
+
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+        $this->assertNull($raw->refresh()->deleted_at);
+    }
+
+    public function test_a_file_deleted_shortly_before_the_date_keeps_its_14_days(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+
+        $this->travel(2)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+
+        $this->travel(13)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertArrayNotHasKey($raw->original_key, $this->originals->objects);
+    }
+
+    public function test_a_file_restored_after_the_date_is_not_erased_the_same_night(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(85)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $this->travel(10)->days();
+
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+        $this->assertSame(now()->addDays(14)->format('Y-m-d'), $account->refresh()->raw_erase_after?->format('Y-m-d'));
+    }
+
+    public function test_an_unblocked_gallery_gets_a_month_before_its_raw_goes(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $album->forceFill(['blocked_at' => now()])->save();
+        $this->leave($account);
+        $this->travel(120)->days();
+
+        $this->assertTrue(app(AlbumBlocker::class)->unblock(Request::create('/'), $this->createAdmin(), $album));
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+        $this->assertSame(now()->addDays(31)->format('Y-m-d'), $account->refresh()->raw_erase_after?->format('Y-m-d'));
+    }
+
+    public function test_a_plan_that_returned_in_the_meantime_is_checked_again_under_the_lock(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+        $account->plan = Plan::Plus;
+        $account->save();
+
+        $erased = app(RawTransitions::class)->eraseExpired($raw, fn () => $this->fail('Trinti negalima.'));
+
+        $this->assertFalse($erased);
+        $this->assertNull($raw->refresh()->deleted_at);
+    }
+
+    public function test_a_store_that_fails_leaves_the_file_for_the_next_run(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+        $this->originals->down = true;
+
+        $this->artisan('ftdsk:purge-trash')->assertFailed();
+        $this->assertNull($raw->refresh()->deleted_at);
+        $this->assertNull($raw->purged_at);
+
+        $this->originals->down = false;
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertNotNull($raw->refresh()->purged_at);
+    }
+
+    public function test_without_its_own_switch_nothing_is_erased_by_date(): void
+    {
+        config(['ftdsk.raw.expiry_purge_enabled' => false]);
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+    }
+
+    public function test_the_switch_stops_this_erasing_too(): void
+    {
+        $account = $this->account();
+        $raw = $this->ready($this->album($account));
+        $this->leave($account);
+        $this->travel(91)->days();
+        config(['ftdsk.trash.purge_enabled' => false]);
+
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+
+        $this->assertArrayHasKey($raw->original_key, $this->originals->objects);
+    }
+
+    public function test_warnings_go_out_30_and_7_days_before_with_the_gallery_names(): void
+    {
+        Queue::fake();
+        Mail::fake();
+        $account = $this->account();
+        $album = $this->album($account, 'Jonas & Ona');
+        $this->ready($album);
+        $empty = $this->account();
+        $this->album($empty);
+        $this->leave($account);
+        $this->leave($empty);
+
+        foreach ([59, 60, 61, 83] as $day) {
+            Carbon::setTestNow(Carbon::parse('2027-06-15 12:00:00')->addDays($day));
+            app(PlanExpirer::class)->notify();
+            app(PlanExpirer::class)->notify();
+        }
+
+        // Tik paskyrai, kuri turi RAW: po vieną prieš 30 ir 7 dienas.
+        Queue::assertPushed(SendRawEraseNotice::class, 2);
+        Queue::assertNotPushed(SendRawEraseNotice::class, fn (SendRawEraseNotice $job): bool => $job->accountId !== $account->id);
+
+        Carbon::setTestNow(Carbon::parse('2027-06-15 12:00:00')->addDays(60));
+        (new SendRawEraseNotice($account->id, 30))->handle();
+        (new SendRawEraseNotice($empty->id, 30))->handle();
+
+        Mail::assertSent(RawErasing::class, 1);
+        Mail::assertSent(RawErasing::class, function (RawErasing $mail) use ($account): bool {
+            $text = $mail->render();
+
+            return $mail->hasTo($account->email) && $mail->date === '2027-09-13' && str_contains($text, 'Jonas & Ona');
+        });
+    }
+
+    public function test_no_warning_after_coming_back(): void
+    {
+        Mail::fake();
+        $account = $this->account();
+        $this->ready($this->album($account));
+        $this->leave($account);
+        $account->plan = Plan::Plus;
+        $account->save();
+
+        (new SendRawEraseNotice($account->id, 7))->handle();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_plus_ending_mail_lists_galleries_with_raw(): void
+    {
+        Mail::fake();
+        $account = $this->account(['plan_until' => Carbon::now()->addDays(7)]);
+        $this->ready($this->album($account, 'Su RAW'));
+        $this->album($account, 'Be RAW');
+
+        (new SendPlanNotice($account->id, 7))->handle();
+
+        Mail::assertSent(PlanEnding::class, function (PlanEnding $mail): bool {
+            $text = $mail->render();
+
+            return $mail->rawAlbums === ['Su RAW'] && str_contains($text, 'Su RAW') && str_contains($text, '90');
+        });
+    }
+
+    public function test_the_raw_page_says_when_the_files_will_be_erased(): void
+    {
+        $device = $this->signIn(Plan::Plus);
+        $account = $this->accountOf($device);
+        $album = $this->album($account);
+        $this->ready($album);
+        $this->leave($account);
+
+        $this->asDevice($device)->get(route('app.albums.raw', $album))->assertOk()->assertSee('2027-09-13');
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function account(array $attributes = []): Account
+    {
+        $account = new Account(['plan' => Plan::Plus]);
+        $account->forceFill($attributes + [
+            'slug' => 'raw-'.Str::lower(Str::random(8)),
+            'email' => Str::lower(Str::random(8)).'@example.test',
+            'bytes_originals' => 0,
+        ])->save();
+
+        return $account;
+    }
+
+    private function leave(Account $account): void
+    {
+        $account->plan = Plan::Free;
+        $account->save();
+    }
+
+    private function album(Account $account, string $title = 'RAW'): Album
+    {
+        return Album::query()->create(['account_id' => $account->id, 'slug' => 'a-'.Str::lower(Str::random(8)), 'title' => $title])->refresh();
+    }
+
+    private function ready(Album $album): RawFile
+    {
+        $transitions = app(RawTransitions::class);
+        $raw = $transitions->startUpload($album, Str::random(6).'.cr3', self::MB, now()->addHour());
+        $this->originals->put($raw->original_key, self::MB);
+
+        return $transitions->confirmUpload($raw);
+    }
+}

@@ -74,8 +74,8 @@
    Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Тексты кабинета на английском — после PR `cabinet-en`.
 2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
    Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
-3. CSP только в режиме отчётов: `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:'`
-   Ожидаем `1` и `0`. Затем в Chrome DevTools → Console пройти лендинг, регистрацию, кабинет, загрузку, галерею, админку: не должно быть сообщений «Content-Security-Policy-Report-Only … violates». Нарушения записать списком.
+3. CSP включён (S2b). В локальном `.env` строка `CSP_ENFORCE` должна быть `true` или отсутствовать. `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:'`
+   Ожидаем `1` и `0`. Затем в Chrome DevTools → Console пройти лендинг, регистрацию, кабинет, загрузку, галерею, админку: не должно быть сообщений «Refused to … Content Security Policy». Админку CI в Chrome не обходит.
 
 ## 5. Жалобы и блокировка, смена email, web size, ZIP
 
@@ -104,7 +104,7 @@
    Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
 3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
 4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
-5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
+5. CSP: включён по умолчанию (S2b). Если в `/srv/ftdsk/.env` осталась строка `CSP_ENFORCE=false`, заменить и перезапустить: `ssh deploy@SERVER "sed -i 's/^CSP_ENFORCE=.*/CSP_ENFORCE=true/' /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`. Проверка: `curl -sI https://www.ftd.sk/login | grep -i '^content-security-policy'` (без `-report-only`). Затем на настоящих OVH и Bunny с открытой консолью: загрузить 3 фото, открыть галерею, на телефоне «сохранить фото» — отказов CSP нет. Если есть — `CSP_ENFORCE=false`, перезапуск, записать строку из консоли.
 
 ## Banga 1: galerijos pagrindai (po PR #143–#151)
 
@@ -125,7 +125,8 @@ Reikia aplanko su 5–6 savo nuotraukomis: du poaplankiai `1 Ceremonija` ir `2 V
 Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
 
 1. Kabinete ištrinti vieną nuotrauką, tada: `docker compose exec app php artisan ftdsk:purge-trash --dry-run`
-   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased`.
+   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased from the trash`.
+   Senos duomenų bazės kopijos (`database dumps: N`) trinamos ir su išjungtu jungikliu.
 
 Gamyboje, prieš įjungiant (vieną kartą):
 
@@ -135,3 +136,50 @@ Gamyboje, prieš įjungiant (vieną kartą):
 5. OVH kibirui lifecycle taisyklė: nebaigtus multipart įkėlimus nutraukti po 7 dienų (`AbortIncompleteMultipartUpload`), kitaip nutrūkusių ZIP gabalai lieka.
 6. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
    Peržiūrėti skaičius; tik tada į `.env` įrašyti `FTDSK_TRASH_PURGE=true` ir paleisti `deploy.sh --restart`.
+
+## RAW (po PR `raw-r1` … `raw-r5`)
+
+Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus --slug=rawfoto`. Kompiuterio Chrome arba Edge.
+
+Vietoje, kasdienis kelias:
+
+1. Galerija → „RAW failai“, pasirinkti aplanką su keliais savo RAW ir vienu JPEG. Ekrane: „Visi failai įkelti.“, „Praleista ne RAW failų: 1“; po „Atnaujinti sąrašą“ visi „Paruošta“.
+2. Tas pats aplankas dar kartą: „Naujų failų nėra“.
+3. „Atsisiųsti visus į aplanką“ į tuščią aplanką: „Visi failai atsisiųsti.“; antrą kartą – tas pats, niekas nesiunčiama.
+4. Vieną failą ištrinti, atkurti šiukšlinėje; pasiekti, kad 14 dienų terminas jo nepaliestų (`ftdsk:purge-trash --dry-run` rodo `RAW files: 0`).
+5. Galerijai nuolatinis slaptažodis, įjungti „Leisti galerijos svečiams atsisiųsti RAW“, „Nuoroda svečiams“ atidaryti privačiame lange: slaptažodis, tada tas pats atsisiuntimas.
+
+Priėmimas gamyboje (D-355, iki jo RAW viešai nežadamas). Failai sintetiniai – svetimų nuotraukų ir vestuvių archyvo nekeliame. 1000 failų po 100 MB (apie 100 GB, tiek pat vietos dar kartą atsisiuntimui):
+
+6. Sugeneruoti (Mac ar Linux): `mkdir -p raw-test && cd raw-test && for i in $(seq -w 1 1000); do (printf '\000\000\000\030ftypcrx \000\000\000\001'; head -c 104857600 /dev/urandom) > IMG_$i.CR3; done`
+7. Įkelti aplanką `raw-test`; įpusėjus minutei išjungti tinklą, paskui uždaryti skirtuką ir pasirinkti tą patį aplanką. Laukiama: 1000 „Paruošta“, dublių nėra.
+8. Atsisiųsti į tuščią aplanką `raw-back`; taip pat nutraukti tinklą ir uždaryti skirtuką. Laukiama: 1000 failų.
+9. Sutikrinti: `diff <(cd raw-test && find . -type f -exec shasum -a 256 {} + | sort -k2) <(cd raw-back && find . -type f -exec shasum -a 256 {} + | sort -k2) && echo SUTAPO`
+10. Užrašyti laiką į abi puses (Q-041) ir pagal OVH sąskaitą – išeinantį srautą (Q-100).
+11. Vienas beta fotografas pakartoja 1–3 su savo RAW (Q-108).
+
+ftdsk+ pabaiga (vietoje):
+
+12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','rawfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
+13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.
+
+Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Jo neįjungti, kol `/salygos` sako „Kitko automatiškai netriname“.
+
+Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
+`docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`
+
+## Sąlyginis įkėlimas (po PR `s1b`)
+
+Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINALS_CONDITIONAL_PUT=false`.
+
+1. Patikrinti CORS (vietoj SERVER – adresas): atsakyme `access-control-allow-headers` turi būti `if-none-match` arba `*`.
+   `ssh deploy@SERVER 'E=$(grep ^ORIGINALS_ENDPOINT= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && B=$(grep ^ORIGINALS_BUCKET= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && curl -s -i -X OPTIONS "$E/$B/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: if-none-match" | head -12'`
+2. Įjungti:
+   `ssh deploy@SERVER "sed -i '/^ORIGINALS_CONDITIONAL_PUT=/d' /srv/ftdsk/.env && printf '\nORIGINALS_CONDITIONAL_PUT=true\n' >> /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`
+3. Įkelti nuotrauką ir RAW. Naršyklės „Network“: PUT į saugyklą turi antraštę `If-None-Match: *` ir atsakymą 200.
+4. Svarbiausia, nes be šito apsaugos nėra arba įkėlimas sukasi be galo: „Network“ ant to PUT dešiniu klavišu → „Copy as fetch“,
+   įklijuoti į to paties puslapio „Console“, gale pridėjus `.then(r => r.status)`. `fetch` neturi failo, todėl prieš tai
+   pridėti `body: new Blob([new Uint8Array(N)])`, kur N – to failo dydis baitais. Turi grąžinti **412**. Jei 200 – saugykla
+   antraštės nepaiso; jei „CORS error“ – 412 naršyklė nemato. Abiem atvejais grąžinti `false`.
+   Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
+5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.

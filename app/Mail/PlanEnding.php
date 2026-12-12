@@ -17,6 +17,9 @@ final class PlanEnding extends Mailable
         public readonly string $freeQuota,
         public readonly int $freeFileMb,
         public readonly ?string $contactEmail,
+        /** @var list<string> galerijos su RAW (D-373) */
+        public readonly array $rawAlbums = [],
+        public readonly int $rawDays = 0,
     ) {}
 
     public function envelope(): Envelope

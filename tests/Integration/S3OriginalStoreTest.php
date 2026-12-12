@@ -77,6 +77,32 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame(300_000, $this->store->size($key));
     }
 
+    public function test_a_conditional_url_never_overwrites_and_the_bucket_allows_the_header(): void
+    {
+        $store = new S3OriginalStore(['public_endpoint' => null, 'bucket' => 'ftdsk-originals-test', 'conditional_put' => true] + (array) config('ftdsk.originals'));
+        $key = 'o/test/'.Str::ulid();
+        $url = $store->uploadUrl($key, 5, now()->addMinutes(5));
+
+        // Naršyklė prieš PUT klausia, ar antraštė leidžiama (CORS).
+        $preflight = Http::withHeaders([
+            'Origin' => 'http://localhost:8000',
+            'Access-Control-Request-Method' => 'PUT',
+            'Access-Control-Request-Headers' => 'if-none-match',
+        ])->send('OPTIONS', $url);
+
+        $this->assertContains($preflight->status(), [200, 204], $preflight->body());
+        $this->assertMatchesRegularExpression('/if-none-match|\*/i', $preflight->header('Access-Control-Allow-Headers'));
+
+        $this->assertSame(200, Http::withHeaders($store->uploadHeaders())->withBody('first', 'image/jpeg')->put($url)->status());
+        $repeated = Http::withHeaders($store->uploadHeaders() + ['Origin' => 'http://localhost:8000'])->withBody('other', 'image/jpeg')->put($url);
+        $this->assertSame(412, $repeated->status());
+        // Be šios antraštės naršyklė vietoj 412 matytų ryšio klaidą.
+        $this->assertNotSame('', $repeated->header('Access-Control-Allow-Origin'));
+        // Be antraštės pasirašyta nuoroda netinka visai.
+        $this->assertSame(403, Http::withBody('other', 'image/jpeg')->put($url)->status());
+        $this->assertSame('first', stream_get_contents($store->read($key)));
+    }
+
     public function test_the_content_type_is_not_signed_so_an_empty_one_still_works(): void
     {
         $key = 'o/test/'.Str::ulid();

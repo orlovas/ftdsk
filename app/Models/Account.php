@@ -29,6 +29,8 @@ use Illuminate\Support\Str;
  * @property string|null $website_url
  * @property string|null $instagram
  * @property string|null $booking_url
+ * @property int|null $raw_quota_bytes Sutarta RAW riba; null – kaip tarifo (Limits)
+ * @property Carbon|null $raw_erase_after Kada ištrinami RAW pasibaigus ftdsk+ (D-354); null – netrinami
  */
 class Account extends Model implements HasLocalePreference
 {
@@ -55,7 +57,38 @@ class Account extends Model implements HasLocalePreference
             'max_file_bytes' => 'integer',
             'max_devices' => 'integer',
             'email_verified_at' => 'datetime',
+            'raw_quota_bytes' => 'integer',
+            'raw_erase_after' => 'datetime',
         ];
+    }
+
+    /**
+     * RAW terminas (D-354) eina kartu su tarifu, kas jį bekeistų (ftdsk:expire-plans ar operatorius): išėjus iš ftdsk+ –
+     * po raw.erase_after_days dienų, grįžus – nebėra.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Account $account): void {
+            if ($account->exists && $account->isDirty('plan')) {
+                $account->raw_erase_after = $account->plan === Plan::Free
+                    ? Carbon::now()->addDays((int) config('ftdsk.raw.erase_after_days'))
+                    : null;
+            }
+        });
+    }
+
+    /**
+     * Atideda RAW terminą, jei iki jo liko mažiau nei $days dienų (ar jis jau praėjo): fotografas turi gauti laiškus ir
+     * spėti atsisiųsti. Ankstyvesniu terminas netampa.
+     */
+    public function postponeRawErasure(int $days): void
+    {
+        $earliest = Carbon::now()->addDays($days);
+
+        if ($this->raw_erase_after !== null && $this->raw_erase_after->isBefore($earliest)) {
+            $this->raw_erase_after = $earliest;
+            $this->save();
+        }
     }
 
     /**

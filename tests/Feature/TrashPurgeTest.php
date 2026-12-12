@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Plan;
 use App\Models\Photo;
 use App\Models\ZipPart;
 use App\Services\AlbumTrash;
+use App\Services\RawTransitions;
 use App\Storage\ArchiveStore;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +119,24 @@ class TrashPurgeTest extends TestCase
         $this->assertNotNull($photo->refresh()->purged_at);
     }
 
+    public function test_photos_that_keep_failing_do_not_hold_back_raw_files(): void
+    {
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $raws = $this->app->make(RawTransitions::class);
+        $raw = $raws->startUpload($this->album, 'a.cr3', 1000, now()->addHour());
+        $this->originals->put($raw->original_key, 1000);
+        $raws->confirmUpload($raw);
+        $raws->delete($this->album, [$raw->id]);
+        $photos = array_map(fn (int $i) => $this->copied('p'.$i.'.jpg')->id, range(1, 5));
+        $this->transitions->delete($this->album, $photos);
+        $this->travel((int) config('ftdsk.trash.days') + 1)->days();
+        $this->archive->down = true;
+
+        $this->artisan('ftdsk:purge-trash')->assertFailed();
+
+        $this->assertNotNull($raw->refresh()->purged_at);
+    }
+
     public function test_old_database_dumps_are_erased_but_never_the_newest(): void
     {
         $this->travelTo('2027-03-01 02:30:00 UTC');
@@ -172,6 +192,25 @@ class TrashPurgeTest extends TestCase
 
         $this->assertSame([$fresh, $env], array_column($this->archive->partials, 'path'));
         $this->assertSame(['db/ftdsk-20261201T013000Z.dump.age'], array_keys($this->archive->contents));
+    }
+
+    public function test_database_dumps_rotate_even_when_erasing_of_the_trash_is_off(): void
+    {
+        $photo = $this->copied('a.jpg');
+        $this->transitions->delete($this->album, [$photo->id]);
+        $this->travelTo('2027-03-01 02:30:00 UTC');
+        foreach (['20261201T013000Z', '20270228T013000Z'] as $at) {
+            $this->archive->place('db/ftdsk-'.$at.'.dump.age', $at);
+        }
+        config(['ftdsk.trash.purge_enabled' => false]);
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('database dumps: 1')->assertSuccessful();
+
+        $this->assertArrayNotHasKey('db/ftdsk-20261201T013000Z.dump.age', $this->archive->contents);
+        $this->assertArrayHasKey('db/ftdsk-20270228T013000Z.dump.age', $this->archive->contents);
+        $this->assertNull($photo->refresh()->purged_at);
+        $this->assertArrayHasKey($photo->original_key, $this->originals->objects);
+        $this->assertArrayHasKey($photo->original_key, $this->archive->contents);
     }
 
     /** Apdorota nuotrauka su antra kopija. */

@@ -17,6 +17,8 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\RawFilesController;
+use App\Http\Controllers\RawUploadController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SlugController;
@@ -124,6 +126,16 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
+        // RAW (D-352): įkelti – tik ftdsk+; sąrašas, trynimas ir atkūrimas veikia ir planui pasibaigus (tikrina valdikliai).
+        Route::get('/raw', [RawFilesController::class, 'show'])->name('app.albums.raw');
+        Route::post('/raw/delete', [RawFilesController::class, 'destroy'])->name('app.albums.raw.delete');
+        Route::post('/raw/restore', [RawFilesController::class, 'restore'])->name('app.albums.raw.restore');
+        Route::get('/raw/files', [RawFilesController::class, 'files'])->name('app.albums.raw.files');
+        Route::get('/raw/{raw}/download', [RawFilesController::class, 'download'])->name('app.albums.raw.download');
+        Route::post('/raw/guests', [RawFilesController::class, 'guests'])->name('app.albums.raw.guests');
+        Route::post('/raw/plan', [RawUploadController::class, 'plan'])->name('app.albums.raw.plan');
+        Route::post('/raw', [RawUploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.raw.open');
+        Route::post('/raw/{raw}/uploaded', [RawUploadController::class, 'uploaded'])->name('app.albums.raw.uploaded');
     });
 
     Route::post('/account/email', [AccountController::class, 'email'])->middleware('throttle:10,1')->name('app.account.email');
@@ -179,6 +191,20 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
             ->where($where + ['part' => '[0-9a-z]{26}'])
             ->middleware('throttle:signed-links')
             ->name($name.'zip.download');
+
+        // RAW svečiui (Q-104): sąrašas ir vieno failo pasirašyta nuoroda; teisę tikrina GalleryController ir GalleryAccess.
+        Route::get($prefix.'/{gallery}/raw', [GalleryController::class, 'raw'])
+            ->where($where)
+            ->name($name.'raw');
+
+        Route::get($prefix.'/{gallery}/raw/files', [GalleryController::class, 'rawFiles'])
+            ->where($where)
+            ->name($name.'raw.files');
+
+        Route::get($prefix.'/{gallery}/raw/{raw}', [GalleryController::class, 'rawDownload'])
+            ->where($where + ['raw' => '[0-9a-z]{26}'])
+            ->middleware('throttle:raw-links')
+            ->name($name.'raw.download');
 
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
         Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])

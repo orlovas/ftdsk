@@ -26,6 +26,54 @@ final class SyntheticImages
     public const GPS_NEEDLE = 'GPS';
 
     /**
+     * GIF89a be libvips: kiekvienas kadras – viena spalva iš keturių, paeiliui.
+     */
+    public static function gif(int $width, int $height, int $frames): string
+    {
+        $gif = 'GIF89a'.pack('vv', $width, $height)."\x91\x00\x00"
+            .pack('C12', ...self::RED, ...self::GREEN, ...self::BLUE, ...self::YELLOW)
+            ."!\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00";
+
+        for ($frame = 0; $frame < $frames; $frame++) {
+            // LZW be suspaudimo: kas du taškus „clear“, todėl kodai visada 3 bitų.
+            $codes = [4];
+
+            for ($pixel = 1; $pixel <= $width * $height; $pixel++) {
+                $codes[] = $frame % 4;
+
+                if ($pixel % 2 === 0) {
+                    $codes[] = 4;
+                }
+            }
+
+            $codes[] = 5;
+            $data = '';
+            $bits = 0;
+            $count = 0;
+
+            foreach ($codes as $code) {
+                $bits |= $code << $count;
+
+                for ($count += 3; $count >= 8; $count -= 8) {
+                    $data .= chr($bits & 255);
+                    $bits >>= 8;
+                }
+            }
+
+            $data .= $count > 0 ? chr($bits & 255) : '';
+            $gif .= "!\xF9\x04\x00\x0A\x00\x00\x00,".pack('vvvv', 0, 0, $width, $height)."\x00\x02";
+
+            foreach (str_split($data, 255) as $block) {
+                $gif .= chr(strlen($block)).$block;
+            }
+
+            $gif .= "\x00";
+        }
+
+        return $gif.';';
+    }
+
+    /**
      * Vaizdas tokiu, kokį jį turi matyti žiūrovas.
      *
      * @param  int  $width  lyginis

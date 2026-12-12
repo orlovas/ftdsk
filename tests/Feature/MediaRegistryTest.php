@@ -125,7 +125,7 @@ class MediaRegistryTest extends TestCase
     {
         $registry = app(MediaRegistry::class);
 
-        $this->assertEqualsCanonicalizing(['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff', 'xyz'], $registry->extensions());
+        $this->assertEqualsCanonicalizing(['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff', 'gif', 'xyz'], $registry->extensions());
         $this->assertSame('image/jpeg', $registry->contentType('JPG'));
         $this->assertSame('application/x-fake', $registry->contentType('xyz'));
         $this->assertNull($registry->contentType('exe'));
