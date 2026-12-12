@@ -76,6 +76,31 @@ class GifRenderingTest extends TestCase
     }
 
     /**
+     * libvips animacijos, nukirstos po pirmo kadro, klaida nelaiko – tik tyliai praranda kadrus.
+     */
+    public function test_a_truncated_animation_is_an_error_and_not_a_shorter_one(): void
+    {
+        $gif = SyntheticImages::gif(64, 32, 6);
+
+        // Viduryje kadro, ties viduriu failo ir be paskutinių baitų.
+        foreach ([intdiv(strlen($gif), 2), intdiv(strlen($gif) * 3, 4), strlen($gif) - 10] as $length) {
+            try {
+                $this->render(substr($gif, 0, $length));
+                $this->fail("A GIF cut to $length bytes was rendered.");
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('truncated', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_gif_without_the_closing_byte_is_whole(): void
+    {
+        $rendered = $this->render(substr(SyntheticImages::gif(64, 32, 3), 0, -1));
+
+        $this->assertSame('webp', $this->preview($rendered, 'view')->extension);
+    }
+
+    /**
      * @param  list<string>|null  $only
      */
     private function render(string $gif, ?array $only = null): RenderedImage
