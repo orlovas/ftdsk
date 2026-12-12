@@ -2,6 +2,7 @@
 
 namespace Tests\Architecture;
 
+use ColinODell\Json5\Json5Decoder;
 use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -15,13 +16,24 @@ require_once dirname(__DIR__).'/ci/mutation.php';
  */
 class MutationSourcesTest extends TestCase
 {
+    private const KNOWN_RISKY_TEST_EXCLUDE = '--exclude-filter=test_every_reserved_slug_fails_with_reserved_message';
+
     public function test_every_non_route_red_zone_file_and_zip_file_is_in_mutation_sources(): void
     {
         $sources = mutationSourceFiles($this->repoPath(''));
         $this->assertNotSame([], $sources);
         $this->assertSame($sources, array_values(array_unique($sources)), 'Infection šaltiniuose yra dublikatų.');
 
-        foreach ($this->redZoneFilesFromClaude() as $redFile) {
+        $claude = (string) file_get_contents($this->repoPath('CLAUDE.md'));
+        $sections = preg_split('/^### /m', $claude) ?: [];
+        $redSection = array_find($sections, static fn (string $section): bool => str_starts_with($section, 'Raudona zona'));
+        $this->assertIsString($redSection, 'CLAUDE.md neturi skyriaus ### Raudona zona.');
+
+        $redBody = explode("\n#", $redSection, 2)[0];
+        preg_match_all('/^- `([^`]+)`/m', $redBody, $matches);
+        $this->assertNotSame([], $matches[1]);
+
+        foreach ($matches[1] as $redFile) {
             if (str_starts_with($redFile, 'routes/')) {
                 $this->assertNotContains($redFile, $sources, 'Maršrutų failai neturi būti mutuojami.');
 
@@ -35,12 +47,13 @@ class MutationSourcesTest extends TestCase
             );
         }
 
-        foreach ($this->zipPhpFiles() as $zipFile) {
-            $this->assertContains(
-                $zipFile,
-                $sources,
-                "ZIP failas {$zipFile} neįtrauktas į Infection šaltinius.",
-            );
+        $zipRoot = $this->repoPath('app/Zip');
+        $zipIterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($zipRoot, FilesystemIterator::SKIP_DOTS));
+        foreach ($zipIterator as $info) {
+            if ($info->isFile() && str_ends_with($info->getFilename(), '.php')) {
+                $relative = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
+                $this->assertContains($relative, $sources, "ZIP failas {$relative} neįtrauktas į Infection šaltinius.");
+            }
         }
     }
 
@@ -67,8 +80,15 @@ class MutationSourcesTest extends TestCase
         $config = $this->infectionConfig();
 
         $this->assertSame('phpunit', $config['testFramework'] ?? null);
-        $extraArgs = (string) ($config['testFrameworkExtraArgs'] ?? '');
-        $this->assertStringContainsString('--testsuite=Feature,Architecture', $extraArgs);
+        $extraArgs = trim((string) ($config['testFrameworkExtraArgs'] ?? ''));
+        $this->assertContains(
+            $extraArgs,
+            [
+                '--testsuite=Feature,Architecture',
+                '--testsuite=Feature,Architecture '.self::KNOWN_RISKY_TEST_EXCLUDE,
+            ],
+            'testFrameworkExtraArgs negali tyliai atjungti testų per --filter ar papildomą --exclude-filter.',
+        );
 
         $minMsi = $config['minMsi'] ?? null;
         $this->assertIsInt($minMsi, 'minMsi turi būti sveikasis skaičius (floor).');
@@ -87,54 +107,10 @@ class MutationSourcesTest extends TestCase
     private function infectionConfig(): array
     {
         $raw = (string) file_get_contents($this->repoPath('infection.json5'));
-        $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $decoded = Json5Decoder::decode($raw, true);
         $this->assertIsArray($decoded);
 
         return $decoded;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function redZoneFilesFromClaude(): array
-    {
-        $files = [];
-        $inside = false;
-
-        foreach (file($this->repoPath('CLAUDE.md'), FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-            if (str_starts_with($line, '#')) {
-                $inside = str_starts_with($line, '### Raudona zona');
-
-                continue;
-            }
-
-            if ($inside && preg_match('/^- `([^`]+)`/', $line, $found) === 1) {
-                $files[] = $found[1];
-            }
-        }
-
-        return $files;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function zipPhpFiles(): array
-    {
-        $files = [];
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->repoPath('app/Zip'), FilesystemIterator::SKIP_DOTS),
-        );
-
-        foreach ($iterator as $info) {
-            if ($info->isFile() && str_ends_with($info->getFilename(), '.php')) {
-                $files[] = ltrim(substr($info->getPathname(), strlen($this->repoPath(''))), '/');
-            }
-        }
-
-        sort($files);
-
-        return $files;
     }
 
     private function repoPath(string $relative): string

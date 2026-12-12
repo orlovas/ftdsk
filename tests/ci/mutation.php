@@ -96,6 +96,9 @@ function shouldRunForChangedFiles(array $changedFiles, string $repoRoot): bool
     $alwaysRun = [
         'CLAUDE.md' => true,
         'infection.json5' => true,
+        'composer.json' => true,
+        'composer.lock' => true,
+        'phpunit.xml' => true,
         'tests/ci/mutation.php' => true,
         '.github/workflows/mutation.yml' => true,
         'tests/Architecture/MutationSourcesTest.php' => true,
@@ -127,15 +130,9 @@ function normalizeMutantPath(string $rawPath, string $repoRoot): string
     $normalized = str_replace('\\', '/', $rawPath);
     $prefix = rtrim(str_replace('\\', '/', $repoRoot), '/').'/';
 
-    if (str_starts_with($normalized, $prefix)) {
-        return ltrim(substr($normalized, strlen($prefix)), '/');
-    }
-
-    if (preg_match('#^(?:.*/)?(app/.+)$#', $normalized, $matches) === 1) {
-        return $matches[1];
-    }
-
-    return $normalized;
+    return str_starts_with($normalized, $prefix)
+        ? ltrim(substr($normalized, strlen($prefix)), '/')
+        : (preg_match('#^(?:.*/)?(app/.+)$#', $normalized, $matches) === 1 ? $matches[1] : $normalized);
 }
 
 /**
@@ -391,6 +388,7 @@ function runMutationTests(string $repoRoot, array $args): int
         'run',
         '--no-interaction',
         '--no-progress',
+        '--with-uncovered',
         '--only-covering-test-cases',
         '--threads='.$threads,
     ];
@@ -459,6 +457,9 @@ function runMutationSelfTest(string $repoRoot): void
     }
     if (! shouldRunForChangedFiles(['infection.json5'], $repoRoot)) {
         throw new RuntimeException('Expected infection.json5 change to trigger mutation run.');
+    }
+    if (! shouldRunForChangedFiles(['phpunit.xml'], $repoRoot) || ! shouldRunForChangedFiles(['composer.json'], $repoRoot)) {
+        throw new RuntimeException('Expected phpunit.xml and composer.json changes to trigger mutation run.');
     }
     if (shouldRunForChangedFiles(['resources/views/app/albums.blade.php', 'README.md'], $repoRoot)) {
         throw new RuntimeException('Expected unrelated file changes not to trigger mutation run.');
