@@ -405,8 +405,9 @@ final class PhotoTransitions
      */
     private function freeNames(Album $album, EloquentCollection $photos): void
     {
+        // Atmesta (Rejected) niekada netaps matoma, todėl vardo neužima.
         $taken = Photo::query()->where('album_id', $album->id)->whereNull('deleted_at')
-            ->pluck('original_name')->flip();
+            ->where('status', '!=', PhotoStatus::Rejected)->pluck('original_name')->flip();
 
         // Naujausia versija pirma: jei visos grįžta į laisvą vardą, jį gauna ji.
         foreach ($photos->sortByDesc('uploaded_seq') as $photo) {

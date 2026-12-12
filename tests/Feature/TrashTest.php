@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PhotoStatus;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
 use App\Models\Photo;
@@ -102,6 +103,17 @@ class TrashTest extends TestCase
         $this->assertFalse(app(AlbumTrash::class)->restore($this->album));
         $this->assertNotNull($this->album->refresh()->trashed_at);
         $this->assertSame(0, $this->account->refresh()->bytes_originals);
+    }
+
+    public function test_a_rejected_file_does_not_take_the_name_of_a_restored_photo(): void
+    {
+        $first = $this->uploaded('a.jpg', 1000);
+        $broken = $this->uploaded('a.jpg', 2000);
+        $broken->forceFill(['status' => PhotoStatus::Rejected])->save();
+
+        $this->transitions->restore($this->album, [$first->id]);
+
+        $this->assertSame('a.jpg', $first->refresh()->original_name);
     }
 
     public function test_a_restored_replaced_photo_does_not_share_a_name_with_the_new_one(): void

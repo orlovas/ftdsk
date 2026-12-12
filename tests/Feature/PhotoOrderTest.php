@@ -67,6 +67,16 @@ class PhotoOrderTest extends TestCase
             ->assertOk()->assertSeeInOrder([$a->id, $b->id]);
     }
 
+    public function test_the_delete_page_shows_folders_as_the_gallery_does(): void
+    {
+        $b = $this->takenAt($this->ready('B/1.jpg'), '2026-06-14 12:00:00');
+        $a = $this->takenAt($this->ready('A/2.jpg'), '2026-06-14 18:00:00');
+        $this->album->forceFill(['section_order' => ['A', 'B']])->save();
+
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id]))
+            ->assertOk()->assertSeeInOrder([$a->id, $b->id]);
+    }
+
     public function test_moving_photos_makes_the_order_manual_and_later_uploads_go_to_the_end(): void
     {
         $a = $this->ready('a.jpg');
