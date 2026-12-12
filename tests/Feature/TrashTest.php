@@ -6,6 +6,7 @@ use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\AlbumTrash;
+use App\Zip\ZipPlanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
@@ -101,5 +102,25 @@ class TrashTest extends TestCase
         $this->assertFalse(app(AlbumTrash::class)->restore($this->album));
         $this->assertNotNull($this->album->refresh()->trashed_at);
         $this->assertSame(0, $this->account->refresh()->bytes_originals);
+    }
+
+    public function test_a_restored_replaced_photo_does_not_share_a_name_with_the_new_one(): void
+    {
+        // Antras tuo pačiu vardu pakeičia pirmą (D-128), trečias – antrą.
+        [$first, $second, $third] = [$this->uploaded('a.jpg', 1000), $this->uploaded('a.jpg', 2000), $this->uploaded('a.jpg', 3000)];
+
+        $this->assertSame(2, $this->transitions->restore($this->album, [$first->id, $second->id]));
+
+        $this->assertSame('a.jpg', $third->refresh()->original_name);
+        $this->assertEqualsCanonicalizing(['a (2).jpg', 'a (3).jpg'], [$first->refresh()->original_name, $second->refresh()->original_name]);
+
+        $names = [];
+        foreach (app(ZipPlanner::class)->plan($this->album->refresh()) as $part) {
+            foreach ($part->files as $file) {
+                $names[] = $file->name;
+            }
+        }
+
+        $this->assertCount(3, array_unique($names));
     }
 }
