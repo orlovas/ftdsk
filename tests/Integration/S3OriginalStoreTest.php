@@ -230,6 +230,20 @@ class S3OriginalStoreTest extends TestCase
         $this->assertSame('image/heic', $query['response-content-type']);
     }
 
+    public function test_an_erased_object_is_gone_and_erasing_again_is_fine(): void
+    {
+        $key = 'o/test/'.Str::ulid();
+
+        foreach ($this->files(['turinys']) as $file) {
+            $this->assertTrue($this->store->restore($key, $file));
+        }
+
+        $this->store->erase($key);
+
+        $this->assertNull($this->store->size($key));
+        $this->store->erase($key);
+    }
+
     public function test_a_missing_original_is_restored_and_an_existing_one_is_never_overwritten(): void
     {
         $key = 'o/test/'.Str::ulid();

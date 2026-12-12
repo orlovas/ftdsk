@@ -22,6 +22,19 @@ return [
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
     'display_timezone' => 'Europe/Vilnius',
 
+    // Šiukšlinė (D-358): ištrinta nuotrauka ar galerija tiek dienų atkuriama.
+    'trash' => [
+        'days' => 14,
+        // Fizinis ištrynimas negrįžtamas, todėl pagal nutylėjimą išjungtas; gamyboje įjungia Sergej (.env).
+        'purge_enabled' => (bool) env('FTDSK_TRASH_PURGE', false),
+        'purge_at' => '02:30',
+        // Atsarga po termino: atkūrimas, prasidėjęs paskutinę akimirką, turi baigtis anksčiau už trynimą.
+        'purge_grace_minutes' => 60,
+        // Duomenų bazės iškrovos antroje saugykloje laikomos ne ilgiau (D-365). Naujausia netrinama niekada.
+        // 45, ne 60: „iš visų kopijų per 60 dienų“ skaičiuojama nuo ištrynimo, o ištrinta nuotrauka dar days dienų guli šiukšlinėje.
+        'dump_days' => 45,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Įrenginio sesija

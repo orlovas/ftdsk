@@ -12,6 +12,8 @@ interface MediaHandler
 {
     /**
      * Kiek pirmųjų failo baitų reikia `recognises`.
+     *
+     * @return int<0, max>
      */
     public function headBytes(): int;
 

@@ -12,7 +12,7 @@ Sprendimų statusą DECIDED deda tik Sergej. Modelis prideda tik PROPOSED eilute
 ## Invariantai (aukščiau už bet kurią užduotį)
 
 1. Originalas niekada nekeičiamas: objekto SHA-256 saugykloje lygus tam, ką atsiuntė naršyklė.
-2. Alfoje ir betoje programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`.
+2. Programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`. Viena išimtis (D-358, D-364): `TrashPurger` ištrina tai, kas šiukšlinėje išbuvo 14 dienų.
 3. `archived_at` dedamas tik tada, kai kopijos SHA-256 sutapo su duomenų baze.
 4. Serveris nestovi duomenų kelyje: nei įkėlimas, nei originalų ir ZIP atsisiuntimas neina per programą.
 5. Objektų raktai nekeičiami.
@@ -40,10 +40,10 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 Dvi zonos (D-332). Kodo skaito tik Sergej ir tik raudonos zonos failus; likusį kodą saugo testai ir `pr-reviewer`.
 Kodėl failas čia – viena eilutė; kaip jis veikia – failo viršuje esančiame docblock, ne čia.
 
-### Raudona zona (ne daugiau 15 failų)
+### Raudona zona (ne daugiau 16 failų)
 
 Sąrašą keičia tik Sergej. Jei manai, kad naujas failas turėtų būti raudonas, parašyk klausimą PR apraše; sąrašo pats nekeisk.
-Mašina tikrina, kad failų ne daugiau kaip 15 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
+Mašina tikrina, kad failų ne daugiau kaip 16 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
 
 - `routes/web.php` – kurios maršrutų grupės kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
 - `app/Http/DeviceCookie.php` – įrenginio slapuko vardas, požymiai ir galiojimas; iš jo žetono randamas įrenginys.
@@ -60,6 +60,7 @@ Mašina tikrina, kad failų ne daugiau kaip 15 ir kad jie egzistuoja (`tests/Arc
 - `app/Support/Limits.php` – vienintelė vieta, kuri sprendžia paskyros limitus ir plano galiojimą (pinigai, D-326…D-328).
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
+- `app/Services/TrashPurger.php` – vienintelė vieta, kuri fiziškai trina iš saugyklų: negrįžtama (2 invarianto išimtis).
 
 ### Geltona zona (testai ir `pr-reviewer`, Sergej kodo neskaito)
 

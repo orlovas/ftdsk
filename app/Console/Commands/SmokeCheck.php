@@ -138,7 +138,7 @@ class SmokeCheck extends Command
         $gallery = '/'.$slug.'/'.$model->slug;
         $page = $this->get($gallery)->body();
         $this->expect(preg_match('/<img[^>]+src="([^"]+)"/', $page, $preview) === 1, 'gallery shows previews');
-        $src = html_entity_decode($preview[1]);
+        $src = html_entity_decode($preview[1] ?? '');
         // Bunny – pilnas adresas; vietoje (PREVIEWS_DRIVER=folder) – kelias šioje svetainėje.
         $image = Http::timeout((int) config('ftdsk.smoke.timeout_seconds'))->get(str_starts_with($src, '/') ? $this->base.$src : $src);
         $this->expect($image->successful() && str_starts_with((string) $image->header('Content-Type'), 'image/'), 'preview loads');

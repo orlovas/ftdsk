@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
+use App\Support\PhotoOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,14 +21,17 @@ class AlbumCoverController extends Controller
 {
     public function edit(Album $album, PreviewStore $previews): View
     {
-        $tiles = $album->visiblePhotos()->with('previews')->get()->map(fn (Photo $photo) => [
+        $photos = $album->visiblePhotos()->with('previews')->get();
+        $tiles = PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'style' => $photo->tileStyle(),
+            'seq' => (int) $photo->uploaded_seq,
         ]);
-        $cover = $album->coverAmong($tiles);
+        // Rodoma galerijos tvarka, o numatytasis viršelis – pirmoji įkelta (kaip galerijoje ir sąraše).
+        $cover = $album->coverAmong($tiles->sortBy('seq')->values());
 
         return view('app.cover', [
             'album' => $album,

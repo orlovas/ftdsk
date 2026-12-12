@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use LogicException;
 
 /**
  * Būseną, deleted_at ir archived_at keičia tik App\Services\PhotoTransitions.
@@ -31,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon $upload_expires_at
  * @property Carbon|null $archived_at
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $taken_at
+ * @property Carbon|null $purged_at
+ * @property int|null $position
  * @property-read Album $album
  */
 class Photo extends Model
@@ -55,6 +61,9 @@ class Photo extends Model
             'upload_expires_at' => 'datetime',
             'archived_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'taken_at' => 'datetime',
+            'purged_at' => 'datetime',
+            'position' => 'integer',
         ];
     }
 
@@ -68,12 +77,25 @@ class Photo extends Model
     }
 
     /**
+     * Visų vienos nuotraukos peržiūrų aplankas, su „/“ gale. Trinant pagal jį, ne identifikatorius (tuščia eilutė,
+     * „..“) reikštų daug platesnį aplanką, todėl priimami tik ULID.
+     */
+    public static function previewFolder(string $albumId, string $photoId): string
+    {
+        if (! Str::isUlid($albumId) || ! Str::isUlid($photoId)) {
+            throw new InvalidArgumentException('Not a photo: '.$albumId.'/'.$photoId);
+        }
+
+        return 'p/'.$albumId.'/'.$photoId.'/';
+    }
+
+    /**
      * Varianto raktas: p/{album}/{photo}/{variant}-{hash}.{ext} (B-02, 0.2). Bunny peržiūras atiduoda viešai,
      * todėl kelio negalima atspėti: albumo ir nuotraukos ULID plius turinio maiša. Naujas variantas – naujas raktas.
      */
     public static function previewKey(string $albumId, string $photoId, string $variant, string $contentHash, string $extension): string
     {
-        return 'p/'.$albumId.'/'.$photoId.'/'.$variant.'-'.$contentHash.'.'.$extension;
+        return self::previewFolder($albumId, $photoId).$variant.'-'.$contentHash.'.'.$extension;
     }
 
     /**
@@ -81,7 +103,13 @@ class Photo extends Model
      */
     public function variantKey(string $variant): string
     {
-        return $this->previews->firstWhere('variant', $variant)->key;
+        $preview = $this->previews->firstWhere('variant', $variant);
+
+        if ($preview === null) {
+            throw new LogicException('The photo has no preview variant: '.$variant);
+        }
+
+        return $preview->key;
     }
 
     /**
@@ -139,5 +167,38 @@ class Photo extends Model
     public function album(): BelongsTo
     {
         return $this->belongsTo(Album::class);
+    }
+
+    /**
+     * Šiukšlinėje (F3, D-358): ištrinta ne seniau kaip trash.days ir dar neištrinta fiziškai. Tik tokią galima atkurti.
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeInTrash(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '>', self::trashTermEnd());
+    }
+
+    /**
+     * Metas ištrinti fiziškai (F3): terminas ir atsarga praėjo, o galerija neužblokuota operatoriaus (užblokuoto
+     * turinio netrinam: tai gali būti įrodymas).
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeDueForPurge(Builder $query): void
+    {
+        $query->whereNull('purged_at')->where('deleted_at', '<=', self::purgeBefore())
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
+    }
+
+    public static function purgeBefore(): Carbon
+    {
+        return self::trashTermEnd()->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));
+    }
+
+    /** Kas pateko į šiukšlinę šiuo metu ar anksčiau, to atkurti nebegalima: trash.days praėjo. */
+    public static function trashTermEnd(): Carbon
+    {
+        return now()->subDays((int) config('ftdsk.trash.days'));
     }
 }

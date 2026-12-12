@@ -10,6 +10,7 @@ return [
         'albums' => 'Albumai',
         'devices' => 'Įrenginiai',
         'profile' => 'Profilis',
+        'trash' => 'Šiukšlinė', // RU: Корзина
     ],
 
     'home' => [
@@ -210,6 +211,46 @@ return [
         'usage' => 'Užimta :used iš :limit.',
         'usage_unlimited' => 'Užimta :used. Vietos limito nėra.',
         'published' => 'Paskelbta',
+        // F2: nuotraukų trynimas. Juodraštis (Q-055).
+        'photos' => [
+            'title' => 'Ištrinti nuotraukas', // RU: Удалить фото
+            'lead' => 'Pažymėk nuotraukas, kurias nori pašalinti iš galerijos.', // RU: Отметь фото, которые хочешь убрать из галереи.
+            'confirm' => 'Suprantu: pažymėtos nuotraukos dings iš galerijos.', // RU: Понимаю: отмеченные фото исчезнут из галереи.
+            'delete' => 'Ištrinti pažymėtas', // RU: Удалить отмеченные
+            'deleted' => 'Ištrinta nuotraukų: :count', // RU: Удалено фото: :count
+            'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
+            'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
+            'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
+        ],
+        // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
+        'trash' => [
+            'title' => 'Šiukšlinė', // RU: Корзина
+            'empty' => 'Šiukšlinė tuščia.', // RU: Корзина пуста.
+            'until' => 'Atkurti galima iki :date', // RU: Можно восстановить до :date
+            'restore' => 'Atkurti', // RU: Восстановить
+            'restore_selected' => 'Atkurti pažymėtas', // RU: Восстановить отмеченные
+            'photos_restored' => 'Atkurta nuotraukų: :count', // RU: Восстановлено фото: :count
+            'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
+            'no_space' => 'Netelpa į vietos limitą. Atlaisvink vietos ir bandyk dar kartą.', // RU: Не помещается в лимит. Освободи место и попробуй снова.
+            'in_album' => ':title – ištrintų nuotraukų: :count', // RU: :title – удалённых фото: :count
+            'delete_album' => 'Ištrinti galeriją', // RU: Удалить галерею
+            'delete_lead' => 'Galerija iškart nebebus matoma. Dienų, per kurias ją galima atkurti: :days. Po to ji ištrinama visam laikui.', // RU: Галерея сразу перестанет быть видна. Дней на восстановление: :days. Потом она стирается навсегда.
+            'confirm' => 'Suprantu: klientai nebematys šios galerijos.', // RU: Понимаю: клиенты перестанут видеть эту галерею.
+            'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
+            'album_trashed' => 'Galerija „:title“ perkelta į šiukšlinę.', // RU: Галерея «:title» перемещена в корзину.
+            'album_restored' => 'Galerija „:title“ atkurta.', // RU: Галерея «:title» восстановлена.
+        ],
+        // F1: pavadinimas ir data. Juodraštis (Q-055).
+        'details' => [
+            'title' => 'Pavadinimas ir data', // RU: Название и дата
+            'name' => 'Galerijos pavadinimas', // RU: Название галереи
+            'date' => 'Fotosesijos data', // RU: Дата съёмки
+            'address' => 'Galerijos adresas nesikeis, klientui išsiųsta nuoroda veiks.', // RU: Адрес галереи не изменится, отправленная клиенту ссылка будет работать.
+            'save' => 'Išsaugoti', // RU: Сохранить
+            'saved' => 'Išsaugota.', // RU: Сохранено.
+            'title_invalid' => 'Įrašyk pavadinimą, ne ilgesnį nei :max ženklų.', // RU: Введите название не длиннее :max символов.
+            'date_invalid' => 'Data neteisinga.', // RU: Неверная дата.
+        ],
         // Juodraštis (Q-055): be daugiskaitos formų, kad nereikėtų linksniuoti.
         'problems' => 'Neapdorotų nuotraukų: :count',
         'column' => [
@@ -219,6 +260,27 @@ return [
             'photos' => 'Nuotraukos',
             'status' => 'Būsena',
             'access' => 'Prieiga',
+        ],
+        // D-367: nuotraukų tvarka galerijoje.
+        'order' => [
+            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'title' => 'Nuotraukų tvarka', // RU: Порядок фото
+            'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
+            'mode' => [
+                'time' => 'Pagal fotografavimo laiką', // RU: По времени съёмки
+                'name' => 'Pagal failo vardą', // RU: По имени файла
+                'manual' => 'Rankinė', // RU: Вручную
+            ],
+            'sections' => 'Skyrių tvarka', // RU: Порядок разделов
+            'up' => 'Aukštyn', // RU: Вверх
+            'down' => 'Žemyn', // RU: Вниз
+            'photos' => 'Rankinė nuotraukų tvarka', // RU: Ручной порядок фото
+            'photos_lead' => 'Pažymėk nuotraukas ir perkelk jas į skyriaus pradžią arba pabaigą.', // RU: Отметь фото и перенеси в начало или конец раздела.
+            'to_start' => 'Į pradžią', // RU: В начало
+            'to_end' => 'Į pabaigą', // RU: В конец
+            'pick' => 'Pažymėk bent vieną nuotrauką.', // RU: Отметь хотя бы одно фото
+            'saved' => 'Išsaugota.', // RU: Сохранено
+            'invalid' => 'Pasirink tvarką iš sąrašo.', // RU: Выбери порядок из списка
         ],
     ],
 
@@ -348,6 +410,15 @@ return [
             'failed' => 'įkelti nepavyko, nutempk failą dar kartą',
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
+            'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+        ],
+        // D-357: tuo pačiu vardu jau yra kitas failas.
+        'choice' => [
+            'title' => 'Tokiu vardu galerijoje jau yra nuotraukų: :count', // RU: В галерее уже есть фото с таким именем: :count
+            'hint' => 'Palikus abi, naujosios gaus priesagą „ (2)“. Pakeitus svečiai matys tik naujas.', // RU: «Оставить оба» — новые получат « (2)». «Заменить» — гости увидят только новые.
+            'keep' => 'Palikti abi', // RU: Оставить обе
+            'replace' => 'Pakeisti senąsias', // RU: Заменить старые
+            'skip' => 'Šių neįkelti', // RU: Эти не загружать
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',
@@ -391,6 +462,7 @@ return [
         'empty' => 'Šioje galerijoje nuotraukų dar nėra.',
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
+        'sections' => 'Skyriai', // RU: Разделы
         'by' => 'Fotografas: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Užsisakyti fotosesiją',
@@ -408,6 +480,9 @@ return [
         'zip' => [
             'lead' => 'Visos galerijos nuotraukos originalios kokybės viename ZIP archyve.',
             'several' => 'Visos galerijos nuotraukos originalios kokybės, padalytos į kelis ZIP archyvus. Atsisiųsk visus.',
+            'lead_web' => 'Visos galerijos nuotraukos web dydžio viename ZIP archyve.', // RU: Все фотографии галереи в web-размере в одном ZIP-архиве.
+            'several_web' => 'Visos galerijos nuotraukos web dydžio, padalytos į kelis ZIP archyvus. Atsisiųsk visus.', // RU: Все фотографии галереи в web-размере, разделены на несколько ZIP-архивов. Скачайте все.
+            'size' => 'Nuotraukų dydis', // RU: Размер фотографий
             'single' => 'ZIP archyvas',
             'part' => ':number dalis iš :count',
             'download' => 'Atsisiųsti',

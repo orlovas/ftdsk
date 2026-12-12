@@ -8,8 +8,9 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 
 /**
- * Operatoriaus ataskaita: kokie nebaigti *.part failai liko antroje saugykloje (6a). Tik sąrašas: nei ši komanda, nei
- * ArchiveStore trinti nemoka, o ar ir kaip juos valyti, dar nenuspręsta (Q-077). Tvarkaraštyje jos nėra.
+ * Operatoriaus ataskaita: kokie nebaigti *.part failai liko antroje saugykloje (6a). Tik sąrašas: ši komanda nieko
+ * netrina. Ištrintų nuotraukų ir senų iškrovų *.part valo TrashPurger; ką daryti su likusiais, nenuspręsta (Q-077).
+ * Tvarkaraštyje jos nėra.
  */
 class ReportPartialFiles extends Command
 {

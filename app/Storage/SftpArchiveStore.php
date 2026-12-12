@@ -16,8 +16,8 @@ use Throwable;
  *
  * Kopija rašoma po laikinu, kiekvienam bandymui savu vardu, perskaitoma ir tik sutapus SHA-256 pervadinama į galutinį
  * raktą: po galutiniu raktu niekada nėra nepatikrinto objekto. Nesėkmės laikinas failas lieka (niekas netrinama,
- * 2 invariantas); galutinio rakto jis niekada neužima. Tokie `*.part` failai kaupiasi ir užima Storage Box kvotą, kol juos
- * išvalo žmogus; bet kokia archyvo peržiūra ar sulyginimas turi juos ignoruoti.
+ * 2 invariantas); galutinio rakto jis niekada neužima. Tokius `*.part` failus trina tik TrashPurger (ištrintų nuotraukų ir
+ * senų duomenų bazės iškrovų), kiti kaupiasi, kol juos išvalo žmogus; archyvo peržiūra ar sulyginimas turi juos ignoruoti.
  *
  * Pervadinama žemo lygio „rename“, ne Filesystem::move(): pastarasis, nepavykus pervadinti, ištrina esamą paskirties
  * failą ir bando dar kartą, t. y. galėtų sunaikinti jau patikrintą kopiją.
@@ -113,10 +113,15 @@ final class SftpArchiveStore implements ArchiveStore
         });
     }
 
-    public function partialFiles(): array
+    public function partialFiles(string $directory = ''): array
     {
-        return $this->guarded('Listing partial files', function (): array {
-            $found = $this->partialFilesIn('');
+        return $this->guarded('Listing partial files', function () use ($directory): array {
+            // Dingusi šaknis – klaida (listing), o dar nesukurtas pakatalogis – tuščias sąrašas, kaip files().
+            if ($directory !== '' && ! $this->filesystem()->directoryExists($directory)) {
+                return [];
+            }
+
+            $found = $this->partialFilesIn($directory);
             usort($found, fn (array $a, array $b): int => $a['path'] <=> $b['path']);
 
             return $found;
@@ -126,6 +131,35 @@ final class SftpArchiveStore implements ArchiveStore
     public function read(string $key)
     {
         return $this->guarded('Reading '.$key, fn () => $this->filesystem()->readStream($key));
+    }
+
+    public function erase(string $key): void
+    {
+        $this->guarded('Erasing '.$key, function () use ($key): void {
+            if ($this->filesystem()->fileExists($key)) {
+                $this->filesystem()->delete($key);
+
+                // Biblioteka nesėkmingo trynimo gali nepranešti.
+                if ($this->filesystem()->fileExists($key)) {
+                    throw new ArchiveStoreUnavailable('The file is still there after deleting: '.$key);
+                }
+            }
+
+            // Nutrūkę kopijavimai palieka „{raktas}.{ulid}.part“ su tuo pačiu turiniu.
+            $directory = dirname($key);
+
+            if (! $this->filesystem()->directoryExists($directory)) {
+                return;
+            }
+
+            foreach (array_keys($this->listing($directory)) as $name) {
+                $name = (string) $name;
+
+                if (str_starts_with($name, basename($key).'.') && str_ends_with($name, self::TEMPORARY_SUFFIX)) {
+                    $this->filesystem()->delete($directory.'/'.$name);
+                }
+            }
+        });
     }
 
     /**

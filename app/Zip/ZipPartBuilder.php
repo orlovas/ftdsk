@@ -33,7 +33,7 @@ final class ZipPartBuilder
 
         $planned = null;
 
-        foreach ($this->planner->plan($album) as $candidate) {
+        foreach ($this->planner->plan($album, $part->variant) as $candidate) {
             if ($candidate->identity() === $part->identity()) {
                 $planned = $candidate;
             }

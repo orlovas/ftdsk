@@ -6,6 +6,7 @@ use App\Enums\PhotoStatus;
 use App\Media\MediaRegistry;
 use App\Models\Photo;
 use App\Storage\OriginalCopy;
+use App\Support\StreamPath;
 use RuntimeException;
 use UnexpectedValueException;
 
@@ -43,7 +44,7 @@ final class PreviewBackfill
                 throw new UnexpectedValueException('The original does not match its SHA-256 in the database.');
             }
 
-            $rendered = $this->media->handlerFor($photo->kind)->render(stream_get_meta_data($temporary)['uri'], [$variant]);
+            $rendered = $this->media->handlerFor($photo->kind)->render(StreamPath::of($temporary), [$variant]);
 
             // Jei eilutę per tą laiką įrašė kita užduotis, šis objektas lieka saugykloje be eilutės (nieko netriname, 2 invariantas).
             foreach ($this->writer->store($photo, $rendered->previews) as $stored) {

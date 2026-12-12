@@ -10,6 +10,7 @@ use App\Console\Commands\PruneEmailChanges;
 use App\Console\Commands\PruneRegistrations;
 use App\Console\Commands\PruneReports;
 use App\Console\Commands\PublishAlbums;
+use App\Console\Commands\PurgeTrash;
 use App\Console\Commands\ReconcileZips;
 use App\Console\Commands\RegisterAlert;
 use App\Console\Commands\ServerStarted;
@@ -104,6 +105,12 @@ Schedule::command(PruneReports::class)
 Schedule::command(ExpirePlans::class)
     ->dailyAt((string) config('ftdsk.plan.expire_at'))
     ->withoutOverlapping(10);
+
+// Šiukšlinės turinys, išbuvęs terminą, ištrinamas fiziškai (D-358). Tik su FTDSK_TRASH_PURGE=true.
+Schedule::command(PurgeTrash::class)
+    ->dailyAt((string) config('ftdsk.trash.purge_at'))
+    ->withoutOverlapping(120)
+    ->when(fn (): bool => (bool) config('ftdsk.trash.purge_enabled'));
 
 // Seni el. pašto keitimo prašymai (D-306).
 Schedule::command(PruneEmailChanges::class)
