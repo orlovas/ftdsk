@@ -390,7 +390,7 @@ return [
         'title' => 'Naujas albumas',
         'drop' => 'Nutempk čia aplanką su nuotraukomis',
         'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
-        'hint' => 'Tinka JPG, HEIC, PNG ir TIFF failai iki :mb MB.',
+        'hint' => 'Tinka JPG, HEIC, PNG, TIFF ir GIF failai iki :mb MB.',
         'pick' => 'Pasirinkti aplanką',
         'pick_files' => 'Pasirinkti failus',
         'meter' => 'Įkėlimo eiga',
