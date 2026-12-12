@@ -536,7 +536,7 @@ return [
         'lead' => 'Originalūs kameros failai. Galerijos svečiai jų nemato.',
         'usage' => 'Užimta :used iš :limit',
         'empty' => 'RAW failų šioje galerijoje nėra.',
-        'refused' => 'Šie failai nepriimti: tai ne RAW. Įkelk tikrus failus dar kartą.',
+        'refused' => 'Šie failai neįkelti: tai ne RAW arba įkėlimas nutrūko. Pasirink aplanką dar kartą.',
         'confirm' => 'Suprantu: pažymėti failai bus perkelti į šiukšlinę.',
         'not_confirmed' => 'Pažymėk, kad supranti.',
         'none_selected' => 'Nepažymėtas nė vienas failas.',

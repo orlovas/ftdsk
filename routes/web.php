@@ -126,7 +126,7 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/uploads/plan', [UploadController::class, 'plan'])->name('app.albums.uploads.plan');
         Route::post('/uploads', [UploadController::class, 'open'])->middleware('throttle:upload-links')->name('app.albums.uploads.open');
         Route::post('/photos/{photo}/uploaded', [UploadController::class, 'uploaded'])->name('app.albums.photos.uploaded');
-        // RAW (D-352): tik ftdsk+ (tikrina valdiklis); failai eina tiesiai į saugyklą.
+        // RAW (D-352): įkelti – tik ftdsk+; sąrašas, trynimas ir atkūrimas veikia ir planui pasibaigus (tikrina valdikliai).
         Route::get('/raw', [RawFilesController::class, 'show'])->name('app.albums.raw');
         Route::post('/raw/delete', [RawFilesController::class, 'destroy'])->name('app.albums.raw.delete');
         Route::post('/raw/restore', [RawFilesController::class, 'restore'])->name('app.albums.raw.restore');

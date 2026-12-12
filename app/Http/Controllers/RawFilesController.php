@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
+use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\Quota;
 use App\Services\RawTransitions;
@@ -12,7 +13,9 @@ use App\Support\Limits;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Galerijos RAW sąrašas fotografui: kas įkelta, kas atmesta, trynimas į šiukšlinę ir atkūrimas (Q-102). Savininką
@@ -26,7 +29,6 @@ class RawFilesController extends Controller
         // Pasibaigus ftdsk+ puslapis lieka, kol yra ką matyti ar atkurti.
         abort_if($limit === 0 && ! $album->rawFiles()->whereNull('purged_at')->exists(), 404);
 
-        $days = (int) config('ftdsk.trash.days');
         $trash = $album->rawFiles()->inTrash()->orderBy('original_name')->get();
 
         return view('app.raw', [
@@ -37,20 +39,26 @@ class RawFilesController extends Controller
             ]),
             'files' => $album->rawFiles()->whereNull('deleted_at')->orderBy('original_name')->get()
                 ->map(fn (RawFile $raw) => $this->row($raw) + [
+                    'ready' => $raw->uploaded_at !== null,
                     'status' => __('ftdsk.status.'.($raw->uploaded_at === null ? 'uploading' : 'ready')),
                 ]),
             'trash' => $trash->map(fn (RawFile $raw) => $this->row($raw) + [
-                'until' => DisplayTime::format($raw->deleted_at?->copy()->addDays($days)),
+                'until' => DisplayTime::trashUntil($raw->deleted_at),
             ]),
-            // Atmesti dėl turinio: naršyklė jau buvo pasakiusi „įkelta“, todėl čia juos būtina parodyti.
-            'refused' => $album->rawFiles()->whereNull('uploaded_at')->whereNotNull('sha256')
-                ->where('deleted_at', '>', now()->subDays($days))->orderBy('original_name')->pluck('original_name'),
+            // Neįkelti: naršyklė jau galėjo pasakyti „įkelta“, todėl čia juos būtina parodyti.
+            'refused' => $this->notArrived($album),
         ]);
     }
 
     public function destroy(Request $request, Album $album, RawTransitions $transitions): RedirectResponse
     {
-        $ids = $this->ids($request, ['confirm' => ['accepted']]);
+        // Tik įkelti: nebaigto įkėlimo šiukšlinėje nebūtų iš ko atkurti (jį po termino nutraukia SweepUploads).
+        $ids = $album->rawFiles()->whereNotNull('uploaded_at')->whereKey($this->ids($request, ['confirm' => ['accepted']]))
+            ->get()->map(fn (RawFile $raw): string => $raw->id)->values()->all();
+
+        if ($ids === []) {
+            throw ValidationException::withMessages(['raw' => __('ftdsk.raw.none_selected')]);
+        }
 
         return redirect()->route('app.albums.raw', ['album' => $album->id])->with('raw_deleted', $transitions->delete($album, $ids));
     }
@@ -63,8 +71,22 @@ class RawFilesController extends Controller
         try {
             return $back->with('raw_restored', $transitions->restore($album, $ids));
         } catch (QuotaExceeded) {
-            return $back->withErrors(['raw' => __('ftdsk.albums.trash.no_space')]);
+            return $back->withErrors(['raw' => __('ftdsk.raw.no_space')]);
         }
+    }
+
+    /**
+     * Vardai, kurie per pastarąsias trash.days dienų taip ir nepasiekė saugyklos ar buvo atmesti.
+     *
+     * @return Collection<int, string>
+     */
+    private function notArrived(Album $album): Collection
+    {
+        $live = $album->rawFiles()->whereNull('deleted_at')->pluck('original_name');
+
+        return $album->rawFiles()->whereNull('uploaded_at')->whereNull('purged_at')
+            ->where('deleted_at', '>', Photo::trashTermEnd())
+            ->orderBy('original_name')->pluck('original_name')->unique()->diff($live)->values();
     }
 
     /**

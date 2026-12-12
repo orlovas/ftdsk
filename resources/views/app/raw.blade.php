@@ -43,12 +43,16 @@
             <ul class="rows stack__field">
                 @foreach ($files as $file)
                     <li class="rows__item">
-                        <label class="rows__main"><span><input type="checkbox" name="raw[]" value="{{ $file['id'] }}"> {{ $file['name'] }}</span></label>
+                        @if ($file['ready'])
+                            <label class="rows__main"><span><input type="checkbox" name="raw[]" value="{{ $file['id'] }}" @checked(in_array($file['id'], (array) old('raw'), true))> {{ $file['name'] }}</span></label>
+                        @else
+                            <span class="rows__main">{{ $file['name'] }}</span>
+                        @endif
                         <span class="muted small">{{ $file['size'] }} · {{ $file['status'] }}</span>
                     </li>
                 @endforeach
             </ul>
-            <label><input type="checkbox" name="confirm" value="1"> {{ __('ftdsk.raw.confirm') }}</label>
+            <label><input type="checkbox" name="confirm" value="1" required> {{ __('ftdsk.raw.confirm') }}</label>
             <button class="button" type="submit">{{ __('ftdsk.raw.delete_selected') }}</button>
         </form>
     @endif

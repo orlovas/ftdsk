@@ -132,7 +132,7 @@ return [
         'lead' => 'Original camera files. Gallery guests do not see them.',
         'usage' => ':used of :limit used',
         'empty' => 'This gallery has no RAW files.',
-        'refused' => 'These files were not accepted: they are not RAW. Upload the real files again.',
+        'refused' => 'These files were not uploaded: not RAW, or the upload was interrupted. Choose the folder again.',
         'confirm' => 'I understand: the selected files will be moved to the trash.',
         'not_confirmed' => 'Tick the box to confirm.',
         'none_selected' => 'No file selected.',
