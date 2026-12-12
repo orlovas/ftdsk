@@ -46,6 +46,7 @@ return [
         'empty' => 'There are no photos in this gallery yet.',
         'count' => ':count photo|:count photos',
         'photo' => 'Photo :number',
+        'sections' => 'Sections',
         'by' => 'Photographer: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Book a shoot',
@@ -61,6 +62,9 @@ return [
         'zip' => [
             'lead' => 'All gallery photos in original quality in one ZIP archive.',
             'several' => 'All gallery photos in original quality, split into several ZIP archives. Download all of them.',
+            'lead_web' => 'All gallery photos in web size in one ZIP archive.',
+            'several_web' => 'All gallery photos in web size, split into several ZIP archives. Download all of them.',
+            'size' => 'Photo size',
             'single' => 'ZIP archive',
             'part' => 'Part :number of :count',
             'download' => 'Download',

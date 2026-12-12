@@ -147,6 +147,15 @@ final class FakeOriginalStore implements OriginalStore
         $this->putContents($key->value, $contents);
     }
 
+    public function erase(string $key): void
+    {
+        if ($this->down) {
+            throw new OriginalStoreUnavailable('The fake store is down.');
+        }
+
+        unset($this->objects[$key], $this->contents[$key]);
+    }
+
     /**
      * Tai, ką padarytų naršyklė, kai svarbus ir turinys, o ne tik dydis.
      */

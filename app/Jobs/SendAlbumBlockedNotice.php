@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\AlbumBlocked;
 use App\Models\Album;
+use App\Support\GalleryLinks;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -36,8 +37,8 @@ final class SendAlbumBlockedNotice implements ShouldQueue
             return;
         }
 
-        // Adresas – iš APP_URL (kaip LoginLinkIssuer), ne iš užklausos.
-        $url = rtrim((string) config('app.url'), '/').route('gallery.show', ['photographer' => $album->account->slug, 'gallery' => $album->slug], false);
+        // Adresas – iš APP_URL (kaip LoginLinkIssuer), ne iš užklausos; subdomenas, kai jos įjungtos (D-318).
+        $url = GalleryLinks::shared((string) $album->account->slug, $album->slug);
 
         Mail::to($email)->send(new AlbumBlocked($album->title, $url, $album->blocked_at, (string) $album->blocked_reason));
     }

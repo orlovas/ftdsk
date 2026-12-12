@@ -6,7 +6,7 @@ return [
     'lead' => 'Create an account and choose the address where clients will see your galleries. We\'ll email you a link: opening it confirms your account.',
     'email' => 'Email',
     'slug' => 'Address',
-    'slug_hint' => 'Your galleries will be at :host/address/… 3 to 63 characters: lowercase Latin letters, digits and hyphens between them. Once you send your first link to a client, you can\'t change the address.',
+    'slug_hint' => 'Your galleries will be at :host/address/… 3 to 63 characters: lowercase Latin letters, digits and hyphens between them. Once your first gallery is published, you can\'t change the address.',
     'slug_taken' => 'This address is taken. If it\'s your unfinished sign-up, get a new link on the sign-in page.',
     'terms_before' => 'I agree to the',
     'terms_link' => 'terms',

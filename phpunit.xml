@@ -30,6 +30,11 @@
         <env name="ALERTS_DRIVER" value="log"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <!-- Subdomenų šaknis ir „__Host-“ slapukai: testai nepriklauso nuo to, kas įrašyta .env (D-381).
+             „(true)“, o ne „true“: PHPUnit „true“ paverstų „1“, o apsauga AppServiceProvider reikalauja tikro true. -->
+        <env name="APP_URL" value="http://localhost:8000"/>
+        <env name="FTDSK_COOKIE_PREFIX" value="__Host-"/>
+        <env name="SESSION_SECURE_COOKIE" value="(true)"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>

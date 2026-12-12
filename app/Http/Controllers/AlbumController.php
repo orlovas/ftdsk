@@ -50,7 +50,7 @@ class AlbumController extends Controller
     public function store(Request $request, AlbumCreator $creator, GalleryShare $shares): JsonResponse
     {
         $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:200'],
+            'title' => ['nullable', 'string', 'max:'.Album::TITLE_LENGTH],
         ]);
 
         $title = trim((string) ($validated['title'] ?? ''));

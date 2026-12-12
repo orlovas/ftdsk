@@ -73,7 +73,25 @@ final class PreviewRenderer
             throw new InvalidArgumentException('No preview variants are configured.');
         }
 
-        return new RenderedImage($width, $height, $this->averageColor($smallest), $previews);
+        return new RenderedImage($width, $height, $this->averageColor($smallest), $previews, $this->takenAt($upright));
+    }
+
+    /**
+     * Fotografavimo laikas iš EXIF (D-367). Peržiūrose metaduomenų nėra, todėl jis imamas iš originalo.
+     * Reikšmė libvips'e – „2026:06:14 15:30:12 (…, ASCII, 20 components, 20 bytes)“. Neįrašytas laikrodis
+     * („0000:00:00 …“) ar neįmanoma data – kaip be laiko.
+     */
+    private function takenAt(Image $image): ?string
+    {
+        $field = 'exif-ifd2-DateTimeOriginal';
+
+        if ($image->getType($field) === 0
+            || preg_match('/^(\d{4}):(\d{2}):(\d{2}) ([01]\d|2[0-3]):([0-5]\d):([0-5]\d)/', (string) $image->get($field), $m) !== 1
+            || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        return "$m[1]-$m[2]-$m[3] $m[4]:$m[5]:$m[6]";
     }
 
     /**

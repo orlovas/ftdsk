@@ -13,6 +13,9 @@ final class ImageHandler implements MediaHandler
 {
     public function __construct(private readonly PreviewRenderer $renderer) {}
 
+    /**
+     * @return int<0, max>
+     */
     public function headBytes(): int
     {
         return Signature::HEAD_BYTES;

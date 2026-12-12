@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage generated="1765267200">
+  <project timestamp="1765267200">
+    <file name="/app/app/Services/ExampleService.php">
+      <metrics statements="200" coveredstatements="180"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Storage/ExampleStore.php">
+      <metrics statements="100" coveredstatements="75"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Zip/ExampleZip.php">
+      <metrics statements="100" coveredstatements="80"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Http/Controllers/ExampleController.php">
+      <metrics statements="250" coveredstatements="200"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Admin/Http/Controllers/ExampleAdminController.php">
+      <metrics statements="150" coveredstatements="105"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Alerts/ExampleAlert.php">
+      <metrics statements="100" coveredstatements="86"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Models/ExampleModel.php">
+      <metrics statements="50" coveredstatements="35"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/app/Support/ExampleSupport.php">
+      <metrics statements="50" coveredstatements="35"/>
+    </file>
+    <file name="/home/runner/work/ftdsk/ftdsk/routes/web.php">
+      <metrics statements="50" coveredstatements="50"/>
+    </file>
+    <metrics statements="1050" coveredstatements="846"/>
+  </project>
+</coverage>

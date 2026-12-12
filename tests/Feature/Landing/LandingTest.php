@@ -118,6 +118,21 @@ class LandingTest extends TestCase
             ->assertSeeInOrder(['<footer', 'href="'.route('report').'"', __('landing.footer.report', [], 'en'), '</footer>'], false);
     }
 
+    public function test_landing_ctas_link_to_registration(): void
+    {
+        config([
+            'ftdsk.landing.enabled' => true,
+            'ftdsk.landing.signup_url' => null,
+        ]);
+
+        foreach (['/' => 'lt', '/en' => 'en'] as $path => $locale) {
+            $this->get($path)
+                ->assertOk()
+                ->assertSee('href="'.route('register').'" class="landing-btn landing-btn--primary', false)
+                ->assertSeeText(__('landing.cta.start_free', [], $locale));
+        }
+    }
+
     public function test_custom_signup_demo_phone_and_empty_company_settings(): void
     {
         config([

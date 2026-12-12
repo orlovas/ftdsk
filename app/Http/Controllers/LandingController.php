@@ -100,7 +100,7 @@ final class LandingController extends Controller
         $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
         $savingsCents = 12 * $monthlyCents - $yearlyCents;
 
-        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('login');
+        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register');
         $contactEmail = $this->nonEmpty(config('ftdsk.landing.contact_email'));
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
         $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
@@ -203,7 +203,7 @@ final class LandingController extends Controller
 
     private function formatDate(string $isoDate, string $locale): string
     {
-        return CarbonImmutable::parse($isoDate)->locale($locale)->isoFormat(Locales::dateFormat($locale));
+        return CarbonImmutable::parse($isoDate)->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
     }
 
     private function nonEmpty(mixed $value): ?string

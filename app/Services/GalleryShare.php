@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AccessMode;
 use App\Models\Album;
 use App\Support\DisplayTime;
+use App\Support\GalleryLinks;
 
 /**
  * Ką fotografas gali perduoti klientui įkėlimo ekrane (D-074, D-122): galerijos adresą, žinomą nuo pat albumo
@@ -26,7 +27,7 @@ final class GalleryShare
         $account = $album->account;
         $url = $account->slug === null
             ? null
-            : route('gallery.show', ['photographer' => $account->slug, 'gallery' => $album->slug]);
+            : GalleryLinks::shared($account->slug, $album->slug);
         $published = $album->published_at !== null;
         // Tie patys skaičiai kaip albumų sąraše; keliamų ir apdorojamų svečiai nemato net paskelbtoje galerijoje.
         $counts = Album::withPhotoCounts()->findOrFail($album->id);
@@ -68,7 +69,7 @@ final class GalleryShare
      */
     private function message(Album $album, string $url): string
     {
-        return __('ftdsk.share.message.'.$album->access_mode->value, [
+        return __('ftdsk.share.message.'.($album->access_mode ?? AccessMode::Open)->value, [
             'url' => $url,
             'date' => (string) DisplayTime::format($album->temp_password_expires_at),
         ]);

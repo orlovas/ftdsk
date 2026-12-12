@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\ActorType;
 use App\Enums\InviteStatus;
+use App\Enums\LoggedAction;
 use App\Exceptions\InviteNotUsable;
 use App\Models\Account;
 use App\Models\DeviceSession;
@@ -14,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class InviteActivator
 {
+    public function __construct(private readonly ActionLog $log) {}
+
     /**
      * Aktyvuoja pakvietimą šiam įrenginiui ir grąžina įrenginio žetoną slapukui.
      *
@@ -45,6 +49,10 @@ final class InviteActivator
                 $account->plan_until = $locked->plan_until;
                 $account->save();
             }
+
+            // Mygtukas „Pradėti“ yra sutikimas su sąlygomis (tai parašyta virš jo): įrašomas kiekvienas paspaudimas,
+            // nes sąlygos keičiasi, o iš įrašo laiko matyti, su kuriomis sutikta.
+            $this->log->record(ActorType::System, null, LoggedAction::TermsAccepted, $account, [], null);
 
             return DeviceSession::open($account, $locked, $userAgent);
         });

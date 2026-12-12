@@ -400,15 +400,45 @@ try {
     check('4: pakartotinai nutempus nieko nekeliama', puts() === before && await counter(page) === `${FILES} iš ${FILES}`, await page.$eval('#upload-message', (element) => element.textContent));
     check('4: bazėje tiek pat įrašų', sql(`select count(*) from photos where album_id = '${album}'`) === String(FILES));
 
-    // D-075, D-128: pakeistas failas pakeičia senąjį, naujas pridedamas.
+    // D-075, D-357: pakeistas failas, pasirinkus „pakeisti“, pakeičia senąjį; naujas pridedamas.
     assert.notEqual(fixture('jpeg-5.jpg').bytes.length, sourceOf(3).fixture.bytes.length, 'pakeistas failas turi skirtis dydžiu');
     fs.writeFileSync(path.join(wedding, 'IMG_0003.jpg'), fixture('jpeg-5.jpg').bytes);
     fs.writeFileSync(path.join(wedding, 'IMG_9999.jpg'), fixture('jpeg-2.jpg').bytes);
     before = puts();
     await drop(page, wedding);
+    await page.waitForSelector('#upload-choice[open]', { timeout: 60000 });
+    await page.click('#upload-choice button[value="replace"]');
     await finished(page, `${FILES + 1} iš ${FILES + 1}`, 120000);
     check('D-075: keliami tik pakeistas ir naujas failai', puts() === before + 2, `${puts() - before} PUT`);
-    check('D-128: senoji to paties vardo eilutė pažymėta deleted_at, objektas ir raktas kiti', sql(`select count(*) filter (where deleted_at is not null) || '/' || count(*) || '/' || count(distinct original_key) from photos where album_id = '${album}' and original_name = 'IMG_0003.jpg'`) === '1/2/2');
+    check('D-357 pakeisti: senoji to paties vardo eilutė pažymėta deleted_at, objektas ir raktas kiti', sql(`select count(*) filter (where deleted_at is not null) || '/' || count(*) || '/' || count(distinct original_key) from photos where album_id = '${album}' and original_name = 'IMG_0003.jpg'`) === '1/2/2');
+
+    // D-357 „palikti abi“: naujas failas gauna „ (2)“, senasis lieka; tas pats aplankas dar kartą nieko nekelia.
+    assert.notEqual(fixture('jpeg-1.jpg').bytes.length, sourceOf(4).fixture.bytes.length, 'pakeistas failas turi skirtis dydžiu');
+    fs.writeFileSync(path.join(wedding, 'IMG_0004.jpg'), fixture('jpeg-1.jpg').bytes);
+    before = puts();
+    await drop(page, wedding);
+    await page.waitForSelector('#upload-choice[open]', { timeout: 60000 });
+    await page.click('#upload-choice button[value="keep"]');
+    await finished(page, `${FILES + 2} iš ${FILES + 2}`, 120000);
+    check('D-357 palikti abi: įkeltas tik vienas failas', puts() === before + 1, `${puts() - before} PUT`);
+    check('D-357 palikti abi: abi eilutės galerijoje', sql(`select count(*) from photos where album_id = '${album}' and deleted_at is null and original_name in ('IMG_0004.jpg', 'IMG_0004 (2).jpg')`) === '2');
+    before = puts();
+    // Perkrovus atkuriama naršyklės eilė; kol ji tikrinama, nutempimas praleidžiamas, todėl laukiama, kol tinklas nurims.
+    await page.reload({ waitUntil: 'networkidle0' });
+    const sent = requests.length;
+    await drop(page, wedding);
+    await page.waitForFunction(() => !document.getElementById('upload-message').hidden, { timeout: 60000 }).catch(async (error) => {
+        console.log(`  [laiko riba] po perkrovimo: ${JSON.stringify(await page.evaluate(() => ({
+            count: document.getElementById('upload-count').textContent,
+            status: document.getElementById('upload-status')?.textContent,
+            state: document.documentElement.dataset.uploadState,
+            choice: document.getElementById('upload-choice').open,
+        })))}`);
+        // Ar nutempimas pasiekė programą (po jo išėjo „plan“) ir kas liko naršyklės eilėje.
+        console.log(`  [laiko riba] užklausos po nutempimo: ${JSON.stringify(requests.slice(sent).map((request) => `${request.method} ${request.url.replace(/[?].*/, '').slice(-60)}`))}; eilė: ${JSON.stringify(await savedQueue(page, albumOf(page)))}`);
+        throw error;
+    });
+    check('D-357: pakartotinai nutempus neklausiama ir nekeliama', puts() === before && !(await page.$('#upload-choice[open]')));
 
     // Albumų sąrašas.
     await page.goto(`${APP}/app`);
