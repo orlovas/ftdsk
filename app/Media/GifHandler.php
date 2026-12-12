@@ -8,7 +8,8 @@ use App\Processing\RenderedPreview;
 
 /**
  * GIF (MED3): parašas „GIF87a“/„GIF89a“, tinklelio ir „web size“ variantai – iš pirmo kadro, kaip nuotraukos, o peržiūra
- * („view“) – judantis WebP. Per didelė animacija (kadrų × pikselių) lieka nejudanti: visi kadrai dekoduojami į atmintį.
+ * („view“) – judantis WebP. Per didelė animacija (kadrų × pikselių arba rezultato baitų) lieka nejudanti, o per didelė
+ * drobė – klaida: visi kadrai dekoduojami į atmintį.
  */
 final class GifHandler implements MediaHandler
 {
@@ -31,6 +32,7 @@ final class GifHandler implements MediaHandler
 
     public function render(string $path, ?array $only = null): RenderedImage
     {
+        $this->animations->assertDecodable($path);
         $still = $this->still->render($path, $only);
         $animation = $only === null || in_array('view', $only, true) ? $this->animations->render($path, 'view') : null;
 

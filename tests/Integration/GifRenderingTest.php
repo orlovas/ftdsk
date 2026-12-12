@@ -6,6 +6,7 @@ use App\Media\MediaRegistry;
 use App\Processing\RenderedImage;
 use App\Processing\RenderedPreview;
 use Jcupitt\Vips\Image;
+use RuntimeException;
 use Tests\Support\SyntheticImages;
 use Tests\TestCase;
 
@@ -47,12 +48,42 @@ class GifRenderingTest extends TestCase
         $this->assertSame('jpg', $view->extension);
     }
 
-    private function render(string $gif): RenderedImage
+    public function test_an_animation_whose_result_is_too_heavy_stays_still(): void
+    {
+        config(['ftdsk.processing.max_animation_bytes' => 10]);
+
+        $view = $this->preview($this->render(SyntheticImages::gif(64, 32, 3)), 'view');
+
+        $this->assertSame('jpg', $view->extension);
+    }
+
+    public function test_a_canvas_over_the_limit_is_refused_before_any_pixel_is_decoded(): void
+    {
+        config(['ftdsk.processing.max_gif_canvas_pixels' => 64 * 32 - 1]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The GIF canvas is too large: 64x32.');
+
+        $this->render(SyntheticImages::gif(64, 32, 1));
+    }
+
+    public function test_a_missing_still_variant_is_added_without_the_animation(): void
+    {
+        $rendered = $this->render(SyntheticImages::gif(64, 32, 3), ['web']);
+
+        $this->assertSame(['web'], array_column($rendered->previews, 'variant'));
+        $this->assertSame('jpg', $this->preview($rendered, 'web')->extension);
+    }
+
+    /**
+     * @param  list<string>|null  $only
+     */
+    private function render(string $gif, ?array $only = null): RenderedImage
     {
         $path = tempnam(sys_get_temp_dir(), 'gif');
         file_put_contents($path, $gif);
 
-        return MediaRegistry::current()->handlerFor('gif')->render($path);
+        return MediaRegistry::current()->handlerFor('gif')->render($path, $only);
     }
 
     private function preview(RenderedImage $rendered, string $variant): RenderedPreview
