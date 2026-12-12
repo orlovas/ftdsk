@@ -6,6 +6,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Services\PhotoTransitions;
 use App\Storage\PreviewStore;
+use App\Support\PhotoOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,8 @@ class AlbumPhotosController extends Controller
     {
         return view('app.photos', [
             'album' => $album,
-            'tiles' => $album->visiblePhotos()->with('previews')->get()->map(fn (Photo $photo) => [
+            // Ta pati tvarka kaip galerijoje (D-367).
+            'tiles' => PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode)->map(fn (Photo $photo) => [
                 'id' => $photo->id,
                 'name' => $photo->original_name,
                 'thumb' => $previews->url($photo->variantKey('thumb')),

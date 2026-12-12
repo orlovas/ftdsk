@@ -57,6 +57,16 @@ class PhotoOrderTest extends TestCase
         $this->assertSame('name', $this->album->refresh()->sort_mode);
     }
 
+    public function test_the_delete_page_shows_the_chosen_order(): void
+    {
+        $b = $this->takenAt($this->ready('b.jpg'), '2026-06-14 12:00:00');
+        $a = $this->takenAt($this->ready('a.jpg'), '2026-06-14 18:00:00');
+        $this->album->forceFill(['sort_mode' => 'name'])->save();
+
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id]))
+            ->assertOk()->assertSeeInOrder([$a->id, $b->id]);
+    }
+
     public function test_moving_photos_makes_the_order_manual_and_later_uploads_go_to_the_end(): void
     {
         $a = $this->ready('a.jpg');
