@@ -11,12 +11,13 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 
 /**
  * Vienintelė vieta, kuri keičia RAW failo būseną (Q-106): uploaded_at, bytes ir deleted_at.
  *
- * „Keliama“ – uploaded_at tuščias; „Paruošta“ – saugykloje rastas lygiai deklaruoto dydžio objektas. Atmestas ar
- * apleistas failas turi deleted_at ir tuščią uploaded_at: atkurti jo nėra ko. Iš saugyklos čia niekas netrinama.
+ * „Keliama“ – uploaded_at tuščias; „Paruošta“ – saugykloje rastas lygiai deklaruoto dydžio objektas. Atmestas failas
+ * turi deleted_at ir tuščią uploaded_at: atkurti jo nėra ko. Iš saugyklos čia niekas netrinama.
  */
 final class RawTransitions
 {
@@ -39,13 +40,27 @@ final class RawTransitions
         return $raw;
     }
 
-    /** Tam pačiam failui išduota nauja nuoroda. */
+    /**
+     * Tam pačiam, dar keliamam failui išduodama nauja nuoroda. Paruoštam ar atmestam – ne: nauja nuoroda leistų
+     * perrašyti originalą (1 invariantas).
+     *
+     * @throws LogicException kai failas jau ne keliamas
+     */
     public function extendUpload(RawFile $raw, DateTimeInterface $expiresAt): RawFile
     {
-        $raw->upload_expires_at = Carbon::instance($expiresAt);
-        $raw->save();
+        return DB::transaction(function () use ($raw, $expiresAt): RawFile {
+            Account::query()->lockForUpdate()->findOrFail($raw->album->account_id);
+            $locked = RawFile::query()->lockForUpdate()->findOrFail($raw->id);
 
-        return $raw;
+            if (! $this->isUploading($locked)) {
+                throw new LogicException('Only a RAW upload in progress can be extended: '.$locked->id);
+            }
+
+            $locked->upload_expires_at = Carbon::instance($expiresAt);
+            $locked->save();
+
+            return $locked;
+        });
     }
 
     /**
