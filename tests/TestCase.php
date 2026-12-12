@@ -34,6 +34,9 @@ abstract class TestCase extends BaseTestCase
         // Plus pakvietimas gauna tarifo pabaigą (D-328); testai neturi nustoti veikti, kai ateis tikroji data.
         config(['ftdsk.plan.default_until' => '2099-12-31']);
 
+        // S1b: įjungtas kieno nors .env jungiklis neturi keisti, kokios nuorodos laukia testai.
+        config(['ftdsk.originals.conditional_put' => false]);
+
         // Symfony Request::create() be antraštės įrašo „en-us,en;q=0.5“; testuose pagal nutylėjimą siunčiame tuščią,
         // kad būtų tikrinamas numatytasis lietuviškas elgesys, kol testas pats nenurodo Accept-Language.
         $this->withHeader('Accept-Language', '');

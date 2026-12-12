@@ -94,7 +94,10 @@ class S3OriginalStoreTest extends TestCase
         $this->assertMatchesRegularExpression('/if-none-match|\*/i', $preflight->header('Access-Control-Allow-Headers'));
 
         $this->assertSame(200, Http::withHeaders($store->uploadHeaders())->withBody('first', 'image/jpeg')->put($url)->status());
-        $this->assertSame(412, Http::withHeaders($store->uploadHeaders())->withBody('other', 'image/jpeg')->put($url)->status());
+        $repeated = Http::withHeaders($store->uploadHeaders() + ['Origin' => 'http://localhost:8000'])->withBody('other', 'image/jpeg')->put($url);
+        $this->assertSame(412, $repeated->status());
+        // Be šios antraštės naršyklė vietoj 412 matytų ryšio klaidą.
+        $this->assertNotSame('', $repeated->header('Access-Control-Allow-Origin'));
         // Be antraštės pasirašyta nuoroda netinka visai.
         $this->assertSame(403, Http::withBody('other', 'image/jpeg')->put($url)->status());
         $this->assertSame('first', stream_get_contents($store->read($key)));

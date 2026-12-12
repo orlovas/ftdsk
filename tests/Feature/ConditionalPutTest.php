@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Services\AlbumCreator;
 use App\Storage\S3OriginalStore;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -10,6 +12,20 @@ use Tests\TestCase;
  */
 class ConditionalPutTest extends TestCase
 {
+    use RefreshDatabase;
+
+    public function test_the_headers_come_with_every_url_not_with_the_page(): void
+    {
+        $device = $this->signIn();
+        $album = app(AlbumCreator::class)->createDraft($this->accountOf($device), 'Vestuvės');
+        $this->originals->uploadHeaders = ['If-None-Match' => '*'];
+
+        $this->asDevice($device)
+            ->postJson(route('app.albums.uploads.open', ['album' => $album->id]), ['files' => [['name' => 'a.jpg', 'size' => 10]]])
+            ->assertOk()
+            ->assertJsonPath('files.0.headers', ['If-None-Match' => '*']);
+    }
+
     public function test_the_header_is_signed_only_when_switched_on(): void
     {
         [$on, $off] = [$this->store(true), $this->store(false)];

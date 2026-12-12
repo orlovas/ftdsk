@@ -486,7 +486,7 @@
                 var id = batch[index];
 
                 if (item.status === 'upload') {
-                    signed.set(id, { photo: item.photo, url: item.url, expiresAt: Date.parse(item.expires_at) });
+                    signed.set(id, { photo: item.photo, url: item.url, headers: item.headers, expiresAt: Date.parse(item.expires_at) });
                     // Nuotraukos id išsaugomas faile: jo prireiks patvirtinimui ir perkrovus skirtuką.
                     uppy.setFileMeta(id, { photo: item.photo });
                 } else if (id !== fileId) {
@@ -497,7 +497,7 @@
             });
         }
 
-        return { url: signed.get(fileId).url, headers: config.putHeaders };
+        return { url: signed.get(fileId).url, headers: signed.get(fileId).headers };
     }
 
     function refusal(status, reason) {

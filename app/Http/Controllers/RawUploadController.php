@@ -7,6 +7,7 @@ use App\Models\Album;
 use App\Models\RawFile;
 use App\Services\RawIntake;
 use App\Services\RawTransitions;
+use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\Limits;
 use App\Uploads\DeclaredFile;
@@ -46,6 +47,8 @@ class RawUploadController extends Controller
             'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['raw'] === null ? [] : [
                 'raw' => $item['raw']->id,
                 'url' => $item['url'],
+                // Kartu su nuoroda, ne puslapio nustatymuose: jungiklį perjungus atidarytas puslapis gauna tai, kas pasirašyta.
+                'headers' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'expires_at' => $item['raw']->upload_expires_at->toIso8601String(),
             ]), $opened),
         ]);

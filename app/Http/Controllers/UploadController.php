@@ -84,6 +84,8 @@ class UploadController extends Controller
             'files' => array_map(fn (array $item) => $this->verdictJson($item['verdict']) + ($item['photo'] === null ? [] : [
                 'photo' => $item['photo']->id,
                 'url' => $item['url'],
+                // Kartu su nuoroda, ne puslapio nustatymuose: jungiklį perjungus atidarytas puslapis gauna tai, kas pasirašyta.
+                'headers' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'expires_at' => $item['photo']->upload_expires_at->toIso8601String(),
             ]), $opened),
             'progress' => $this->progress($album),
@@ -145,7 +147,6 @@ class UploadController extends Controller
                 'progress' => $album === null ? null : $this->progress($album),
                 'csrf' => csrf_token(),
                 'locale' => app()->getLocale(),
-                'putHeaders' => (object) app(OriginalStore::class)->uploadHeaders(),
                 'urls' => [
                     'createAlbum' => route('app.albums.store'),
                     'album' => route('app.albums.show', ['album' => '__ALBUM__']),

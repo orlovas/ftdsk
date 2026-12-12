@@ -159,7 +159,6 @@ class RawFilesController extends Controller
         return [
             'csrf' => csrf_token(),
             'locale' => app()->getLocale(),
-            'putHeaders' => (object) app(OriginalStore::class)->uploadHeaders(),
             'urls' => [
                 'plan' => $route('app.albums.raw.plan'),
                 'open' => $route('app.albums.raw.open'),
