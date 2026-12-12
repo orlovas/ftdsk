@@ -13,7 +13,8 @@ use App\Models\Account;
  * stulpelis (`quota_bytes`, `max_file_bytes`, `max_devices`, `raw_quota_bytes`), jei užpildytas, tarifo skaičių pakeičia: operatorius gali sutarti kitaip
  * su konkrečiu fotografu, nekeisdamas tarifo visiems. Stulpelio reikšmė – tiksli: ir tikrinama, ir rodoma.
  *
- * Ne mažiau svarbu: niekur kitur šių config raktų neskaitome (tests/Architecture/LimitsTest.php).
+ * Ne mažiau svarbu: niekur kitur šių config raktų neskaitome (tests/Architecture/LimitsTest.php,
+ * RAW – RawLimitsTest.php).
  */
 final class Limits
 {

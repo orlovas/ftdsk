@@ -76,10 +76,17 @@ final class Quota
     }
 
     /**
+     * Kviesti transakcijoje, užrakinus paskyros eilutę (lockForUpdate): kitaip dvi porcijos kartu peržengtų ribą.
+     * Kai naujos vietos neprašoma (tęsiamas pradėtas įkėlimas), praeina ir virš ribos.
+     *
      * @throws QuotaExceeded
      */
     public function assertRawFits(Account $account, int $newBytes): void
     {
+        if ($newBytes === 0) {
+            return;
+        }
+
         $limit = Limits::for($account)->rawQuotaBytes();
         $used = $this->rawUsedBytes($account);
 
