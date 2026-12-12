@@ -1,15 +1,16 @@
 # Vienas failas, keli tikslai (target): „base“ – bendros bibliotekos, „prod“ – serverio programa (php-fpm, be dev
 # priklausomybių), „web“ – Caddy su viešais failais, „dev“ – vietinė aplinka. compose.yaml renkasi „dev“ aiškiai.
-FROM php:8.4-fpm AS base
+# Nuo 8.6 oficialus atvaizdas nebeturi įkompiliuoto mbstring (diegiame patys) ir surenkamas tik ZTS.
+FROM php:8.6-fpm AS base
 
 # Vaizdų apdorojimas (PR 3): php-vips kalba su libvips per FFI. HEIC skaito libheif su libde265 (dekoduoti).
 # TIFF, JPEG, PNG, WebP ir lcms (spalvų profiliai) ateina su libvips42t64.
 # Duomenų bazės iškrovai (D-147): pg_dump ir pg_restore tos pačios versijos kaip serveris (compose „postgres“) ir age.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev libicu-dev libzip-dev libffi-dev \
+    && apt-get install -y --no-install-recommends libpq-dev libicu-dev libzip-dev libffi-dev libonig-dev \
         libvips42t64 libvips-tools libheif-plugin-libde265 \
         postgresql-client-17 age \
-    && docker-php-ext-install pdo_pgsql intl zip pcntl ffi \
+    && docker-php-ext-install pdo_pgsql intl zip pcntl ffi mbstring \
     && echo 'ffi.enable=1' > "$PHP_INI_DIR/conf.d/zz-ffi-enable.ini" \
     && rm -rf /var/lib/apt/lists/*
 
@@ -23,8 +24,8 @@ RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-a
 
 # Serverio programa. Tas pats atvaizdas ir php-fpm (paslauga „app“), ir darbuotojams bei tvarkaraščiui (php CLI).
 FROM base AS prod
-RUN docker-php-ext-install opcache \
-    && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# OPcache nuo PHP 8.5 įkompiliuotas į patį PHP, atskirai diegti nereikia.
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/prod/php.ini "$PHP_INI_DIR/conf.d/zz-ftdsk.ini"
 COPY docker/prod/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-ftdsk.conf
 COPY --from=prod-vendor /usr/bin/composer /usr/bin/composer
