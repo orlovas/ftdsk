@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Galerija į šiukšlinę ir atgal (F3, D-358). Vienintelė vieta, kuri rašo albums.trashed_at; nuotraukas žymi
- * PhotoTransitions. Į šiukšlinę perkelta galerija iškart neberodoma niekam: skelbimas, ZIP ir fotografo ekranai ją
+ * PhotoTransitions, RAW – RawTransitions. Į šiukšlinę perkelta galerija iškart neberodoma niekam: skelbimas, ZIP ir fotografo ekranai ją
  * praleidžia pagal trashed_at. Saugykloje čia niekas netrinama.
  */
 final class AlbumTrash
 {
-    public function __construct(private readonly PhotoTransitions $transitions) {}
+    public function __construct(private readonly PhotoTransitions $transitions, private readonly RawTransitions $raw) {}
 
     /** Kartoti saugu: jau perkeltos galerijos laikas nekeičiamas. */
     public function trash(Album $album): void
@@ -33,6 +33,7 @@ final class AlbumTrash
             $locked->save();
 
             $this->transitions->deleteWithAlbum($locked, $at);
+            $this->raw->deleteWithAlbum($locked, $at);
         });
     }
 
@@ -51,6 +52,7 @@ final class AlbumTrash
             }
 
             $this->transitions->restoreWithAlbum($locked, $locked->trashed_at);
+            $this->raw->restoreWithAlbum($locked, $locked->trashed_at);
             $locked->trashed_at = null;
             $locked->save();
 

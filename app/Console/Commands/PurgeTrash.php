@@ -20,7 +20,7 @@ class PurgeTrash extends Command
     {
         if ((bool) $this->option('dry-run')) {
             $pending = $purger->pending();
-            $this->line('would erase – photos: '.$pending['photos'].', galleries: '.$pending['albums'].', database dumps: '.$pending['dumps']);
+            $this->line('would erase – photos: '.$pending['photos'].', RAW files: '.$pending['raw'].', galleries: '.$pending['albums'].', database dumps: '.$pending['dumps']);
 
             return self::SUCCESS;
         }
@@ -32,7 +32,7 @@ class PurgeTrash extends Command
         }
 
         $result = $purger->purge();
-        $this->line('erased – photos: '.$result['photos'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
+        $this->line('erased – photos: '.$result['photos'].', RAW files: '.$result['raw'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
 
         if ($result['failed'] === 0) {
             return self::SUCCESS;
