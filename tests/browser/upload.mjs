@@ -521,6 +521,41 @@ try {
     check('PR3-5: klaida įrašyta į žurnalą (būtent šios nuotraukos)', /^[0-9A-Za-z]+$/.test(brokenId) && logged > 0, `įrašų: ${logged}`);
     check('PR3-5: nepavykusi nuotrauka kvotos neberiboja', sql(`select a.bytes_originals = (select coalesce(sum(p.bytes), 0) from photos p join albums b on b.id = p.album_id where b.account_id = a.id and p.deleted_at is null and p.status in ('processing', 'ready')) from accounts a join albums b on b.account_id = a.id where b.id = '${brokenAlbum}'`) === 't');
 
+    // S1b: po 412 nuotrauka įkelta tik tada, kai saugykloje tas pats turinys. Kitas turinys keliamas nauju raktu.
+    const takenDir = path.join(root, 'Uzimta');
+    fs.mkdirSync(takenDir, { recursive: true });
+    fs.writeFileSync(path.join(takenDir, 'same.jpg'), fixture('small-1.jpg').bytes);
+    fs.writeFileSync(path.join(takenDir, 'other.jpg'), fixture('small-2.jpg').bytes);
+
+    const occupied = new Set();
+    page = await openPage(`${APP}/app/albums/new`);
+    await page.setRequestInterception(true);
+    page.on('request', async (request) => {
+        const url = request.url();
+        const name = request.method() === 'PUT' && url.startsWith(S3)
+            ? sql(`select original_name from photos where '${decodeURIComponent(new URL(url).pathname)}' like '%' || original_key`) : '';
+
+        if (name === '' || occupied.has(name)) {
+            await request.continue();
+
+            return;
+        }
+
+        // Tik pirmas kiekvieno failo PUT: saugykloje jau guli tas pats arba kitas to paties dydžio turinys.
+        occupied.add(name);
+        const body = name === 'same.jpg' ? fixture('small-1.jpg').bytes : crypto.randomBytes(fixture('small-2.jpg').bytes.length);
+
+        await fetch(url, { method: 'PUT', body });
+        await request.respond({ status: 412, headers: { 'Access-Control-Allow-Origin': APP } });
+    });
+    await drop(page, takenDir);
+    await finished(page, '2 iš 2', 120000);
+    const takenAlbum = albumOf(page);
+    const takenRows = () => sql(`select original_name || '=' || (case when deleted_at is null then coalesce(sha256, status) else 'pakeista' end) from photos where album_id = '${takenAlbum}' order by original_name collate "C", deleted_at nulls last`).split('\n').join(', ');
+    const takenExpected = `other.jpg=${fixture('small-2.jpg').sha256}, other.jpg=pakeista, same.jpg=${fixture('small-1.jpg').sha256}`;
+    await waitFor(() => takenRows() === takenExpected, 120000, 3000);
+    check('S1b: po 412 tas pats turinys priimtas, kitas įkeltas nauju raktu', takenRows() === takenExpected, takenRows());
+
     // RAW: įkėlimas, 412 ir atsisiuntimas (raw.mjs).
     await rawChecks({ page: await openPage(`${APP}/app`), album: brokenAlbum, app: APP, storage: S3, root, sql, check });
 
