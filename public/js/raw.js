@@ -19,7 +19,8 @@
             el[name] = document.getElementById('raw-' + name);
         });
 
-    var state = { working: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Map() };
+    var state = { working: false, aborted: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Set() };
+    var renderQueued = false;
 
     function formatBytes(bytes) {
         return common.formatBytes(bytes, config.locale);
@@ -48,12 +49,38 @@
         el.message.hidden = !message;
     }
 
+    /** Eilutė pridedama vieną kartą: perpiešti visą sąrašą kiekvienam baitui su tūkstančiais failų per brangu. */
     function problem(name, reason) {
-        state.problems.set(name, text(texts.reason[reason] || texts.reason.failed, { mb: Math.floor(limits.fileBytes / 1048576) }));
-        render();
+        if (state.problems.has(name)) {
+            return;
+        }
+
+        var row = document.createElement('li');
+
+        row.className = 'rows__item';
+        row.textContent = name + ' – ' + text(texts.reason[reason] || texts.reason.failed, { mb: Math.floor(limits.fileBytes / 1048576) });
+        state.problems.add(name);
+        el['problem-list'].appendChild(row);
+        el.problems.hidden = false;
+    }
+
+    function clearProblems() {
+        state.problems.clear();
+        el['problem-list'].textContent = '';
+        el.problems.hidden = true;
+    }
+
+    /** Progresas ateina dešimtis kartų per sekundę: ekranas perpiešiamas ne dažniau nei naršyklė jį rodo. */
+    function queueRender() {
+        if (!renderQueued) {
+            renderQueued = true;
+            requestAnimationFrame(render);
+        }
     }
 
     function render() {
+        renderQueued = false;
+
         var sent = state.doneBytes;
 
         state.sending.forEach(function (bytes) {
@@ -67,17 +94,11 @@
         el.meter.setAttribute('aria-valuenow', String(state.done));
         el['meter-fill'].style.width = (state.total ? 100 * state.done / state.total : 0) + '%';
         el.bytes.textContent = text(texts.count, { done: formatBytes(sent), total: formatBytes(state.totalBytes) });
-        el.status.textContent = state.working ? texts.uploading : state.problems.size > 0 ? texts.done_with_problems : texts.done;
+        // „Įkelta“ – tik kai niekas nenutraukė: po klaidos ar atsisakymo sakoma, kad įkėlimas nutrūko.
+        el.status.textContent = state.working ? texts.uploading
+            : state.aborted ? texts.stopped
+                : state.problems.size > 0 ? texts.done_with_problems : texts.done;
         el.note.textContent = !state.working ? '' : navigator.onLine ? texts.keep_open : texts.offline;
-        el.problems.hidden = state.problems.size === 0;
-        el['problem-list'].textContent = '';
-        state.problems.forEach(function (reason, name) {
-            var row = document.createElement('li');
-
-            row.className = 'rows__item';
-            row.textContent = name + ' – ' + reason;
-            el['problem-list'].appendChild(row);
-        });
     }
 
     // ---------------------------------------------------------------- serveris
@@ -100,7 +121,10 @@
 
             if (response !== null && response.status < 500 && response.status !== 429) {
                 if (response.ok || response.status === 422) {
-                    say('', false);
+                    // Kitų pranešimų netrinam: tuo pat metu kitas failas galėjo ką tik pranešti klaidą.
+                    if (el.message.textContent === texts.server_down) {
+                        say('', false);
+                    }
 
                     return { status: response.status, data: await response.json() };
                 }
@@ -125,7 +149,7 @@
             request.open('PUT', url);
             request.upload.onprogress = function (event) {
                 state.sending.set(file, event.loaded);
-                render();
+                queueRender();
             };
             request.onloadend = function () {
                 state.sending.delete(file);
@@ -153,6 +177,7 @@
             state.done++;
             state.doneBytes += item.file.size;
         } else {
+            item.refused = true;
             problem(item.name, 'rejected');
         }
 
@@ -164,17 +189,18 @@
     }
 
     /**
-     * Porcija: nuorodos, keli PUT vienu metu, o nepavykusiems – iš naujo visa porcija (serveris grąžina tas pačias
-     * eilutes, priimti lieka „done“, o .xmp neatsiskiria nuo savo RAW).
+     * Porcija: nuorodos, keli PUT vienu metu, o nepavykusiems – iš naujo. Siunčiama visa porcija, ir jau priimti failai
+     * (kad .xmp gautų tą patį numerį kaip jo RAW), tik be atmestų: jiems serveris pradėtų naują įkėlimą.
      */
     async function sendBatch(batch) {
-        var left = batch.slice();
+        var left = batch.filter(function (item) { return item.fresh; });
 
         // Kiek kartų iš eilės, esant ryšiui, neįkeltas nė vienas failas.
         var stalls = 0;
 
         while (left.length > 0) {
-            var opened = await api(config.urls.open, declared(batch));
+            var sent = batch.filter(function (item) { return !item.refused; });
+            var opened = await api(config.urls.open, declared(sent));
 
             if (opened.status === 422) {
                 say(opened.data.quota || texts.error, true);
@@ -186,7 +212,7 @@
             var failed = [];
 
             opened.data.files.forEach(function (verdict, index) {
-                var item = batch[index];
+                var item = sent[index];
 
                 if (left.indexOf(item) < 0) {
                     return;
@@ -198,19 +224,12 @@
                     state.done++;
                     state.doneBytes += item.file.size;
                 } else {
+                    item.refused = true;
                     problem(item.name, verdict.reason);
                 }
             });
 
-            var workers = Array.from({ length: limits.parallel }, async function () {
-                for (var next = queue.shift(); next; next = queue.shift()) {
-                    if (!(await send(next.item, next.opened))) {
-                        failed.push(next.item);
-                    }
-                }
-            });
-
-            await Promise.all(workers);
+            await sendAll(queue, failed);
             // Be ryšio bandoma, kol jis grįš; su ryšiu – ribotą kartų skaičių be jokios pažangos.
             stalls = failed.length < left.length || !navigator.onLine ? 0 : stalls + 1;
             left = failed;
@@ -225,6 +244,32 @@
             if (left.length > 0) {
                 await wait(stalls);
             }
+        }
+    }
+
+    /**
+     * Keli failai vienu metu. Vienam gavus klaidą, kiti nebeima naujų, o klaida perduodama tik jiems baigus: kitaip
+     * įkėlimas tęstųsi po to, kai ekranas jau pasakė, kad nutrūko.
+     */
+    async function sendAll(queue, failed) {
+        var workers = Array.from({ length: limits.parallel }, async function () {
+            for (var next = queue.shift(); next && !state.aborted; next = queue.shift()) {
+                try {
+                    if (!(await send(next.item, next.opened))) {
+                        failed.push(next.item);
+                    }
+                } catch (error) {
+                    state.aborted = true;
+
+                    throw error;
+                }
+            }
+        });
+
+        var broken = (await Promise.allSettled(workers)).find(function (result) { return result.status === 'rejected'; });
+
+        if (broken) {
+            throw broken.reason;
         }
     }
 
@@ -266,23 +311,44 @@
     }
 
     async function accept(found) {
-        if (state.working || found.length === 0) {
+        if (found.length === 0) {
             return;
         }
 
-        var items = found.filter(function (item) {
+        if (state.working) {
+            say(texts.busy, true);
+
+            return;
+        }
+
+        var wanted = found.filter(function (item) {
             return !common.isIgnored(item.name) && limits.extensions.concat(limits.sidecarExtensions).indexOf(common.extension(item.name)) >= 0;
         });
-        var skipped = found.filter(function (item) { return !common.isIgnored(item.name); }).length - items.length;
+        var skipped = found.filter(function (item) { return !common.isIgnored(item.name); }).length - wanted.length;
 
         el.skipped.textContent = skipped > 0 ? text(texts.skipped, { count: skipped }) : '';
         el.refresh.hidden = true;
-        state.problems.clear();
+        state.aborted = false;
         state.total = 0;
+        clearProblems();
         render();
 
+        // Vienas netinkamas vardas priverstų serverį atmesti visą sąrašą: toks failas atidedamas iš anksto.
+        var names = new Set();
+        var items = wanted.filter(function (item) {
+            var usable = item.name.length <= limits.nameLength && !/[\u0000-\u001f\u007f]/.test(item.name) && !names.has(item.name);
+
+            if (!usable) {
+                problem(item.name, 'name');
+            }
+
+            names.add(item.name);
+
+            return usable;
+        });
+
         if (items.length === 0) {
-            say(texts.nothing_found, true);
+            say(wanted.length === 0 ? texts.nothing_found : '', true);
 
             return;
         }
@@ -307,7 +373,8 @@
                 return;
             }
 
-            var fresh = [];
+            var keep = [];
+            var fresh = 0;
 
             state.done = 0;
             state.doneBytes = 0;
@@ -316,14 +383,21 @@
             plan.data.files.forEach(function (verdict, index) {
                 if (verdict.status === 'rejected') {
                     problem(items[index].name, verdict.reason);
-                } else if (verdict.status === 'upload') {
-                    fresh.push(items[index]);
+
+                    return;
+                }
+
+                items[index].fresh = verdict.status === 'upload';
+                keep.push(items[index]);
+
+                if (items[index].fresh) {
+                    fresh++;
                     state.total++;
                     state.totalBytes += items[index].file.size;
                 }
             });
 
-            if (fresh.length === 0) {
+            if (fresh === 0) {
                 say(state.problems.size === 0 ? texts.nothing_new : '', false);
 
                 return;
@@ -331,12 +405,14 @@
 
             say('', false);
 
-            for (var batch of batches(fresh)) {
+            for (var batch of batches(keep)) {
                 await sendBatch(batch);
             }
 
             el.refresh.hidden = false;
         } catch (error) {
+            state.aborted = true;
+
             if (el.message.hidden || el.message.className !== 'error') {
                 say(texts.error, true);
             }
@@ -372,7 +448,10 @@
     window.addEventListener('drop', function (event) {
         event.preventDefault();
 
-        common.droppedFiles(event.dataTransfer).then(start);
+        common.droppedFiles(event.dataTransfer).then(start).catch(function (error) {
+            console.error(error);
+            say(texts.error, true);
+        });
     });
 
     window.addEventListener('beforeunload', function (event) {
