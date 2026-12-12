@@ -26,6 +26,10 @@
         <p class="error" role="alert">{{ $message }}</p>
     @endforeach
 
+    @if ($upload !== null)
+        @include('app._raw-upload')
+    @endif
+
     @if ($refused->isNotEmpty())
         <h2 class="label">{{ __('ftdsk.raw.refused') }}</h2>
         <ul class="rows">

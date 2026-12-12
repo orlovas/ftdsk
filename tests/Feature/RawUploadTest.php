@@ -237,6 +237,18 @@ class RawUploadTest extends TestCase
         $this->assertSame(3, RawFile::query()->count());
     }
 
+    public function test_a_late_xmp_sent_with_its_uploaded_raw_gets_the_same_number(): void
+    {
+        $this->opened('IMG.CR3', 400);
+        $raw = $this->opened('IMG.CR3', 500);
+        $this->originals->put($raw->original_key, 500);
+        $this->confirm($raw);
+
+        // Naršyklė siunčia visą kadrą, nors RAW jau priimtas: tik tada serveris žino jo numerį.
+        $this->openRaw([['name' => 'IMG.CR3', 'size' => 500], ['name' => 'IMG.xmp', 'size' => 10]])
+            ->assertJsonPath('files.0.status', 'done')->assertJsonPath('files.1.stored_as', 'IMG [2].xmp');
+    }
+
     public function test_a_name_too_long_to_number_is_refused_alone(): void
     {
         $this->openRaw([['name' => str_repeat('a', 500).'.cr3', 'size' => 5], ['name' => 'b.cr3', 'size' => 5]])

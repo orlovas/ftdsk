@@ -494,6 +494,8 @@ return [
         // Kiek nuorodų vienoje porcijoje ir kiek minučių jos galioja: lėtu ryšiu didelė porcija nespėtų.
         'batch_size' => 10,
         'url_ttl_minutes' => 60,
+        // Naršyklė: kiek failų keliama vienu metu. Mažiau nei nuotraukų – vienas RAW iki 200 MB.
+        'parallel' => 3,
         // Po tiek valandų nuo nuorodos galiojimo pabaigos neatsiradęs failas laikomas neįkeltu.
         'abandon_after_hours' => 6,
     ],

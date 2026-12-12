@@ -127,6 +127,33 @@ return [
 
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
+        'upload' => [
+            'stopped' => 'The upload stopped: not every file was uploaded. Choose the same folder again.',
+            'busy' => 'These files were not added: earlier ones are still uploading. Add them when the upload finishes.',
+            'hint' => 'Drop a folder with RAW files or choose it. Camera RAW up to :mb MB and .xmp are accepted.',
+            'count' => ':done of :total',
+            'checking' => 'Checking what needs uploading…',
+            'uploading' => 'Uploading',
+            'keep_open' => 'Keep this window open until the upload finishes. If the connection drops, it resumes by itself.',
+            'offline' => 'No internet connection. The upload resumes when it is back.',
+            'done' => 'All files uploaded.',
+            'done_with_problems' => 'Upload finished, but not every file was uploaded. See the list below.',
+            'nothing_new' => 'No new files – everything is already uploaded.',
+            'nothing_found' => 'There are no RAW files among the selected ones.',
+            'skipped' => 'Non-RAW files skipped: :count',
+            'refresh' => 'Refresh the list',
+            'server_down' => 'The server is not responding. Trying again – keep the tab open.',
+            'error' => 'Something went wrong. Reload the page and choose the same folder again.',
+            'too_many' => 'Too many files in the folder: at most :max.',
+            'reason' => [
+                'type' => 'wrong file type',
+                'size' => 'the file is too large',
+                'empty' => 'empty file',
+                'name' => 'the file name is too long',
+                'failed' => 'upload failed, choose the folder again',
+                'rejected' => 'not accepted, choose the folder again',
+            ],
+        ],
         'link' => 'RAW files',
         'title' => 'RAW files',
         'lead' => 'Original camera files. Gallery guests do not see them.',
