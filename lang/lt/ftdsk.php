@@ -529,4 +529,9 @@ return [
         ],
     ],
 
+    // RAW (D-352). Juodraštis (Q-055).
+    'raw' => [
+        'plus_only' => 'RAW failai įeina tik į ftdsk+.',
+        'quota' => 'RAW failai netelpa į limitą (:limit). Užimta :used, bandoma įkelti :requested.',
+    ],
 ];

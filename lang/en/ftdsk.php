@@ -125,4 +125,9 @@ return [
         ],
     ],
 
+    // RAW (D-352). Juodraštis (Q-055).
+    'raw' => [
+        'plus_only' => 'RAW files are part of ftdsk+ only.',
+        'quota' => 'The RAW files do not fit within the limit (:limit). Used :used, trying to upload :requested.',
+    ],
 ];
