@@ -7,6 +7,6 @@
         "test": "node upload.mjs"
     },
     "dependencies": {
-        "puppeteer-core": "25.17.0"
+        "puppeteer-core": "26.0.0"
     }
 }

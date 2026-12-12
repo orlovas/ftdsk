@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LoggedAction;
 use App\Enums\Plan;
+use App\Models\Account;
+use App\Models\ActionLogEntry;
 use App\Services\InviteIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Message;
@@ -53,6 +56,25 @@ class BetaTermsTest extends TestCase
         $this->get(route('invite.show', ['token' => $issued['token']]))
             ->assertOk()
             ->assertSeeInOrder(['href="'.route('beta.terms').'"', '<button'], false);
+    }
+
+    public function test_activating_an_invite_records_the_acceptance_of_the_terms(): void
+    {
+        $issued = app(InviteIssuer::class)->issue(Plan::Free);
+        $accepted = ActionLogEntry::query()->where('action', LoggedAction::TermsAccepted->value);
+
+        $this->get(route('invite.show', ['token' => $issued['token']]))->assertOk();
+        $this->assertSame(0, $accepted->clone()->count());
+
+        $this->activateInvite($issued['token']);
+
+        $this->assertSame(Account::query()->sole()->id, $accepted->clone()->sole()->target_id);
+
+        // Antras įrenginys tos pačios paskyros: sutikimas įrašomas iš naujo.
+        $this->activateInvite($issued['token']);
+
+        $this->assertSame(2, $accepted->count());
+        $this->assertSame(1, Account::query()->count());
     }
 
     public function test_the_terms_address_cannot_become_a_photographer_address(): void

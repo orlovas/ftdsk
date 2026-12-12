@@ -33,7 +33,7 @@ jobs:
       DB_PASSWORD: ftdsk
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -104,7 +104,19 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      # Kai kuriuose GitHub vykdytuvuose „egress-outbound-proxy“ klausosi 127.0.0.2:443, o Docker tada negali užimti
+      # 0.0.0.0:443 („address already in use“; bandant ant 20 tuščių vykdytuvų taip buvo viename). Šiame darbe Caddy
+      # prievadai skelbiami tik 127.0.0.1: pakeičiama tik šio darbo kopija, o compose.prod.yaml repozitorijoje ir
+      # serveryje lieka 0.0.0.0, todėl CI šios vienos detalės netikrina. „ip“ iš /etc/docker/daemon.json bandyta:
+      # su Compose nepadėjo (PR #159, job 150282100730, ta pati klaida).
+      - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
+        run: |
+          sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
+          grep -n -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml
+          test "$(grep -c -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml)" = 3
+          test "$(grep -c -E "^ +- '(80|443):" compose.prod.yaml)" = 0
 
       - name: Build the server images (prod, web)
         run: |
@@ -260,7 +272,19 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      # Kai kuriuose GitHub vykdytuvuose „egress-outbound-proxy“ klausosi 127.0.0.2:443, o Docker tada negali užimti
+      # 0.0.0.0:443 („address already in use“; bandant ant 20 tuščių vykdytuvų taip buvo viename). Šiame darbe Caddy
+      # prievadai skelbiami tik 127.0.0.1: pakeičiama tik šio darbo kopija, o compose.prod.yaml repozitorijoje ir
+      # serveryje lieka 0.0.0.0, todėl CI šios vienos detalės netikrina. „ip“ iš /etc/docker/daemon.json bandyta:
+      # su Compose nepadėjo (PR #159, job 150282100730, ta pati klaida).
+      - name: Publish the Caddy ports on 127.0.0.1 only (this job's copy of compose.prod.yaml)
+        run: |
+          sed -i -E "s/^( +- ')(80|443):/\1127.0.0.1:\2:/" compose.prod.yaml
+          grep -n -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml
+          test "$(grep -c -E "^ +- '127\.0\.0\.1:(80|443):" compose.prod.yaml)" = 3
+          test "$(grep -c -E "^ +- '(80|443):" compose.prod.yaml)" = 0
 
       - name: Images for releases a, b and a broken c
         run: |
@@ -316,6 +340,33 @@ jobs:
           test "$(basename "$(readlink /srv/ftdsk/current)") $(basename "$(readlink /srv/ftdsk/previous)")" = "a b"
           curl -kfsS https://localhost/up -o /dev/null -w 'after rollback %{http_code}\n'
 
+      # D-378: apex ir www tikrinami visada, subdomenas – tik kai įjungtas TLS_MODE; be pakaitinio bloko išleidimas
+      # turi nepraeiti ir grąžinti ankstesnį.
+      - name: Health check covers www and a subdomain
+        run: |
+          sh /srv/ftdsk/current/deploy.sh --restart > off.log
+          grep -F 'Subdomenas netikrinamas' off.log
+          echo "TLS_MODE=internal" >> /srv/ftdsk/.env
+          sh /srv/ftdsk/current/deploy.sh --restart > on.log
+          if grep -F 'Subdomenas netikrinamas' on.log; then exit 1; fi
+          mkdir -p /srv/ftdsk/releases/d && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/d/
+          docker tag ftdsk-app:a ftdsk-app:d
+          printf 'FROM ftdsk-web:a\nRUN : > /etc/caddy/tls/internal.caddy\n' | docker build -t ftdsk-web:d -
+          if sh /srv/ftdsk/releases/d/deploy.sh d > broken.log 2>&1; then cat broken.log; echo "release without wildcard passed"; exit 1; fi
+          cat broken.log
+          grep -F 'https://deploy-check.localhost/: atsakymas' broken.log
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = a
+          if grep -F 'irgi nepavyko' broken.log; then exit 1; fi
+          docker inspect "$(docker compose -p ftdsk ps -q caddy)" --format '{{.Config.Image}}' | grep -x 'ftdsk-web:a'
+          # Tas pats su www: be nukreipimo išleidimas nepraeina.
+          mkdir -p /srv/ftdsk/releases/e && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/e/
+          docker tag ftdsk-app:a ftdsk-app:e
+          printf 'FROM ftdsk-web:a\nRUN sed -i "s/redir https.*/respond 404/" /etc/caddy/Caddyfile\n' | docker build -t ftdsk-web:e -
+          if sh /srv/ftdsk/releases/e/deploy.sh e > www.log 2>&1; then cat www.log; echo "release without www passed"; exit 1; fi
+          cat www.log
+          grep -F 'https://www.localhost/up: atsakymas 404' www.log
+          test "$(basename "$(readlink /srv/ftdsk/current)")" = a
+
       - name: Logs
         if: ${{ failure() }}
         run: docker compose -p ftdsk logs --tail=80
@@ -326,7 +377,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: make up
         run: |
@@ -380,7 +431,7 @@ jobs:
 
       - name: Screenshots
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: upload-screens
           path: ${{ runner.temp }}/shots
@@ -393,19 +444,11 @@ jobs:
           else
             echo 'LANDING_ENABLED=true' >> .env
           fi
-          ready=0
-          for i in $(seq 1 15); do
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/en)" = "200" ]; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" -ne 1 ]; then
-            docker compose restart app
-            docker compose up -d --wait --wait-timeout 120
-          fi
-          curl -fsS -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
+          # artisan serve, pamatęs pakeistą .env, persikrauna pats ir bet kada vėliau (CSP ar ZAP metu), todėl
+          # perkraunama visada: naujas procesas jau skaito pakeistą .env. Kartojama, kol atsidaro prievadas.
+          docker compose restart app
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null -w '/en %{http_code}\n' http://localhost:8000/en
           docker compose exec -T app php tests/ci/zap-seed.php > "$RUNNER_TEMP/zap-targets.json"
 
       - name: CSP check across public and cabinet pages (Chrome)
@@ -450,7 +493,7 @@ jobs:
 
       - name: ZAP reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-reports
           path: |

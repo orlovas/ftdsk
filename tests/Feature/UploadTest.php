@@ -379,6 +379,56 @@ class UploadTest extends TestCase
         $this->assertArrayHasKey($old->original_key, $this->originals->objects);
     }
 
+    public function test_a_name_taken_by_another_file_offers_a_free_numbered_name(): void
+    {
+        $album = $this->createAlbum('Vestuvės');
+        $this->store($album, $this->openOne($album, 'A/IMG.jpg', 5 * self::MB));
+        $this->store($album, $this->openOne($album, 'A/img (2).JPG', 4 * self::MB));
+
+        // „(2)“ užimtas (didžiosios raidės nesvarbios), „(3)“ – toje pačioje nutemptoje porcijoje.
+        $this->plan($album, [$this->file('A/IMG.jpg', 6 * self::MB), $this->file('A/IMG (3).jpg', self::MB), $this->file('A/new.jpg', self::MB)])
+            ->assertJsonPath('files.0.status', 'upload')
+            ->assertJsonPath('files.0.keep_as', 'A/IMG (4).jpg')
+            ->assertJsonMissingPath('files.1.keep_as')
+            ->assertJsonMissingPath('files.2.keep_as');
+    }
+
+    public function test_keeping_both_leaves_the_old_file_and_is_recognised_when_dropped_again(): void
+    {
+        $album = $this->createAlbum('Vestuvės');
+        $old = $this->openOne($album, 'IMG.jpg', 5 * self::MB);
+        $this->store($album, $old);
+
+        $this->plan($album, [$this->file('IMG.jpg', 6 * self::MB)])->assertJsonPath('files.0.keep_as', 'IMG (2).jpg');
+        $second = $this->openOne($album, 'IMG (2).jpg', 6 * self::MB);
+
+        // Įkėlimas nutrūko: neklausiama iš naujo, tęsiama tuo pačiu vardu ir ta pačia eilute.
+        $this->plan($album, [$this->file('IMG.jpg', 6 * self::MB)])
+            ->assertJsonPath('files.0.status', 'upload')
+            ->assertJsonPath('files.0.upload_as', 'IMG (2).jpg')
+            ->assertJsonMissingPath('files.0.keep_as');
+
+        $this->store($album, $second)->assertJson(['progress' => ['stored' => 2]]);
+
+        $this->assertNull($old->refresh()->deleted_at);
+        $this->plan($album, [$this->file('IMG.jpg', 6 * self::MB)])->assertJsonPath('files.0.status', 'done');
+        $this->plan($album, [$this->file('IMG.jpg', 5 * self::MB)])->assertJsonPath('files.0.status', 'done');
+        $this->plan($album, [$this->file('IMG.jpg', 7 * self::MB)])->assertJsonPath('files.0.keep_as', 'IMG (3).jpg');
+    }
+
+    public function test_a_kept_copy_is_recognised_even_when_an_earlier_number_is_free_again(): void
+    {
+        $album = $this->createAlbum('Vestuvės');
+        $this->store($album, $this->openOne($album, 'IMG.jpg', 5 * self::MB));
+        $second = $this->openOne($album, 'IMG (2).jpg', 6 * self::MB);
+        $this->store($album, $second);
+        $this->store($album, $this->openOne($album, 'IMG (3).jpg', 7 * self::MB));
+        $second->refresh()->forceFill(['deleted_at' => now()])->save();
+
+        $this->plan($album, [$this->file('IMG.jpg', 7 * self::MB)])->assertJsonPath('files.0.status', 'done');
+        $this->plan($album, [$this->file('IMG.jpg', 8 * self::MB)])->assertJsonPath('files.0.keep_as', 'IMG (2).jpg');
+    }
+
     public function test_an_interrupted_file_is_resumed_in_the_same_photo_row(): void
     {
         $this->travelTo('2026-11-15 12:00:00');

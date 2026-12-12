@@ -86,6 +86,24 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertSame($body, stream_get_contents($this->store->read($key)));
     }
 
+    public function test_erasing_removes_the_copy_and_its_partial_files_only(): void
+    {
+        $key = $this->prefix.'/photo';
+        $other = $this->prefix.'/photo2';
+        $body = random_bytes(100_000);
+        $this->store->put($key, $this->stream($body), hash('sha256', $body));
+        $this->store->put($other, $this->stream($body), hash('sha256', $body));
+        // Kaip po nutrūkusio kopijavimo: „{raktas}.{ulid}.part“.
+        $this->store->put($key.'.01JZZZZZZZZZZZZZZZZZZZZZZZ.part', $this->stream($body), hash('sha256', $body));
+
+        $this->store->erase($key);
+
+        $this->assertFalse($this->store->exists($key));
+        $this->assertTrue($this->store->exists($other));
+        $this->assertSame([], array_filter($this->store->partialFiles(), fn (array $file) => str_starts_with($file['path'], $this->prefix.'/')));
+        $this->store->erase($key);
+    }
+
     public function test_reading_a_missing_copy_is_reported_as_unavailable(): void
     {
         $this->assertFalse($this->store->exists($this->prefix.'/missing'));
@@ -201,6 +219,26 @@ class SftpArchiveStoreTest extends TestCase
         $this->assertNotNull($found[0]['modified']);
         // Sąrašas nieko nepašalino.
         $this->assertSame($found, $mine());
+    }
+
+    public function test_partial_files_of_one_directory_can_be_listed_and_erased_by_their_own_path(): void
+    {
+        try {
+            $this->store->put($this->prefix.'/photo', $this->stream('x'), hash('sha256', 'y'));
+            $this->fail('A mismatch must be reported.');
+        } catch (ArchiveMismatch) {
+            // Laukiama: lieka vienas *.part failas.
+        }
+
+        $found = $this->store->partialFiles($this->prefix);
+
+        $this->assertCount(1, $found);
+        $this->assertStringStartsWith($this->prefix.'/photo.', $found[0]['path']);
+        $this->assertSame([], $this->store->partialFiles($this->prefix.'/nera'));
+
+        $this->store->erase($found[0]['path']);
+
+        $this->assertSame([], $this->store->partialFiles($this->prefix));
     }
 
     public function test_a_missing_root_directory_is_an_error_not_an_empty_list(): void

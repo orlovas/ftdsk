@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\GuestAccess;
+use App\Enums\ZipVariant;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
@@ -11,7 +12,9 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
+use App\Support\PhotoOrder;
 use App\Support\PublicLink;
+use App\Support\Sections;
 use App\Zip\ZipOffer;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
@@ -46,14 +50,17 @@ class GalleryController extends Controller
         }
 
         $tiles = $this->tiles($album, $photographer, $previews);
+        $sorted = Sections::sort($tiles, $album->section_order ?? []);
 
         return $this->noindex(response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
             'author' => $this->author($album->account),
             // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
-            'cover' => $album->coverAmong($tiles),
-            'tiles' => $tiles,
+            // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.
+            'cover' => $album->coverAmong($tiles->sortBy('seq')->values()),
+            'tiles' => $sorted,
+            'anchors' => Sections::anchors($sorted),
             'zip' => $access->canDownload()
                 ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
@@ -73,13 +80,14 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        $tiles = $this->tiles($album, $photographer, $previews);
+        $tiles = Sections::sort($this->tiles($album, $photographer, $previews), $album->section_order ?? []);
         $index = $tiles->search(fn (array $tile) => $tile['id'] === $photo);
-        $tile = $index === false ? null : $tiles[$index];
 
-        if ($index === false || $tile === null) {
+        if ($index === false) {
             abort(404);
         }
+
+        $tile = $tiles[$index];
 
         return $this->noindex(response()->view('gallery.photo', [
             'album' => $album,
@@ -181,6 +189,7 @@ class GalleryController extends Controller
     /**
      * Visos galerijos atsisiuntimas ZIP dalimis (D-039, D-041): kol kuri nors neparuošta, puslapis pats atsinaujina.
      * Svečio el. pašto neprašome. Tik su atsisiuntimo teise; ką rodyti, sprendžia ZipOffer.
+     * Web dydis (?size=web, WS2) siūlomas tik tada, kai jį turi visos matomos nuotraukos.
      */
     public function zip(Request $request, string $photographer, string $gallery, ZipOffer $offer, GalleryAccess $guests): BaseResponse
     {
@@ -192,15 +201,23 @@ class GalleryController extends Controller
         }
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
+        $web = $offer->of($album, ZipVariant::Web);
+        $variant = $web === [] ? ZipVariant::Original : $this->zipVariant($request);
+        $query = $variant === ZipVariant::Web ? ['size' => $variant->value] : [];
         $parts = array_map(fn (array $offered) => [
             'files' => $offered['files'],
             'size' => Number::fileSize($offered['bytes'], precision: 1),
-            'url' => $offered['part'] === null ? null : GalleryLinks::route('gallery.zip.download', $address + ['part' => $offered['part']->id]),
-        ], $offer->of($album));
+            'url' => $offered['part'] === null ? null : GalleryLinks::route('gallery.zip.download', $address + ['part' => $offered['part']->id] + $query),
+        ], $variant === ZipVariant::Web ? $web : $offer->of($album));
 
         return $this->noindex(response()->view('gallery.zip', [
             'album' => $album,
             'parts' => $parts,
+            'variant' => $variant,
+            'sizes' => $web === [] ? [] : [
+                ZipVariant::Original->value => GalleryLinks::route('gallery.zip', $address),
+                ZipVariant::Web->value => GalleryLinks::route('gallery.zip', $address + ['size' => ZipVariant::Web->value]),
+            ],
             'refresh' => in_array(null, array_column($parts, 'url'), true) ? (int) config('ftdsk.zip.page_refresh_seconds') : null,
             'back' => GalleryLinks::route('gallery.show', $address),
         ]));
@@ -219,7 +236,8 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        $parts = $offer->of($album);
+        $variant = $this->zipVariant($request);
+        $parts = $offer->of($album, $variant);
 
         foreach ($parts as $index => $offered) {
             if ($offered['part']?->id !== $part) {
@@ -229,7 +247,7 @@ class GalleryController extends Controller
             $response = redirect()->away($originals->downloadUrl(
                 $offered['part']->key,
                 // Vardas iš adreso dalies, ne iš pavadinimo: be tarpų ir lietuviškų raidžių visose sistemose.
-                $album->slug.(count($parts) === 1 ? '' : '-'.($index + 1)).'.zip',
+                $album->slug.($variant === ZipVariant::Web ? '-web' : '').(count($parts) === 1 ? '' : '-'.($index + 1)).'.zip',
                 'application/zip',
                 now()->addHours((int) config('ftdsk.zip.link_ttl_hours')),
             ));
@@ -238,7 +256,15 @@ class GalleryController extends Controller
             return $this->noindex($response);
         }
 
-        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])));
+        // Pasenusi web dalis grąžina į web sąrašą: originalų sąraše svečias parsisiųstų kelis kartus daugiau.
+        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]
+            + ($variant === ZipVariant::Web ? ['size' => $variant->value] : []))));
+    }
+
+    /** Nežinoma ?size reikšmė – originalai. */
+    private function zipVariant(Request $request): ZipVariant
+    {
+        return $request->query('size') === ZipVariant::Web->value ? ZipVariant::Web : ZipVariant::Original;
     }
 
     /**
@@ -276,7 +302,8 @@ class GalleryController extends Controller
         $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
 
         // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
-        if ($return === GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
+        // Be užklausos dalies: „?size=web“ yra tas pats ZIP puslapis.
+        if (Str::before($return, '?') === GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
             && ! $guests->of($album, $request->session())->canDownload()) {
             $return = $back;
         }
@@ -352,11 +379,11 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
-        return $album->visiblePhotos()->with('previews')->get()
+        return PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode)
             ->map(fn (Photo $photo) => $this->tile($photo, $album, $photographer, $previews))
             ->values();
     }
@@ -364,7 +391,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -378,6 +405,8 @@ class GalleryController extends Controller
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,
             'style' => $photo->tileStyle(),
+            'section' => Sections::of($photo->original_name),
+            'seq' => (int) $photo->uploaded_seq,
         ];
     }
 

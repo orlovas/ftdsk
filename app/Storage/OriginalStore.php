@@ -8,8 +8,8 @@ use RuntimeException;
 
 /**
  * Originalų saugykla. Vienintelis kelias prie jos iš programos kodo (B-02, 0.4, 6 invariantas).
- * Metodų, kurie trina ar perrašo objektą, čia nėra tyčia (1 ir 2 invariantai). Iš programos rašoma tik dviem
- * būdais, abu tik tada, kai objekto dar nėra: writeZip() į „z/“ ir restore() į „o/“ (dingusio originalo atkūrimas).
+ * Perrašančių metodų čia nėra tyčia (1 invariantas); vienintelis trinantis – erase() (2 invarianto išimtis,
+ * D-364). Iš programos rašoma tik dviem būdais, abu tik tada, kai objekto dar nėra: writeZip() į „z/“ ir restore() į „o/“ (dingusio originalo atkūrimas).
  */
 interface OriginalStore
 {
@@ -71,4 +71,13 @@ interface OriginalStore
      *                          OriginalStoreUnavailable, kaip size()
      */
     public function writeZip(ZipKey $key, iterable $chunkFiles): void;
+
+    /**
+     * Fiziškai ištrina objektą (D-358, D-364). Kviečia TIK App\Services\TrashPurger (tikrina architektūros testas).
+     * Objekto nebuvimas – ne klaida, todėl kartoti saugu.
+     *
+     * @throws OriginalStoreUnavailable kai saugykla neatsako ar klysta (ryšys, 5xx)
+     * @throws RuntimeException kai saugykla atsisako (4xx: nėra teisės trinti)
+     */
+    public function erase(string $key): void;
 }

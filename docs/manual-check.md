@@ -103,5 +103,35 @@
    `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://test-slug.ftd.sk/`
    Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
 3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
-4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на адрес из `LANDING_SIGNUP_URL` (задать `LANDING_SIGNUP_URL=/registracija`; пустое значение ведёт на `/login`).
+4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
 5. CSP: `CSP_ENFORCE=true` включать только после раздела 4.3 без нарушений.
+
+## Banga 1: galerijos pagrindai (po PR #143–#151)
+
+Reikia aplanko su 5–6 savo nuotraukomis: du poaplankiai `1 Ceremonija` ir `2 Vakarėlis`, viena nuotrauka šaknyje. Įkelti jį į naują galeriją ir ją paskelbti.
+
+1. Pavadinimas ir data: kabinete atidaryti galeriją → „Pavadinimas ir data“, pakeisti abu, „Išsaugoti“. Galerijoje (kitame lange) nauji pavadinimas ir data, adresas tas pats.
+2. Skyriai: galerijoje nuotrauka iš šaknies viršuje be antraštės, toliau „1 Ceremonija“ ir „2 Vakarėlis“ su inkarais viršuje.
+3. Tvarka: „Nuotraukų tvarka“ → „Pagal failo vardą“, galerija persirikiuoja. Pažymėti paskutinę skyriaus nuotrauką → „Į pradžią“: ji skyriaus pirma, režimas „Rankinė“. Antrą skyrių pakelti „Aukštyn“: galerijoje jis pirmas.
+4. Vienodi vardai: pakeisti vienos nuotraukos turinį (pvz., pasukti ir išsaugoti tuo pačiu vardu) ir įkelti. Klausiama „Palikti abi / Pakeisti senąsias / Šių neįkelti“. Po „Palikti abi“ atsiranda „… (2)“. Tą patį failą įkėlus dar kartą nieko neklausiama ir niekas neįkeliama.
+5. Trynimas: ištrinti vieną nuotrauką (žymėjimas, „Suprantu“, „Ištrinti pažymėtas“). Galerijoje jos nebėra, meniu „Šiukšlinė“ ji yra; „Atkurti pažymėtas“ grąžina.
+6. Galerijos trynimas: „Ištrinti galeriją“ → galerijos adresas nebeatsidaro; „Šiukšlinė“ → „Atkurti“ → atsidaro.
+7. Telefone (po #141 ir #151): `/zip` rodo dydžio pasirinkimą; web dydžio ZIP atsisiunčia vardu `…-web.zip`.
+8. Pakvietimas (po `invite-terms-accepted`): `make invite`, atidaryti nuorodą, „Pradėti“; admin žurnale yra `terms_accepted` šiai paskyrai.
+9. Ilgos formos (po `max-input-vars`): `docker compose exec app php -r 'echo ini_get("max_input_vars"), PHP_EOL;'` → `10000`.
+
+## Šiukšlinė ir fizinis ištrynimas (po PR `trash-purge`)
+
+Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
+
+1. Kabinete ištrinti vieną nuotrauką, tada: `docker compose exec app php artisan ftdsk:purge-trash --dry-run`
+   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased`.
+
+Gamyboje, prieš įjungiant (vieną kartą):
+
+2. OVH: kibire išjungtos versijos (versioning), o programos rakto politika leidžia `DeleteObject`.
+3. Hetzner Storage Box: automatiniai momentiniai vaizdai (snapshots) laikomi ne ilgiau kaip 45 dienas (60 dienų skaičiuojama nuo ištrynimo, o 14 jų praeina šiukšlinėje); rankiniai senesni ištrinti.
+4. Bunny pull zonos talpyklos galiojimas ne ilgesnis kaip 45 dienos. Po pirmo tikro ištrynimo Bunny skydelyje patikrinti, kad nuotraukos aplanko `p/{albumas}/{nuotrauka}/` nebėra.
+5. OVH kibirui lifecycle taisyklė: nebaigtus multipart įkėlimus nutraukti po 7 dienų (`AbortIncompleteMultipartUpload`), kitaip nutrūkusių ZIP gabalai lieka.
+6. Serveryje: `ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk exec app php artisan ftdsk:purge-trash --dry-run'`
+   Peržiūrėti skaičius; tik tada į `.env` įrašyti `FTDSK_TRASH_PURGE=true` ir paleisti `deploy.sh --restart`.
