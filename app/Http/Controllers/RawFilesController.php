@@ -53,8 +53,9 @@ class RawFilesController extends Controller
     public function destroy(Request $request, Album $album, RawTransitions $transitions): RedirectResponse
     {
         // Tik įkelti: nebaigto įkėlimo šiukšlinėje nebūtų iš ko atkurti (jį po termino nutraukia SweepUploads).
-        $ids = $album->rawFiles()->whereNotNull('uploaded_at')->whereKey($this->ids($request, ['confirm' => ['accepted']]))
-            ->get()->map(fn (RawFile $raw): string => $raw->id)->values()->all();
+        $picked = $this->ids($request, ['confirm' => ['accepted']]);
+        $ids = array_values($album->rawFiles()->whereNotNull('uploaded_at')->whereKey($picked)->get()
+            ->map(fn (RawFile $raw): string => $raw->id)->all());
 
         if ($ids === []) {
             throw ValidationException::withMessages(['raw' => __('ftdsk.raw.none_selected')]);
