@@ -78,6 +78,20 @@ class Account extends Model implements HasLocalePreference
     }
 
     /**
+     * Atideda RAW terminą, jei iki jo liko mažiau nei $days dienų (ar jis jau praėjo): fotografas turi gauti laiškus ir
+     * spėti atsisiųsti. Ankstyvesniu terminas netampa.
+     */
+    public function postponeRawErasure(int $days): void
+    {
+        $earliest = Carbon::now()->addDays($days);
+
+        if ($this->raw_erase_after !== null && $this->raw_erase_after->isBefore($earliest)) {
+            $this->raw_erase_after = $earliest;
+            $this->save();
+        }
+    }
+
+    /**
      * Kalba, kuria siunčiami laiškai paskyros adresu (Mail::to($account)): nepasirinkta – numatytoji.
      */
     public function preferredLocale(): ?string

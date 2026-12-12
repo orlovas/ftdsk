@@ -138,7 +138,7 @@ Gamyboje, prieš įjungiant (vieną kartą):
 
 ## RAW (po PR `raw-r1` … `raw-r5`)
 
-Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus`. Kompiuterio Chrome arba Edge.
+Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus --slug=rawfoto`. Kompiuterio Chrome arba Edge.
 
 Vietoje, kasdienis kelias:
 
@@ -159,5 +159,5 @@ Priėmimas gamyboje (D-355, iki jo RAW viešai nežadamas). Failai sintetiniai �
 
 ftdsk+ pabaiga (vietoje):
 
-12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','plusfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
-13. Grąžinti ftdsk+ administravime: data dingsta.
+12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','rawfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
+13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.

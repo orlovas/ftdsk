@@ -6,6 +6,7 @@ use App\Enums\LoggedAction;
 use App\Enums\ReportStatus;
 use App\Jobs\SendAlbumBlockedNotice;
 use App\Jobs\SendReportDecision;
+use App\Models\Account;
 use App\Models\Admin;
 use App\Models\Album;
 use App\Models\ContentReport;
@@ -93,6 +94,12 @@ final class AlbumBlocker
 
             $reportId = $locked->blocked_report_id;
             $locked->forceFill(['blocked_at' => null, 'blocked_reason' => null, 'blocked_report_id' => null])->save();
+
+            // Kol galerija buvo užblokuota, apie jos RAW laiškų nebuvo (D-354): diena atsargos virš ilgiausio įspėjimo.
+            if ($locked->rawFiles()->whereNull('deleted_at')->exists()) {
+                Account::query()->lockForUpdate()->findOrFail($locked->account_id)
+                    ->postponeRawErasure((int) max([0, ...(array) config('ftdsk.raw.erase_notice_days')]) + 1);
+            }
 
             $this->log->admin($request, $admin, LoggedAction::AlbumUnblocked, $locked, $reportId === null ? [] : ['report_id' => $reportId]);
 

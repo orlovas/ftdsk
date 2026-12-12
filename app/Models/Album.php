@@ -118,7 +118,7 @@ class Album extends Model
 
     /**
      * Galerijų, kuriose yra atsisiunčiamų RAW, pavadinimai: laiškams apie ftdsk+ pabaigą ir RAW terminą (D-373).
-     * Užblokuotos neįtraukiamos: jų RAW nei atsisiųsti, nei trinami.
+     * Užblokuotos neįtraukiamos: jų RAW netrinami (atblokavus terminas atidedamas, AlbumBlocker).
      *
      * @return list<string>
      */

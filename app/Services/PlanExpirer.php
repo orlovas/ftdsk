@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * ftdsk+ galiojimo pabaiga (D-327, LIM2): paskyra perkeliama į Free ir išsiunčiami laiškai prieš pabaigą.
  *
  * Perkėlimas keičia tik tarifą: nuotraukos, albumai ir galerijos lieka, apimtis nemažinama, o nauji failai keliami pagal Free
- * ribas (Quota). Nieko netrinama (2 invariantas); tarifo trynimo terminai (D-064, D-264) iki betos pabaigos nevykdomi.
+ * ribas (Quota). Pati komanda nieko netrina; vienintelis terminas – RAW: po 90 dienų juos ištrina TrashPurger (D-354). Kiti
+ * tarifo trynimo terminai (D-064, D-264) iki betos pabaigos nevykdomi.
  * Paskyros stulpeliai quota_bytes, max_file_bytes ir max_devices (sutarta ranka) nekeičiami.
  */
 final class PlanExpirer
