@@ -29,6 +29,12 @@ class ArchitectureTest extends TestCase
         'app/Services/AlbumBlocker.php', // pranešimo sprendimas (R2)
     ];
 
+    /**
+     * RAW failo deleted_at keičia tik RawTransitions (Q-118, dėl Q-106). Šiame faile netikrinamas tik deleted_at;
+     * „status“ ir „archived_at“ jam draudžiami kaip visiems, o kad jis neliestų nuotraukų, tikrina RawStateTest.
+     */
+    private const RAW_STATE_OWNER = 'app/Services/RawTransitions.php';
+
     /** Saugyklos, kurių erase() įgyvendinime yra tikras trynimo kvietimas (D-364). */
     private const ERASING_STORES = [
         'app/Storage/S3OriginalStore.php',
@@ -80,6 +86,9 @@ class ArchitectureTest extends TestCase
             $checked = in_array($file, self::OTHER_STATUS_OWNERS, true)
                 ? array_map(fn (string $pattern): string => str_replace('status|', '', $pattern), $patterns)
                 : $patterns;
+            if ($file === self::RAW_STATE_OWNER) {
+                $checked = array_map(fn (string $pattern): string => str_replace('deleted_at|', '', $pattern), $checked);
+            }
             foreach ($checked as $pattern) {
                 foreach ($this->findAll($pattern, $this->codeWithoutComments($file)) as $hit) {
                     $violations[] = "$file: $hit";

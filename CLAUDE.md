@@ -40,10 +40,10 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 Dvi zonos (D-332). Kodo skaito tik Sergej ir tik raudonos zonos failus; likusį kodą saugo testai ir `pr-reviewer`.
 Kodėl failas čia – viena eilutė; kaip jis veikia – failo viršuje esančiame docblock, ne čia.
 
-### Raudona zona (ne daugiau 16 failų)
+### Raudona zona (ne daugiau 17 failų)
 
 Sąrašą keičia tik Sergej. Jei manai, kad naujas failas turėtų būti raudonas, parašyk klausimą PR apraše; sąrašo pats nekeisk.
-Mašina tikrina, kad failų ne daugiau kaip 16 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
+Mašina tikrina, kad failų ne daugiau kaip 17 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
 
 - `routes/web.php` – kurios maršrutų grupės kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
 - `app/Http/DeviceCookie.php` – įrenginio slapuko vardas, požymiai ir galiojimas; iš jo žetono randamas įrenginys.
@@ -54,6 +54,7 @@ Mašina tikrina, kad failų ne daugiau kaip 16 ir kad jie egzistuoja (`tests/Arc
 - `app/Services/GalleryAccess.php` – ką svečias gali kiekviename galerijos režime.
 - `app/Services/PhotoTransitions.php` – vienintelė vieta, kuri keičia nuotraukos būseną, `deleted_at` ir `archived_at` (invariantai 2, 3, 7).
 - `app/Services/UploadIntake.php` – kas priimama įkelti ir ar telpa į limitą.
+- `app/Services/RawTransitions.php` – vienintelė vieta, kuri keičia RAW failo būseną ir `deleted_at` (Q-106).
 - `app/Services/PhotoArchiver.php` – kada antra kopija laikoma patikrinta (3 invariantas).
 - `app/Services/OriginalRestorer.php` – vienintelė vieta, kuri programoje rašo į originalo raktą (1 ir 5 invariantai).
 - `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai).
