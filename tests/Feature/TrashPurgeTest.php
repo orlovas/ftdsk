@@ -194,6 +194,25 @@ class TrashPurgeTest extends TestCase
         $this->assertSame(['db/ftdsk-20261201T013000Z.dump.age'], array_keys($this->archive->contents));
     }
 
+    public function test_database_dumps_rotate_even_when_erasing_of_the_trash_is_off(): void
+    {
+        $photo = $this->copied('a.jpg');
+        $this->transitions->delete($this->album, [$photo->id]);
+        $this->travelTo('2027-03-01 02:30:00 UTC');
+        foreach (['20261201T013000Z', '20270228T013000Z'] as $at) {
+            $this->archive->place('db/ftdsk-'.$at.'.dump.age', $at);
+        }
+        config(['ftdsk.trash.purge_enabled' => false]);
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('database dumps: 1')->assertSuccessful();
+
+        $this->assertArrayNotHasKey('db/ftdsk-20261201T013000Z.dump.age', $this->archive->contents);
+        $this->assertArrayHasKey('db/ftdsk-20270228T013000Z.dump.age', $this->archive->contents);
+        $this->assertNull($photo->refresh()->purged_at);
+        $this->assertArrayHasKey($photo->original_key, $this->originals->objects);
+        $this->assertArrayHasKey($photo->original_key, $this->archive->contents);
+    }
+
     /** Apdorota nuotrauka su antra kopija. */
     private function copied(string $name): Photo
     {

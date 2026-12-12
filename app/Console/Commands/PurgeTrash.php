@@ -7,8 +7,9 @@ use App\Services\TrashPurger;
 use Illuminate\Console\Command;
 
 /**
- * Fiziškai ištrina tai, kas šiukšlinėje išbuvo terminą (D-358). Pagal tvarkaraštį kartą per parą, tik su
- * FTDSK_TRASH_PURGE=true; be jo ir rankinis paleidimas nieko netrina. --dry-run tik suskaičiuoja.
+ * Fiziškai ištrina tai, kas šiukšlinėje išbuvo terminą (D-358). Pagal tvarkaraštį kartą per parą. Be
+ * FTDSK_TRASH_PURGE=true iš šiukšlinės netrinama nieko; pasenusios duomenų bazės kopijos trinamos visada (D-365).
+ * --dry-run tik suskaičiuoja.
  */
 class PurgeTrash extends Command
 {
@@ -26,13 +27,12 @@ class PurgeTrash extends Command
         }
 
         if (! (bool) config('ftdsk.trash.purge_enabled')) {
-            $this->warn('erasing is off (FTDSK_TRASH_PURGE=false), nothing erased');
-
-            return self::SUCCESS;
+            $result = $purger->rotateDumps();
+            $this->warn('erasing is off (FTDSK_TRASH_PURGE=false), nothing erased from the trash; database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
+        } else {
+            $result = $purger->purge();
+            $this->line('erased – photos: '.$result['photos'].', RAW files: '.$result['raw'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
         }
-
-        $result = $purger->purge();
-        $this->line('erased – photos: '.$result['photos'].', RAW files: '.$result['raw'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
 
         if ($result['failed'] === 0) {
             return self::SUCCESS;

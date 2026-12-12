@@ -106,11 +106,11 @@ Schedule::command(ExpirePlans::class)
     ->dailyAt((string) config('ftdsk.plan.expire_at'))
     ->withoutOverlapping(10);
 
-// Šiukšlinės turinys, išbuvęs terminą, ištrinamas fiziškai (D-358). Tik su FTDSK_TRASH_PURGE=true.
+// Šiukšlinės turinys, išbuvęs terminą, ištrinamas fiziškai (D-358; tik su FTDSK_TRASH_PURGE=true) ir senėja duomenų
+// bazės kopijos (D-365; visada). Ką trinti, sprendžia komanda.
 Schedule::command(PurgeTrash::class)
     ->dailyAt((string) config('ftdsk.trash.purge_at'))
-    ->withoutOverlapping(120)
-    ->when(fn (): bool => (bool) config('ftdsk.trash.purge_enabled'));
+    ->withoutOverlapping(120);
 
 // Seni el. pašto keitimo prašymai (D-306).
 Schedule::command(PruneEmailChanges::class)

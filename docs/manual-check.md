@@ -125,7 +125,8 @@ Reikia aplanko su 5–6 savo nuotraukomis: du poaplankiai `1 Ceremonija` ir `2 V
 Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
 
 1. Kabinete ištrinti vieną nuotrauką, tada: `docker compose exec app php artisan ftdsk:purge-trash --dry-run`
-   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased`.
+   Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased from the trash`.
+   Senos duomenų bazės kopijos (`database dumps: N`) trinamos ir su išjungtu jungikliu.
 
 Gamyboje, prieš įjungiant (vieną kartą):
 
