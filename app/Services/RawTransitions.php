@@ -204,6 +204,32 @@ final class RawTransitions
     }
 
     /**
+     * Terminas po ftdsk+ (RawFile::scopeDueForErasure): po paskyros užraktu dar kartą patikrinama, ar vis dar metas –
+     * tarifas galėjo būti ką tik grąžintas. $erase ištrina objektą (TrashPurger); klaida palieka eilutę kaip buvo.
+     *
+     * @param  Closure(RawFile): void  $erase
+     * @return bool ar ištrinta
+     */
+    public function eraseExpired(RawFile $raw, Closure $erase): bool
+    {
+        return DB::transaction(function () use ($raw, $erase): bool {
+            Account::query()->lockForUpdate()->findOrFail($raw->album->account_id);
+            $locked = RawFile::query()->dueForErasure()->lockForUpdate()->find($raw->id);
+
+            if ($locked === null) {
+                return false;
+            }
+
+            $erase($locked);
+            $locked->deleted_at ??= Carbon::now();
+            $locked->purged_at = Carbon::now();
+            $locked->save();
+
+            return true;
+        });
+    }
+
+    /**
      * @param  Builder<RawFile>  $query
      */
     private function markDeleted(Builder $query, Carbon $at): int

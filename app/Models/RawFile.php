@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Plan;
 use App\Storage\OriginalStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -94,6 +95,19 @@ class RawFile extends Model
     {
         $query->whereNull('purged_at')->where('deleted_at', '<=', Photo::purgeBefore())
             ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
+    }
+
+    /**
+     * Pasibaigus ftdsk+ terminui (accounts.raw_erase_after, D-354) trinami visi paskyros RAW, ir gyvi. Sprendžia ir
+     * tarifas: grįžusios į ftdsk+ paskyros data nieko nebereiškia. Užblokuotos galerijos neliečiamos.
+     *
+     * @param  Builder<RawFile>  $query
+     */
+    public function scopeDueForErasure(Builder $query): void
+    {
+        $query->whereNull('purged_at')->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at')
+            ->whereHas('account', fn (Builder $account) => $account->where('plan', Plan::Free)
+                ->where('raw_erase_after', '<=', Carbon::now())));
     }
 
     /**

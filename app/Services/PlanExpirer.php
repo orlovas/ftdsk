@@ -6,7 +6,9 @@ use App\Enums\ActorType;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
 use App\Jobs\SendPlanNotice;
+use App\Jobs\SendRawEraseNotice;
 use App\Models\Account;
+use App\Models\Album;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,11 +61,13 @@ final class PlanExpirer
      * Pastato laiškus paskyroms, kurių ftdsk+ baigiasi po ftdsk.plan.notice_days dienų (pagal UTC datą). Kiekvienam
      * (paskyra, pabaigos data, dienos) – ne daugiau kaip vienas laiškas, nors komanda paleista kelis kartus.
      *
+     * Taip pat – prieš ištrinant RAW po ftdsk+ (D-354, Q-103), tik paskyroms, kurios RAW turi.
+     *
      * @return int kiek laiškų pastatyta į eilę
      */
     public function notify(): int
     {
-        $queued = 0;
+        $queued = $this->notifyRawErasing();
 
         foreach ((array) config('ftdsk.plan.notice_days') as $days) {
             $day = Carbon::now()->addDays((int) $days);
@@ -84,6 +88,34 @@ final class PlanExpirer
 
                 SendPlanNotice::dispatch($account->id, (int) $days);
                 $queued++;
+            }
+        }
+
+        return $queued;
+    }
+
+    private function notifyRawErasing(): int
+    {
+        $queued = 0;
+
+        foreach ((array) config('ftdsk.raw.erase_notice_days') as $days) {
+            $day = Carbon::now()->addDays((int) $days);
+
+            $accounts = Account::query()
+                ->where('plan', Plan::Free)
+                ->whereNotNull('email')
+                ->whereBetween('raw_erase_after', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->whereIn('id', Album::query()->withRaw()->select('account_id'))
+                ->orderBy('id')
+                ->get(['id', 'raw_erase_after']);
+
+            foreach ($accounts as $account) {
+                $key = 'raw-notice:'.$account->id.':'.$account->raw_erase_after?->format('Y-m-d').':'.$days;
+
+                if (Cache::add($key, true, Carbon::now()->addDays(3))) {
+                    SendRawEraseNotice::dispatch($account->id, (int) $days);
+                    $queued++;
+                }
             }
         }
 

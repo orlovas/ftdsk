@@ -482,6 +482,9 @@ return [
         // Naršyklė: kiek failų keliama vienu metu. Mažiau nei nuotraukų – vienas RAW iki 200 MB.
         'parallel' => 3,
         // Atsisiunčiant: kiek sekundžių be nė vieno baito laikoma, kad ryšys „pakibo“, ir užklausa kartojama.
+        // D-354, Q-103: po ftdsk+ pabaigos RAW saugomi tiek dienų; laiškai – likus tiek dienų.
+        'erase_after_days' => 90,
+        'erase_notice_days' => [30, 7],
         'download_stall_seconds' => 60,
         // Po tiek valandų nuo nuorodos galiojimo pabaigos neatsiradęs failas laikomas neįkeltu.
         'abandon_after_hours' => 6,

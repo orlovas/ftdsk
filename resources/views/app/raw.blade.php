@@ -15,6 +15,9 @@
     @if ($usage !== null)
         <p class="muted">{{ $usage }}</p>
     @endif
+    @if ($eraseAfter !== null)
+        <p class="error">{{ __('ftdsk.raw.erase_after', ['date' => $eraseAfter]) }}</p>
+    @endif
 
     @if (session('raw_deleted') !== null)
         <p role="status">{{ __('ftdsk.raw.deleted', ['count' => session('raw_deleted'), 'days' => (int) config('ftdsk.trash.days')]) }}</p>

@@ -11,6 +11,8 @@ use App\Storage\ArchiveStoreUnavailable;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Zip\ZipPartTransitions;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +23,8 @@ use Throwable;
 /**
  * Vienintelė vieta, kuri fiziškai trina objektus iš saugyklų (D-358, D-364; 2 invarianto išimtis).
  *
- * Trinama tik tai, kas šiukšlinėje išbuvo trash.days ir dar purge_grace_minutes (Photo::dueForPurge); operatoriaus
- * užblokuotos galerijos neliečiamos. Nuotrauka pažymima purged_at tik po to, kai ištrinti visi jos objektai: peržiūros,
+ * Trinama tik tai, kas šiukšlinėje išbuvo trash.days ir dar purge_grace_minutes (Photo::dueForPurge), ir RAW, kurių
+ * terminas po ftdsk+ praėjo (RawFile::dueForErasure); operatoriaus užblokuotos galerijos neliečiamos. Nuotrauka pažymima purged_at tik po to, kai ištrinti visi jos objektai: peržiūros,
  * originalas, antra kopija ir albumo ZIP dalys, kuriose ji galėjo būti; RAW failas – tik objektas saugykloje. Bet kuri
  * klaida palieka juos kitam kartui.
  * Eilutės duomenų bazėje lieka.
@@ -54,7 +56,8 @@ final class TrashPurger
     {
         return [
             'photos' => Photo::query()->dueForPurge()->count(),
-            'raw' => RawFile::query()->dueForPurge()->count(),
+            'raw' => RawFile::query()->dueForPurge()->pluck('id')
+                ->merge(RawFile::query()->dueForErasure()->pluck('id'))->unique()->count(),
             'albums' => $this->dueAlbums()->count(),
             'dumps' => count($this->expiredDumps()),
         ];
@@ -106,21 +109,41 @@ final class TrashPurger
         return ['photos' => $photos, 'raw' => $raw, 'albums' => $done, 'dumps' => $dumps, 'failed' => $this->failures];
     }
 
-    /** RAW turi tik vieną objektą: nei peržiūrų, nei antros kopijos, nei ZIP. */
+    /**
+     * RAW turi tik vieną objektą: nei peržiūrų, nei antros kopijos, nei ZIP. Dvi priežastys: šiukšlinės terminas ir
+     * terminas po ftdsk+ (D-354).
+     */
     private function purgeRaw(): int
+    {
+        $trashed = $this->eraseEach(RawFile::query()->dueForPurge(), function (RawFile $raw): bool {
+            $this->originals->erase($raw->original_key);
+            $this->raw->markPurged($raw);
+
+            return true;
+        });
+
+        return $trashed + $this->eraseEach(RawFile::query()->dueForErasure(), fn (RawFile $raw): bool => $this->raw
+            ->eraseExpired($raw, fn (RawFile $locked) => $this->originals->erase($locked->original_key)));
+    }
+
+    /**
+     * @param  Builder<RawFile>  $due
+     * @param  Closure(RawFile): bool  $erase
+     * @return int kiek ištrinta
+     */
+    private function eraseEach(Builder $due, Closure $erase): int
     {
         $purged = 0;
 
         // Tvarka atsitiktinė, kaip nuotraukų: nuolat krentantys objektai neužstoja likusių.
-        foreach (RawFile::query()->dueForPurge()->pluck('id')->shuffle()->chunk(500) as $ids) {
-            foreach (RawFile::query()->dueForPurge()->whereIn('id', $ids)->get() as $raw) {
+        foreach ((clone $due)->pluck('id')->shuffle()->chunk(500) as $ids) {
+            foreach ((clone $due)->whereIn('id', $ids)->get() as $raw) {
                 if ($this->stopped()) {
                     return $purged;
                 }
 
-                $purged += (int) $this->attempt('raw '.$raw->id, function () use ($raw): void {
-                    $this->originals->erase($raw->original_key);
-                    $this->raw->markPurged($raw);
+                $this->attempt('raw '.$raw->id, function () use ($raw, $erase, &$purged): void {
+                    $purged += (int) $erase($raw);
                 });
             }
         }

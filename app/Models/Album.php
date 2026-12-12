@@ -117,6 +117,25 @@ class Album extends Model
     }
 
     /**
+     * Galerijų, kuriose yra atsisiunčiamų RAW, pavadinimai: laiškams apie ftdsk+ pabaigą ir RAW terminą (D-373).
+     * Užblokuotos neįtraukiamos: jų RAW nei atsisiųsti, nei trinami.
+     *
+     * @return list<string>
+     */
+    public static function titlesWithRaw(string $accountId): array
+    {
+        return array_values(self::query()->withRaw()->where('account_id', $accountId)->orderBy('title')->pluck('title')->all());
+    }
+
+    /**
+     * @param  Builder<Album>  $query
+     */
+    public function scopeWithRaw(Builder $query): void
+    {
+        $query->whereNull('blocked_at')->whereHas('rawFiles', fn (Builder $files) => $files->whereNull('deleted_at')->whereNotNull('uploaded_at'));
+    }
+
+    /**
      * Nuotraukos, kurias svečias mato, albumo tvarka. Vienintelis šio sąrašo apibrėžimas: iš jo imami tinklelis,
      * peržiūra, atsisiuntimas ir viršelio pasirinkimas, todėl to, ko puslapyje nėra, negalima nei atidaryti, nei
      * atsisiųsti, nei padaryti viršeliu. Be pločio, aukščio (D-127) ar be abiejų variantų nuotrauka nerodoma:
