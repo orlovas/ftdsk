@@ -151,6 +151,8 @@ return [
             'link' => 'Link for guests',
         ],
         'upload' => [
+            'stopped' => 'The upload stopped: not every file was uploaded. Choose the same folder again.',
+            'busy' => 'These files were not added: earlier ones are still uploading. Add them when the upload finishes.',
             'hint' => 'Drop a folder with RAW files or choose it. Camera RAW up to :mb MB and .xmp are accepted.',
             'count' => ':done of :total',
             'checking' => 'Checking what needs uploading…',

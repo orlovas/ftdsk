@@ -555,6 +555,8 @@ return [
             'link' => 'Nuoroda svečiams',
         ],
         'upload' => [
+            'stopped' => 'Įkėlimas nutrūko: ne visi failai įkelti. Pasirink tą patį aplanką dar kartą.',
+            'busy' => 'Šie failai nepridėti: dar keliami ankstesni. Įkelk juos, kai įkėlimas baigsis.',
             'hint' => 'Nutempk aplanką su RAW failais arba pasirink jį. Tinka kameros RAW iki :mb MB ir .xmp.',
             'count' => ':done iš :total',
             'checking' => 'Tikrinama, ką reikia įkelti…',

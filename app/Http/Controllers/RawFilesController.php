@@ -8,6 +8,7 @@ use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Services\Quota;
+use App\Services\RawIntake;
 use App\Services\RawTransitions;
 use App\Storage\OriginalStore;
 use App\Support\DisplayTime;
@@ -165,6 +166,8 @@ class RawFilesController extends Controller
                 'sidecarExtensions' => config('ftdsk.raw.sidecar_extensions'),
                 'fileBytes' => (int) config('ftdsk.raw.file_bytes'),
                 'batchSize' => (int) config('ftdsk.raw.batch_size'),
+                // Trumpesnis nei stulpelis (512): jame dar turi tilpti numeris.
+                'nameLength' => RawIntake::NAME_LENGTH,
                 'maxFiles' => (int) config('ftdsk.upload.max_plan_files'),
                 'parallel' => (int) config('ftdsk.raw.parallel'),
                 'retryDelaysSeconds' => config('ftdsk.upload.retry_delays_seconds'),
