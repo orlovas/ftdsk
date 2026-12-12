@@ -121,6 +121,10 @@ final class TrashPurger
             return true;
         });
 
+        if (! (bool) config('ftdsk.raw.expiry_purge_enabled')) {
+            return $trashed;
+        }
+
         return $trashed + $this->eraseEach($this->raw->expired(), fn (RawFile $raw): bool => $this->raw
             ->eraseExpired($raw, fn (RawFile $locked) => $this->originals->erase($locked->original_key)));
     }
