@@ -11,5 +11,5 @@
     },
     "testFramework": "phpunit",
     "testFrameworkExtraArgs": "--testsuite=Feature,Architecture --exclude-filter=test_every_reserved_slug_fails_with_reserved_message",
-    "minMsi": 1
+    "minMsi": 76
 }
