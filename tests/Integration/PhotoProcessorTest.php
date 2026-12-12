@@ -256,6 +256,17 @@ class PhotoProcessorTest extends TestCase
         $this->assertCount(3, $this->previewFiles());
     }
 
+    public function test_an_animated_gif_becomes_ready_with_a_moving_view(): void
+    {
+        $photo = $this->accepted('booth.gif', SyntheticImages::gif(480, 240, 3));
+
+        $this->process($photo);
+
+        $this->assertSame(['gif', PhotoStatus::Ready], [$photo->refresh()->kind, $photo->status]);
+        $this->assertStringEndsWith('.webp', (string) $photo->previews()->where('variant', 'view')->value('key'));
+        $this->assertStringEndsWith('.jpg', (string) $photo->previews()->where('variant', 'web')->value('key'));
+    }
+
     public function test_processing_leaves_no_temporary_files_behind(): void
     {
         $before = glob(sys_get_temp_dir().'/php??????') ?: [];

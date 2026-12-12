@@ -521,7 +521,7 @@ class UploadTest extends TestCase
         $this->assertSame(['id' => $album->id, 'title' => 'Vestuvės'], $config['album']);
         $this->assertSame(['stored' => 1, 'stored_bytes' => self::MB, 'uploading' => 1, 'failed' => []], $config['progress']);
         $this->assertSame(25 * self::MB, $config['limits']['maxFileBytes']);
-        $this->assertSame(['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff'], $config['limits']['extensions']);
+        $this->assertSame(['jpg', 'jpeg', 'heic', 'png', 'tif', 'tiff', 'gif'], $config['limits']['extensions']);
         $this->assertSame(50, $config['limits']['batchSize']);
         $this->assertContains($config['limits']['parallel'], [4, 5, 6]);
         $this->assertSame(__('ftdsk.status.uploading'), $config['texts']['uploading']);

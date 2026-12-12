@@ -1,5 +1,6 @@
 <?php
 
+use App\Media\GifHandler;
 use App\Media\ImageHandler;
 
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
@@ -288,6 +289,14 @@ return [
             'web' => ['size' => 2048, 'format' => 'jpg', 'quality' => 85],
         ],
 
+        // GIF ribos (darbuotojo atmintis 768 MB). Drobė (plotis × aukštis) didesnė – „failed“: ji dekoduojama visa.
+        'max_gif_canvas_pixels' => 25_000_000,
+
+        // Judanti peržiūra: plotis × aukštis × kadrai ir gauto WebP baitai. Viršijus bet kurį – peržiūra nejudanti.
+        // Baitų riba – ir dėl svečio: peržiūra yra galerijos puslapyje, viršelyje ir įkeliama iš anksto.
+        'max_animation_pixels' => 50_000_000,
+        'max_animation_bytes' => 8_000_000,
+
         // Trūkstamų variantų (pvz., web prieš D-283 apdorotoms nuotraukoms) eilė. Darbuotojas ją ima paskutinę
         // (compose: --queue=mail,previews,backfill), todėl įkėlimų apdorojimo nestabdo.
         'backfill_queue' => 'backfill',
@@ -317,6 +326,12 @@ return [
                     'tiff' => 'image/tiff',
                 ],
                 'handler' => ImageHandler::class,
+                'max_bytes' => null,
+            ],
+            'gif' => [
+                'extensions' => ['gif' => 'image/gif'],
+                'handler' => GifHandler::class,
+                // Savos ribos nėra: ji pakeistų paskyros ribą (D-348).
                 'max_bytes' => null,
             ],
         ],
