@@ -97,6 +97,7 @@ class RawUploadController extends Controller
             + array_filter([
                 'reason' => $verdict->reason,
                 'stored_as' => in_array($verdict->storedName, ['', $verdict->file->name], true) ? null : $verdict->storedName,
+                'sha256' => $verdict->sha256,
             ], fn (?string $value) => $value !== null);
     }
 

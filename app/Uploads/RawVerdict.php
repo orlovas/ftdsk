@@ -17,5 +17,7 @@ final class RawVerdict
         public readonly string $storedName = '',
         /** Jau pradėta to paties failo eilutė. */
         public readonly ?RawFile $uploading = null,
+        /** „done“: jau laikomo failo SHA-256 naršyklei sulyginti (Q-117); null – fone dar neapskaičiuota. */
+        public readonly ?string $sha256 = null,
     ) {}
 }

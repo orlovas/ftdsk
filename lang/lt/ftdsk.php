@@ -571,6 +571,8 @@ return [
             'done' => 'Visi failai įkelti.',
             'done_with_problems' => 'Įkėlimas baigtas, bet ne visi failai įkelti. Sąrašas žemiau.',
             'nothing_new' => 'Naujų failų nėra – viskas jau įkelta.',
+            'comparing' => 'Tikrinama, ar jau įkelti failai sutampa: :done iš :total', // RU: Проверяем, совпадают ли уже загруженные файлы: :done из :total
+            'done_unchecked' => 'Ne visi failai patikrinti – neištrink jų iš kortelės. Sąrašas žemiau.', // RU: Не все файлы проверены — не стирай их с карты. Список ниже.
             'nothing_found' => 'Tarp pasirinktų nėra RAW failų.',
             'skipped' => 'Praleista ne RAW failų: :count',
             'refresh' => 'Atnaujinti sąrašą',
@@ -586,6 +588,7 @@ return [
                 'rejected' => 'nepriimta, pasirink aplanką dar kartą',
                 'different' => 'NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas. Pervadink šį failą ir įkelk dar kartą', // RU: НЕ загружен: под этим именем и размером уже загружен другой файл. Переименуй этот файл и загрузи ещё раз
                 'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, pasirink aplanką dar kartą', // RU: НЕ загружен: не удалось прочитать файл, выбери папку ещё раз
+                'unchecked' => 'NEPATIKRINTA: toks vardas ir dydis jau yra, bet turinys dar nesulygintas. Pasirink aplanką vėliau', // RU: НЕ проверено: такое имя и размер уже есть, но содержимое ещё не сверено. Выбери папку позже
             ],
         ],
         'link' => 'RAW failai',

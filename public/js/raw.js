@@ -19,7 +19,10 @@
             el[name] = document.getElementById('raw-' + name);
         });
 
-    var state = { working: false, aborted: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Set() };
+    var state = { working: false, comparing: false, aborted: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Set() };
+    // „Jau yra“ pagal vardą ir dydį: { item, sha256 } – turinys sulyginamas po įkėlimo (Q-117).
+    var existing = [];
+    var unchecked = 0;
     var renderQueued = false;
 
     function formatBytes(bytes) {
@@ -65,6 +68,8 @@
     }
 
     function clearProblems() {
+        existing = [];
+        unchecked = 0;
         state.problems.clear();
         el['problem-list'].textContent = '';
         el.problems.hidden = true;
@@ -95,9 +100,11 @@
         el['meter-fill'].style.width = (state.total ? 100 * state.done / state.total : 0) + '%';
         el.bytes.textContent = text(texts.count, { done: formatBytes(sent), total: formatBytes(state.totalBytes) });
         // „Įkelta“ – tik kai niekas nenutraukė: po klaidos ar atsisakymo sakoma, kad įkėlimas nutrūko.
-        el.status.textContent = state.working ? texts.uploading
+        // Vien nepatikrinti failai – ne nepavykęs įkėlimas, bet ir ne „viskas įkelta“.
+        el.status.textContent = state.working ? (state.comparing ? '' : texts.uploading)
             : state.aborted ? texts.stopped
-                : state.problems.size > 0 ? texts.done_with_problems : texts.done;
+                : state.problems.size === 0 ? texts.done
+                    : state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems;
         el.note.textContent = !state.working ? '' : navigator.onLine ? texts.keep_open : texts.offline;
     }
 
@@ -241,6 +248,7 @@
                 } else if (verdict.status === 'done') {
                     state.done++;
                     state.doneBytes += item.file.size;
+                    existing.push({ item: item, sha256: verdict.sha256 });
                 } else {
                     item.refused = true;
                     problem(item.name, verdict.reason);
@@ -292,6 +300,38 @@
     }
 
     // ---------------------------------------------------------------- failai
+
+    /**
+     * Failai, kurių nekėlėme, nes toks vardas ir dydis jau yra: ar tikrai tie patys. Kol serveris sumos neturi,
+     * sakoma „nepatikrinta“, o ne „jau yra“.
+     */
+    async function compareExisting() {
+        state.comparing = true;
+
+        for (var index = 0; index < existing.length; index++) {
+            var found = existing[index];
+            var local = null;
+
+            say(text(texts.comparing, { done: index + 1, total: existing.length }), false);
+
+            if (found.sha256) {
+                local = await common.sha256(found.item.file);
+            }
+
+            if (local === null) {
+                if (!state.problems.has(found.item.name)) {
+                    unchecked++;
+                }
+
+                problem(found.item.name, 'unchecked');
+            } else if (local !== found.sha256) {
+                problem(found.item.name, 'different');
+            }
+        }
+
+        say('', false);
+        state.comparing = false;
+    }
 
     /** Porcijos, kuriose RAW ir jo .xmp lieka kartu: tik tada serveris duoda jiems tą patį numerį. */
     function batches(items) {
@@ -408,6 +448,10 @@
                 items[index].fresh = verdict.status === 'upload';
                 keep.push(items[index]);
 
+                if (verdict.status === 'done') {
+                    existing.push({ item: items[index], sha256: verdict.sha256 });
+                }
+
                 if (items[index].fresh) {
                     fresh++;
                     state.total++;
@@ -415,19 +459,26 @@
                 }
             });
 
-            if (fresh === 0) {
-                say(state.problems.size === 0 ? texts.nothing_new : '', false);
-
-                return;
-            }
-
             say('', false);
 
-            for (var batch of batches(keep)) {
-                await sendBatch(batch);
+            if (fresh > 0) {
+                for (var batch of batches(keep)) {
+                    await sendBatch(batch);
+                }
+
+                el.refresh.hidden = false;
             }
 
-            el.refresh.hidden = false;
+            await compareExisting();
+
+            // Nieko nekėlus eigos bloko nėra, todėl išvada sakoma pranešimu.
+            if (fresh === 0) {
+                if (state.problems.size === 0) {
+                    say(texts.nothing_new, false);
+                } else {
+                    say(state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems, true);
+                }
+            }
         } catch (error) {
             state.aborted = true;
 
@@ -437,6 +488,7 @@
 
             console.error(error);
         } finally {
+            state.comparing = false;
             state.working = false;
             common.releaseAwake();
             render();
