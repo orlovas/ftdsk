@@ -19,7 +19,10 @@
             el[name] = document.getElementById('raw-' + name);
         });
 
-    var state = { working: false, aborted: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Set() };
+    var state = { working: false, comparing: false, aborted: false, total: 0, done: 0, totalBytes: 0, doneBytes: 0, sending: new Map(), problems: new Set() };
+    // „Jau yra“ pagal vardą ir dydį: { item, sha256 } – turinys sulyginamas po įkėlimo (Q-117).
+    var existing = [];
+    var unchecked = 0;
     var renderQueued = false;
 
     function formatBytes(bytes) {
@@ -65,6 +68,8 @@
     }
 
     function clearProblems() {
+        existing = [];
+        unchecked = 0;
         state.problems.clear();
         el['problem-list'].textContent = '';
         el.problems.hidden = true;
@@ -95,9 +100,11 @@
         el['meter-fill'].style.width = (state.total ? 100 * state.done / state.total : 0) + '%';
         el.bytes.textContent = text(texts.count, { done: formatBytes(sent), total: formatBytes(state.totalBytes) });
         // „Įkelta“ – tik kai niekas nenutraukė: po klaidos ar atsisakymo sakoma, kad įkėlimas nutrūko.
-        el.status.textContent = state.working ? texts.uploading
+        // Vien nepatikrinti failai – ne nepavykęs įkėlimas, bet ir ne „viskas įkelta“.
+        el.status.textContent = state.working ? (state.comparing ? '' : texts.uploading)
             : state.aborted ? texts.stopped
-                : state.problems.size > 0 ? texts.done_with_problems : texts.done;
+                : state.problems.size === 0 ? texts.done
+                    : state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems;
         el.note.textContent = !state.working ? '' : navigator.onLine ? texts.keep_open : texts.offline;
     }
 
@@ -241,6 +248,7 @@
                 } else if (verdict.status === 'done') {
                     state.done++;
                     state.doneBytes += item.file.size;
+                    existing.push({ item: item, sha256: verdict.sha256 });
                 } else {
                     item.refused = true;
                     problem(item.name, verdict.reason);
@@ -292,6 +300,65 @@
     }
 
     // ---------------------------------------------------------------- failai
+
+    /**
+     * Failai, kurių nekėlėme, nes toks vardas ir dydis jau yra: ar tikrai tie patys. Kol serveris sumos neturi,
+     * sakoma „nepatikrinta“, o ne „jau yra“.
+     */
+    async function compareExisting() {
+        if (existing.length === 0) {
+            return;
+        }
+
+        // Eiga rašoma tik į tuščią vietą: kitų pranešimų („šie failai nepridėti“, kvota) ištrinti negalima.
+        var shown = null;
+        var note = function (message) {
+            if (el.message.hidden || el.message.textContent === shown) {
+                say(message, false);
+                shown = message;
+            }
+        };
+
+        state.comparing = true;
+        render();
+
+        for (var index = 0; index < existing.length; index++) {
+            var found = existing[index];
+            var local = null;
+
+            note(text(texts.comparing, { done: index + 1, total: existing.length }));
+
+            if (found.sha256) {
+                local = await common.sha256(found.item.file);
+            }
+
+            if (local === null) {
+                if (!state.problems.has(found.item.name)) {
+                    unchecked++;
+                }
+
+                problem(found.item.name, 'unchecked');
+            } else if (local !== found.sha256) {
+                problem(found.item.name, 'different');
+            }
+        }
+
+        note('');
+        state.comparing = false;
+    }
+
+    /** Nieko nekėlus eigos bloko nėra, todėl išvada sakoma pranešimu; „šie failai nepridėti“ lieka šalia. */
+    function conclude() {
+        var clean = state.problems.size === 0;
+        var message = clean ? texts.nothing_new
+            : state.problems.size === unchecked ? texts.done_unchecked : texts.done_with_problems;
+
+        if (el.message.textContent === texts.busy) {
+            say(message + ' ' + texts.busy, true);
+        } else {
+            say(message, !clean);
+        }
+    }
 
     /** Porcijos, kuriose RAW ir jo .xmp lieka kartu: tik tada serveris duoda jiems tą patį numerį. */
     function batches(items) {
@@ -386,6 +453,12 @@
             var plan = await api(config.urls.plan, declared(items));
 
             if (plan.status === 422 || plan.data.quota) {
+                // Netilpus į kvotą „jau esančius“ vis tiek reikia sulyginti: fotografas gali trinti kortelę.
+                (plan.data.files || []).forEach(function (verdict, index) {
+                    if (verdict.status === 'done') {
+                        existing.push({ item: items[index], sha256: verdict.sha256 });
+                    }
+                });
                 say(plan.data.quota || texts.error, true);
 
                 return;
@@ -408,6 +481,10 @@
                 items[index].fresh = verdict.status === 'upload';
                 keep.push(items[index]);
 
+                if (verdict.status === 'done') {
+                    existing.push({ item: items[index], sha256: verdict.sha256 });
+                }
+
                 if (items[index].fresh) {
                     fresh++;
                     state.total++;
@@ -415,19 +492,14 @@
                 }
             });
 
-            if (fresh === 0) {
-                say(state.problems.size === 0 ? texts.nothing_new : '', false);
-
-                return;
-            }
-
             say('', false);
 
-            for (var batch of batches(keep)) {
-                await sendBatch(batch);
-            }
+            if (fresh > 0) {
+                for (var batch of batches(keep)) {
+                    await sendBatch(batch);
+                }
 
-            el.refresh.hidden = false;
+            }
         } catch (error) {
             state.aborted = true;
 
@@ -437,6 +509,14 @@
 
             console.error(error);
         } finally {
+            // Ir nutrūkus: vardai failų, kurių nekėlėme, turi būti pasakyti visada.
+            await compareExisting();
+
+            if (fresh === 0 && !state.aborted) {
+                conclude();
+            }
+
+            el.refresh.hidden = !(fresh > 0) || state.aborted;
             state.working = false;
             common.releaseAwake();
             render();

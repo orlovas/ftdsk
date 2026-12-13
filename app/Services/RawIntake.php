@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * RAW įkėlimo pradžia (D-352, D-353): kuriuos failus priimti, ar telpa į RAW limitą, ir pasirašytos nuorodos porcijomis.
  * Tas pats vardas ir dydis – tas pats failas; vardas tas pats, o dydis kitas – „[2]“ (dviejų kamerų numeriai sutampa).
+ * Nesuspaustų RAW dydis visų kadrų vienodas, todėl „jau yra“ naršyklė dar patikrina pagal SHA-256 (Q-117).
  */
 final class RawIntake
 {
@@ -130,6 +131,7 @@ final class RawIntake
                     $match->uploaded_at === null ? Verdict::UPLOAD : Verdict::DONE,
                     storedName: $match->original_name,
                     uploading: $match->uploaded_at === null ? $match : null,
+                    sha256: $match->uploaded_at === null ? null : $match->sha256,
                 );
                 $this->remember($renamed, $file, $match->original_name);
 
