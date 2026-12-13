@@ -142,6 +142,14 @@ return [
             'title' => 'Too many requests',
             'text' => 'Please wait a minute and try again.',
         ],
+        'expired' => [
+            'title' => 'This page has expired',
+            'text' => 'Go back, reload the page and try again.',
+        ],
+        'server_error' => [
+            'title' => 'Something went wrong',
+            'text' => 'The error is on our side. Please try again in a few minutes.',
+        ],
     ],
 
     // RAW (D-352). Juodraštis (Q-055).

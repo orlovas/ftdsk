@@ -550,6 +550,14 @@ return [
             'title' => 'Per daug užklausų',
             'text' => 'Palauk minutę ir bandyk dar kartą.',
         ],
+        'expired' => [
+            'title' => 'Puslapis paseno', // RU: страница устарела
+            'text' => 'Grįžk atgal, atnaujink puslapį ir bandyk dar kartą.', // RU: вернись назад, обнови страницу и попробуй ещё раз
+        ],
+        'server_error' => [
+            'title' => 'Kažkas nepavyko', // RU: что-то не получилось
+            'text' => 'Klaida mūsų pusėje. Pabandyk dar kartą po kelių minučių.', // RU: ошибка на нашей стороне, попробуй через несколько минут
+        ],
     ],
 
     // RAW (D-352). Juodraštis (Q-055).

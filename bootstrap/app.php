@@ -7,7 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,9 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Saugos antraštės visiems atsakymams, įskaitant administravimą ir klaidų puslapius.
         $middleware->append(SecurityHeaders::class);
 
-        // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš throttle:signed-links,
-        // kad 429 atsakymai galerijoje išeitų pasirinkta kalba.
-        $middleware->prependToPriorityList(ThrottleRequests::class, SetLocale::class);
+        // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš CSRF tikrinimą ir
+        // throttle:signed-links, kad 419 ir 429 atsakymai galerijoje išeitų pasirinkta kalba.
+        $middleware->prependToPriorityList(ShareErrorsFromSession::class, SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).
