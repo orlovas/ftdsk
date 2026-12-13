@@ -413,6 +413,8 @@ return [
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
             'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+            'different' => 'NEĮKELTA: tokiu vardu jau yra kitas failas. Pervadink šį failą ir įkelk dar kartą', // RU: НЕ загружен: под этим именем уже есть другой файл. Переименуй этот файл и загрузи ещё раз
+            'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, nutempk jį dar kartą', // RU: НЕ загружен: не удалось прочитать файл, перетащи его ещё раз
         ],
         // D-357: tuo pačiu vardu jau yra kitas failas.
         'choice' => [
@@ -584,6 +586,8 @@ return [
                 'name' => 'per ilgas failo vardas',
                 'failed' => 'įkelti nepavyko, pasirink aplanką dar kartą',
                 'rejected' => 'nepriimta, pasirink aplanką dar kartą',
+                'different' => 'NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas. Pervadink šį failą ir įkelk dar kartą', // RU: НЕ загружен: под этим именем и размером уже загружен другой файл. Переименуй этот файл и загрузи ещё раз
+                'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, pasirink aplanką dar kartą', // RU: НЕ загружен: не удалось прочитать файл, выбери папку ещё раз
             ],
         ],
         'link' => 'RAW failai',

@@ -17,6 +17,7 @@ use App\Storage\OriginalStoreUnavailable;
 use App\Support\DisplayTime;
 use App\Support\Limits;
 use App\Uploads\DeclaredFile;
+use App\Uploads\StoredContent;
 use App\Uploads\Verdict;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -95,11 +96,25 @@ class UploadController extends Controller
     /**
      * Naršyklė praneša, kad failas įkeltas; serveris pats patikrina objektą saugykloje (D-027).
      */
-    public function uploaded(Album $album, Photo $photo, PhotoTransitions $transitions): JsonResponse
+    public function uploaded(Request $request, Album $album, Photo $photo, PhotoTransitions $transitions, StoredContent $content): JsonResponse
     {
         abort_unless($photo->album_id === $album->id, 404);
+        $checksum = StoredContent::declaredChecksum($request);
 
         try {
+            if ($checksum !== null && $photo->deleted_at === null && $content->differs($photo->original_key, $checksum)) {
+                $photo = $transitions->refuseForeignContent($photo);
+
+                return response()->json([
+                    'status' => $photo->status->value,
+                    'stored' => false,
+                    'different' => true,
+                    // Nepriimta eilutė: tas pats failas keliamas iš naujo ir gauna naują raktą.
+                    'retry' => ! $photo->status->isStored(),
+                    'progress' => $this->progress($album),
+                ]);
+            }
+
             $photo = $transitions->verifyUpload($photo);
         } catch (OriginalStoreUnavailable $e) {
             report($e);

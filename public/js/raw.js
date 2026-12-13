@@ -166,12 +166,26 @@
     async function send(item, opened) {
         var status = await put(opened.url, item.file, opened.headers);
 
-        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        // 412: objektas jau yra (If-None-Match). Paprastai tai ankstesnis to paties failo PUT, kurio atsakymas nebeatėjo.
         if (status !== 412 && (status < 200 || status >= 300)) {
             return false;
         }
 
-        var confirmed = await api(config.urls.uploaded.replace('__RAW__', opened.raw), {});
+        var body = {};
+
+        // Po 412 saugykloje gali būti kitas failas: serveris sulygina turinį.
+        if (status === 412) {
+            body.sha256 = await common.sha256(item.file);
+
+            if (body.sha256 === null) {
+                item.refused = true;
+                problem(item.name, 'unverified');
+
+                return true;
+            }
+        }
+
+        var confirmed = await api(config.urls.uploaded.replace('__RAW__', opened.raw), body);
 
         if (confirmed.data.status === 'uploading') {
             return false;
@@ -182,7 +196,7 @@
             state.doneBytes += item.file.size;
         } else {
             item.refused = true;
-            problem(item.name, 'rejected');
+            problem(item.name, confirmed.data.status === 'different' ? 'different' : 'rejected');
         }
 
         return true;

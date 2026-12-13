@@ -138,6 +138,31 @@ final class PhotoTransitions
     }
 
     /**
+     * uploading → failed, kai saugykloje tuo raktu yra kitas turinys, nei kėlė naršyklė (S1b). Raktas ir objektas
+     * nekeičiami; kitas to paties failo įkėlimas gauna naują eilutę ir naują raktą, o priimtas jis šią eilutę pakeičia
+     * kaip bet kurią to paties vardo (replaceSameName). Jau priimtos nuotraukos neliečia.
+     */
+    public function refuseForeignContent(Photo $photo): Photo
+    {
+        return DB::transaction(function () use ($photo): Photo {
+            // Ta pati eilių tvarka kaip verifyUpload: pirma paskyra, paskui nuotrauka.
+            Account::query()->lockForUpdate()->findOrFail($photo->album->account_id);
+            $locked = Photo::query()->lockForUpdate()->findOrFail($photo->id);
+
+            if ($locked->status !== PhotoStatus::Uploading || $locked->deleted_at !== null) {
+                return $locked;
+            }
+
+            $locked->status = PhotoStatus::Failed;
+            $locked->save();
+
+            Log::warning('Upload refused: the stored object has other content.', ['photo' => $locked->id]);
+
+            return $locked;
+        });
+    }
+
+    /**
      * processing → ready: hash, matmenys, vidutinė spalva ir variantų eilutės įrašomos vienoje transakcijoje,
      * todėl „ready“ visada reiškia, kad visi variantai yra. Kitų būsenų ir pažymėtų deleted_at nuotraukų neliečia.
      */

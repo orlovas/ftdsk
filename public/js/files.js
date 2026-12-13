@@ -148,7 +148,32 @@ window.ftdskFiles = (function () {
         }
     }
 
+    var hashing = Promise.resolve();
+
+    /**
+     * Failo SHA-256 šešioliktainiu pavidalu arba null, kai apskaičiuoti nepavyko (failas pakeistas diske, nesaugus ryšys).
+     * Po vieną: visas failas laikomas atmintyje.
+     */
+    function sha256(file) {
+        hashing = hashing.then(function () {
+            return file.arrayBuffer().then(function (buffer) {
+                return crypto.subtle.digest('SHA-256', buffer);
+            }).then(function (digest) {
+                return Array.from(new Uint8Array(digest), function (byte) {
+                    return byte.toString(16).padStart(2, '0');
+                }).join('');
+            }).catch(function (error) {
+                console.error(error);
+
+                return null;
+            });
+        });
+
+        return hashing;
+    }
+
     return {
+        sha256: sha256,
         text: text,
         formatBytes: formatBytes,
         isIgnored: isIgnored,
