@@ -3,6 +3,7 @@
 namespace Tests\Integration;
 
 use App\Media\MediaRegistry;
+use App\Processing\GifStructure;
 use App\Processing\RenderedImage;
 use App\Processing\RenderedPreview;
 use Jcupitt\Vips\Image;
@@ -73,6 +74,65 @@ class GifRenderingTest extends TestCase
 
         $this->assertSame(['web'], array_column($rendered->previews, 'variant'));
         $this->assertSame('jpg', $this->preview($rendered, 'web')->extension);
+    }
+
+    /**
+     * libvips animacijos, nukirstos po pirmo kadro, klaida nelaiko – tik tyliai praranda kadrus.
+     */
+    public function test_a_truncated_animation_is_an_error_and_not_a_shorter_one(): void
+    {
+        $gif = SyntheticImages::gif(64, 32, 6);
+
+        // Viduryje kadro, ties viduriu failo ir be paskutinių baitų.
+        foreach ([intdiv(strlen($gif), 2), intdiv(strlen($gif) * 3, 4), strlen($gif) - 10] as $length) {
+            try {
+                $this->render(substr($gif, 0, $length));
+                $this->fail("A GIF cut to $length bytes was rendered.");
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('truncated', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_gif_without_the_closing_byte_is_whole(): void
+    {
+        $rendered = $this->render(substr(SyntheticImages::gif(64, 32, 3), 0, -1));
+
+        $this->assertSame('webp', $this->preview($rendered, 'view')->extension);
+    }
+
+    public function test_a_gif_without_the_last_block_terminator_is_whole(): void
+    {
+        $gif = SyntheticImages::gif(64, 32, 3);
+
+        $rendered = $this->render(substr($gif, 0, -2).';');
+
+        $this->assertSame('webp', $this->preview($rendered, 'view')->extension);
+    }
+
+    public function test_a_gif_cut_after_a_frame_control_block_is_truncated(): void
+    {
+        $gif = SyntheticImages::gif(64, 32, 3);
+
+        $this->assertTrue($this->isTruncated(substr($gif, 0, (int) strrpos($gif, "!\xF9") + 8)));
+    }
+
+    public function test_local_palettes_and_comments_are_walked_over(): void
+    {
+        // 1x1 GIF87a be bendros spalvų lentelės: komentaras ir kadras su sava keturių spalvų lentele.
+        $gif = 'GIF87a'.pack('vv', 1, 1)."\x00\x00\x00"."!\xFE\x02ok\x00"
+            .','.pack('vvvv', 0, 0, 1, 1)."\x81".str_repeat("\xFF", 12)."\x02\x02\x44\x01\x00;";
+
+        $this->assertFalse($this->isTruncated($gif));
+        $this->assertTrue($this->isTruncated(substr($gif, 0, -8)));
+    }
+
+    private function isTruncated(string $gif): bool
+    {
+        $path = tempnam(sys_get_temp_dir(), 'gif');
+        file_put_contents($path, $gif);
+
+        return GifStructure::isTruncated($path);
     }
 
     /**
