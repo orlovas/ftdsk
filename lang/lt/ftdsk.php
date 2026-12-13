@@ -31,11 +31,13 @@ return [
         'report_label' => 'ftd.sk/pranesti',
         'sections' => [
             ['title' => 'Kas yra beta', 'text' => 'ftdsk dar kuriamas. Beta metu paslauga nemokama, gali keistis ir kartais neveikti. Apie svarbius pakeitimus pranešime el. paštu. Prieš pradėdami imti mokestį, paskelbsime naujas sąlygas ir paprašysime su jomis sutikti.'],
-            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN tik iš Europos Ekonominės Erdvės serverių. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
+            // RU: …у RAW-файлов храним только одну копию.
+            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. RAW failų saugome tik vieną kopiją. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN tik iš Europos Ekonominės Erdvės serverių. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
             ['title' => 'Tavo atsakomybė', 'text' => 'Keli tik nuotraukas, kurias turi teisę skelbti, ir dalinkis galerijomis su tais, kuriems jos skirtos. Už slaptažodžius ir nuorodas, kurias siunti klientams, atsakai tu. Už nuotraukose esančių žmonių duomenis atsakai tu kaip duomenų valdytojas, o mes juos tvarkome tik tam, kad veiktų tavo galerijos.'],
             ['title' => 'Kas negalima', 'text' => 'Negalima kelti turinio, kuris pažeidžia kitų teises ar įstatymus: svetimų nuotraukų be leidimo, intymių nuotraukų be juose esančių žmonių sutikimo, bet kokio vaikų seksualinio išnaudojimo turinio, smurto ar neapykantos kurstymo. Negalima naudoti ftdsk kaip failų archyvo ne nuotraukoms.'],
             ['title' => 'Pranešimai apie turinį', 'text' => 'Jei galerijoje pamatei neteisėtą turinį, pranešk per formą :report. Pranešimą išnagrinėjame per 2 darbo dienas, akivaizdžiai sunkius atvejus – tą pačią dieną. Jei pranešimas pagrįstas, galeriją užblokuojame, bet nieko neištriname. Apie tai, kodėl užblokavome, galerijos savininkui parašome el. paštu, ir jis gali paprieštarauti.'],
-            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Serverio žurnalus su IP adresais saugome 30 dienų. Laiškus (prisijungimo nuorodas) siunčia Brevo. Paslaugą prižiūrintis žmogus mato paskyros duomenis (el. paštą, albumų ir failų pavadinimus, dydžius), bet ne nuotraukas; kiekviena tokia peržiūra įrašoma į žurnalą. Ištrintos nuotraukos ir galerijos iš karto nebematomos. 14 dienų jas gali atkurti iš šiukšlinės, po to jos ištrinamos visam laikui; iš visų kopijų, taip pat atsarginių, jos dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Kitko automatiškai netriname; jei nori, kad ištrintume visą paskyrą, parašyk mums – ištrinsime rankiniu būdu per mėnesį.'],
+            // RU: …после окончания ftdsk+ RAW-файлы храним 90 дней, предупредив за 30 и за 7 дней; затем удаляем. Больше ничего автоматически не удаляем.
+            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Serverio žurnalus su IP adresais saugome 30 dienų. Laiškus (prisijungimo nuorodas) siunčia Brevo. Paslaugą prižiūrintis žmogus mato paskyros duomenis (el. paštą, albumų ir failų pavadinimus, dydžius), bet ne nuotraukas; kiekviena tokia peržiūra įrašoma į žurnalą. Ištrintos nuotraukos ir galerijos iš karto nebematomos. 14 dienų jas gali atkurti iš šiukšlinės, po to jos ištrinamos visam laikui; iš visų kopijų, taip pat atsarginių, jos dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Pasibaigus ftdsk+, RAW failus saugome 90 dienų, perspėję likus 30 ir 7 dienoms; tada juos ištriname. Daugiau nieko automatiškai netriname; jei nori, kad ištrintume visą paskyrą, parašyk mums – ištrinsime rankiniu būdu per mėnesį.'],
             ['title' => 'Atsakomybės riba', 'text' => 'Darome viską, kad nuotraukos nedingtų: dvi kopijos pas skirtingus tiekėjus, kasdienė duomenų bazės kopija. Vis dėlto ftdsk skirtas darbams perduoti klientams, o ne archyvui saugoti, todėl laikyk ir savo kopiją. Beta metu, kai paslauga nemokama, mūsų atsakomybė ribojama 100 €, išskyrus tyčią ir didelį neatsargumą, o vartotojams – tiek, kiek leidžia įstatymas.'],
             ['title' => 'Taikoma teisė', 'text' => 'Taikoma Lietuvos Respublikos teisė, ginčai sprendžiami Lietuvos teismuose. Jei esi vartotojas, išlieki apsaugotas savo šalies įstatymų.'],
             ['title' => 'Kontaktai', 'text' => 'Klausimai, prašymai, pranešimai apie saugumo spragas ir kreipimaisi institucijų: hello@jodians.com (lietuvių ir anglų kalbomis).'],
@@ -411,6 +413,8 @@ return [
             'retrying' => 'nepavyksta įkelti, bandoma dar kartą',
             'quota' => 'netelpa į paskyros limitą',
             'busy' => 'tuo pačiu vardu dar keliamas kitas failas, nutempk dar kartą, kai įkėlimas baigsis', // RU: с этим именем ещё грузится другой файл, перетащи ещё раз после загрузки
+            'different' => 'NEĮKELTA: tokiu vardu jau yra kitas failas. Pervadink šį failą ir įkelk dar kartą', // RU: НЕ загружен: под этим именем уже есть другой файл. Переименуй этот файл и загрузи ещё раз
+            'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, nutempk jį dar kartą', // RU: НЕ загружен: не удалось прочитать файл, перетащи его ещё раз
         ],
         // D-357: tuo pačiu vardu jau yra kitas failas.
         'choice' => [
@@ -546,6 +550,14 @@ return [
             'title' => 'Per daug užklausų',
             'text' => 'Palauk minutę ir bandyk dar kartą.',
         ],
+        'expired' => [
+            'title' => 'Puslapis paseno', // RU: страница устарела
+            'text' => 'Grįžk atgal, atnaujink puslapį ir bandyk dar kartą.', // RU: вернись назад, обнови страницу и попробуй ещё раз
+        ],
+        'server_error' => [
+            'title' => 'Kažkas nepavyko', // RU: что-то не получилось
+            'text' => 'Klaida mūsų pusėje. Pabandyk dar kartą po kelių minučių.', // RU: ошибка на нашей стороне, попробуй через несколько минут
+        ],
     ],
 
     // RAW (D-352). Juodraštis (Q-055).
@@ -569,6 +581,8 @@ return [
             'done' => 'Visi failai įkelti.',
             'done_with_problems' => 'Įkėlimas baigtas, bet ne visi failai įkelti. Sąrašas žemiau.',
             'nothing_new' => 'Naujų failų nėra – viskas jau įkelta.',
+            'comparing' => 'Tikrinama, ar jau įkelti failai sutampa: :done iš :total', // RU: Проверяем, совпадают ли уже загруженные файлы: :done из :total
+            'done_unchecked' => 'Ne visi failai patikrinti – neištrink jų iš kortelės. Sąrašas žemiau.', // RU: Не все файлы проверены — не стирай их с карты. Список ниже.
             'nothing_found' => 'Tarp pasirinktų nėra RAW failų.',
             'skipped' => 'Praleista ne RAW failų: :count',
             'refresh' => 'Atnaujinti sąrašą',
@@ -582,6 +596,9 @@ return [
                 'name' => 'per ilgas failo vardas',
                 'failed' => 'įkelti nepavyko, pasirink aplanką dar kartą',
                 'rejected' => 'nepriimta, pasirink aplanką dar kartą',
+                'different' => 'NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas. Įdėk šį (su jo .xmp) į poaplankį ir pasirink aplanką dar kartą', // RU: НЕ загружен: под этим именем и размером уже загружен другой файл. Положи этот (вместе с его .xmp) в подпапку и выбери папку ещё раз
+                'unverified' => 'NEĮKELTA: nepavyko perskaityti failo, pasirink aplanką dar kartą', // RU: НЕ загружен: не удалось прочитать файл, выбери папку ещё раз
+                'unchecked' => 'NEPATIKRINTA: toks vardas ir dydis jau yra, bet turinys dar nesulygintas. Pasirink aplanką vėliau', // RU: НЕ проверено: такое имя и размер уже есть, но содержимое ещё не сверено. Выбери папку позже
             ],
         ],
         'link' => 'RAW failai',

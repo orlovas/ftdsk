@@ -81,7 +81,7 @@
 
     <script type="application/json" id="upload-config">@json($config)</script>
     <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
-    <script src="{{ asset('js/files.js') }}"></script>
-    <script src="{{ asset('js/share.js') }}"></script>
-    <script src="{{ asset('js/upload.js') }}"></script>
+    <script src="{{ asset('js/files.js') }}?v={{ filemtime(public_path('js/files.js')) }}"></script>
+    <script src="{{ asset('js/share.js') }}?v={{ filemtime(public_path('js/share.js')) }}"></script>
+    <script src="{{ asset('js/upload.js') }}?v={{ filemtime(public_path('js/upload.js')) }}"></script>
 @endsection

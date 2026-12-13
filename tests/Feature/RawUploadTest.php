@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use App\Jobs\ArchiveOriginal;
 use App\Models\Album;
 use App\Models\RawFile;
+use App\Services\RawTransitions;
 use App\Storage\ArchiveStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -282,6 +283,27 @@ class RawUploadTest extends TestCase
         $this->assertSame(0, $archive->puts);
         $this->assertSame(0, $this->album->photos()->count());
         $this->assertSame(0, $this->accountOf($this->device)->bytes_originals);
+    }
+
+    public function test_a_file_reported_as_stored_comes_with_its_checksum_once_it_is_known(): void
+    {
+        $raw = $this->opened('IMG_1.CR3', 100);
+        $this->originals->put($raw->original_key, 100);
+        $this->asDevice($this->device)->postJson(route('app.albums.raw.uploaded', ['album' => $this->album->id, 'raw' => $raw->id]))->assertOk();
+        $files = ['files' => [['name' => 'IMG_1.CR3', 'size' => 100]]];
+
+        foreach (['app.albums.raw.plan', 'app.albums.raw.open'] as $route) {
+            $this->asDevice($this->device)->postJson(route($route, $this->album), $files)
+                ->assertOk()->assertJsonPath('files.0.status', 'done')->assertJsonMissingPath('files.0.sha256');
+        }
+
+        $sha256 = str_repeat('ab', 32);
+        app(RawTransitions::class)->markVerified($raw->refresh(), $sha256);
+
+        foreach (['app.albums.raw.plan', 'app.albums.raw.open'] as $route) {
+            $this->asDevice($this->device)->postJson(route($route, $this->album), $files)
+                ->assertOk()->assertJsonPath('files.0.status', 'done')->assertJsonPath('files.0.sha256', $sha256);
+        }
     }
 
     private function createAlbum(string $device): Album

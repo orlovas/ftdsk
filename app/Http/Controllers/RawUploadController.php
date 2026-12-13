@@ -12,6 +12,7 @@ use App\Storage\OriginalStoreUnavailable;
 use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use App\Uploads\RawVerdict;
+use App\Uploads\StoredContent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Number;
@@ -57,12 +58,18 @@ class RawUploadController extends Controller
     /**
      * Naršyklė praneša, kad failas įkeltas; serveris pats patikrina objektą.
      */
-    public function uploaded(Album $album, RawFile $raw, RawTransitions $transitions): JsonResponse
+    public function uploaded(Request $request, Album $album, RawFile $raw, RawTransitions $transitions, StoredContent $content): JsonResponse
     {
         abort_unless($raw->album_id === $album->id, 404);
+        $checksum = StoredContent::declaredChecksum($request);
 
         try {
+            // Objektas – anksčiau įkeltas failas, ir jis priimamas; naršyklei pasakoma, kad jos failas neįkeltas.
             $raw = $transitions->confirmUpload($raw);
+
+            if ($checksum !== null && $raw->deleted_at === null && $content->differs($raw->original_key, $checksum)) {
+                return response()->json(['status' => 'different']);
+            }
         } catch (OriginalStoreUnavailable $e) {
             report($e);
 
@@ -90,6 +97,7 @@ class RawUploadController extends Controller
             + array_filter([
                 'reason' => $verdict->reason,
                 'stored_as' => in_array($verdict->storedName, ['', $verdict->file->name], true) ? null : $verdict->storedName,
+                'sha256' => $verdict->sha256,
             ], fn (?string $value) => $value !== null);
     }
 

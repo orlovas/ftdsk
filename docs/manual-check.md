@@ -144,7 +144,7 @@ Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan
 Vietoje, kasdienis kelias:
 
 1. Galerija → „RAW failai“, pasirinkti aplanką su keliais savo RAW ir vienu JPEG. Ekrane: „Visi failai įkelti.“, „Praleista ne RAW failų: 1“; po „Atnaujinti sąrašą“ visi „Paruošta“.
-2. Tas pats aplankas dar kartą: „Naujų failų nėra“.
+2. Palaukti, kol fono eilė apskaičiuos sumas (kelios minutės; anksčiau prie failų bus „NEPATIKRINTA“). Tas pats aplankas dar kartą: „Tikrinama, ar jau įkelti failai sutampa“, paskui „Naujų failų nėra“. Tada vieną failą pakeisti to paties dydžio turiniu (`printf 'X' | dd of=FAILAS bs=1 seek=100 conv=notrunc`, tik kopijoje) ir pasirinkti dar kartą: prie jo „NEĮKELTA: tokiu vardu ir dydžiu jau įkeltas kitas failas“.
 3. „Atsisiųsti visus į aplanką“ į tuščią aplanką: „Visi failai atsisiųsti.“; antrą kartą – tas pats, niekas nesiunčiama.
 4. Vieną failą ištrinti, atkurti šiukšlinėje; pasiekti, kad 14 dienų terminas jo nepaliestų (`ftdsk:purge-trash --dry-run` rodo `RAW files: 0`).
 5. Galerijai nuolatinis slaptažodis, įjungti „Leisti galerijos svečiams atsisiųsti RAW“, „Nuoroda svečiams“ atidaryti privačiame lange: slaptažodis, tada tas pats atsisiuntimas.
@@ -163,7 +163,7 @@ ftdsk+ pabaiga (vietoje):
 12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','rawfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
 13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.
 
-Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Jo neįjungti, kol `/salygos` sako „Kitko automatiškai netriname“.
+Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Įjungti galima tik kai serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta.
 
 Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
 `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`

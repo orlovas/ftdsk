@@ -15,6 +15,7 @@ use RuntimeException;
 final class AnimationRenderer
 {
     /**
+     * Nukirstą failą libvips gali priimti su mažiau kadrų (GifStructure).
      * GIF drobė dekoduojama į atmintį visa, todėl kelių baitų failas su milžiniška drobe užmuštų darbuotoją.
      * Matmenys skaitomi iš antraštės, pikseliai dar nedekoduojami. Kviečiama prieš bet kurį variantą.
      *
@@ -22,6 +23,10 @@ final class AnimationRenderer
      */
     public function assertDecodable(string $path): void
     {
+        if (GifStructure::isTruncated($path)) {
+            throw new RuntimeException('The GIF file is truncated.');
+        }
+
         $header = Image::newFromFile($path, ['fail_on' => (string) config('ftdsk.processing.fail_on')]);
 
         if ($header->width * $header->height > (int) config('ftdsk.processing.max_gif_canvas_pixels')) {

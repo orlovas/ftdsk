@@ -98,9 +98,7 @@
     }
 
     function retryDelay(attempt) {
-        var delays = limits.retryDelaysSeconds;
-
-        return delays[Math.min(attempt, delays.length - 1)];
+        return common.retryDelay(limits.retryDelaysSeconds, attempt);
     }
 
     function fail(error) {
@@ -120,23 +118,8 @@
      */
     async function api(target, body) {
         for (var attempt = 0; ; attempt++) {
-            var response = null;
-
-            try {
-                response = await fetch(target, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': config.csrf,
-                    },
-                    body: JSON.stringify(body || {}),
-                });
-            } catch (networkError) {
-                // Nėra ryšio: laukiama ir bandoma vėl.
-                response = null;
-            }
+            // Nėra ryšio – null: laukiama ir bandoma vėl.
+            var response = await common.post(target, config.csrf, body);
 
             if (response !== null && response.status === 419) {
                 // Baigėsi puslapio seansas. Perkrovus eilė atkuriama, todėl perkrauname vieną kartą.
@@ -443,7 +426,7 @@
     function hasFreshUrl(fileId) {
         var entry = signed.get(fileId);
 
-        return Boolean(entry) && entry.expiresAt - Date.now() > limits.urlReuseMarginMinutes * 60000;
+        return Boolean(entry) && common.isFresh(entry.expiresAt, limits.urlReuseMarginMinutes);
     }
 
     async function signOne(fileId) {
@@ -558,14 +541,34 @@
         confirming++;
 
         try {
-            var confirmed = await api(url('uploaded', photo), {});
+            var body = {};
+
+            // Po 412 saugykloje gali būti kitas failas: serveris sulygina turinį.
+            if (existed) {
+                body.sha256 = await common.sha256(file.data);
+
+                if (body.sha256 === null) {
+                    state.problems.set(file.name, reasonText('unverified'));
+                    forget(fileId);
+
+                    return;
+                }
+            }
+
+            var confirmed = await api(url('uploaded', photo), body);
 
             applyProgress(confirmed.data.progress);
+
+            if (confirmed.data.retry) {
+                retry(fileId);
+
+                return;
+            }
 
             if (confirmed.data.stored) {
                 state.problems.delete(file.name);
             } else {
-                state.problems.set(file.name, reasonText('failed'));
+                state.problems.set(file.name, reasonText(confirmed.data.different ? 'different' : 'failed'));
             }
 
             // Kol laukta atsakymo, „vaiduoklį“ galėjo nutempti iš naujo: failo id tas pats, bet tai jau naujas
@@ -596,7 +599,7 @@
             return;
         }
 
-        // 412: objektas jau yra (If-None-Match) – ankstesnis PUT pavyko, tik atsakymas nebeatėjo. Tikrina serveris.
+        // 412: objektas jau yra (If-None-Match). Paprastai tai ankstesnis to paties failo PUT, kurio atsakymas nebeatėjo.
         if (error && error.status === 412) {
             attempts.delete(fileId);
             confirm(fileId, true);

@@ -142,6 +142,14 @@ return [
             'title' => 'Too many requests',
             'text' => 'Please wait a minute and try again.',
         ],
+        'expired' => [
+            'title' => 'This page has expired',
+            'text' => 'Go back, reload the page and try again.',
+        ],
+        'server_error' => [
+            'title' => 'Something went wrong',
+            'text' => 'The error is on our side. Please try again in a few minutes.',
+        ],
     ],
 
     // RAW (D-352). Juodraštis (Q-055).
@@ -165,6 +173,8 @@ return [
             'done' => 'All files uploaded.',
             'done_with_problems' => 'Upload finished, but not every file was uploaded. See the list below.',
             'nothing_new' => 'No new files – everything is already uploaded.',
+            'comparing' => 'Checking that stored files match: :done of :total',
+            'done_unchecked' => 'Not every file was checked – do not erase them from the card. See the list below.',
             'nothing_found' => 'There are no RAW files among the selected ones.',
             'skipped' => 'Non-RAW files skipped: :count',
             'refresh' => 'Refresh the list',
@@ -178,6 +188,9 @@ return [
                 'name' => 'the file name is too long',
                 'failed' => 'upload failed, choose the folder again',
                 'rejected' => 'not accepted, choose the folder again',
+                'different' => 'NOT uploaded: a different file with this name and size is already stored. Put this one (with its .xmp) into a subfolder and choose the folder again',
+                'unverified' => 'NOT uploaded: the file could not be read, choose the folder again',
+                'unchecked' => 'NOT checked: this name and size already exist, but the content is not compared yet. Choose the folder again later',
             ],
         ],
         'link' => 'RAW files',
