@@ -496,6 +496,8 @@ return [
         // Kiek nuorodų vienoje porcijoje ir kiek minučių jos galioja: lėtu ryšiu didelė porcija nespėtų.
         'batch_size' => 10,
         'url_ttl_minutes' => 60,
+        // Naršyklė: ką tik gautą nuorodą tiek sekundžių naudoja netikrinusi termino (jos laikrodis gali skubėti).
+        'url_trust_seconds' => 60,
         // Naršyklė: kiek failų keliama vienu metu. Mažiau nei nuotraukų – vienas RAW iki 200 MB.
         'parallel' => 3,
         // D-354, Q-103: po ftdsk+ pabaigos RAW saugomi tiek dienų; laiškai – likus tiek dienų.

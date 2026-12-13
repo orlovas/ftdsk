@@ -9,4 +9,4 @@
 
 <script type="application/json" id="raw-download-config">@json($download)</script>
 @include('partials.files-js')
-<script src="{{ asset('js/raw-download.js') }}"></script>
+<script src="{{ asset('js/raw-download.js') }}?v={{ filemtime(public_path('js/raw-download.js')) }}"></script>

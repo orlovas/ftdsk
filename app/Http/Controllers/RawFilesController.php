@@ -174,6 +174,8 @@ class RawFilesController extends Controller
                 'maxFiles' => (int) config('ftdsk.upload.max_plan_files'),
                 'parallel' => (int) config('ftdsk.raw.parallel'),
                 'retryDelaysSeconds' => config('ftdsk.upload.retry_delays_seconds'),
+                'urlReuseMarginMinutes' => (int) config('ftdsk.upload.url_reuse_margin_minutes'),
+                'urlTrustSeconds' => (int) config('ftdsk.raw.url_trust_seconds'),
             ],
             'texts' => __('ftdsk.raw.upload'),
         ];
