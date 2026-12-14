@@ -438,6 +438,8 @@ return [
     // Svečių atranka (docs/favorites.md). Riba saugo duomenų bazę nuo išgalvotų adresų.
     'favorites' => [
         'max_guests_per_album' => 500,
+        // Didžiausias N, kurį fotografas gali nurodyti adresui (stulpelis – smallint).
+        'max_pick_limit' => 5000,
     ],
 
     'gallery_access' => [

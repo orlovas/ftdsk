@@ -148,7 +148,7 @@ class GuestListTest extends TestCase
                 ->assertSeeInText('Vestuvės')
                 ->assertSeeInText('ona@example.test')
                 ->assertSeeInText('1 iš 30')
-                ->assertSeeInText(route('app.albums.show', ['album' => $this->album->id]));
+                ->assertSeeInText(route('app.albums.guests', ['album' => $this->album->id]));
 
             return true;
         });
