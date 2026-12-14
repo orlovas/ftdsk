@@ -2,34 +2,49 @@
 
 namespace App\Services;
 
+use App\Models\Album;
 use App\Models\Guest;
+use App\Models\Photo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Vienintelė vieta, kuri rašo svečių širdeles (guest_marks). Ar nuotrauka matoma ir ar svečias gali žymėti, patikrina
- * kviečiantysis.
+ * Vienintelė vieta, kuri rašo svečių širdeles (guest_marks). Ar svečias gali žymėti, patikrina kviečiantysis.
  */
 final class GuestMarks
 {
     /**
-     * Pažymėtos ir neištrintos: ištrinta iš sąrašo dingsta, atkurta grįžta (F6).
+     * Pažymėtos ir galerijoje matomos: ištrinta iš sąrašo dingsta, atkurta grįžta (F6); pakeistas failas, kol jis
+     * apdorojamas ar jei apdoroti nepavyko, neskaičiuojamas.
      *
      * @return list<string>
      */
     public function ids(Guest $guest): array
     {
-        return array_values($guest->marked()->whereNull('photos.deleted_at')->orderBy('photos.uploaded_seq')->pluck('photos.id')->all());
+        return array_values($this->visible($guest)->pluck('id')->all());
     }
 
     public function count(Guest $guest): int
     {
-        return $guest->marked()->whereNull('photos.deleted_at')->count();
+        return $this->visible($guest)->reorder()->count();
     }
 
-    public function mark(Guest $guest, string $photoId): void
+    /**
+     * @return bool false – tokios nuotraukos svečias šioje galerijoje nemato
+     */
+    public function mark(Guest $guest, string $photoId): bool
     {
-        DB::table('guest_marks')->insertOrIgnore(['guest_id' => $guest->id, 'photo_id' => $photoId, 'created_at' => Carbon::now()]);
+        return DB::transaction(function () use ($guest, $photoId): bool {
+            // Dalijamas nuotraukos užraktas: kitaip tuo pačiu metu keičiamas failas paliktų širdelę ant senos versijos.
+            if ($guest->album->visiblePhotos()->whereKey($photoId)->sharedLock()->first() === null) {
+                return false;
+            }
+
+            DB::table('guest_marks')->insertOrIgnore(['guest_id' => $guest->id, 'photo_id' => $photoId, 'created_at' => Carbon::now()]);
+
+            return true;
+        });
     }
 
     public function unmark(Guest $guest, string $photoId): void
@@ -50,5 +65,14 @@ final class GuestMarks
             ->map(fn (object $mark): array => ['guest_id' => $mark->guest_id, 'photo_id' => $to, 'created_at' => $mark->created_at])
             ->values()->all());
         DB::table('guest_marks')->whereIn('photo_id', $from)->delete();
+    }
+
+    /**
+     * @return HasMany<Photo, Album>
+     */
+    private function visible(Guest $guest): HasMany
+    {
+        return $guest->album->visiblePhotos()
+            ->whereIn('id', DB::table('guest_marks')->select('photo_id')->where('guest_id', $guest->id));
     }
 }

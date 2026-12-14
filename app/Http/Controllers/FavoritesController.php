@@ -12,6 +12,7 @@ use App\Services\GuestSessions;
 use App\Support\AccountEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -42,8 +43,20 @@ final class FavoritesController extends GalleryController
             throw new ApiError('invalid_email', 422);
         }
 
+        // Nauji adresai – su atskira valandos riba: kitaip vienas tinklas per pusvalandį užimtų visas galerijos vietas.
+        if (! $album->guests()->where('email', $input['email'])->exists() && ! RateLimiter::attempt(
+            'guest-new:'.$album->id.':'.$this->access->guestNetwork($request),
+            (int) config('ftdsk.rate_limits.new_guests_per_hour'),
+            fn (): bool => true,
+            3600,
+        )) {
+            throw new ApiError('rate_limited', 429);
+        }
+
         $guest = $this->sessions->identify($album, $request->session(), $input['email'])
             ?? throw new ApiError('guests_full', 403);
+        // Naujas sesijos id (CSRF žetonas lieka): iki prisistatymo žinotas id svečio sąrašo neatvers.
+        $request->session()->migrate();
 
         return $this->state($album, $guest);
     }
@@ -53,9 +66,7 @@ final class FavoritesController extends GalleryController
         $album = $this->markedAlbum($request, $photographer, $gallery);
         $guest = $this->guest($request, $album);
         // Tik tai, ką svečias mato puslapyje: kitos galerijos, ištrinta ar dar neapdorota – 404.
-        abort_unless($album->visiblePhotos()->whereKey($photo)->exists(), 404);
-
-        $this->marks->mark($guest, $photo);
+        abort_unless($this->marks->mark($guest, $photo), 404);
 
         return $this->marked($guest, true);
     }
