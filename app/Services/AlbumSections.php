@@ -8,6 +8,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Support\Sections;
 use App\Uploads\DeclaredFile;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,15 +51,17 @@ final class AlbumSections
      */
     public function add(Album $album, string $name): bool
     {
-        $names = $this->names($album);
+        return $this->locked($album, function () use ($album, $name): bool {
+            $names = $this->names($album);
 
-        if ($this->match($names, $name) !== null) {
-            return false;
-        }
+            if ($this->match($names, $name) !== null) {
+                return false;
+            }
 
-        $this->reorder($album, [...$names, $name]);
+            $this->write($album, [...$names, $name]);
 
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -68,8 +71,7 @@ final class AlbumSections
      */
     public function reorder(Album $album, array $first): void
     {
-        $album->section_order = array_values(array_unique([...$first, ...$this->names($album)]));
-        $album->save();
+        $this->locked($album, fn () => $this->write($album, $first));
     }
 
     /**
@@ -77,10 +79,8 @@ final class AlbumSections
      */
     public function rename(Album $album, string $from, string $to): string
     {
-        return DB::transaction(function () use ($album, $from, $to): string {
-            // Ta pati paskyros eilutė, kurią rakina įkėlimas ir trynimas: vardai nesikeičia po kojomis.
-            Account::query()->lockForUpdate()->findOrFail($album->account_id);
-            $names = $this->names($album->refresh());
+        return $this->locked($album, function () use ($album, $from, $to): string {
+            $names = $this->names($album);
 
             if (! in_array($from, $names, true)) {
                 return self::NOT_FOUND;
@@ -108,6 +108,34 @@ final class AlbumSections
             $album->save();
 
             return self::RENAMED;
+        });
+    }
+
+    /**
+     * @param  list<string>  $first
+     */
+    private function write(Album $album, array $first): void
+    {
+        $album->section_order = array_values(array_unique([...$first, ...$this->names($album)]));
+        $album->save();
+    }
+
+    /**
+     * Ta pati paskyros eilutė, kurią rakina įkėlimas ir trynimas: vardai nesikeičia po kojomis, o albumas perskaitomas
+     * jau po užrakto, todėl vienalaikė užklausa neperrašo svetimo pakeitimo.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    private function locked(Album $album, Closure $change): mixed
+    {
+        return DB::transaction(function () use ($album, $change) {
+            Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            $album->refresh();
+
+            return $change();
         });
     }
 

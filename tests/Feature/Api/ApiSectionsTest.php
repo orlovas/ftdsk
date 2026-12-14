@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Album;
+use App\Services\AlbumSections;
 use App\Services\ApiTokens;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -76,6 +77,38 @@ class ApiSectionsTest extends TestCase
         }
 
         $this->assertNull($foreign->fresh()?->section_order);
+    }
+
+    public function test_without_a_token_an_album_that_exists_looks_like_one_that_does_not(): void
+    {
+        foreach ([$this->album->id, str_repeat('0', 26)] as $id) {
+            $this->asNewBrowser();
+            $this->postJson('/api/v1/albums/'.$id.'/sections', ['name' => 'x'])->assertUnauthorized()->assertJson(['error' => 'unauthorized']);
+        }
+    }
+
+    public function test_a_request_holding_an_older_album_does_not_drop_a_section_added_meanwhile(): void
+    {
+        $sections = app(AlbumSections::class);
+        $older = Album::query()->findOrFail($this->album->id);
+
+        $sections->add($this->album, 'Rytas');
+        $sections->add($older, 'Vakaras');
+
+        $this->assertSame(['Rytas', 'Vakaras'], $this->album->fresh()?->section_order);
+    }
+
+    public function test_renaming_takes_the_trashed_photos_along_and_refuses_names_that_grow_too_long(): void
+    {
+        $trashed = $this->ready('Vakaras/a.jpg');
+        $trashed->forceFill(['deleted_at' => now()])->save();
+        $this->ready('Vakaras/'.str_repeat('b', 490).'.jpg');
+        $path = '/albums/'.$this->album->id.'/sections';
+
+        $this->api('patch', $path, ['from' => 'Vakaras', 'to' => str_repeat('c', 100)])->assertStatus(422)->assertJson(['error' => 'invalid_request']);
+        $this->api('patch', $path, ['from' => 'Vakaras', 'to' => 'Naktis'])->assertOk();
+
+        $this->assertSame('Naktis/a.jpg', $trashed->fresh()?->original_name);
     }
 
     private function sections(): string
