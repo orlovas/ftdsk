@@ -24,6 +24,8 @@ final class Verdict
         // klausti); uploadAs – vardas, kurį fotografas jau pasirinko, o įkėlimas nutrūko (klausti nereikia).
         public readonly ?string $keepAs = null,
         public readonly ?string $uploadAs = null,
+        // Tik „done“: jau priimta nuotrauka, su kuria failas sutapo.
+        public readonly ?Photo $existing = null,
     ) {}
 
     /**
@@ -53,9 +55,9 @@ final class Verdict
     /**
      * Toks pat failas (vardas ir dydis) albume jau priimtas (D-075).
      */
-    public static function done(DeclaredFile $file): self
+    public static function done(DeclaredFile $file, Photo $existing): self
     {
-        return new self($file, self::DONE);
+        return new self($file, self::DONE, existing: $existing);
     }
 
     public static function rejected(DeclaredFile $file, string $reason): self

@@ -10,7 +10,7 @@ use App\Media\MediaRegistry;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\GalleryShare;
-use App\Services\PhotoTransitions;
+use App\Services\UploadCompletion;
 use App\Services\UploadIntake;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
@@ -96,31 +96,29 @@ class UploadController extends Controller
     /**
      * Naršyklė praneša, kad failas įkeltas; serveris pats patikrina objektą saugykloje (D-027).
      */
-    public function uploaded(Request $request, Album $album, Photo $photo, PhotoTransitions $transitions, StoredContent $content): JsonResponse
+    public function uploaded(Request $request, Album $album, Photo $photo, UploadCompletion $completion): JsonResponse
     {
         abort_unless($photo->album_id === $album->id, 404);
         $checksum = StoredContent::declaredChecksum($request);
 
         try {
-            if ($checksum !== null && $photo->deleted_at === null && $content->differs($photo->original_key, $checksum)) {
-                $photo = $transitions->refuseForeignContent($photo);
-
-                return response()->json([
-                    'status' => $photo->status->value,
-                    'stored' => false,
-                    'different' => true,
-                    // Nepriimta eilutė: tas pats failas keliamas iš naujo ir gauna naują raktą.
-                    'retry' => ! $photo->status->isStored(),
-                    'progress' => $this->progress($album),
-                ]);
-            }
-
-            $photo = $transitions->verifyUpload($photo);
+            ['photo' => $photo, 'different' => $different] = $completion->complete($photo, $checksum);
         } catch (OriginalStoreUnavailable $e) {
             report($e);
 
             // Būsena nepakeista: naršyklė pakartos, o jei ne – nuotrauką patikrins šlavėjas.
             return response()->json(['status' => $photo->status->value], 503);
+        }
+
+        if ($different) {
+            return response()->json([
+                'status' => $photo->status->value,
+                'stored' => false,
+                'different' => true,
+                // Nepriimta eilutė: tas pats failas keliamas iš naujo ir gauna naują raktą.
+                'retry' => ! $photo->status->isStored(),
+                'progress' => $this->progress($album),
+            ]);
         }
 
         return response()->json([
