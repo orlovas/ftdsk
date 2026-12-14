@@ -38,7 +38,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // Administratoriaus TOTP kodas (prisijungimas, veiksmo patvirtinimas) – taip pat.
         $exceptions->dontFlash(['temporary_password', 'code']);
 
-        // 429 JSON užklausoms (įkėlimas, nuotraukos išsaugojimas) – lietuviškai, kaip errors/429 puslapis.
         // API atsako savo formatu (docs/api.md), todėl jo taisyklės eina pirmos.
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('api/*')
             ? ApiError::json('rate_limited', 429, headers: $e->getHeaders())
@@ -54,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ? ApiError::json('invalid_request', 422, extra: ['fields' => array_keys($e->errors())])
             : null);
 
+        // 429 JSON užklausoms (įkėlimas, nuotraukos išsaugojimas) – lietuviškai, kaip errors/429 puslapis.
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->expectsJson()
             ? response()->json(['message' => __('ftdsk.errors.too_many_requests.text')], 429, $e->getHeaders())
             : null);
