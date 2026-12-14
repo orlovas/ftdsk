@@ -9,7 +9,10 @@ use App\Exceptions\InviteNotUsable;
 use App\Models\Account;
 use App\Models\DeviceSession;
 use App\Models\Invite;
+use App\Support\AccountEmail;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Vienintelė vieta, kur pakvietimas virsta įrenginio sesija.
@@ -21,11 +24,14 @@ final class InviteActivator
     /**
      * Aktyvuoja pakvietimą šiam įrenginiui ir grąžina įrenginio žetoną slapukui.
      *
+     * @param  mixed  $email  ką įrašė žmogus; skaitomas tik tada, kai Invite::needsEmail()
+     *
      * @throws InviteNotUsable
+     * @throws ValidationException kai reikia el. pašto, o jis netinka arba užimtas; tada niekas neįrašoma
      */
-    public function activate(Invite $invite, ?string $userAgent): string
+    public function activate(Invite $invite, ?string $userAgent, mixed $email = null): string
     {
-        return DB::transaction(function () use ($invite, $userAgent): string {
+        return DB::transaction(function () use ($invite, $userAgent, $email): string {
             // Eilutė užrakinama, kad du vienalaikiai paspaudimai neužimtų tos pačios vietos.
             $locked = Invite::query()->lockForUpdate()->findOrFail($invite->id);
 
@@ -36,11 +42,23 @@ final class InviteActivator
             }
 
             $account = $locked->account;
+            $needsEmail = $locked->needsEmail();
 
             if ($account === null) {
                 $account = Account::query()->create(['plan' => $locked->plan]);
                 $locked->account()->associate($account);
                 $locked->save();
+            }
+
+            if ($needsEmail) {
+                // Nepatvirtintas, kaip ir įrašytas kabinete (D-073): patvirtins pirmas prisijungimas nuoroda iš laiško.
+                $account->email = AccountEmail::validate($email);
+
+                try {
+                    $account->save();
+                } catch (UniqueConstraintViolationException) {
+                    throw ValidationException::withMessages(['email' => __('ftdsk.email.taken')]);
+                }
             }
 
             // Tarifo pabaiga iš pakvietimo pereina į paskyrą (D-328); jau turimos nekeičiame.

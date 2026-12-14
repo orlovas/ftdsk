@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Alerts\RawNoticeAlerts;
 use App\Enums\Plan;
 use App\Mail\RawErasing;
 use App\Models\Account;
@@ -27,6 +28,12 @@ final class SendRawEraseNotice implements ShouldQueue
     public function __construct(public readonly string $accountId, public readonly int $days)
     {
         $this->onQueue((string) config('ftdsk.login.mail_queue'));
+    }
+
+    /** Visi bandymai nepavyko: be šito apie neišėjusį laišką liktų tik eilutė failed_jobs. */
+    public function failed(): void
+    {
+        app(RawNoticeAlerts::class)->failed($this->accountId, $this->days);
     }
 
     public function handle(): void

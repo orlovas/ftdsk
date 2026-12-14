@@ -139,6 +139,8 @@ return [
         'title' => 'Pakvietimas į ftdsk',
         'lead' => 'Paspausk mygtuką, ir šis įrenginys bus prijungtas prie tavo paskyros. Registracijos formos nėra.',
         'button' => 'Pradėti',
+        // Juodraštis (Q-055). RU: По этому адресу вы будете входить на другом устройстве и получать письма об окончании ftdsk+.
+        'email_hint' => 'Šiuo adresu prisijungsi kitame įrenginyje ir gausi laiškus apie ftdsk+ pabaigą.',
         // Juodraštis (Q-055).
         'terms' => 'Spausdamas „Pradėti“ sutinki su',
         'devices_left' => 'Šią nuorodą dar galima panaudoti įrenginiuose: :count.',
