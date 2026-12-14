@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Api\ApiError;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -7,11 +8,14 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -29,6 +33,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash(['temporary_password', 'code']);
 
         // 429 JSON užklausoms (įkėlimas, nuotraukos išsaugojimas) – lietuviškai, kaip errors/429 puslapis.
+        // API atsako savo formatu (docs/api.md), todėl jo taisyklės eina pirmos.
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('api/*')
+            ? ApiError::json('rate_limited', 429, headers: $e->getHeaders())
+            : null);
+        $exceptions->render(fn (NotFoundHttpException $e, Request $request) => $request->is('api/*')
+            ? ApiError::json('not_found', 404)
+            : null);
+        $exceptions->render(fn (MethodNotAllowedHttpException $e, Request $request) => $request->is('api/*')
+            ? ApiError::json('method_not_allowed', 405, headers: $e->getHeaders())
+            : null);
+
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->expectsJson()
             ? response()->json(['message' => __('ftdsk.errors.too_many_requests.text')], 429, $e->getHeaders())
             : null);

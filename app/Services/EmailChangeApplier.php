@@ -32,7 +32,10 @@ final class EmailChangeApplier
 
     public const TAKEN = 'taken';
 
-    public function __construct(private readonly ActionLog $log) {}
+    public function __construct(
+        private readonly ActionLog $log,
+        private readonly ApiTokens $apiTokens,
+    ) {}
 
     /**
      * @return self::CHANGED|self::NOT_FOUND|self::EXPIRED|self::TAKEN
@@ -84,6 +87,7 @@ final class EmailChangeApplier
             ->where('expires_at', '>', $now)
             ->update(['expires_at' => $now]);
         DeviceSession::query()->where('account_id', $account->id)->whereNull('revoked_at')->update(['revoked_at' => $now]);
+        $this->apiTokens->revokeAll($account);
         LoginToken::query()->where('account_id', $account->id)->whereNull('used_at')->update(['used_at' => $now]);
 
         $this->log->record(ActorType::System, null, LoggedAction::EmailChanged, $account, [], $request);
