@@ -43,7 +43,8 @@ return new class extends Migration
             // „photo“, „web“, „zip“ arba „raw“.
             $table->string('kind', 8);
             $table->foreignUlid('photo_id')->nullable()->constrained()->cascadeOnDelete();
-            $table->foreignUlid('raw_file_id')->nullable()->constrained('raw_files')->cascadeOnDelete();
+            // Be išorinio rakto: su juo RAW migracijos nebebūtų galima atšaukti, o raw_files eilutės netrinamos.
+            $table->ulid('raw_file_id')->nullable();
             $table->timestamp('created_at')->nullable();
 
             $table->index(['guest_id', 'created_at']);
