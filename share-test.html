@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ftdsk: тест «сохранить всё»</title>
+<style>
+body{font:17px/1.4 -apple-system,system-ui,sans-serif;margin:0 auto;max-width:520px;padding:16px;background:#fff;color:#000}
+h1{font-size:22px}
+button{font:inherit;padding:14px 6px;border:1px solid #000;background:#fff;color:#000}
+button:disabled{opacity:.3}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.w{width:100%;margin-top:8px}
+#share{background:#000;color:#fff}
+#st{margin:12px 0;font-weight:600}
+pre{white-space:pre-wrap;font-size:13px;background:#f3f3f3;padding:8px}
+</style>
+</head>
+<body>
+<h1>Сохранить всё в Photos</h1>
+<p>1. Выбери количество и дождись подготовки.<br>2. Нажми «Поделиться», затем «Сохранить изображения».<br>3. Отметь, что получилось.</p>
+<p>Фото искусственные, создаются на телефоне. Скорость скачивания из сети здесь <b>не</b> проверяется. Они попадут в твою фотоплёнку (и iCloud), после теста удали.</p>
+<div class="g" id="sizes"></div>
+<div id="st">Выбери количество.</div>
+<button class="w" id="share" disabled>Поделиться</button>
+<div class="g">
+<button data-r="сохранилось всё">Всё сохранилось</button>
+<button data-r="нет пункта Сохранить">Нет «Сохранить»</button>
+<button data-r="ошибка или не всё">Не всё / ошибка</button>
+</div>
+<button class="w" id="copy">Скопировать отчёт</button>
+<button class="w" id="clear">Очистить отчёт</button>
+<pre id="log"></pre>
+<script>
+const $=id=>document.getElementById(id), KEY='ftdsk-share-test';
+let files=[], n=0, busy=false;
+let lines=[]; try{lines=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(lines))}catch(e){} $('log').textContent=lines.join('\n')}
+function log(s){lines.push(new Date().toLocaleTimeString('lt-LT')+' '+s);save()}
+if(!lines.length) lines.push(navigator.userAgent);
+if(/подготовка \d+: старт$/.test(lines[lines.length-1])) lines.push('^ страница перезагрузилась во время подготовки');
+save();
+
+const W=2048,H=1365;
+let noise;
+function makeNoise(){
+  const c=document.createElement('canvas'); c.width=c.height=512;
+  const x=c.getContext('2d'), d=x.createImageData(512,512);
+  for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255; d.data[i]=v; d.data[i+1]=v; d.data[i+2]=v; d.data[i+3]=70}
+  x.putImageData(d,0,0); return c;
+}
+function photo(c,i){
+  const x=c.getContext('2d');
+  x.fillStyle='hsl('+(i*47)%360+',45%,45%)'; x.fillRect(0,0,W,H);
+  x.fillStyle=x.createPattern(noise,'repeat'); x.fillRect(0,0,W,H);
+  x.fillStyle='#fff'; x.textAlign='center';
+  x.font='bold 500px sans-serif'; x.fillText(String(i),W/2,H/2+170);
+  x.font='90px sans-serif'; x.fillText('ftdsk test',W/2,H-100);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('toBlob вернул пусто')),'image/jpeg',0.85));
+}
+function lock(v){busy=v; document.querySelectorAll('#sizes button').forEach(b=>b.disabled=v)}
+async function prepare(count){
+  if(busy) return; lock(true); $('share').disabled=true; files=[]; n=count;
+  log('подготовка '+count+': старт');
+  const t=performance.now(); let bytes=0;
+  try{
+    noise=noise||makeNoise();
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    for(let i=1;i<=count;i++){
+      const b=await photo(c,i); bytes+=b.size;
+      files.push(new File([b],'ftdsk-test-'+String(i).padStart(3,'0')+'.jpg',{type:'image/jpeg'}));
+      $('st').textContent='Готовлю '+i+' из '+count;
+    }
+    const can=!!(navigator.canShare&&navigator.canShare({files}));
+    const info=count+' фото, '+Math.round(bytes/1048576)+' МБ, '+Math.round((performance.now()-t)/1000)+' с';
+    log('готово: '+info+', canShare='+can);
+    $('st').textContent=can?'Готово: '+info:'Браузер не даёт поделиться этими файлами ('+info+')';
+    $('share').disabled=!can;
+  }catch(e){log('ошибка подготовки '+count+': '+e.name+' '+e.message); $('st').textContent='Ошибка подготовки'}
+  lock(false);
+}
+[1,10,20,50,100,200,300,400,600].forEach(k=>{
+  const b=document.createElement('button'); b.textContent=k; b.onclick=()=>prepare(k); $('sizes').appendChild(b);
+});
+$('share').onclick=()=>{
+  const t=performance.now(), sec=()=>((performance.now()-t)/1000).toFixed(1)+' с';
+  log('share '+n+': вызван');
+  navigator.share({files})
+    .then(()=>log('share '+n+': завершён, '+sec()))
+    .catch(e=>log('share '+n+': '+e.name+', '+sec()+' '+e.message));
+};
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(n) log('итог '+n+': '+b.dataset.r)});
+$('copy').onclick=()=>navigator.clipboard.writeText(lines.join('\n')).then(()=>$('st').textContent='Отчёт скопирован',()=>$('st').textContent='Не скопировалось, выдели текст внизу');
+$('clear').onclick=()=>{lines=[navigator.userAgent];save()};
+</script>
+</body>
+</html>
