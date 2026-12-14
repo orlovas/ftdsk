@@ -306,8 +306,11 @@ class LandingTest extends TestCase
         foreach ($cases as $path => $expected) {
             $html = $this->get($path)->assertOk()->getContent();
 
-            // Jokių RAW pažadų ir jokio „Be ftdsk ženklo“.
-            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', $html);
+            // Jokių RAW pažadų ir jokio „Be ftdsk ženklo“. Vienintelė išimtis – Sergej patvirtinta išlyga apie vieną
+            // RAW kopiją prie „Dvi kopijos“ (Q-129): ji ne pažadas, o jo apribojimas.
+            $caveat = $expected['locale'] === 'lt' ? 'RAW failų saugome tik vieną kopiją.' : 'RAW files are stored as a single copy only.';
+            $this->assertSame(1, substr_count($html, $caveat));
+            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', str_replace($caveat, '', $html));
             $this->assertStringNotContainsString('ženkl', mb_strtolower($html));
             $this->assertStringNotContainsString('branding', mb_strtolower($html));
             $this->assertStringNotContainsString('watermark', mb_strtolower($html));
