@@ -1,0 +1,18 @@
+<?php
+
+// Kabineto puslapis „Lightroom“. Juodraštis (Q-055).
+return [
+    'title' => 'Lightroom',
+    'lead' => 'Įskiepis kelia nuotraukas iš Lightroom Classic tiesiai į tavo galerijas. Įkėlimas veikia su ftdsk+. Sukurk tokeną kiekvienam kompiuteriui ir įklijuok jį įskiepio nustatymuose.',
+    'download' => 'Atsisiųsti įskiepį',
+    'download_soon' => 'Įskiepio atsisiuntimas atsiras vėliau.',
+    'new_token' => 'Naujas tokenas',
+    'once' => 'Nukopijuok dabar: tokenas rodomas tik vieną kartą.',
+    'name' => 'Pavadinimas, pavyzdžiui, kompiuterio vardas',
+    'create' => 'Sukurti tokeną',
+    'revoke' => 'Atšaukti',
+    'never_used' => 'Dar nenaudotas',
+    'last_used' => 'Paskutinį kartą naudotas :when',
+    'name_invalid' => 'Įrašyk pavadinimą, ne ilgesnį kaip :max ženklų.',
+    'limit' => 'Aktyvių tokenų daugiausia :max. Atšauk nereikalingą ir sukurk naują.',
+];
