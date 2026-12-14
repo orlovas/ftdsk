@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\AccessMode;
 use App\Enums\Plan;
+use App\Enums\ZipVariant;
 use App\Models\GuestDownload;
 use App\Models\Photo;
 use App\Models\Preview;
+use App\Models\ZipPart;
 use App\Services\RawTransitions;
 use App\Zip\ZipPartBuilder;
 use App\Zip\ZipReconciler;
@@ -79,7 +81,8 @@ class GuestDownloadsTest extends TestCase
         $preview->bytes = 12;
         $preview->save();
         $this->travel((int) config('ftdsk.publication.quiet_minutes'))->minutes();
-        $part = app(ZipReconciler::class)->reconcile($this->album)->sole();
+        // Albumas turi ir web dydį, todėl dalių dvi: imama originalų.
+        $part = app(ZipReconciler::class)->reconcile($this->album)->firstOrFail(fn (ZipPart $part): bool => $part->variant === ZipVariant::Original);
         app(ZipPartBuilder::class)->build($part);
         $this->identify();
 
@@ -95,7 +98,9 @@ class GuestDownloadsTest extends TestCase
     public function test_a_raw_file_is_recorded(): void
     {
         $this->account->forceFill(['plan' => Plan::Plus])->save();
-        $this->album->forceFill(['raw_for_guests' => true])->save();
+        // RAW svečiams – tik galerijoje su slaptažodžiu.
+        $this->album->forceFill(['raw_for_guests' => true, 'access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas')])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
         $raws = app(RawTransitions::class);
         $raw = $raws->startUpload($this->album, 'IMG_1.CR3', 500, now()->addHour());
         $this->originals->put($raw->original_key, 500);
