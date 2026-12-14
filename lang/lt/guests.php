@@ -17,7 +17,6 @@ return [
     'delete' => 'Ištrinti svečią',
     'delete_warning' => 'Bus ištrintas adresas, širdelės ir atsisiuntimų įrašai. Atkurti negalima.',
     'delete_confirm' => 'Taip, ištrinti',
-    'invalid_email' => 'Patikrink el. pašto adresą.',
     'invalid_limit' => 'Nuotraukų skaičius – nuo 1 iki :max.',
     'invalid_instruction' => 'Pastaba – ne ilgesnė kaip :max ženklų.',
     'request' => [

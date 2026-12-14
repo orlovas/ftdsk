@@ -17,7 +17,6 @@ return [
     'delete' => 'Delete guest',
     'delete_warning' => 'The address, marks and download records will be deleted. This cannot be undone.',
     'delete_confirm' => 'Yes, delete',
-    'invalid_email' => 'Check the email address.',
     'invalid_limit' => 'The number of photos is from 1 to :max.',
     'invalid_instruction' => 'The note can be at most :max characters.',
     'request' => [
