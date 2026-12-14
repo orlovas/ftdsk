@@ -104,7 +104,8 @@ class GuestDownloadsTest extends TestCase
         $raws = app(RawTransitions::class);
         $raw = $raws->startUpload($this->album, 'IMG_1.CR3', 500, now()->addHour());
         $this->originals->put($raw->original_key, 500);
-        $raws->confirmUpload($raw);
+        // Svečiui duodamas tik patikrintas failas (su SHA-256).
+        $raws->markVerified($raws->confirmUpload($raw), str_repeat('a', 64));
         $this->identify();
 
         $this->getJson(route('gallery.raw.download', $this->address(['raw' => $raw->id])))->assertOk();
