@@ -55,21 +55,22 @@ final class UploadIntake
      * Jau pradėtam failui nauja eilutė nekuriama – tik pratęsiama nuoroda.
      *
      * @param  list<DeclaredFile>  $files
+     * @param  bool  $replace  failas sąmoningai keičia to paties vardo nuotrauką (API): sutapęs dydis – ne „jau įkelta“
      * @return list<array{verdict: Verdict, photo: Photo|null, url: string|null}>
      *
      * @throws QuotaExceeded
      */
-    public function open(Album $album, array $files): array
+    public function open(Album $album, array $files, bool $replace = false): array
     {
         $expiresAt = Carbon::now()->addMinutes((int) config('ftdsk.upload.url_ttl_minutes'));
 
-        return DB::transaction(function () use ($album, $files, $expiresAt): array {
+        return DB::transaction(function () use ($album, $files, $expiresAt, $replace): array {
             // Paskyros eilutė užrakinama, kad dvi vienalaikės porcijos kartu neperžengtų limito.
             $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
             // Po užrakto: galerija galėjo ką tik atsidurti šiukšlinėje (AlbumTrash rakina tą pačią eilutę).
             Album::query()->whereNull('trashed_at')->findOrFail($album->id);
 
-            $verdicts = $this->verdicts($album, $files);
+            $verdicts = $this->verdicts($album, $files, $replace);
 
             $this->quota->assertFits($account, $this->newBytes($verdicts));
 
@@ -101,7 +102,7 @@ final class UploadIntake
      * @param  list<DeclaredFile>  $files
      * @return list<Verdict>
      */
-    private function verdicts(Album $album, array $files): array
+    private function verdicts(Album $album, array $files, bool $replace = false): array
     {
         $accountMaxBytes = Limits::for($album->account)->maxFileBytes();
         $existing = $this->existingByName($album, $files);
@@ -132,13 +133,15 @@ final class UploadIntake
             $same = ($existing->get($file->name) ?? new Collection)
                 ->whereStrict('bytes_declared', $file->size);
 
-            if ($same->contains(fn (Photo $photo) => $photo->status->isStored())) {
-                $verdicts[] = Verdict::done($file);
+            $stored = $same->first(fn (Photo $photo) => $photo->status->isStored());
+
+            if ($stored !== null && ! $replace) {
+                $verdicts[] = Verdict::done($file, $stored);
 
                 continue;
             }
 
-            $verdicts[] = Verdict::upload($file, $same->first());
+            $verdicts[] = Verdict::upload($file, $same->first(fn (Photo $photo) => $photo->status === PhotoStatus::Uploading));
         }
 
         return $verdicts;
@@ -180,8 +183,9 @@ final class UploadIntake
                 ->flatten(1)->whereStrict('bytes_declared', $verdict->file->size);
 
             if ($same->isNotEmpty()) {
-                $verdicts[$index] = $same->contains(fn (Photo $photo) => $photo->status->isStored())
-                    ? Verdict::done($verdict->file)
+                $stored = $same->first(fn (Photo $photo) => $photo->status->isStored());
+                $verdicts[$index] = $stored !== null
+                    ? Verdict::done($verdict->file, $stored)
                     : Verdict::resumeAs($verdict->file, $same->first());
 
                 continue;

@@ -15,6 +15,7 @@ use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalController;
+use App\Http\Controllers\LightroomController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\RawFilesController;
@@ -149,6 +150,11 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     // Adreso dalies keitimas (D-346): tik kol nėra paskelbtos galerijos.
     Route::get('/address', [SlugController::class, 'edit'])->name('app.slug');
     Route::post('/address', [SlugController::class, 'update'])->middleware('throttle:10,1')->name('app.slug.update');
+
+    // Lightroom įskiepio tokenai (L6, L7).
+    Route::get('/lightroom', [LightroomController::class, 'index'])->name('app.lightroom');
+    Route::post('/lightroom/tokens', [LightroomController::class, 'store'])->name('app.lightroom.tokens.store');
+    Route::post('/lightroom/tokens/{token}/revoke', [LightroomController::class, 'revoke'])->name('app.lightroom.tokens.revoke');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');

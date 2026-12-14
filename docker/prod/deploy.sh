@@ -57,8 +57,18 @@ bring_up() {
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans
 }
 
-# Paleidžia ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas.
-start() { bring_up "$1" && apex && names; }
+# www ar subdomeno klaida (sertifikatas, DNS žetonas) išleidimo neatmeta (Q-110): kitaip ji sustabdytų ir skubų taisymą.
+# Įspėjimą matys GitHub Actions, programos žurnalas ir perspėjimų kanalas.
+check_names() {
+    names && return 0
+    echo "::warning::Veikia $1, bet www arba subdomenas neatsako. Patikrink TLS_MODE, caddy.env ir DNS."
+    compose "$1" run --rm -T --no-deps app php artisan ftdsk:warn-names \
+        || echo "::warning::Perspėjimas apie tai neišsiųstas (žr. išvestį aukščiau)."
+}
+
+# Paleidžia ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas: pagrindinis adresas privalo,
+# www ir subdomenas – tik įspėja.
+start() { bring_up "$1" && apex && check_names "$1"; }
 
 # Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true: po išleidimo ir po --restart (.env
 # pakeitimo). Nepavykus išleidimas lieka veikti, o GitHub Actions ir terminalas parodo įspėjimą.
@@ -95,7 +105,7 @@ if [ "${1:-}" = "--rollback" ]; then
     # žetonas) nėra išleidimo klaida, o current turi rodyti tai, kas iš tikrųjų paleista.
     ln -sfn "releases/$previous" current
     ln -sfn "releases/$current" previous
-    names || { echo "::error::Veikia $previous, bet www arba subdomenas neatsako. Patikrink TLS_MODE, caddy.env ir DNS."; exit 1; }
+    check_names "$previous"
     echo "OK: veikia $previous."
     exit 0
 fi

@@ -26,7 +26,8 @@ use RuntimeException;
  * Pakeistoms iki paskelbimo vietos nelieka: tada dalių dar nebuvo.
  *
  * Tai laikosi, kol nuotraukų eilutės netrinamos (2 invariantas), o uploaded_seq, original_name ir bytes po
- * priėmimo nesikeičia (išimtis: atkurta iš šiukšlinės gali gauti numerį – tada jos dalis statoma iš naujo). Pakeitus ribas ar ArchiveNames taisykles dalys bus statomos iš naujo.
+ * priėmimo nesikeičia (išimtys: atkurta iš šiukšlinės gali gauti numerį, o skyrių pervadinus keičiasi vardai – tada
+ * tos dalys statomos iš naujo, nes vardas įeina į sudėties maišą). Pakeitus ribas ar ArchiveNames taisykles dalys bus statomos iš naujo.
  */
 final class ZipPlanner
 {
