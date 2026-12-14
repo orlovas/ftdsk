@@ -2,6 +2,7 @@
 
 namespace App\Http\Api;
 
+use App\Support\Locales;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
@@ -34,6 +35,9 @@ final class ApiError extends RuntimeException implements ShouldntReport
      */
     public static function json(string $error, int $status, array $replace = [], array $headers = []): JsonResponse
     {
-        return new JsonResponse(['error' => $error, 'message' => __('api.errors.'.$error, $replace)], $status, $headers);
+        // Kalba – pagal Accept-Language (L14). Imama čia, o ne middleware: 404 ir 429 atsiranda dar prieš jį.
+        $message = __('api.errors.'.$error, $replace, Locales::resolve(request()));
+
+        return new JsonResponse(['error' => $error, 'message' => $message], $status, $headers);
     }
 }
