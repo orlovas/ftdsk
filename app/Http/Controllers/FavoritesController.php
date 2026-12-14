@@ -14,6 +14,7 @@ use App\Support\AccountEmail;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -44,8 +45,20 @@ final class FavoritesController extends GalleryController
             throw new ApiError('invalid_email', 422);
         }
 
+        // Nauji adresai – su atskira valandos riba: kitaip vienas tinklas per pusvalandį užimtų visas galerijos vietas.
+        if (! $album->guests()->where('email', $input['email'])->exists() && ! RateLimiter::attempt(
+            'guest-new:'.$album->id.':'.$this->access->guestNetwork($request),
+            (int) config('ftdsk.rate_limits.new_guests_per_hour'),
+            fn (): bool => true,
+            3600,
+        )) {
+            throw new ApiError('rate_limited', 429);
+        }
+
         $guest = $this->sessions->identify($album, $request->session(), $input['email'])
             ?? throw new ApiError('guests_full', 403);
+        // Naujas sesijos id (CSRF žetonas lieka): iki prisistatymo žinotas id svečio sąrašo neatvers.
+        $request->session()->migrate();
 
         return $this->state($album, $guest);
     }
@@ -55,9 +68,7 @@ final class FavoritesController extends GalleryController
         $album = $this->markedAlbum($request, $photographer, $gallery);
         $guest = $this->guest($request, $album);
         // Tik tai, ką svečias mato puslapyje: kitos galerijos, ištrinta ar dar neapdorota – 404.
-        abort_unless($album->visiblePhotos()->whereKey($photo)->exists(), 404);
-
-        $this->onList(fn () => $this->marks->mark($guest, $photo));
+        abort_unless($this->onList(fn () => $this->marks->mark($guest, $photo)), 404);
 
         return $this->marked($guest, true);
     }
@@ -81,10 +92,16 @@ final class FavoritesController extends GalleryController
         return $this->state($album, $guest->refresh());
     }
 
-    private function onList(Closure $change): void
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    private function onList(Closure $change): mixed
     {
         try {
-            $change();
+            return $change();
         } catch (GuestListRefused $refused) {
             throw new ApiError($refused->reason, $refused->reason === 'nothing_marked' ? 422 : 409);
         }

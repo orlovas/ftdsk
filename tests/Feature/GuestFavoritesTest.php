@@ -211,6 +211,31 @@ class GuestFavoritesTest extends TestCase
         $this->state()->assertJsonPath('marks', [$replacement->id]);
     }
 
+    public function test_a_replacement_still_processing_is_not_counted(): void
+    {
+        $this->identify('ona@example.test');
+        $this->mark($this->first);
+
+        $replacement = $this->accepted('a.jpg');
+        $this->state()->assertJsonPath('marks', []);
+        $this->mark($this->second)->assertJsonPath('count', 1);
+
+        $this->processed($replacement);
+        $this->state()->assertJsonPath('marks', [$this->second->id, $replacement->id]);
+    }
+
+    public function test_new_addresses_from_one_network_are_limited_per_hour(): void
+    {
+        config(['ftdsk.rate_limits.new_guests_per_hour' => 1]);
+        $this->identify('ona@example.test')->assertOk();
+
+        $this->identify('petras@example.test')->assertTooManyRequests()->assertJsonPath('error', 'rate_limited');
+        // Jau esantis adresas į šią ribą neįeina.
+        $this->identify('ona@example.test')->assertOk();
+
+        $this->assertSame(1, Guest::query()->count());
+    }
+
     public function test_a_deleted_photo_leaves_the_list_and_returns_with_the_restore(): void
     {
         $this->identify('ona@example.test');
