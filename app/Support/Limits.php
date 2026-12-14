@@ -90,4 +90,12 @@ final class Limits
     {
         return $this->rawQuotaBytes;
     }
+
+    /**
+     * Kiek aktyvių Lightroom tokenų (L7). Vienodai visiems tarifams: paskyros pakaitalo nėra.
+     */
+    public function maxApiTokens(): int
+    {
+        return (int) config('ftdsk.api.max_tokens');
+    }
 }
