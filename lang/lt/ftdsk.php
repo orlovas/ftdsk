@@ -500,6 +500,21 @@ return [
         'save_web' => 'Web size', // RU: Web size (2048 px)
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
+        // D-078: skaidrių peržiūra svečio galerijoje. Juodraštis (Q-055).
+        'slideshow' => [
+            'start' => 'Peržiūrėti', // RU: Смотреть (слайдшоу)
+            'title' => 'Skaidrių peržiūra', // RU: Слайдшоу
+            'close' => 'Uždaryti', // RU: Закрыть
+            'pause' => 'Pristabdyti', // RU: Пауза
+            'play' => 'Tęsti', // RU: Продолжить
+            'controls' => 'Peržiūros valdymas', // RU: Управление слайдшоу
+            'interval' => 'Laikas tarp nuotraukų', // RU: Интервал между фото
+            'seconds' => ':seconds s', // RU: :seconds с
+            'scope' => 'Ką rodyti', // RU: Что показывать
+            'all' => 'Visa galerija', // RU: Вся галерея
+            'section' => 'Šis skyrius', // RU: Этот раздел
+            'error' => 'Nepavyko įkelti nuotraukos.', // RU: Не удалось загрузить фото.
+        ],
         'zip' => [
             'lead' => 'Visos galerijos nuotraukos originalios kokybės viename ZIP archyve.',
             'several' => 'Visos galerijos nuotraukos originalios kokybės, padalytos į kelis ZIP archyvus. Atsisiųsk visus.',
