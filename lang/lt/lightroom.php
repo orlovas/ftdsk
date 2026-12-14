@@ -15,5 +15,6 @@ return [
     'last_used' => 'Paskutinį kartą naudotas :when',
     'name_invalid' => 'Įrašyk pavadinimą, ne ilgesnį kaip :max ženklų.',
     'limit' => 'Aktyvių tokenų daugiausia :max. Atšauk nereikalingą ir sukurk naują.',
-    'repeated' => 'Ši forma jau išsiųsta. Jei tokeno nenusikopijavai, atšauk jį ir sukurk naują.',
+    'repeated' => 'Ši forma jau išsiųsta, o jos tokenas atšauktas. Sukurk naują.',
+    'replaced' => 'Forma išsiųsta pakartotinai: ankstesnis jos tokenas atšauktas, naudok šį.',
 ];
