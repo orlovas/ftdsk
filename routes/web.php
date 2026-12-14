@@ -224,6 +224,10 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
                 ->middleware('throttle:guest-identify')
                 ->name($name.'favorites.guest');
 
+            Route::post($prefix.'/{gallery}/favorites/submit', [FavoritesController::class, 'submit'])
+                ->where($where)
+                ->name($name.'favorites.submit');
+
             Route::put($prefix.'/{gallery}/favorites/{photo}', [FavoritesController::class, 'mark'])
                 ->where($where + ['photo' => '[0-9a-z]{26}'])
                 ->name($name.'favorites.mark');

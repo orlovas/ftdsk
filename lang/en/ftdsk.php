@@ -167,6 +167,14 @@ return [
     ],
 
     // RAW (D-352). Juodraštis (Q-055).
+    // A selection submitted by a guest: the letter to the photographer (F3). Draft (Q-055).
+    'favorites' => [
+        'mail' => [
+            'subject' => 'A guest submitted a selection',
+            'text' => 'In the gallery “:title” the guest :email submitted a selection: :count of :limit marked. The address is not verified. In your account: :url',
+        ],
+    ],
+
     'raw' => [
         'guests' => [
             'label' => 'Allow gallery guests to download RAW files',

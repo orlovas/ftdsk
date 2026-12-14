@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GuestListRefused;
 use App\Http\Api\ApiError;
 use App\Models\Account;
 use App\Models\Album;
@@ -10,6 +11,7 @@ use App\Services\GalleryAccess;
 use App\Services\GuestMarks;
 use App\Services\GuestSessions;
 use App\Support\AccountEmail;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -55,7 +57,7 @@ final class FavoritesController extends GalleryController
         // Tik tai, ką svečias mato puslapyje: kitos galerijos, ištrinta ar dar neapdorota – 404.
         abort_unless($album->visiblePhotos()->whereKey($photo)->exists(), 404);
 
-        $this->marks->mark($guest, $photo);
+        $this->onList(fn () => $this->marks->mark($guest, $photo));
 
         return $this->marked($guest, true);
     }
@@ -64,9 +66,28 @@ final class FavoritesController extends GalleryController
     {
         $guest = $this->guest($request, $this->markedAlbum($request, $photographer, $gallery));
 
-        $this->marks->unmark($guest, $photo);
+        $this->onList(fn () => $this->marks->unmark($guest, $photo));
 
         return $this->marked($guest, false);
+    }
+
+    public function submit(Request $request, string $photographer, string $gallery): JsonResponse
+    {
+        $album = $this->markedAlbum($request, $photographer, $gallery);
+        $guest = $this->guest($request, $album);
+
+        $this->onList(fn () => $this->marks->submit($guest));
+
+        return $this->state($album, $guest->refresh());
+    }
+
+    private function onList(Closure $change): void
+    {
+        try {
+            $change();
+        } catch (GuestListRefused $refused) {
+            throw new ApiError($refused->reason, $refused->reason === 'nothing_marked' ? 422 : 409);
+        }
     }
 
     private function markedAlbum(Request $request, string $photographer, string $gallery): Album
