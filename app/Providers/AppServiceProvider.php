@@ -16,6 +16,7 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\SftpArchiveStore;
+use App\Support\SecretToken;
 use App\Support\Subdomains;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -92,6 +93,17 @@ class AppServiceProvider extends ServiceProvider
             ->by('raw-links:'.$this->guestNetwork($request)));
         RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
             ->by('upload-links:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
+        // Lightroom API: pagal tokeną (maišą, ne patį) ir atskirai pagal tinklą, kad netikri tokenai neapeitų ribos.
+        RateLimiter::for('api', function (Request $request): array {
+            $network = $this->guestNetwork($request);
+            $secret = (string) $request->bearerToken();
+
+            return [
+                Limit::perMinute((int) config('ftdsk.rate_limits.api_per_network_per_minute'))->by('api-network:'.$network),
+                Limit::perMinute((int) config('ftdsk.rate_limits.api_per_token_per_minute'))
+                    ->by('api-token:'.($secret === '' ? $network : SecretToken::hash($secret))),
+            ];
+        });
         // Pranešimai apie turinį (D-273): pateikimai iš vieno tinklo per valandą; IP niekur kitur nesaugomas (D-304).
         RateLimiter::for('reports', fn (Request $request): Limit => Limit::perHour((int) config('ftdsk.reports.per_network_per_hour'))
             ->by('reports:'.$this->guestNetwork($request)));

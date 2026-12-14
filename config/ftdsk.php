@@ -424,6 +424,9 @@ return [
         'signed_links_per_minute' => 120,
         'guest_ipv6_prefix' => 64,
         'upload_links_per_minute' => 60,
+        // Lightroom API: įkeliant nuotrauką – dvi užklausos. Tinklo riba didesnė: už vieno adreso gali būti keli fotografai.
+        'api_per_token_per_minute' => 300,
+        'api_per_network_per_minute' => 600,
         // RAW nuorodos svečiui – atskirai, kad visų RAW atsisiuntimas neužimtų originalų ir ZIP ribos tam pačiam tinklui.
         'raw_links_per_minute' => 300,
     ],
@@ -477,10 +480,17 @@ return [
         'free_tolerance_bytes' => 1024 * 1024 * 1024,
     ],
 
-    // Lightroom įskiepio tokenai (L6, L7). touch_after_minutes – kaip dažnai atnaujinamas „paskutinį kartą naudotas“.
+    // Lightroom įskiepio API (L6, L7). touch_after_minutes – kaip dažnai atnaujinamas tokeno „paskutinį kartą naudotas“.
     'api' => [
         'max_tokens' => 5,
         'touch_after_minutes' => 5,
+    ],
+
+    // Įskiepio versijos (L11): įskiepis paleidžiamas tikrina ir duoda nuorodą į naują. download_url – kol įskiepio nėra, null.
+    'plugin' => [
+        'latest_version' => '0.1.0',
+        'minimum_version' => '0.1.0',
+        'download_url' => null,
     ],
 
     /*
