@@ -133,6 +133,10 @@ class ApiTokenTest extends TestCase
         $this->assertSame(__('api.errors.unauthorized', [], 'lt'), $lt);
         $this->assertSame(__('api.errors.unauthorized', [], 'en'), $en);
         $this->assertNotSame($lt, $en);
+
+        // Ir ten, kur iki tokeno patikros neprieinama: nežinomas adresas.
+        $missing = $this->asNewBrowser()->withHeader('Accept-Language', 'en')->getJson('/api/v1/nothing')->json('message');
+        $this->assertSame(__('api.errors.not_found', [], 'en'), $missing);
     }
 
     /**
