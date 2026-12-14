@@ -244,7 +244,7 @@ class GuestFavoritesTest extends TestCase
         $this->access(AccessMode::Temporary, ['temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay()]);
         $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
 
-        $this->get($this->urlOf($this->album))->assertOk()->assertViewHas('favorites', null);
+        $this->get($this->urlOf($this->album))->assertOk()->assertViewHas('favorites', fn ($favorites) => $favorites === null);
     }
 
     /**

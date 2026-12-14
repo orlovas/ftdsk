@@ -41,6 +41,15 @@ class GalleryAccess
     }
 
     /**
+     * Ar svečias gali žymėti širdelėmis (D-282): kas galeriją mato, išskyrus laikiną slaptažodį – jis skirtas tik
+     * parodyti (D-139). Atsisiuntimo teisės nereikia: PIN ateityje širdelių nestabdys (P1).
+     */
+    public function acceptsMarks(Album $album, GuestAccess $access): bool
+    {
+        return $access->canView() && $album->access_mode !== AccessMode::Temporary;
+    }
+
+    /**
      * Tikrina svečio įvestą slaptažodį ir, jei jis teisingas, įsimena jį sesijoje. Bandymų ribą laiko kviečiantysis.
      */
     public function unlock(Album $album, Session $session, string $password): bool

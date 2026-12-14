@@ -46,6 +46,7 @@ final class PhotoTransitions
         private readonly OriginalStore $originals,
         private readonly MediaRegistry $media,
         private readonly Quota $quota,
+        private readonly GuestMarks $marks,
     ) {}
 
     /**
@@ -476,8 +477,8 @@ final class PhotoTransitions
 
     /**
      * Failas tuo pačiu vardu pakeičia ankstesnį (D-128): senosios eilutės pažymimos deleted_at,
-     * jų objektai lieka saugykloje, o apimtis paskyroje sumažinama. Jei viena jų buvo pasirinkta albumo viršeliu,
-     * pasirinkimas pereina į naują eilutę: kadras lieka viršeliu, kai naujoji versija bus apdorota.
+     * jų objektai lieka saugykloje, o apimtis paskyroje sumažinama. Svečių širdelės pereina į naują eilutę.
+     * Jei viena jų buvo pasirinkta albumo viršeliu, pasirinkimas pereina į naują eilutę: kadras lieka viršeliu, kai naujoji versija bus apdorota.
      */
     private function replaceSameName(Photo $accepted, Account $account): void
     {
@@ -503,5 +504,8 @@ final class PhotoTransitions
             ->whereKey($accepted->album_id)
             ->whereIn('cover_photo_id', $previous->modelKeys())
             ->update(['cover_photo_id' => $accepted->id]);
+
+        // Svečių širdelės lieka ant kadro, ne ant senos versijos (F6).
+        $this->marks->transfer($previous->modelKeys(), $accepted->id);
     }
 }
