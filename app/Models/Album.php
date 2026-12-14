@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AccessMode;
 use App\Enums\AlbumState;
+use App\Enums\GuestEmailAsk;
 use App\Enums\PhotoStatus;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +36,7 @@ use Illuminate\Support\Collection;
  * @property string|null $blocked_reason
  * @property string|null $blocked_report_id
  * @property bool $raw_for_guests
+ * @property GuestEmailAsk $guest_email_ask
  * @property Carbon|null $created_at
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
@@ -51,7 +53,7 @@ class Album extends Model
     public const TITLE_LENGTH = 200;
 
     /** Kaip stulpelių numatytosios: dar neperskaityta iš bazės eilutė neturi turėti null. */
-    protected $attributes = ['sort_mode' => 'time', 'raw_for_guests' => false];
+    protected $attributes = ['sort_mode' => 'time', 'raw_for_guests' => false, 'guest_email_ask' => 'action'];
 
     protected $fillable = [
         'account_id',
@@ -85,6 +87,7 @@ class Album extends Model
             'section_order' => 'array',
             'blocked_at' => 'datetime',
             'raw_for_guests' => 'boolean',
+            'guest_email_ask' => GuestEmailAsk::class,
         ];
     }
 
@@ -104,6 +107,16 @@ class Album extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(Photo::class);
+    }
+
+    /**
+     * Svečiai su jų atranka (D-282).
+     *
+     * @return HasMany<Guest, $this>
+     */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(Guest::class);
     }
 
     /**
