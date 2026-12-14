@@ -104,7 +104,7 @@ final class AlbumSections
                 $photo->save();
             }
 
-            $album->section_order = array_values(array_map(fn (string $name) => $name === $from ? $to : $name, $names));
+            $album->section_order = array_map(fn (string $name) => $name === $from ? $to : $name, $names);
             $album->save();
 
             return self::RENAMED;
