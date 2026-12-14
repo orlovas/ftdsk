@@ -23,6 +23,13 @@ class ServerLogRetentionTest extends TestCase
         $this->assertSame(2, substr_count($caddyfile, 'roll_keep_for 28d'));
     }
 
+    public function test_no_tls_variant_adds_a_log_of_its_own(): void
+    {
+        foreach (glob(base_path('docker/prod/tls/*.caddy')) ?: [] as $path) {
+            $this->assertDoesNotMatchRegularExpression('/^\s*(log|output)\b/m', (string) file_get_contents($path), basename($path));
+        }
+    }
+
     public function test_php_fpm_writes_no_access_log(): void
     {
         $this->assertMatchesRegularExpression('/^access\.log = \/dev\/null$/m', $this->read('docker/prod/fpm-pool.conf'));
