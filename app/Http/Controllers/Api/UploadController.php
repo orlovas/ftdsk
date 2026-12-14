@@ -30,8 +30,6 @@ use Illuminate\Validation\ValidationException;
  */
 class UploadController extends Controller
 {
-    private const REJECTIONS = ['type' => 'unsupported_format', 'empty' => 'empty_file', 'size' => 'file_too_large'];
-
     public function __construct(private readonly UploadIntake $intake) {}
 
     public function store(Request $request, Album $album, OriginalStore $originals): JsonResponse
@@ -65,7 +63,11 @@ class UploadController extends Controller
         $verdict = $item['verdict'];
 
         if ($verdict->status === Verdict::REJECTED) {
-            throw new ApiError(self::REJECTIONS[$verdict->reason], 422);
+            throw new ApiError(match ($verdict->reason) {
+                'type' => 'unsupported_format',
+                'empty' => 'empty_file',
+                default => 'file_too_large',
+            }, 422);
         }
 
         $photo = $item['photo'] ?? $verdict->existing;
