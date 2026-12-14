@@ -63,6 +63,7 @@ class LandingTest extends TestCase
             ->assertSee('href="'.route('home.en').'"', false)
             ->assertSee('href="'.route('login').'"', false)
             ->assertSee('href="#pavyzdys"', false)
+            ->assertSeeText('RAW failų saugome tik vieną kopiją.')
             ->assertSee('mailto:hello@jodians.com', false)
             ->assertSeeText('MB Jodian')
             ->assertDontSee('tel:', false)
@@ -101,6 +102,7 @@ class LandingTest extends TestCase
             ], false)
             ->assertSee('href="'.route('home').'"', false)
             ->assertSeeText(__('landing.hero.title_line_1', [], 'en'))
+            ->assertSeeText('RAW files are stored as a single copy only.')
             ->assertSeeText(__('landing.nav.switch_lang', [], 'en'));
     }
 

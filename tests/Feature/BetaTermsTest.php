@@ -45,7 +45,19 @@ class BetaTermsTest extends TestCase
             ->assertOk()
             ->assertSeeText($promise)
             ->assertSeeText('RAW failų saugome tik vieną kopiją.')
-            ->assertDontSeeText('Kitko automatiškai netriname');
+            ->assertDontSeeText('Kitko automatiškai netriname')
+            ->assertDontSeeText('Daugiau nieko automatiškai netriname')
+            ->assertSeeText('kasdienė duomenų bazės kopija. RAW failų saugome tik vieną kopiją.');
+    }
+
+    public function test_the_access_log_is_kept_no_longer_than_the_terms_say(): void
+    {
+        $this->get('/salygos')->assertOk()->assertSeeText('Serverio žurnalus su IP adresais saugome 30 dienų.');
+
+        // Kas naktį keičiamas failas, laikomas 28 d., diske palieka ne senesnius kaip 30 d. įrašus (Q-130).
+        $caddyfile = (string) file_get_contents(base_path('docker/prod/Caddyfile'));
+        $this->assertStringContainsString('roll_at 00:00', $caddyfile);
+        $this->assertStringContainsString('roll_keep_for 28d', $caddyfile);
     }
 
     public function test_the_report_address_is_a_link_to_the_form_and_the_company_code_comes_only_from_the_environment(): void
