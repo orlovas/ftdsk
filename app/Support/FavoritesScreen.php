@@ -20,7 +20,7 @@ final class FavoritesScreen
 
         return [
             'ask' => $album->guest_email_ask->value,
-            'csrf' => csrf_token(),
+            'csrf' => (string) csrf_token(),
             'urls' => [
                 'state' => GalleryLinks::route('gallery.favorites', $address),
                 'guest' => GalleryLinks::route('gallery.favorites.guest', $address),

@@ -9,11 +9,13 @@ use App\Models\Photo;
 use App\Services\AlbumTrash;
 use App\Services\PhotoTransitions;
 use App\Services\TrashPurger;
+use App\Storage\ArchiveStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakeArchiveStore;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
@@ -223,6 +225,10 @@ class GuestFavoritesTest extends TestCase
 
     public function test_guests_are_erased_together_with_the_gallery(): void
     {
+        // Kaip TrashPurgeTest: CI .env nurodo antrą saugyklą, o testas į tikrą neina.
+        $this->app->instance(ArchiveStore::class, new FakeArchiveStore);
+        config(['ftdsk.archive.host' => 'archive.test']);
+
         $this->identify('ona@example.test');
         $this->mark($this->first);
 
