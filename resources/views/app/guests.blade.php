@@ -44,6 +44,20 @@
                                 <p class="small">{{ $row['names'] }}</p>
                             </details>
                         @endif
+                        @foreach (['photo', 'web'] as $kind)
+                            @if ($row['taken'][$kind] !== [])
+                                <details>
+                                    <summary class="link">{{ __('guests.downloaded.'.$kind, ['count' => count($row['taken'][$kind])]) }}</summary>
+                                    <p class="small">{{ implode(', ', $row['taken'][$kind]) }}</p>
+                                </details>
+                            @endif
+                        @endforeach
+                        @if ($row['taken']['zip'])
+                            <span class="muted small">{{ __('guests.downloaded.zip') }}</span>
+                        @endif
+                        @if ($row['taken']['raw'] > 0)
+                            <span class="muted small">{{ __('guests.downloaded.raw', ['count' => $row['taken']['raw']]) }}</span>
+                        @endif
                         @if ($row['guest']->submitted_at !== null)
                             <form method="post" action="{{ route('app.albums.guests.reopen', ['album' => $album->id, 'guest' => $row['guest']->id]) }}">
                                 @csrf

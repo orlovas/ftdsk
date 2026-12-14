@@ -13,6 +13,12 @@ return [
     'submitted' => 'Pateikė :when',
     'deleted' => 'Ištrintų nuotraukų: :count',
     'files' => 'Failų vardai',
+    'downloaded' => [
+        'photo' => 'Atsisiųsta originalų: :count',
+        'web' => 'Atsisiųsta web dydžio: :count',
+        'zip' => 'Atsisiuntė visą galeriją (ZIP)',
+        'raw' => 'Atsisiųsta RAW failų: :count',
+    ],
     'reopen' => 'Leisti keisti',
     'delete' => 'Ištrinti svečią',
     'delete_warning' => 'Bus ištrintas adresas, širdelės ir atsisiuntimų įrašai. Atkurti negalima.',

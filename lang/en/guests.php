@@ -13,6 +13,12 @@ return [
     'submitted' => 'Submitted :when',
     'deleted' => 'Deleted photos: :count',
     'files' => 'File names',
+    'downloaded' => [
+        'photo' => 'Originals downloaded: :count',
+        'web' => 'Web size downloaded: :count',
+        'zip' => 'Downloaded the whole gallery (ZIP)',
+        'raw' => 'RAW files downloaded: :count',
+    ],
     'reopen' => 'Allow changes',
     'delete' => 'Delete guest',
     'delete_warning' => 'The address, marks and download records will be deleted. This cannot be undone.',

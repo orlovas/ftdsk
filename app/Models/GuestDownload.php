@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,4 +24,12 @@ class GuestDownload extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = ['guest_id', 'kind', 'photo_id', 'raw_file_id'];
+
+    /**
+     * @return BelongsTo<Photo, $this>
+     */
+    public function photo(): BelongsTo
+    {
+        return $this->belongsTo(Photo::class);
+    }
 }

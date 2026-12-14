@@ -6,6 +6,7 @@ use App\Enums\GuestEmailAsk;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Guest;
+use App\Models\GuestDownload;
 use App\Models\Photo;
 use App\Services\GuestMarks;
 use App\Support\AccountEmail;
@@ -22,7 +23,7 @@ class AlbumGuestsController extends Controller
 {
     public function index(Album $album): View
     {
-        $guests = $album->guests()->with(['marked' => fn ($query) => $query->orderBy('photos.uploaded_seq')])
+        $guests = $album->guests()->with(['marked' => fn ($query) => $query->orderBy('photos.uploaded_seq'), 'downloads.photo'])
             ->orderBy('created_at')->orderBy('id')->get();
 
         return view('app.guests', [
@@ -36,10 +37,29 @@ class AlbumGuestsController extends Controller
                     'names' => $kept->map(fn (Photo $photo): string => basename($photo->original_name))->implode(', '),
                     'count' => $kept->count(),
                     'deleted' => $deleted->count(),
+                    'taken' => $this->taken($guest),
                 ];
             }),
             'maxLimit' => (int) config('ftdsk.favorites.max_pick_limit'),
         ]);
+    }
+
+    /**
+     * Ką svečias atsisiuntė: originalų ir web dydžio nuotraukų vardai, ar ėmė ZIP, kiek RAW.
+     *
+     * @return array{photo: list<string>, web: list<string>, zip: bool, raw: int}
+     */
+    private function taken(Guest $guest): array
+    {
+        $names = fn (string $kind): array => array_values($guest->downloads->where('kind', $kind)
+            ->map(fn (GuestDownload $record): string => basename((string) $record->photo?->original_name))->all());
+
+        return [
+            'photo' => $names('photo'),
+            'web' => $names('web'),
+            'zip' => $guest->downloads->contains('kind', 'zip'),
+            'raw' => $guest->downloads->where('kind', 'raw')->count(),
+        ];
     }
 
     /** Atrankos prašymas adresui: N ir pastaba. Toks adresas jau yra – keičiamas jo sąrašas (F1). */
