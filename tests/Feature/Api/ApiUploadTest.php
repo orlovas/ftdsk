@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
 use App\Jobs\ProcessPhoto;
+use App\Models\Album;
 use App\Models\Photo;
 use App\Services\ApiTokens;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -142,6 +143,59 @@ class ApiUploadTest extends TestCase
         $this->complete($down->id)->assertStatus(503)->assertJson(['error' => 'storage_unavailable']);
 
         $this->complete(str_repeat('0', 26))->assertNotFound();
+    }
+
+    public function test_repeating_a_replacement_that_was_already_accepted_uploads_nothing(): void
+    {
+        $old = $this->ready('a.jpg');
+        $sha256 = hash('sha256', 'abcd');
+        $replace = ['replace_photo_id' => $old->id, 'sha256' => $sha256];
+        $new = Photo::query()->findOrFail($this->open('a.jpg', 4, $replace)->assertCreated()->json('photo_id'));
+        // Ryšys nutrūko prieš „complete“: failą priėmė šlavėjas ir senąją perkėlė į šiukšlinę.
+        $this->originals->putContents($new->original_key, 'abcd');
+        $this->travel((int) config('ftdsk.upload.url_ttl_minutes') + 1)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+        $this->processed($new->refresh());
+        $this->assertNotNull($old->fresh()?->deleted_at);
+
+        $this->open('a.jpg', 4, $replace)->assertOk()->assertJson(['photo_id' => $new->id, 'upload' => null]);
+    }
+
+    public function test_an_unfinished_replacement_continues_with_the_same_photo(): void
+    {
+        $old = $this->ready('a.jpg');
+        $first = $this->open('a.jpg', 1000, ['replace_photo_id' => $old->id])->assertCreated()->json('photo_id');
+
+        $this->open('a.jpg', 1000, ['replace_photo_id' => $old->id])->assertCreated()->assertJsonPath('photo_id', $first);
+    }
+
+    public function test_another_account_cannot_be_reached_by_album_or_photo_id(): void
+    {
+        $other = $this->accountOf($this->signIn());
+        $own = $this->album;
+        $foreignAlbum = Album::query()->create(['account_id' => $other->id, 'title' => 'Svetimas', 'slug' => 'svetimas-bcdfgh']);
+        $this->album = $foreignAlbum;
+        $foreign = $this->accepted('a.jpg');
+
+        $this->open('b.jpg', 1000)->assertNotFound();
+        $this->complete($foreign->id)->assertNotFound();
+
+        $this->album = $own;
+        $this->open('a.jpg', 900, ['replace_photo_id' => $foreign->id])->assertNotFound();
+        $this->complete($foreign->id)->assertNotFound();
+
+        $this->assertSame(1, Photo::query()->count());
+    }
+
+    public function test_a_name_that_cannot_be_stored_is_refused(): void
+    {
+        $this->open("a\x01.jpg", 1000)->assertStatus(422)->assertJson(['fields' => ['name']]);
+
+        $long = str_repeat('a', 508).'.jpg';
+        $this->accepted($long);
+        $this->open($long, 2000)->assertStatus(422)->assertJson(['fields' => ['name']]);
+
+        $this->assertSame(1, Photo::query()->count());
     }
 
     /**
