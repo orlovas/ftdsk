@@ -32,12 +32,13 @@ final class ApiError extends RuntimeException implements ShouldntReport
     /**
      * @param  array<string, string>  $replace
      * @param  array<string, mixed>  $headers
+     * @param  array<string, mixed>  $extra  papildomi atsakymo laukai
      */
-    public static function json(string $error, int $status, array $replace = [], array $headers = []): JsonResponse
+    public static function json(string $error, int $status, array $replace = [], array $headers = [], array $extra = []): JsonResponse
     {
         // Kalba – pagal Accept-Language (L14). Imama čia, o ne middleware: 404 ir 429 atsiranda dar prieš jį.
         $message = __('api.errors.'.$error, $replace, Locales::resolve(request()));
 
-        return new JsonResponse(['error' => $error, 'message' => $message], $status, $headers);
+        return new JsonResponse(['error' => $error, 'message' => $message] + $extra, $status, $headers);
     }
 }

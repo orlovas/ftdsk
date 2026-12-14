@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class DeclaredFile
 {
-    private const NAME_LENGTH = 512;
+    public const NAME_LENGTH = 512;
 
     public function __construct(
         public readonly string $name,

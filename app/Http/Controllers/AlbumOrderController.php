@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PhotoStatus;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\ManualOrder;
 use App\Storage\PreviewStore;
 use App\Support\PhotoOrder;
 use App\Support\Sections;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Fotografo ekranas: kokia tvarka svečias mato nuotraukas ir skyrius (D-367). Savininką tikrina EnsureAlbumOwner.
- * Rankinė vieta rašoma neliečiant photos.updated_at: nuo jo priklauso Album::settled().
+ * Rankinę vietą įrašo ManualOrder.
  */
 class AlbumOrderController extends Controller
 {
@@ -57,7 +58,7 @@ class AlbumOrderController extends Controller
      * Pažymėtos nuotraukos perkeliamos į pradžią, pabaigą arba prieš nurodytą („before“, tempimui pele). Tvarka
      * tampa rankine. Skyriaus nuotrauka nekeičia: pradžia ir pabaiga galioja jos skyriuje.
      */
-    public function photos(Request $request, Album $album): RedirectResponse
+    public function photos(Request $request, Album $album, ManualOrder $manual): RedirectResponse
     {
         $invalid = __('ftdsk.albums.order.pick');
         $data = $request->validate([
@@ -67,7 +68,7 @@ class AlbumOrderController extends Controller
             'before' => ['required_if:to,before', 'nullable', 'string', 'ulid'],
         ], ['photos.*' => $invalid, 'photos.*.*' => $invalid, 'to.*' => $invalid, 'before.*' => $invalid]);
 
-        DB::transaction(function () use ($album, $data, $invalid): void {
+        DB::transaction(function () use ($album, $data, $invalid, $manual): void {
             $current = $this->displayed($album, pending: true)->map(fn (array $item) => $item['photo']->id);
             $picked = fn (string $id): bool => in_array($id, $data['photos'], true);
             $moved = $current->filter($picked)->values();
@@ -85,11 +86,7 @@ class AlbumOrderController extends Controller
 
             $order = $rest->slice(0, $at)->concat($moved)->concat($rest->slice($at))->values();
 
-            foreach ($order as $index => $id) {
-                Photo::query()->whereKey($id)->toBase()->update(['position' => $index + 1]);
-            }
-
-            Album::query()->whereKey($album->id)->update(['sort_mode' => PhotoOrder::MANUAL]);
+            $manual->save($album, $order);
         });
 
         return $this->saved($album);
