@@ -12,7 +12,7 @@ Sprendimų statusą DECIDED deda tik Sergej. Modelis prideda tik PROPOSED eilute
 ## Invariantai (aukščiau už bet kurią užduotį)
 
 1. Originalas niekada nekeičiamas: objekto SHA-256 saugykloje lygus tam, ką atsiuntė naršyklė.
-2. Programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`. Viena išimtis (D-358, D-364): `TrashPurger` ištrina tai, kas šiukšlinėje išbuvo 14 dienų.
+2. Programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`. Dvi išimtys, abi vykdo `TrashPurger`: tai, kas šiukšlinėje išbuvo 14 dienų (D-358, D-364), ir RAW failai, praėjus 90 dienų po ftdsk+ pabaigos (`accounts.raw_erase_after`, D-354).
 3. `archived_at` dedamas tik tada, kai kopijos SHA-256 sutapo su duomenų baze.
 4. Serveris nestovi duomenų kelyje: nei įkėlimas, nei originalų ir ZIP atsisiuntimas neina per programą.
 5. Objektų raktai nekeičiami.
@@ -62,6 +62,7 @@ Mašina tikrina, kad failų ne daugiau kaip 17 ir kad jie egzistuoja (`tests/Arc
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
 - `app/Services/TrashPurger.php` – vienintelė vieta, kuri fiziškai trina iš saugyklų: negrįžtama (2 invarianto išimtis).
+- `app/Models/Account.php` – keičiant tarifą uždeda arba nuima RAW ištrynimo datą (`raw_erase_after`, D-354).
 
 ### Geltona zona (testai ir `pr-reviewer`, Sergej kodo neskaito)
 
