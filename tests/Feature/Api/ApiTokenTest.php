@@ -77,7 +77,7 @@ class ApiTokenTest extends TestCase
         $this->me($secret)->assertOk()->assertJson([
             'account' => ['email' => $this->accountOf($plus)->email],
             'plus_active' => true,
-            'max_file_bytes' => (int) config('ftdsk.upload.max_file_bytes'),
+            'file_limit_bytes' => (int) config('ftdsk.upload.max_file_bytes'),
             'plugin' => ['latest_version' => '1.2.0', 'minimum_version' => '1.1.0', 'download_url' => null],
         ]);
 

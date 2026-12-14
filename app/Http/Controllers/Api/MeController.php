@@ -21,7 +21,7 @@ class MeController extends Controller
         return response()->json([
             'account' => ['email' => $account->email, 'name' => $account->display_name],
             'plus_active' => $account->effectivePlan() === Plan::Plus,
-            'max_file_bytes' => Limits::for($account)->maxFileBytes(),
+            'file_limit_bytes' => Limits::for($account)->maxFileBytes(),
             'plugin' => config('ftdsk.plugin'),
         ]);
     }
