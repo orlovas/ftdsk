@@ -356,6 +356,7 @@ jobs:
           cat broken.log
           grep -F 'https://deploy-check.localhost/: atsakymas' broken.log
           grep -F '::warning::Veikia d, bet www arba subdomenas neatsako' broken.log
+          if grep -F 'Perspėjimas apie tai neišsiųstas' broken.log; then exit 1; fi
           test "$(basename "$(readlink /srv/ftdsk/current)")" = d
           docker inspect "$(docker compose -p ftdsk ps -q caddy)" --format '{{.Config.Image}}' | grep -x 'ftdsk-web:d'
           # Tas pats su www: be nukreipimo – tik įspėjimas.
@@ -366,6 +367,7 @@ jobs:
           cat www.log
           grep -F 'https://www.localhost/up: atsakymas 404' www.log
           grep -F '::warning::Veikia e, bet www arba subdomenas neatsako' www.log
+          if grep -F 'Perspėjimas apie tai neišsiųstas' www.log; then exit 1; fi
           test "$(basename "$(readlink /srv/ftdsk/current)")" = e
 
       - name: Logs
