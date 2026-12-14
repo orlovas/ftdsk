@@ -51,7 +51,7 @@
 | `guest_id` | ulid, FK `guests`, каскад | |
 | `kind` | string(8) | `photo`, `web`, `zip`, `raw` |
 | `photo_id` | ulid, FK `photos`, null, каскад | для `photo` и `web` |
-| `raw_file_id` | ulid, FK `raw_files`, null, каскад | для `raw` |
+| `raw_file_id` | ulid, null, без внешнего ключа (строки `raw_files` не удаляются) | для `raw` |
 | `created_at` | timestamp | |
 
 Отдельной таблицы списков нет: список у гостя один (F1).
