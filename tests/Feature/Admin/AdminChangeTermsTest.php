@@ -226,6 +226,18 @@ class AdminChangeTermsTest extends TestCase
         $this->assertSame(4, $account->max_devices);
     }
 
+    public function test_ftdsk_plus_is_refused_to_an_account_without_an_email(): void
+    {
+        $this->signInAs(AdminRole::Owner);
+        $account = $this->account('be-pasto');
+        $account->forceFill(['email' => null])->save();
+
+        $this->submit($account, ['plan' => 'plus', 'plan_until' => now()->addYear()->format('Y-m-d')])
+            ->assertSessionHasErrors(['plan' => __('admin.terms.email_required')]);
+
+        $this->assertSame(Plan::Free, $account->refresh()->plan);
+    }
+
     public function test_plus_without_an_end_date_and_plus_with_a_lapsed_date_can_be_saved_for_another_field(): void
     {
         $account = $this->account('jonas');

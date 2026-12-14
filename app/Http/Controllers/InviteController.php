@@ -42,6 +42,7 @@ class InviteController extends Controller
         return response()->view('invite.show', [
             'token' => $token,
             'devicesLeft' => $invite->max_devices - $invite->devicesInUse(),
+            'needsEmail' => $invite->needsEmail(),
         ]);
     }
 
@@ -65,7 +66,7 @@ class InviteController extends Controller
         $previous = DeviceCookie::device($request);
 
         try {
-            $deviceToken = $activator->activate($invite, $request->userAgent());
+            $deviceToken = $activator->activate($invite, $request->userAgent(), $request->input('email'));
         } catch (InviteNotUsable $e) {
             return $this->unusable($e->status->value, 410);
         }

@@ -101,11 +101,14 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Paspaudžia pakvietimo mygtuką iš naujos naršyklės ir grąžina įrenginio žetoną.
+     * Paspaudžia pakvietimo mygtuką iš naujos naršyklės ir grąžina įrenginio žetoną. Adresas siunčiamas visada,
+     * kaip žmogaus įrašytas ftdsk+ formoje; kur jo nereikia (Free, paskyra jau su adresu), jis nepaisomas (Q-125).
      */
     protected function activateInvite(string $inviteToken): string
     {
-        $response = $this->asNewBrowser()->post(route('invite.activate', ['token' => $inviteToken]));
+        $response = $this->asNewBrowser()->post(route('invite.activate', ['token' => $inviteToken]), [
+            'email' => 'invited-'.substr(hash('sha256', $inviteToken), 0, 16).'@example.test',
+        ]);
 
         $response->assertRedirect(route('app.albums'));
 

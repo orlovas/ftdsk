@@ -149,6 +149,11 @@ final class ChangeAccountTermsController
             $becomesPlus = $account->plan !== Plan::Plus;
             $untilChanged = ($until ?? '') !== AccountTerms::date($account);
 
+            // ftdsk+ be el. pašto neįjungiamas (Q-125). Jau turinčių ftdsk+ be adreso čia neliečiame.
+            if ($becomesPlus && $account->email === null) {
+                $this->refuse('plan', 'admin.terms.email_required');
+            }
+
             // Plus – su pabaigos data (D-328): be jos paskyra liktų ftdsk+ amžinai. Plus be datos, jau buvęs toks, lieka toks.
             if ($until === null && ($becomesPlus || $untilChanged)) {
                 $this->refuse('plan_until', 'admin.terms.until_required');

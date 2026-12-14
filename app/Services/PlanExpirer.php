@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Alerts\RawNoticeAlerts;
 use App\Enums\ActorType;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class PlanExpirer
 {
-    public function __construct(private readonly ActionLog $log) {}
+    public function __construct(private readonly ActionLog $log, private readonly RawNoticeAlerts $alerts) {}
 
     /**
      * @return int kiek paskyrų perkelta į Free
@@ -101,21 +102,39 @@ final class PlanExpirer
 
         foreach ((array) config('ftdsk.raw.erase_notice_days') as $days) {
             $day = Carbon::now()->addDays((int) $days);
+            $withoutAddress = [];
 
             $accounts = Account::query()
                 ->where('plan', Plan::Free)
-                ->whereNotNull('email')
                 ->whereBetween('raw_erase_after', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
                 ->whereIn('id', Album::query()->withRaw()->select('account_id'))
                 ->orderBy('id')
-                ->get(['id', 'raw_erase_after']);
+                ->get(['id', 'email', 'raw_erase_after']);
 
             foreach ($accounts as $account) {
                 $key = 'raw-notice:'.$account->id.':'.$account->raw_erase_after?->format('Y-m-d').':'.$days;
 
-                if (Cache::add($key, true, Carbon::now()->addDays(3))) {
-                    SendRawEraseNotice::dispatch($account->id, (int) $days);
-                    $queued++;
+                // Be adreso laiško raktas neužimamas: pridėjus adresą tą pačią dieną, laiškas dar išeis.
+                if ($account->email === null) {
+                    if (! Cache::has($key.':alert')) {
+                        $withoutAddress[$key.':alert'] = $account->id;
+                    }
+
+                    continue;
+                }
+
+                if (! Cache::add($key, true, Carbon::now()->addDays(3))) {
+                    continue;
+                }
+
+                SendRawEraseNotice::dispatch($account->id, (int) $days);
+                $queued++;
+            }
+
+            // Raktai užimami tik pristačius: nepavykęs perspėjimas bus pakartotas kitu paleidimu.
+            if ($withoutAddress !== [] && $this->alerts->noAddress(array_values($withoutAddress), (int) $days)) {
+                foreach (array_keys($withoutAddress) as $key) {
+                    Cache::put($key, true, Carbon::now()->addDays(3));
                 }
             }
         }

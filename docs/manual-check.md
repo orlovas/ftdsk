@@ -62,6 +62,7 @@
 Администратор (нужен `ADMIN_ENABLED=true`): `docker compose exec app php artisan ftdsk:admin-create admin@example.com` (команда дважды спросит пароль и один раз покажет секрет TOTP; добавить его в приложение-аутентификатор), затем http://localhost:8000/admin/login.
 
 1. ftdsk+ с датой: `make invite ARGS="--plan=plus --until=$(date -d '+2 days' +%F 2>/dev/null || date -v+2d +%F) --slug=plusfoto"`
+   Приглашение ftdsk+ на своей странице спрашивает «El. paštas» (Q-125): впиши любой свой тестовый адрес, например `plus@example.com`.
    Ожидаем ссылку. Открыть её, указать email. Тариф и дату окончания смотреть в админке: `/admin/accounts/…` (в кабинете их до PR `cabinet-plan` нет).
 2. Условия в админке: `/admin` → Paskyros → `plusfoto`, блок «Paskyros sąlygos»: apimtis `20,5`, failas `2`, įrenginių `3`, свежий код. Ожидаем «Sąlygos išsaugotos.». На экране загрузки этого фотографа подсказка про предел файла 2 MB, в `/admin/log` строка `account_terms_changed` без текста заметки. Повторная отправка без изменений: «Nieko nepakeista.», без новой строки.
 3. Истечение: админка не принимает прошедшую дату, поэтому поставить её через tinker: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','plusfoto')->update(['plan_until'=>now()->subDay()->toDateString()]);"`, затем `docker compose exec app php artisan ftdsk:expire-plans`
@@ -139,7 +140,7 @@ Gamyboje, prieš įjungiant (vieną kartą):
 
 ## RAW (po PR `raw-r1` … `raw-r5`)
 
-Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus --slug=rawfoto`. Kompiuterio Chrome arba Edge.
+Paskyrai reikia ftdsk+: `docker compose exec app php artisan ftdsk:invite --plan=plus --slug=rawfoto`. Kompiuterio Chrome arba Edge. На странице приглашения впиши любой тестовый email (Q-125).
 
 Vietoje, kasdienis kelias:
 

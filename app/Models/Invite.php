@@ -76,6 +76,15 @@ class Invite extends Model
         return $this->deviceSessions()->whereNull('revoked_at')->count();
     }
 
+    /**
+     * ftdsk+ be el. pašto neįjungiamas (Q-125): be adreso nebūtų kur parašyti apie tarifo pabaigą ir RAW ištrynimą.
+     * Todėl adreso, jei paskyra jo dar neturi, prašoma priimant pakvietimą.
+     */
+    public function needsEmail(): bool
+    {
+        return ($this->account?->effectivePlan() ?? $this->plan) === Plan::Plus && $this->account?->email === null;
+    }
+
     public function status(): InviteStatus
     {
         if ($this->expires_at->isPast()) {
