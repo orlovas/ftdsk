@@ -104,7 +104,7 @@ return [
         'rows' => [
             'two_copies' => [
                 'title' => 'Two copies',
-                'text' => 'Every original is kept with two separate providers, and each copy is verified by checksum.',
+                'text' => 'Every original is kept with two separate providers, and each copy is verified by checksum. RAW files are stored as a single copy only.',
             ],
             'eu_only' => [
                 'title' => 'EU only',

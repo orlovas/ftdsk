@@ -105,7 +105,7 @@ return [
         'rows' => [
             'two_copies' => [
                 'title' => 'Dvi kopijos', // RU: Две копии
-                'text' => 'Kiekvienas originalas laikomas pas du skirtingus tiekėjus, kopija tikrinama pagal kontrolinę sumą.', // RU: Каждый оригинал хранится у двух разных провайдеров, копия проверяется по контрольной сумме.
+                'text' => 'Kiekvienas originalas laikomas pas du skirtingus tiekėjus, kopija tikrinama pagal kontrolinę sumą. RAW failų saugome tik vieną kopiją.', // RU: Каждый оригинал хранится у двух разных провайдеров, копия проверяется по контрольной сумме. У RAW-файлов храним только одну копию.
             ],
             'eu_only' => [
                 'title' => 'Tik ES', // RU: Только ЕС
