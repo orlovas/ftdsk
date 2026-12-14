@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PhotoStatus;
 use App\Exceptions\GuestListRefused;
 use App\Jobs\SendGuestListSubmitted;
 use App\Models\Album;
@@ -21,7 +22,7 @@ final class GuestMarks
 {
     /**
      * Pažymėtos ir galerijoje matomos: ištrinta iš sąrašo dingsta, atkurta grįžta (F6); pakeistas failas, kol jis
-     * apdorojamas ar jei apdoroti nepavyko, neskaičiuojamas.
+     * apdorojamas ar jei apdoroti nepavyko, nerodomas.
      *
      * @return list<string>
      */
@@ -30,9 +31,13 @@ final class GuestMarks
         return array_values($this->visible($guest)->pluck('id')->all());
     }
 
+    /**
+     * Kiek širdelių galioja: neištrintų ir priimtų failų. Pakeistas failas, kol apdorojamas, vietą ribos viduje
+     * išlaiko, o nepavykęs apdoroti – ne (jo nuimti svečias negalėtų).
+     */
     public function count(Guest $guest): int
     {
-        return $this->visible($guest)->reorder()->count();
+        return $guest->marked()->whereNull('photos.deleted_at')->whereIn('photos.status', PhotoStatus::stored())->count();
     }
 
     /**

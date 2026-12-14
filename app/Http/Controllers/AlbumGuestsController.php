@@ -3,16 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\GuestEmailAsk;
+use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Guest;
-use App\Models\GuestDownload;
-use App\Models\Photo;
 use App\Services\GuestMarks;
 use App\Support\AccountEmail;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,43 +24,82 @@ class AlbumGuestsController extends Controller
 {
     public function index(Album $album): View
     {
-        $guests = $album->guests()->with(['marked' => fn ($query) => $query->orderBy('photos.uploaded_seq'), 'downloads.photo'])
-            ->orderBy('created_at')->orderBy('id')->get();
+        $marked = $this->marked($album);
+        $taken = $this->taken($album);
+        $guests = $album->guests()->orderBy('created_at')->orderBy('id')->get();
 
         return view('app.guests', [
             'album' => $album,
-            'guests' => $guests->map(function (Guest $guest): array {
-                [$kept, $deleted] = $guest->marked->partition(fn (Photo $photo): bool => $photo->deleted_at === null);
-
-                return [
-                    'guest' => $guest,
-                    // Tik failų vardai, be aplankų: pagal juos fotografas ieško nuotraukų savo kataloge.
-                    'names' => $kept->map(fn (Photo $photo): string => basename($photo->original_name))->implode(', '),
-                    'count' => $kept->count(),
-                    'deleted' => $deleted->count(),
-                    'taken' => $this->taken($guest),
-                ];
-            }),
+            'guests' => $guests->map(fn (Guest $guest): array => [
+                'guest' => $guest,
+                ...$marked[$guest->id] ?? ['names' => '', 'count' => 0, 'deleted' => 0],
+                'taken' => [
+                    'photo' => array_values($taken[$guest->id]['photo'] ?? []),
+                    'web' => array_values($taken[$guest->id]['web'] ?? []),
+                    'zip' => isset($taken[$guest->id]['zip']),
+                    'raw' => count($taken[$guest->id]['raw'] ?? []),
+                ],
+            ]),
             'maxLimit' => (int) config('ftdsk.favorites.max_pick_limit'),
         ]);
     }
 
     /**
-     * Ką svečias atsisiuntė: originalų ir web dydžio nuotraukų vardai, ar ėmė ZIP, kiek RAW.
+     * Svečių širdelės: failų vardai (be aplankų – pagal juos fotografas ieško savo kataloge), kiek galioja ir kiek
+     * ištrinta. Eilutės po vieną, ne modeliai: šimtų svečių širdelės netilptų į atmintį. Skaičiuojama taip pat kaip
+     * svečiui ir laiške – nepavykęs apdoroti failas neįeina.
      *
-     * @return array{photo: list<string>, web: list<string>, zip: bool, raw: int}
+     * @return array<string, array{names: string, count: int, deleted: int}>
      */
-    private function taken(Guest $guest): array
+    private function marked(Album $album): array
     {
-        $names = fn (string $kind): array => array_values($guest->downloads->where('kind', $kind)
-            ->map(fn (GuestDownload $record): string => basename((string) $record->photo?->original_name))->all());
+        $rows = DB::table('guest_marks')->join('photos', 'photos.id', '=', 'guest_marks.photo_id')
+            ->whereIn('guest_marks.guest_id', $album->guests()->select('id'))
+            ->where(fn (Builder $query) => $query->whereNotNull('photos.deleted_at')
+                ->orWhereIn('photos.status', PhotoStatus::stored()))
+            ->orderBy('photos.uploaded_seq')
+            ->select(['guest_marks.guest_id', 'photos.original_name', 'photos.deleted_at'])
+            ->cursor();
 
-        return [
-            'photo' => $names('photo'),
-            'web' => $names('web'),
-            'zip' => $guest->downloads->contains('kind', 'zip'),
-            'raw' => $guest->downloads->where('kind', 'raw')->count(),
-        ];
+        $marked = [];
+
+        foreach ($rows as $row) {
+            $marked[$row->guest_id] ??= ['names' => '', 'count' => 0, 'deleted' => 0];
+
+            if ($row->deleted_at !== null) {
+                $marked[$row->guest_id]['deleted']++;
+
+                continue;
+            }
+
+            $marked[$row->guest_id]['names'] .= ($marked[$row->guest_id]['count']++ === 0 ? '' : ', ').basename($row->original_name);
+        }
+
+        return $marked;
+    }
+
+    /**
+     * Ką svečiai atsisiuntė, pagal svečią ir rūšį. Tas pats failas – vieną kartą: pakeistas ir iš naujo paimtas ar du
+     * kartu atėję prašymai sąrašo neaugina.
+     *
+     * @return array<string, array<string, array<string, string>>>
+     */
+    private function taken(Album $album): array
+    {
+        $rows = DB::table('guest_downloads')->leftJoin('photos', 'photos.id', '=', 'guest_downloads.photo_id')
+            ->whereIn('guest_downloads.guest_id', $album->guests()->select('id'))
+            ->orderBy('photos.uploaded_seq')
+            ->select(['guest_downloads.guest_id', 'guest_downloads.kind', 'guest_downloads.raw_file_id', 'photos.original_name'])
+            ->cursor();
+
+        $taken = [];
+
+        foreach ($rows as $row) {
+            $file = (string) ($row->original_name ?? $row->raw_file_id);
+            $taken[$row->guest_id][$row->kind][$file] = basename($file);
+        }
+
+        return $taken;
     }
 
     /** Atrankos prašymas adresui: N ir pastaba. Toks adresas jau yra – keičiamas jo sąrašas (F1). */
@@ -72,12 +112,13 @@ class AlbumGuestsController extends Controller
             'pick_limit' => ['required', 'integer', 'min:1', 'max:'.(int) config('ftdsk.favorites.max_pick_limit')],
             'instruction' => ['nullable', 'string', 'max:'.Guest::INSTRUCTION_LENGTH],
         ], [
-            'email.*' => __('guests.invalid_email'),
+            ...AccountEmail::messages(),
             'pick_limit.*' => __('guests.invalid_limit', ['max' => (int) config('ftdsk.favorites.max_pick_limit')]),
             'instruction.*' => __('guests.invalid_instruction', ['max' => Guest::INSTRUCTION_LENGTH]),
         ]);
 
-        $guest = $album->guests()->firstOrNew(['email' => $data['email']]);
+        // Dvigubas paspaudimas ar tuo pat metu prisistatęs tuo adresu svečias – ta pati eilutė, ne klaida.
+        $guest = $album->guests()->createOrFirst(['email' => $data['email']]);
         $guest->forceFill(['pick_limit' => (int) $data['pick_limit'], 'instruction' => $data['instruction'] ?? null])->save();
 
         return $this->back($album);

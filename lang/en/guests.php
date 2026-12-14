@@ -16,14 +16,13 @@ return [
     'downloaded' => [
         'photo' => 'Originals downloaded: :count',
         'web' => 'Web size downloaded: :count',
-        'zip' => 'Downloaded the whole gallery (ZIP)',
+        'zip' => 'Downloaded a ZIP',
         'raw' => 'RAW files downloaded: :count',
     ],
     'reopen' => 'Allow changes',
     'delete' => 'Delete guest',
     'delete_warning' => 'The address, marks and download records will be deleted. This cannot be undone.',
     'delete_confirm' => 'Yes, delete',
-    'invalid_email' => 'Check the email address.',
     'invalid_limit' => 'The number of photos is from 1 to :max.',
     'invalid_instruction' => 'The note can be at most :max characters.',
     'request' => [

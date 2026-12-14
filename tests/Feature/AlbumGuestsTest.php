@@ -58,6 +58,13 @@ class AlbumGuestsTest extends TestCase
         $this->page()->assertSee(__('guests.deleted', ['count' => 1]))->assertDontSee('IMG_1.jpg');
     }
 
+    public function test_a_failed_replacement_is_not_listed(): void
+    {
+        app(PhotoTransitions::class)->reject($this->accepted('IMG_1.jpg'), 'ne nuotrauka');
+
+        $this->page()->assertSee(__('guests.marked', ['count' => 0]))->assertDontSee('IMG_1.jpg');
+    }
+
     public function test_a_selection_is_requested_from_an_address(): void
     {
         $this->send('app.albums.guests.store', ['email' => ' Petras@Example.test', 'pick_limit' => 30, 'instruction' => 'Albumui'])
