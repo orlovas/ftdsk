@@ -32,7 +32,7 @@
     var cover = document.querySelector('header.cover[data-cover-id]'), coverImg = cover ? cover.querySelector('img.cover__image') : null;
     if (cover && coverImg && coverImg.getAttribute('src')) viewUrls[cover.dataset.coverId] = coverImg.getAttribute('src');
 
-    var open = false, playing = true, intervalMs = 5000, scope = 'all', slides = allSlides, index = 0;
+    var open = false, playing = true, loading = false, intervalMs = 5000, scope = 'all', slides = allSlides, index = 0;
     var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, wasFullscreen = false, opener = null, preloader = null, touchStart = null;
 
     function samePath(a, b) { try { return new URL(a, location.href).pathname === new URL(b, location.href).pathname; } catch (e) { return false; } }
@@ -78,7 +78,7 @@
     }
     function scheduleAdvance() {
         clearTimeout(advanceTimer);
-        if (open && playing && slides.length > 1 && !document.hidden) advanceTimer = setTimeout(function () { showSlide(index + 1); }, intervalMs);
+        if (open && playing && !loading && slides.length > 1 && !document.hidden) advanceTimer = setTimeout(function () { showSlide(index + 1); }, intervalMs);
     }
     function resetIdle() {
         clearTimeout(idleTimer);
@@ -88,9 +88,11 @@
     function preloadNext() {
         if (slides.length > 1) resolveViewUrl(slides[(index + 1) % slides.length]).then(function (url) { if (open) { preloader = new Image(); preloader.src = url; } }, function () {});
     }
+    function clearImages() { imgA.classList.remove('slideshow__image--active'); imgB.classList.remove('slideshow__image--active'); }
     function showSlide(targetIndex) {
         index = ((targetIndex % slides.length) + slides.length) % slides.length;
         var slide = slides[index], token = ++turn;
+        loading = true;
         clearTimeout(advanceTimer);
         errorEl.hidden = true;
         updateUi();
@@ -99,6 +101,7 @@
             var nextImg = activeSlot === 0 ? imgB : imgA, prevImg = activeSlot === 0 ? imgA : imgB;
             return loadImage(nextImg, url, slide.alt).then(function () {
                 if (!open || token !== turn) return;
+                loading = false;
                 nextImg.classList.add('slideshow__image--active');
                 prevImg.classList.remove('slideshow__image--active');
                 activeSlot = activeSlot === 0 ? 1 : 0;
@@ -107,6 +110,8 @@
             });
         }).catch(function () {
             if (!open || token !== turn) return;
+            loading = false;
+            clearImages();
             errorEl.textContent = config.error;
             errorEl.hidden = false;
             setPlaying(false);
@@ -134,10 +139,10 @@
     }
     function close() {
         if (!open) return;
-        open = false; turn += 1;
+        open = false; loading = false; turn += 1;
         clearTimeout(advanceTimer); clearTimeout(idleTimer);
         overlay.hidden = true; overlay.classList.remove('slideshow--idle'); document.body.classList.remove('is-slideshow-open');
-        imgA.classList.remove('slideshow__image--active'); imgB.classList.remove('slideshow__image--active');
+        clearImages();
         if (document.fullscreenElement === overlay && document.exitFullscreen) document.exitFullscreen().catch(function () {});
         wasFullscreen = false;
         if (opener && opener.focus) opener.focus();
