@@ -154,6 +154,14 @@ class GuestListTest extends TestCase
         });
     }
 
+    /** Tekstinis laiškas: pavadinimo ženklai nekeičiami į HTML esybes. */
+    public function test_the_letter_keeps_the_title_as_written(): void
+    {
+        $mail = new GuestListSubmitted('Tomas & Ona\'s', 'ona@example.test', 1, 2, 'https://ftd.sk/x');
+
+        $mail->assertSeeInText('Tomas & Ona\'s', false)->assertDontSeeInText('&amp;', false);
+    }
+
     public function test_no_letter_when_the_list_is_open_again(): void
     {
         Mail::fake();
