@@ -88,7 +88,7 @@
             @include('gallery.partials.locale')
         </footer>
 
-        <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>
+        <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" tabindex="-1" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>
             <header class="bar slideshow__bar">
                 <span class="slideshow__status">
                     <span id="slideshow-position"></span>
@@ -124,12 +124,7 @@
         </div>
 
         @php
-            $slideshowConfig = [
-                'pause' => __('ftdsk.gallery.slideshow.pause'),
-                'play' => __('ftdsk.gallery.slideshow.play'),
-                'position' => __('ftdsk.gallery.position', ['number' => ':number', 'count' => ':count']),
-                'error' => __('ftdsk.gallery.slideshow.error'),
-            ];
+            $slideshowConfig = ['pause' => __('ftdsk.gallery.slideshow.pause'), 'play' => __('ftdsk.gallery.slideshow.play'), 'position' => __('ftdsk.gallery.position', ['number' => ':number', 'count' => ':count']), 'error' => __('ftdsk.gallery.slideshow.error')];
         @endphp
         <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
         <script src="{{ asset('js/slideshow.js') }}" defer></script>

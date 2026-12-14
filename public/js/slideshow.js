@@ -34,16 +34,14 @@
 
     var open = false, playing = true, loading = false, intervalMs = 5000, scope = 'all', slides = allSlides, index = 0;
     var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, wasFullscreen = false, opener = null, preloader = null, touchStart = null;
+    var wakeLock = null, wakePending = false, inertNodes = [], pushedHistory = false;
 
     function samePath(a, b) { try { return new URL(a, location.href).pathname === new URL(b, location.href).pathname; } catch (e) { return false; } }
     function resolveViewUrl(slide) {
         if (viewUrls[slide.id]) return Promise.resolve(viewUrls[slide.id]);
         if (pending[slide.id]) return pending[slide.id];
         pending[slide.id] = fetch(slide.url, { credentials: 'same-origin' })
-            .then(function (r) {
-                if (!r.ok || !samePath(r.url, slide.url)) throw new Error('HTTP ' + r.status);
-                return r.text();
-            })
+            .then(function (r) { if (!r.ok || !samePath(r.url, slide.url)) throw new Error('HTTP ' + r.status); return r.text(); })
             .then(function (html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html'), viewerImg = doc.querySelector('img.viewer__image');
                 if (!viewerImg || !viewerImg.getAttribute('src')) throw new Error('No image');
@@ -64,6 +62,22 @@
             img.src = url;
             if (img.complete && img.naturalWidth > 0) img.onload();
         });
+    }
+    function syncWakeLock() {
+        if (!(open && playing && !document.hidden)) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
+        if (wakeLock || wakePending || !navigator.wakeLock || !navigator.wakeLock.request) return;
+        wakePending = true;
+        navigator.wakeLock.request('screen').then(function (l) {
+            wakePending = false;
+            if (!(open && playing && !document.hidden)) { l.release().catch(function () {}); return; }
+            wakeLock = l; l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+        }, function () { wakePending = false; });
+    }
+    function setBackgroundInert(flag) {
+        if (flag) Array.prototype.forEach.call(overlay.parentNode.children, function (el) {
+            if (el !== overlay && el.tagName !== 'SCRIPT' && !el.inert) { el.inert = true; inertNodes.push(el); }
+        });
+        else { inertNodes.forEach(function (el) { el.inert = false; }); inertNodes = []; }
     }
     function updateUi() {
         var current = slides[index];
@@ -92,59 +106,43 @@
     function showSlide(targetIndex) {
         index = ((targetIndex % slides.length) + slides.length) % slides.length;
         var slide = slides[index], token = ++turn;
-        loading = true;
-        clearTimeout(advanceTimer);
-        errorEl.hidden = true;
-        updateUi();
+        loading = true; clearTimeout(advanceTimer); errorEl.hidden = true; updateUi();
         resolveViewUrl(slide).then(function (url) {
             if (!open || token !== turn) return null;
             var nextImg = activeSlot === 0 ? imgB : imgA, prevImg = activeSlot === 0 ? imgA : imgB;
             return loadImage(nextImg, url, slide.alt).then(function () {
                 if (!open || token !== turn) return;
-                loading = false;
-                nextImg.classList.add('slideshow__image--active');
-                prevImg.classList.remove('slideshow__image--active');
-                activeSlot = activeSlot === 0 ? 1 : 0;
-                scheduleAdvance();
-                preloadNext();
+                loading = false; nextImg.classList.add('slideshow__image--active'); prevImg.classList.remove('slideshow__image--active');
+                activeSlot = activeSlot === 0 ? 1 : 0; scheduleAdvance(); preloadNext();
             });
         }).catch(function () {
             if (!open || token !== turn) return;
-            loading = false;
-            clearImages();
-            errorEl.textContent = config.error;
-            errorEl.hidden = false;
-            setPlaying(false);
+            loading = false; clearImages(); errorEl.textContent = config.error; errorEl.hidden = false; setPlaying(false);
         });
     }
     function setPlaying(value) {
-        playing = value;
-        updateUi();
+        playing = value; updateUi();
         playing ? scheduleAdvance() : clearTimeout(advanceTimer);
-        resetIdle();
+        resetIdle(); syncWakeLock();
     }
     function applyScope(nextScope, sectionName, reset) {
         var current = slides[index] || allSlides[0], targetSection = sectionName !== undefined ? sectionName : current.section;
-        if (nextScope === 'section' && targetSection) {
-            var filtered = allSlides.filter(function (s) { return s.section === targetSection; });
-            if (filtered.length) {
-                scope = 'section'; slides = filtered;
-                var pos = reset ? 0 : filtered.indexOf(current);
-                return pos >= 0 ? pos : 0;
-            }
-        }
-        scope = 'all'; slides = allSlides;
-        var allPos = reset ? 0 : allSlides.indexOf(current);
-        return allPos >= 0 ? allPos : 0;
+        var filtered = nextScope === 'section' && targetSection ? allSlides.filter(function (s) { return s.section === targetSection; }) : [];
+        scope = filtered.length ? 'section' : 'all';
+        slides = filtered.length ? filtered : allSlides;
+        var pos = reset ? 0 : slides.indexOf(current);
+        return pos >= 0 ? pos : 0;
     }
-    function close() {
+    function close(fromPopstate) {
         if (!open) return;
         open = false; loading = false; turn += 1;
-        clearTimeout(advanceTimer); clearTimeout(idleTimer);
+        clearTimeout(advanceTimer); clearTimeout(idleTimer); syncWakeLock();
         overlay.hidden = true; overlay.classList.remove('slideshow--idle'); document.body.classList.remove('is-slideshow-open');
-        clearImages();
+        clearImages(); setBackgroundInert(false);
         if (document.fullscreenElement === overlay && document.exitFullscreen) document.exitFullscreen().catch(function () {});
         wasFullscreen = false;
+        if (fromPopstate === true) pushedHistory = false;
+        else if (pushedHistory) { pushedHistory = false; history.back(); }
         if (opener && opener.focus) opener.focus();
     }
 
@@ -154,24 +152,33 @@
         on(btn, 'click', function () {
             opener = btn; open = true; playing = true; wasFullscreen = false;
             var section = btn.dataset.slideshowSection || '', start = applyScope(section ? 'section' : 'all', section || undefined, true);
-            overlay.hidden = false; document.body.classList.add('is-slideshow-open');
+            try { history.pushState({ ftdskSlideshow: true }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
+            overlay.hidden = false; document.body.classList.add('is-slideshow-open'); setBackgroundInert(true);
             if (overlay.requestFullscreen) overlay.requestFullscreen().catch(function () {});
-            closeBtn.focus(); resetIdle(); showSlide(start);
+            overlay.focus(); resetIdle(); syncWakeLock(); showSlide(start);
         });
     });
-    on(closeBtn, 'click', close);
+    on(closeBtn, 'click', function () { close(false); });
     on(prevBtn, 'click', function () { step(-1); });
     on(nextBtn, 'click', function () { step(1); });
     on(toggleBtn, 'click', function () { setPlaying(!playing); });
     intervalBtns.forEach(function (b) { on(b, 'click', function () { intervalMs = Number(b.dataset.slideshowInterval) * 1000; updateUi(); scheduleAdvance(); resetIdle(); }); });
     scopeBtns.forEach(function (b) { on(b, 'click', function () { index = applyScope(b.dataset.slideshowScope, undefined, false); updateUi(); scheduleAdvance(); preloadNext(); resetIdle(); }); });
-    on(document, 'fullscreenchange', function () { if (document.fullscreenElement === overlay) wasFullscreen = true; else if (open && wasFullscreen) close(); });
+    on(document, 'fullscreenchange', function () { if (document.fullscreenElement === overlay) wasFullscreen = true; else if (open && wasFullscreen) close(false); });
+    on(window, 'popstate', function (e) { if (open && pushedHistory && !(e.state && e.state.ftdskSlideshow)) close(true); });
     on(document, 'keydown', function (e) {
         if (!open) return;
         resetIdle();
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
-        else if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+        if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        else if (e.key === ' ') { if (e.target && e.target.closest && e.target.closest('button')) return; e.preventDefault(); setPlaying(!playing); }
         else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+        else if (e.key === 'Tab') {
+            var btns = Array.prototype.filter.call(overlay.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled; });
+            if (!btns.length) return;
+            var first = btns[0], last = btns[btns.length - 1];
+            if (e.shiftKey && (e.target === first || e.target === overlay)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
+        }
     });
     on(stage, 'touchstart', function (e) { if (e.touches.length === 1) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
     on(stage, 'touchend', function (e) {
@@ -183,5 +190,5 @@
     }, { passive: true });
     on(overlay, 'mousemove', resetIdle);
     on(overlay, 'focusin', resetIdle);
-    on(document, 'visibilitychange', function () { if (open) document.hidden ? clearTimeout(advanceTimer) : scheduleAdvance(); });
+    on(document, 'visibilitychange', function () { if (open) { document.hidden ? clearTimeout(advanceTimer) : scheduleAdvance(); syncWakeLock(); } });
 })();
