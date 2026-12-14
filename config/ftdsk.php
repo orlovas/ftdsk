@@ -477,6 +477,12 @@ return [
         'free_tolerance_bytes' => 1024 * 1024 * 1024,
     ],
 
+    // Lightroom įskiepio tokenai (L6, L7). touch_after_minutes – kaip dažnai atnaujinamas „paskutinį kartą naudotas“.
+    'api' => [
+        'max_tokens' => 5,
+        'touch_after_minutes' => 5,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | RAW (D-352…D-355)

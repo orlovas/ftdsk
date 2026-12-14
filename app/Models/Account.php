@@ -156,6 +156,14 @@ class Account extends Model implements HasLocalePreference
     }
 
     /**
+     * @return HasMany<ApiToken, $this>
+     */
+    public function apiTokens(): HasMany
+    {
+        return $this->hasMany(ApiToken::class);
+    }
+
+    /**
      * @return HasMany<DeviceSession, $this>
      */
     public function deviceSessions(): HasMany
