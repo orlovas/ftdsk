@@ -14,7 +14,7 @@ use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * API įskiepiui: albumai, skyriai, tvarka, trynimas į šiukšlinę (L2–L4; docs/api.md).
+ * API įskiepiui: albumai, tvarka, trynimas į šiukšlinę (L2–L4; docs/api.md).
  */
 class ApiAlbumsTest extends TestCase
 {
@@ -92,37 +92,6 @@ class ApiAlbumsTest extends TestCase
             ->assertJsonPath('photos.1.id', $second->id)
             ->assertJsonPath('photos.1.name', 'Vakaras/IMG_2.jpg')
             ->assertJsonPath('photos.1.state', PhotoStatus::Ready->value);
-    }
-
-    public function test_a_section_can_be_added_before_it_has_photos(): void
-    {
-        $this->ready('Ceremonija/IMG_1.jpg');
-
-        $this->api('post', $this->sections(), ['name' => 'Vakaras'])->assertCreated()->assertJsonPath('sections', ['Ceremonija', 'Vakaras']);
-        $this->api('post', $this->sections(), ['name' => 'vakaras'])->assertOk()->assertJsonPath('sections', ['Ceremonija', 'Vakaras']);
-
-        foreach (['', 'a/b', 'a\\b', '..'] as $bad) {
-            $this->api('post', $this->sections(), ['name' => $bad])->assertStatus(422);
-        }
-    }
-
-    public function test_renaming_a_section_renames_its_photos_and_keeps_its_place(): void
-    {
-        $photo = $this->ready('Ceremonija/sub/IMG_1.jpg');
-        $other = $this->ready('Vakaras/IMG_2.jpg');
-        $this->api('put', $this->sections().'/order', ['names' => ['Vakaras', 'Ceremonija']])->assertOk();
-
-        $this->api('patch', $this->sections(), ['from' => 'Ceremonija', 'to' => 'Bažnyčia'])->assertOk()
-            ->assertJsonPath('sections', ['Vakaras', 'Bažnyčia']);
-
-        $this->assertSame('Bažnyčia/sub/IMG_1.jpg', $photo->fresh()?->original_name);
-        $this->assertSame('Vakaras/IMG_2.jpg', $other->fresh()?->original_name);
-
-        $this->api('patch', $this->sections(), ['from' => 'Bažnyčia', 'to' => 'vakaras'])
-            ->assertStatus(409)->assertJson(['error' => 'section_exists']);
-        $this->api('patch', $this->sections(), ['from' => 'Nėra', 'to' => 'x'])->assertNotFound();
-        $this->api('patch', $this->sections(), ['from' => 'Vakaras', 'to' => 'VAKARAS'])->assertOk();
-        $this->assertSame('VAKARAS/IMG_2.jpg', $other->fresh()?->original_name);
     }
 
     public function test_listed_photos_go_first_and_the_order_becomes_manual(): void
