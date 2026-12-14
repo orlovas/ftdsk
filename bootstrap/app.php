@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Api\ApiError;
+use App\Http\Middleware\AuthenticateApiToken;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -8,6 +9,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -27,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš CSRF tikrinimą ir
         // throttle:signed-links, kad 419 ir 429 atsakymai galerijoje išeitų pasirinkta kalba.
         $middleware->prependToPriorityList(ShareErrorsFromSession::class, SetLocale::class);
+
+        // API tokenas tikrinamas prieš ieškant albumo: be tokeno visada 401, ar albumas yra, ar ne.
+        $middleware->prependToPriorityList(SubstituteBindings::class, AuthenticateApiToken::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).

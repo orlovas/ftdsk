@@ -9,6 +9,7 @@ use App\Http\Api\ApiError;
 use App\Http\Controllers\Controller;
 use App\Http\CurrentApiToken;
 use App\Media\MediaRegistry;
+use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\UploadCompletion;
@@ -20,6 +21,8 @@ use App\Uploads\StoredContent;
 use App\Uploads\Verdict;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Įkėlimas iš įskiepio tuo pačiu keliu kaip naršyklėje. Failų baitai per programą neina (4 invariantas):
@@ -38,7 +41,7 @@ class UploadController extends Controller
         }
 
         $data = $request->validate([
-            'name' => ['required', 'string'],
+            'name' => ['required', 'string', 'max:'.DeclaredFile::NAME_LENGTH, 'not_regex:/[\x00-\x1F\x7F]/'],
             'size' => ['required', 'integer', 'min:0'],
             'replace_photo_id' => ['nullable', 'string', 'ulid'],
         ]);
@@ -46,9 +49,15 @@ class UploadController extends Controller
         $file = DeclaredFile::listFrom([['name' => $data['name'], 'size' => (int) $data['size']]], 1)[0];
 
         try {
-            $item = isset($data['replace_photo_id'])
-                ? $this->replacing($album, $file, $data['replace_photo_id'], $sha256)
-                : $this->adding($album, $file);
+            $item = DB::transaction(function () use ($album, $file, $data, $sha256): array {
+                // Ta pati paskyros eilutė, kurią rakina UploadIntake ir skyrių pervadinimas: vardas parenkamas pagal
+                // tai, kas albume yra dabar, todėl du vienalaikiai to paties vardo failai vienas kito nepakeičia.
+                Account::query()->lockForUpdate()->findOrFail($album->account_id);
+
+                return isset($data['replace_photo_id'])
+                    ? $this->replacing($album, $file, $data['replace_photo_id'], $sha256)
+                    : $this->adding($album, $file);
+            });
         } catch (QuotaExceeded) {
             throw new ApiError('quota_exceeded', 422);
         }
@@ -113,6 +122,11 @@ class UploadController extends Controller
 
         $name = $planned->keepAs ?? $planned->uploadAs;
 
+        // Numeris pailgina vardą: netelpantis į stulpelį atmetamas čia, o ne duomenų bazės klaida.
+        if ($name !== null && mb_strlen($name) > DeclaredFile::NAME_LENGTH) {
+            throw ValidationException::withMessages(['name' => __('ftdsk.upload.error')]);
+        }
+
         return $this->intake->open($album, [$name === null ? $file : new DeclaredFile($name, $file->size)])[0];
     }
 
@@ -126,8 +140,7 @@ class UploadController extends Controller
      */
     private function replacing(Album $album, DeclaredFile $file, string $photoId, ?string $sha256): array
     {
-        $old = $album->photos()->whereNull('deleted_at')->find($photoId);
-        abort_if($old === null, 404);
+        $old = $this->replaced($album, $photoId);
 
         $types = MediaRegistry::current();
 
@@ -140,6 +153,27 @@ class UploadController extends Controller
         }
 
         return $this->intake->open($album, [new DeclaredFile($old->original_name, $file->size)], replace: true)[0];
+    }
+
+    /**
+     * Nurodyta nuotrauka arba, jei jos jau nebėra, priimta to paties vardo: pakeitimą be „complete“ užbaigia šlavėjas,
+     * o įskiepis kartoja užklausą su senuoju id.
+     */
+    private function replaced(Album $album, string $photoId): Photo
+    {
+        $photo = $album->photos()->find($photoId);
+        abort_if($photo === null, 404);
+
+        if ($photo->deleted_at !== null) {
+            $photo = $album->photos()->whereNull('deleted_at')
+                ->whereIn('status', PhotoStatus::stored())
+                ->where('original_name', $photo->original_name)
+                ->orderByDesc('id')
+                ->first();
+            abort_if($photo === null, 404);
+        }
+
+        return $photo;
     }
 
     /**
