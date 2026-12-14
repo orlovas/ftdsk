@@ -2,12 +2,9 @@
 
 namespace App\Services;
 
-<<<<<<< HEAD
+use App\Enums\PhotoStatus;
 use App\Exceptions\GuestListRefused;
 use App\Jobs\SendGuestListSubmitted;
-=======
-use App\Enums\PhotoStatus;
->>>>>>> claude/favorites-marks
 use App\Models\Album;
 use App\Models\Guest;
 use App\Models\Photo;
