@@ -64,6 +64,18 @@ class LightroomPageTest extends TestCase
         $this->assertSame(1, ApiToken::query()->count());
     }
 
+    public function test_a_refusal_on_the_page_that_shows_a_token_returns_to_the_token_list(): void
+    {
+        config(['ftdsk.api.max_tokens' => 1]);
+        $this->create('one')->assertOk();
+
+        // Puslapis su ką tik sukurtu tokenu yra POST atsakymas: tuo adresu GET nėra, todėl grįžti ten negalima.
+        foreach (['', 'two'] as $name) {
+            $this->from(route('app.lightroom.tokens.store'));
+            $this->create($name)->assertRedirect(route('app.lightroom'))->assertSessionHasErrors('name');
+        }
+    }
+
     public function test_only_own_active_tokens_are_listed_and_can_be_revoked(): void
     {
         $mine = $this->issue($this->device, 'Mine-token');

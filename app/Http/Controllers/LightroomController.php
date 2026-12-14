@@ -27,12 +27,16 @@ class LightroomController extends Controller
     public function store(Request $request, ApiTokens $tokens): Response
     {
         $invalid = __('lightroom.name_invalid', ['max' => ApiToken::NAME_LENGTH]);
-        $data = $request->validate(['name' => ['required', 'string', 'max:'.ApiToken::NAME_LENGTH]], ['name.*' => $invalid]);
+        // Šis puslapis – POST atsakymas, todėl po klaidos grįžtama į sąrašą, o ne „atgal“ (ten būtų 405).
+        $back = route('app.lightroom');
 
         try {
+            $data = $request->validate(['name' => ['required', 'string', 'max:'.ApiToken::NAME_LENGTH]], ['name.*' => $invalid]);
             $issued = $tokens->issue(CurrentDevice::of($request)->account, $data['name']);
         } catch (ApiTokenLimitReached $e) {
-            throw ValidationException::withMessages(['name' => __('lightroom.limit', ['max' => $e->limit])]);
+            throw ValidationException::withMessages(['name' => __('lightroom.limit', ['max' => $e->limit])])->redirectTo($back);
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($back);
         }
 
         return $this->page($request, $issued['secret']);
