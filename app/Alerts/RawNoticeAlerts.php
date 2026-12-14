@@ -4,7 +4,7 @@ namespace App\Alerts;
 
 /**
  * Laiškas apie RAW ištrynimą neišėjo, o RAW pagal datą vis tiek bus ištrinti (Q-121, Q-125): operatorius turi suspėti
- * parašyti pats. Žinutėse tik skaičiai ir paskyros id (D-259).
+ * parašyti pats. Žinutėse tik skaičiai ir paskyrų id (D-259).
  */
 final class RawNoticeAlerts
 {
@@ -18,10 +18,13 @@ final class RawNoticeAlerts
         );
     }
 
-    public function noAddress(int $accounts, int $days): void
+    /**
+     * @param  list<string>  $accountIds
+     */
+    public function noAddress(array $accountIds, int $days): bool
     {
-        $this->sender->send(
-            'ftdsk: RAW files will be erased in '.$days.' days, but '.$accounts.' account(s) have no email address.',
+        return $this->sender->send(
+            'ftdsk: RAW files will be erased in '.$days.' days, but these accounts have no email address: '.implode(', ', $accountIds).'.',
             'RAW notice alert not delivered.',
         );
     }

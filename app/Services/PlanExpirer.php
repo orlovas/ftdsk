@@ -102,7 +102,7 @@ final class PlanExpirer
 
         foreach ((array) config('ftdsk.raw.erase_notice_days') as $days) {
             $day = Carbon::now()->addDays((int) $days);
-            $withoutAddress = 0;
+            $withoutAddress = [];
 
             $accounts = Account::query()
                 ->where('plan', Plan::Free)
@@ -114,13 +114,16 @@ final class PlanExpirer
             foreach ($accounts as $account) {
                 $key = 'raw-notice:'.$account->id.':'.$account->raw_erase_after?->format('Y-m-d').':'.$days;
 
-                if (! Cache::add($key, true, Carbon::now()->addDays(3))) {
+                // Be adreso laiško raktas neužimamas: pridėjus adresą tą pačią dieną, laiškas dar išeis.
+                if ($account->email === null) {
+                    if (! Cache::has($key.':alert')) {
+                        $withoutAddress[$key.':alert'] = $account->id;
+                    }
+
                     continue;
                 }
 
-                if ($account->email === null) {
-                    $withoutAddress++;
-
+                if (! Cache::add($key, true, Carbon::now()->addDays(3))) {
                     continue;
                 }
 
@@ -128,8 +131,11 @@ final class PlanExpirer
                 $queued++;
             }
 
-            if ($withoutAddress > 0) {
-                $this->alerts->noAddress($withoutAddress, (int) $days);
+            // Raktai užimami tik pristačius: nepavykęs perspėjimas bus pakartotas kitu paleidimu.
+            if ($withoutAddress !== [] && $this->alerts->noAddress(array_values($withoutAddress), (int) $days)) {
+                foreach (array_keys($withoutAddress) as $key) {
+                    Cache::put($key, true, Carbon::now()->addDays(3));
+                }
             }
         }
 

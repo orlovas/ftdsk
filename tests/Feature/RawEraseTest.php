@@ -266,7 +266,13 @@ class RawEraseTest extends TestCase
         app(PlanExpirer::class)->notify();
 
         Queue::assertNotPushed(SendRawEraseNotice::class);
-        $this->assertSame(['ftdsk: RAW files will be erased in 30 days, but 1 account(s) have no email address.'], $channel->messages);
+        $this->assertSame(['ftdsk: RAW files will be erased in 30 days, but these accounts have no email address: '.$account->id.'.'], $channel->messages);
+
+        // Adresas pridėtas tą pačią dieną – laiškas dar išeina.
+        $account->forceFill(['email' => 'veliau@example.test'])->save();
+        app(PlanExpirer::class)->notify();
+
+        Queue::assertPushed(SendRawEraseNotice::class, 1);
     }
 
     public function test_no_warning_after_coming_back(): void
