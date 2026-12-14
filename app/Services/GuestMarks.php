@@ -4,43 +4,58 @@ namespace App\Services;
 
 use App\Exceptions\GuestListRefused;
 use App\Jobs\SendGuestListSubmitted;
+use App\Models\Album;
 use App\Models\Guest;
+use App\Models\Photo;
 use Closure;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Vienintelė vieta, kuri rašo svečių širdeles (guest_marks) ir pateikia ar vėl atveria jų sąrašą. Ar nuotrauka matoma ir
- * ar svečias gali žymėti, patikrina kviečiantysis. Svečio keitimai eina po vieną: užrakinama jo eilutė, todėl du
- * prašymai kartu neviršija ribos ir nepakeičia jau pateikto sąrašo.
+ * Vienintelė vieta, kuri rašo svečių širdeles (guest_marks) ir pateikia ar vėl atveria jų sąrašą. Ar svečias gali žymėti,
+ * patikrina kviečiantysis. Svečio keitimai eina po vieną: užrakinama jo eilutė, todėl du prašymai kartu neviršija ribos ir
+ * nepakeičia jau pateikto sąrašo.
  */
 final class GuestMarks
 {
     /**
-     * Pažymėtos ir neištrintos: ištrinta iš sąrašo dingsta, atkurta grįžta (F6).
+     * Pažymėtos ir galerijoje matomos: ištrinta iš sąrašo dingsta, atkurta grįžta (F6); pakeistas failas, kol jis
+     * apdorojamas ar jei apdoroti nepavyko, neskaičiuojamas.
      *
      * @return list<string>
      */
     public function ids(Guest $guest): array
     {
-        return array_values($guest->marked()->whereNull('photos.deleted_at')->orderBy('photos.uploaded_seq')->pluck('photos.id')->all());
+        return array_values($this->visible($guest)->pluck('id')->all());
     }
 
     public function count(Guest $guest): int
     {
-        return $guest->marked()->whereNull('photos.deleted_at')->count();
+        return $this->visible($guest)->reorder()->count();
     }
 
-    /** @throws GuestListRefused */
-    public function mark(Guest $guest, string $photoId): void
+    /**
+     * @return bool false – tokios nuotraukos svečias šioje galerijoje nemato
+     *
+     * @throws GuestListRefused
+     */
+    public function mark(Guest $guest, string $photoId): bool
     {
-        $this->change($guest, function (Guest $locked) use ($photoId): void {
+        return $this->change($guest, function (Guest $locked) use ($photoId): bool {
+            // Dalijamas nuotraukos užraktas: kitaip tuo pačiu metu keičiamas failas paliktų širdelę ant senos versijos.
+            if ($locked->album->visiblePhotos()->whereKey($photoId)->sharedLock()->first() === null) {
+                return false;
+            }
+
             if ($locked->pick_limit !== null && $this->count($locked) >= $locked->pick_limit
                 && ! $locked->marked()->whereKey($photoId)->exists()) {
                 throw new GuestListRefused('limit_reached');
             }
 
             DB::table('guest_marks')->insertOrIgnore(['guest_id' => $locked->id, 'photo_id' => $photoId, 'created_at' => Carbon::now()]);
+
+            return true;
         });
     }
 
@@ -104,18 +119,31 @@ final class GuestMarks
     }
 
     /**
-     * @param  Closure(Guest): void  $change
+     * @return HasMany<Photo, Album>
      */
-    private function change(Guest $guest, Closure $change): void
+    private function visible(Guest $guest): HasMany
     {
-        DB::transaction(function () use ($guest, $change): void {
-            $locked = Guest::query()->lockForUpdate()->findOrFail($guest->id);
+        return $guest->album->visiblePhotos()
+            ->whereIn('id', DB::table('guest_marks')->select('photo_id')->where('guest_id', $guest->id));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(Guest): T  $change
+     * @return T
+     */
+    private function change(Guest $guest, Closure $change): mixed
+    {
+        return DB::transaction(function () use ($guest, $change): mixed {
+            // „no key“: keičiamo failo širdelių perkėlimas, rašydamas guest_marks, šios eilutės neturi laukti (deadlock).
+            $locked = Guest::query()->lock('for no key update')->findOrFail($guest->id);
 
             if ($locked->submitted_at !== null) {
                 throw new GuestListRefused('list_submitted');
             }
 
-            $change($locked);
+            return $change($locked);
         });
     }
 }
