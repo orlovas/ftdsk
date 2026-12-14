@@ -48,6 +48,7 @@
 
     <form class="stack" method="post" action="{{ route('app.lightroom.tokens.store') }}">
         @csrf
+        <input type="hidden" name="form" value="{{ $formId }}">
         <div class="stack stack--tight">
             <label class="label" for="token-name">{{ __('lightroom.name') }}</label>
             <input class="field stack__field" id="token-name" name="name" type="text" maxlength="{{ \App\Models\ApiToken::NAME_LENGTH }}" required

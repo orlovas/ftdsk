@@ -103,6 +103,20 @@ class LightroomPageTest extends TestCase
             ->assertDontSee(__('lightroom.download_soon'));
     }
 
+    public function test_reloading_the_page_with_the_new_token_does_not_create_a_second_one(): void
+    {
+        $html = (string) $this->asDevice($this->device)->get(route('app.lightroom'))->getContent();
+        $this->assertSame(1, preg_match('/name="form" value="([0-9A-Za-z]{26})"/', $html, $found));
+        $form = ['name' => 'MacBook', 'form' => $found[1]];
+
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)->assertOk();
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)
+            ->assertRedirect(route('app.lightroom'))
+            ->assertSessionHasErrors(['name' => __('lightroom.repeated')]);
+
+        $this->assertSame(1, ApiToken::query()->count());
+    }
+
     /**
      * @return TestResponse<Response>
      */
