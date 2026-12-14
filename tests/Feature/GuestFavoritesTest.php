@@ -211,17 +211,27 @@ class GuestFavoritesTest extends TestCase
         $this->state()->assertJsonPath('marks', [$replacement->id]);
     }
 
-    public function test_a_replacement_still_processing_is_not_counted(): void
+    public function test_a_replacement_still_processing_keeps_its_place_but_is_not_shown(): void
     {
         $this->identify('ona@example.test');
         $this->mark($this->first);
 
         $replacement = $this->accepted('a.jpg');
         $this->state()->assertJsonPath('marks', []);
-        $this->mark($this->second)->assertJsonPath('count', 1);
+        $this->mark($this->second)->assertJsonPath('count', 2);
 
         $this->processed($replacement);
         $this->state()->assertJsonPath('marks', [$this->second->id, $replacement->id]);
+    }
+
+    public function test_a_rejected_replacement_takes_no_place(): void
+    {
+        $this->identify('ona@example.test');
+        $this->mark($this->first);
+
+        app(PhotoTransitions::class)->reject($this->accepted('a.jpg'), 'ne nuotrauka');
+
+        $this->mark($this->second)->assertJsonPath('count', 1);
     }
 
     public function test_new_addresses_from_one_network_are_limited_per_hour(): void
