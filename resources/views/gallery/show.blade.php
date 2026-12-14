@@ -13,7 +13,7 @@
             @include('gallery.partials.locale')
         </footer>
     @else
-        <header class="cover" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
+        <header class="cover" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
         </header>
 
@@ -25,6 +25,7 @@
                         <time class="muted" datetime="{{ $album->shot_on->format('Y-m-d') }}">{{ $album->shot_on->format('Y-m-d') }}</time>
                     @endif
                     <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</span>
+                    <button class="link link--button" type="button" data-slideshow-open hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
                     @if ($zip !== null)
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
@@ -42,9 +43,12 @@
             {{-- Numeracija eina per visus skyrius: raktas – vieta bendrame sąraše, kaip nuotraukos puslapyje. --}}
             @foreach ($tiles->groupBy('section', preserveKeys: true) as $name => $inSection)
                 @if ((string) $name !== '')
-                    <h2 class="gallery__section title" id="{{ $anchors[$name] }}">{{ $name }}</h2>
+                    <div class="gallery__section-head">
+                        <h2 class="gallery__section title" id="{{ $anchors[$name] }}">{{ $name }}</h2>
+                        <button class="link link--button" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
+                    </div>
                 @endif
-                <ul class="grid">
+                <ul class="grid" data-section="{{ (string) $name }}">
                     @foreach ($inSection as $index => $tile)
                         <li class="grid__item" id="{{ $tile['id'] }}" style="{{ $tile['style'] }}">
                             <a class="grid__link" href="{{ $tile['url'] }}">
@@ -83,5 +87,51 @@
             @include('gallery.partials.report-link')
             @include('gallery.partials.locale')
         </footer>
+
+        <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>
+            <header class="bar slideshow__bar">
+                <span class="slideshow__status">
+                    <span id="slideshow-position"></span>
+                    <span class="slideshow__section" id="slideshow-section" hidden></span>
+                </span>
+                <button class="link link--button" type="button" id="slideshow-close">{{ __('ftdsk.gallery.slideshow.close') }}</button>
+            </header>
+            <div class="slideshow__stage" id="slideshow-stage">
+                <img class="slideshow__image" id="slideshow-img-a" alt="">
+                <img class="slideshow__image" id="slideshow-img-b" alt="">
+                <p class="slideshow__error" id="slideshow-error" role="status" hidden></p>
+            </div>
+            <nav class="bar slideshow__bar slideshow__controls" aria-label="{{ __('ftdsk.gallery.slideshow.controls') }}">
+                <div class="slideshow__group">
+                    <button class="link link--button" type="button" id="slideshow-prev">{{ __('ftdsk.gallery.previous') }}</button>
+                    <button class="link link--button" type="button" id="slideshow-toggle" aria-pressed="false">{{ __('ftdsk.gallery.slideshow.pause') }}</button>
+                    <button class="link link--button" type="button" id="slideshow-next">{{ __('ftdsk.gallery.next') }}</button>
+                </div>
+                <div class="slideshow__group">
+                    <div class="slideshow__choices" role="group" aria-label="{{ __('ftdsk.gallery.slideshow.interval') }}">
+                        @foreach ([5, 8, 10] as $seconds)
+                            <button class="link link--button" type="button" data-slideshow-interval="{{ $seconds }}" aria-pressed="{{ $seconds === 5 ? 'true' : 'false' }}">{{ __('ftdsk.gallery.slideshow.seconds', ['seconds' => $seconds]) }}</button>
+                        @endforeach
+                    </div>
+                    @if ($anchors !== [])
+                        <div class="slideshow__choices" id="slideshow-scope" role="group" aria-label="{{ __('ftdsk.gallery.slideshow.scope') }}">
+                            <button class="link link--button" type="button" data-slideshow-scope="all" aria-pressed="true">{{ __('ftdsk.gallery.slideshow.all') }}</button>
+                            <button class="link link--button" type="button" data-slideshow-scope="section" aria-pressed="false">{{ __('ftdsk.gallery.slideshow.section') }}</button>
+                        </div>
+                    @endif
+                </div>
+            </nav>
+        </div>
+
+        @php
+            $slideshowConfig = [
+                'pause' => __('ftdsk.gallery.slideshow.pause'),
+                'play' => __('ftdsk.gallery.slideshow.play'),
+                'position' => __('ftdsk.gallery.position', ['number' => ':number', 'count' => ':count']),
+                'error' => __('ftdsk.gallery.slideshow.error'),
+            ];
+        @endphp
+        <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
+        <script src="{{ asset('js/slideshow.js') }}" defer></script>
     @endif
 @endsection
