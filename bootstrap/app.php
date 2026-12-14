@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -42,6 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
             : null);
         $exceptions->render(fn (MethodNotAllowedHttpException $e, Request $request) => $request->is('api/*')
             ? ApiError::json('method_not_allowed', 405, headers: $e->getHeaders())
+            : null);
+
+        $exceptions->render(fn (ValidationException $e, Request $request) => $request->is('api/*')
+            ? ApiError::json('invalid_request', 422, extra: ['fields' => array_keys($e->errors())])
             : null);
 
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->expectsJson()
