@@ -123,6 +123,21 @@ class ApiAlbumsTest extends TestCase
         $this->api('delete', '/albums/'.$this->album->id.'/photos/'.str_repeat('0', 26))->assertNotFound();
     }
 
+    public function test_a_photo_of_another_account_cannot_be_touched_through_an_own_album(): void
+    {
+        $other = $this->accountOf($this->signIn());
+        $own = $this->album;
+        $this->album = Album::query()->create(['account_id' => $other->id, 'title' => 'Svetimas', 'slug' => 'svetimas-bcdfgh']);
+        $foreign = $this->ready('a.jpg');
+        $this->album = $own;
+
+        $this->api('delete', '/albums/'.$own->id.'/photos/'.$foreign->id)->assertNotFound();
+        $this->api('put', '/albums/'.$own->id.'/order', ['photo_ids' => [$foreign->id]])->assertStatus(422);
+
+        $this->assertNull($foreign->fresh()?->deleted_at);
+        $this->assertNull($foreign->fresh()?->position);
+    }
+
     private function foreignAlbum(): Album
     {
         $other = $this->accountOf($this->signIn());
