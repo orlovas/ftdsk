@@ -433,6 +433,8 @@ return [
         // tinklui: per vestuves svečiai sėdi už vieno IP.
         'guest_favorites_per_minute' => 240,
         'guest_identify_per_minute' => 20,
+        // Nauji adresai vienoje galerijoje iš vieno tinklo per valandą (vietoje, kur visi už vieno IP, – su atsarga).
+        'new_guests_per_hour' => 60,
     ],
 
     // Svečių atranka (docs/favorites.md). Riba saugo duomenų bazę nuo išgalvotų adresų.
