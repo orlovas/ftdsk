@@ -145,11 +145,6 @@ class ApiAlbumsTest extends TestCase
         return Album::query()->create(['account_id' => $other->id, 'title' => 'Svetimas', 'slug' => 'svetimas-bcdfgh']);
     }
 
-    private function sections(): string
-    {
-        return '/albums/'.$this->album->id.'/sections';
-    }
-
     private function order(): string
     {
         return '/albums/'.$this->album->id.'/order';
