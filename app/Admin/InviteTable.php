@@ -65,6 +65,6 @@ final class InviteTable
         return Invite::query()
             ->select(['id', 'account_id', 'plan', 'max_devices', 'expires_at', 'created_at'])
             ->withCount(['deviceSessions as devices_in_use' => fn (Builder $devices) => $devices->whereNull('revoked_at')])
-            ->with(['account' => fn (BelongsTo $account) => $account->select(['id', 'slug'])]);
+            ->with(['account' => fn (BelongsTo $account) => $account->select(['id', 'slug', 'plan', 'plan_until', 'max_devices'])]);
     }
 }
