@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GuestListRefused;
 use App\Http\Api\ApiError;
 use App\Models\Account;
 use App\Models\Album;
@@ -10,6 +11,7 @@ use App\Services\GalleryAccess;
 use App\Services\GuestMarks;
 use App\Services\GuestSessions;
 use App\Support\AccountEmail;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -66,7 +68,7 @@ final class FavoritesController extends GalleryController
         $album = $this->markedAlbum($request, $photographer, $gallery);
         $guest = $this->guest($request, $album);
         // Tik tai, ką svečias mato puslapyje: kitos galerijos, ištrinta ar dar neapdorota – 404.
-        abort_unless($this->marks->mark($guest, $photo), 404);
+        abort_unless($this->onList(fn () => $this->marks->mark($guest, $photo)), 404);
 
         return $this->marked($guest, true);
     }
@@ -75,9 +77,34 @@ final class FavoritesController extends GalleryController
     {
         $guest = $this->guest($request, $this->markedAlbum($request, $photographer, $gallery));
 
-        $this->marks->unmark($guest, $photo);
+        $this->onList(fn () => $this->marks->unmark($guest, $photo));
 
         return $this->marked($guest, false);
+    }
+
+    public function submit(Request $request, string $photographer, string $gallery): JsonResponse
+    {
+        $album = $this->markedAlbum($request, $photographer, $gallery);
+        $guest = $this->guest($request, $album);
+
+        $this->onList(fn () => $this->marks->submit($guest));
+
+        return $this->state($album, $guest->refresh());
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    private function onList(Closure $change): mixed
+    {
+        try {
+            return $change();
+        } catch (GuestListRefused $refused) {
+            throw new ApiError($refused->reason, $refused->reason === 'nothing_marked' ? 422 : 409);
+        }
     }
 
     private function markedAlbum(Request $request, string $photographer, string $gallery): Album

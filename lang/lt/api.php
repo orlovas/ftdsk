@@ -23,5 +23,9 @@ return [
         'invalid_email' => 'Patikrink el. pašto adresą.',
         'favorites_unavailable' => 'Šioje galerijoje žymėti nuotraukų negalima.',
         'guests_full' => 'Šioje galerijoje nebegalima pridėti naujų svečių. Parašyk fotografui.',
+        'list_submitted' => 'Atranka jau pateikta. Ją vėl atverti gali fotografas.',
+        'limit_reached' => 'Pažymėta per daug nuotraukų. Nuimk dalį širdelių.',
+        'nothing_marked' => 'Pažymėk bent vieną nuotrauką.',
+        'no_list' => 'Šiam adresui fotografas atrankos neprašė.',
     ],
 ];

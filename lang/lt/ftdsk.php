@@ -104,6 +104,14 @@ return [
         ],
     ],
 
+    // Svečio pateikta atranka: laiškas fotografui (F3). Juodraštis (Q-055).
+    'favorites' => [
+        'mail' => [
+            'subject' => 'Svečias pateikė atranką', // RU: Гость отправил отбор
+            'text' => 'Galerijoje „:title“ svečias :email pateikė atranką: pažymėta :count iš :limit. Svečio adresas nepatvirtintas. Kabinete: :url', // RU: в галерее гость отправил отбор, адрес не подтверждён
+        ],
+    ],
+
     // Paskyros el. pašto keitimas (D-208). Juodraštis (Q-055).
     'email_change' => [
         'confirm' => [

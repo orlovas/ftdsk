@@ -24,6 +24,7 @@ final class FavoritesScreen
             'urls' => [
                 'state' => GalleryLinks::route('gallery.favorites', $address),
                 'guest' => GalleryLinks::route('gallery.favorites.guest', $address),
+                'submit' => GalleryLinks::route('gallery.favorites.submit', $address),
                 'mark' => str_replace($placeholder, '{photo}', GalleryLinks::route('gallery.favorites.mark', $address + ['photo' => $placeholder])),
             ],
         ];

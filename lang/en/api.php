@@ -22,5 +22,9 @@ return [
         'invalid_email' => 'Check the email address.',
         'favorites_unavailable' => 'Photos cannot be marked in this gallery.',
         'guests_full' => 'This gallery cannot take new guests. Write to the photographer.',
+        'list_submitted' => 'The selection is already submitted. The photographer can reopen it.',
+        'limit_reached' => 'Too many photos are marked. Remove some marks.',
+        'nothing_marked' => 'Mark at least one photo.',
+        'no_list' => 'The photographer did not ask this address for a selection.',
     ],
 ];
