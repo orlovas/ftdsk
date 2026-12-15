@@ -74,6 +74,7 @@ return [
             'name' => 'Vardas per ilgas: ne daugiau 200 ženklų.', // RU: Имя слишком длинное: не больше 200 знаков.
             'email' => 'Įrašykite tinkamą el. pašto adresą.', // RU: Укажите корректный email.
             'good_faith' => 'Pažymėkite, kad informacija tiksli ir išsami.', // RU: Отметьте, что информация точна и полна.
+            'expired' => 'Forma pasenusi arba jau išsiųsta, pranešimas neišsiųstas. Patikrinkite duomenis ir spauskite „Siųsti pranešimą“ dar kartą.', // RU: Форма устарела или уже отправлена, сообщение не отправлено. Проверьте данные и нажмите «Siųsti pranešimą» ещё раз.
         ],
         // Šablonas B (10-LEGAL-PACKAGE 6.5).
         'decision' => [

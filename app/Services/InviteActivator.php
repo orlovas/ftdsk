@@ -33,8 +33,12 @@ final class InviteActivator
     {
         return DB::transaction(function () use ($invite, $userAgent, $email): string {
             // Paskyros eilutė pirma: riba imama iš paskyros, ir ji negali pasikeisti tarp patikros ir įrenginio.
-            if ($invite->account_id !== null) {
-                Account::query()->lockForUpdate()->find($invite->account_id);
+            // account_id skaitomas iš naujo: perduotas pakvietimas galėjo būti nuskaitytas, kol paskyros dar nebuvo,
+            // o tada eiliškumas (paskyra, paskui pakvietimas) sulūžtų ir vienalaikės aktyvacijos galėtų užstrigti.
+            $accountId = Invite::query()->whereKey($invite->id)->value('account_id');
+
+            if ($accountId !== null) {
+                Account::query()->lockForUpdate()->find($accountId);
             }
 
             // Eilutė užrakinama, kad du vienalaikiai paspaudimai neužimtų tos pačios vietos.

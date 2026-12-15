@@ -90,7 +90,9 @@ final class ReportTarget
      */
     public static function pointsHere(string $normalized): bool
     {
-        if ($normalized === '' || preg_match('/[\s\x00-\x1F\x7F]/', $normalized) === 1) {
+        // /u: Unicode tarpai (NBSP, U+2028, U+3000), valdymo ir formatavimo ženklai bei <, >, " – laiške tai sukurtų antrą nuorodą.
+        // Netinkamas UTF-8 (preg_match grąžina false) taip pat atmetamas.
+        if ($normalized === '' || preg_match('/[\p{Z}\p{C}<>"]/u', $normalized) !== 0) {
             return false;
         }
 

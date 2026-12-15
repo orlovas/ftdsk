@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 /**
  * Kas valandą palygina per 24 val. sukurtų registracijų skaičių su riba register.alert_threshold (D-347) ir, jei riba
- * viršyta, kartą per parą perspėja operatorių. Be riboto skaičiaus registracijų (D-319): tai tik signalas, ne užraktas.
+ * viršyta, kartą per parą perspėja operatorių. Tai tik signalas, ne užraktas: registracijų iš vieno tinklo ribą taiko maršruto throttle:register (D-415).
  */
 class RegisterAlert extends Command
 {

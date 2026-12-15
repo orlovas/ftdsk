@@ -14,7 +14,7 @@ final class LoginMailLimiter
     /**
      * Ar dar galima siųsti laišką šiuo adresu; jei taip – laiškas įskaitomas. Su tinklu (prisijungimas) riba vienam adresui
      * iš to paties tinklo neleidžia vienam tinklui užversti pašto ir kartu neužrakina savininko, kuris prašo iš savo tinklo.
-     * Be tinklo (registracija) – tik paros lubos: tinklų, iš kurių registruojamasi, nė viena riba nesiaurina (D-319).
+     * Be tinklo (registracija) – tik paros lubos; registracijų iš vieno tinklo ribą taiko maršruto throttle:register (D-415, keičia D-319).
      */
     public function attempt(string $email, ?string $network = null): bool
     {

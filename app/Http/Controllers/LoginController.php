@@ -12,6 +12,7 @@ use App\Services\LoginMailLimiter;
 use App\Support\InAppBrowser;
 use App\Support\Limits;
 use App\Support\LimitWait;
+use App\Support\TokenPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -78,7 +79,7 @@ class LoginController extends Controller
         $link = LoginToken::findByToken($token);
 
         if ($link === null) {
-            return $this->tokenPage($this->unusable('not_found', 404));
+            return TokenPage::harden($this->unusable('not_found', 404));
         }
 
         if (DeviceCookie::device($request)?->account_id === $link->account_id) {
@@ -86,15 +87,15 @@ class LoginController extends Controller
         }
 
         if (! $link->isUsable()) {
-            return $this->tokenPage($this->unusable('expired', 410));
+            return TokenPage::harden($this->unusable('expired', 410));
         }
 
         if (InAppBrowser::matches($request->userAgent())) {
-            return $this->tokenPage(response()->view('invite.in_app_browser'));
+            return TokenPage::harden(response()->view('invite.in_app_browser'));
         }
 
         // Registracijos nuoroda (G2): tas pats mygtukas ir tas pats aktyvatorius, tik kitas tekstas. Paskyra tuo metu dar be įrenginio.
-        return $this->tokenPage(response()->view($link->account->awaitsVerification() ? 'register.confirm' : 'login.show', [
+        return TokenPage::harden(response()->view($link->account->awaitsVerification() ? 'register.confirm' : 'login.show', [
             'token' => $token,
             'email' => $link->account->email,
             'replaced' => $activator->devicesToReplace($link->account),
@@ -138,13 +139,5 @@ class LoginController extends Controller
     private function unusable(string $reason, int $status): Response
     {
         return response()->view('login.unusable', ['reason' => $reason], $status);
-    }
-
-    private function tokenPage(Response $response): Response
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-        $response->headers->set('Referrer-Policy', 'no-referrer');
-
-        return $response;
     }
 }

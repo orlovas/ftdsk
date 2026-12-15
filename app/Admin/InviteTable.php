@@ -46,7 +46,7 @@ final class InviteTable
                 $accountSlug ?? $none,
                 $invite->plan->value,
                 $invite->status()->value,
-                (int) $invite->getAttribute('devices_in_use').' / '.$invite->max_devices,
+                (int) $invite->getAttribute('devices_in_use').' / '.$invite->maxDevices(),
                 DisplayTime::format($invite->expires_at) ?? $none,
                 DisplayTime::format($invite->created_at) ?? $none,
             ];

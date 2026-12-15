@@ -24,7 +24,7 @@ use Tests\TestCase;
 
 /**
  * G2 (D-316…D-319): atvira registracija. Paskyra be įrenginio, el. paštas patvirtinamas nuoroda, atsakymas tas pats, ar toks
- * el. paštas jau yra, ar ne; sutikimas – action_log; šlamštas neįrašomas; registracijų iš tinklo riba netaikoma.
+ * el. paštas jau yra, ar ne; sutikimas – action_log; šlamštas neįrašomas; registracijų iš tinklo riba – D-415 (AccessHardeningTest).
  */
 class RegisterTest extends TestCase
 {

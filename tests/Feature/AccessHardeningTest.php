@@ -73,14 +73,20 @@ class AccessHardeningTest extends TestCase
             'started' => $reportStarted,
         ];
 
-        $this->asNewBrowser()->post(route('report.store'), $reportPayload)->assertRedirect(route('report'));
-        $this->asNewBrowser()->post(route('report.store'), $reportPayload)->assertRedirect(route('report'));
+        $this->asNewBrowser()->post(route('report.store'), $reportPayload)->assertRedirect(route('report'))->assertSessionDoesntHaveErrors();
+        $this->assertSame(1, ContentReport::query()->count());
+
+        // Pakartota ta pati forma: žmogus mato klaidą (pranešimas nesiunčiamas du kartus ir nenutylimas).
+        $this->asNewBrowser()->from(route('report'))->post(route('report.store'), $reportPayload)
+            ->assertRedirect(route('report'))
+            ->assertSessionHasErrors('form');
         $this->assertSame(1, ContentReport::query()->count());
 
         $expired = Crypt::encryptString((string) now()->subSeconds((int) config('ftdsk.human_check.max_age_seconds') + 10)->getTimestamp());
-        $this->asNewBrowser()
+        $this->asNewBrowser()->from(route('report'))
             ->post(route('report.store'), ['started' => $expired] + $reportPayload)
-            ->assertRedirect(route('report'));
+            ->assertRedirect(route('report'))
+            ->assertSessionHasErrors('form');
         $this->assertSame(1, ContentReport::query()->count());
 
         // Per greitas pateikimas nesudegina žymės: palaukęs žmogus pateikia ta pačia forma.
@@ -205,6 +211,9 @@ class AccessHardeningTest extends TestCase
 
         $this->assertFalse(ReportTarget::pointsHere('https://ftd.sk/a https://evil.test'));
         $this->assertFalse(ReportTarget::pointsHere("https://ftd.sk/a\nhttps://evil.test"));
+        $this->assertFalse(ReportTarget::pointsHere("https://ftd.sk/a\u{00A0}https://evil.test"));
+        $this->assertFalse(ReportTarget::pointsHere("https://ftd.sk/a\u{3000}https://evil.test"));
+        $this->assertFalse(ReportTarget::pointsHere('https://ftd.sk/a<https://evil.test'));
         $this->assertFalse(ReportTarget::pointsHere('javascript://ftd.sk/%0aalert(1)'));
         $this->assertFalse(ReportTarget::pointsHere('https://evil.test@ftd.sk/a'));
         $this->assertFalse(ReportTarget::pointsHere('https://admin.ftd.sk/a'));

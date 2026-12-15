@@ -34,6 +34,7 @@ return [
             'name' => 'Name is too long: no more than 200 characters.',
             'email' => 'Enter a valid email address.',
             'good_faith' => 'Confirm that the information is accurate and complete.',
+            'expired' => 'The form has expired or was already sent, so the report was not sent. Check your details and press "Submit report" again.',
         ],
     ],
 

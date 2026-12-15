@@ -41,20 +41,29 @@ final class HumanCheck
 
     public static function passes(Request $request, int $minFillSeconds): bool
     {
+        return self::verdict($request, $minFillSeconds) === 'ok';
+    }
+
+    /**
+     * @return 'ok'|'trapped'|'fast'|'stale'|'invalid' ok – praėjo; trapped – užpildytas paslėptas laukas; fast – per greitai;
+     *                                                 stale – žymė pasenusi arba jau panaudota; invalid – žymės nėra ar ji sugadinta
+     */
+    public static function verdict(Request $request, int $minFillSeconds): string
+    {
         if (self::trapped($request)) {
-            return false;
+            return 'trapped';
         }
 
         $token = $request->input('started');
 
         if (! is_string($token) || $token === '') {
-            return false;
+            return 'invalid';
         }
 
         try {
             $raw = Crypt::decryptString($token);
         } catch (DecryptException) {
-            return false;
+            return 'invalid';
         }
 
         $parts = explode(':', $raw, 2);
@@ -64,15 +73,20 @@ final class HumanCheck
         $elapsed = Carbon::now()->getTimestamp() - $started;
         $maxAge = (int) config('ftdsk.human_check.max_age_seconds');
 
-        if ($elapsed < $minFillSeconds || $elapsed > $maxAge) {
-            return false;
+        if ($elapsed < $minFillSeconds) {
+            return 'fast';
+        }
+
+        if ($elapsed > $maxAge) {
+            return 'stale';
         }
 
         if ($nonce !== null && $nonce !== '') {
             // Viena žymė tinka tik vienam sėkmingam pateikimui; per greitas bandymas jos nesudegina.
-            return Cache::add('human-check:'.$nonce, true, $maxAge);
+            return Cache::add('human-check:'.$nonce, true, $maxAge) ? 'ok' : 'stale';
         }
 
-        return true;
+        // Be atsitiktinio skaičiaus: forma, išduota prieš šį pakeitimą; galioja iki to paties senumo ribos.
+        return 'ok';
     }
 }

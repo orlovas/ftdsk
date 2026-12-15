@@ -63,12 +63,14 @@ final class RegisterController extends Controller
 
         $email = $this->validated($request);
 
-        if (! HumanCheck::passes($request, (int) config('ftdsk.register.min_fill_seconds'))) {
+        $check = HumanCheck::verdict($request, (int) config('ftdsk.register.min_fill_seconds'));
+
+        if ($check !== 'ok') {
             // Robotui – tas pats atsakymas kaip tikram. Žmogų, kurį sustabdė tik skubėjimas ar užstrigusi pildymo pradžia
-            // (naršyklės automatinis pildymas), neapgaudinėjame: jis mato klaidą ir pateikia dar kartą.
-            return HumanCheck::trapped($request)
+            // (naršyklės automatinis pildymas) arba pasenusi forma, neapgaudinėjame: jis mato klaidą ir pateikia dar kartą.
+            return $check === 'trapped'
                 ? $this->sent($email)
-                : back()->withInput()->withErrors(['form' => __('register.error.too_fast')]);
+                : back()->withInput()->withErrors(['form' => __($check === 'stale' ? 'register.error.expired' : 'register.error.too_fast')]);
         }
 
         if (Account::query()->where('email', $email)->doesntExist()) {
