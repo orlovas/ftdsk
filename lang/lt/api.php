@@ -20,6 +20,7 @@ return [
         'rate_limited' => 'Per daug užklausų. Palauk minutę ir bandyk dar kartą.',
         // Svečio širdelės galerijoje (docs/favorites.md).
         'email_required' => 'Įrašyk savo el. paštą, kad pažymėtum nuotraukas.',
+        'download_email_required' => 'Įrašyk savo el. paštą, kad galėtum atsisiųsti nuotraukas.',
         'invalid_email' => 'Patikrink el. pašto adresą.',
         'favorites_unavailable' => 'Šioje galerijoje žymėti nuotraukų negalima.',
         'guests_full' => 'Šioje galerijoje nebegalima pridėti naujų svečių. Parašyk fotografui.',

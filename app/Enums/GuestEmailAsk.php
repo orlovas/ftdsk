@@ -10,4 +10,7 @@ enum GuestEmailAsk: string
 
     // Prie pirmos širdelės ar atsisiuntimo.
     case Action = 'action';
+
+    // Prieš bet kokį atsisiuntimą (originalą, web dydį, ZIP, RAW); širdelėms adresas reikalingas ir taip.
+    case Download = 'download';
 }

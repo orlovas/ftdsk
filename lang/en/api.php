@@ -19,6 +19,7 @@ return [
         'rate_limited' => 'Too many requests. Wait a minute and try again.',
         // Guest favourites in a gallery (docs/favorites.md).
         'email_required' => 'Enter your email to mark photos.',
+        'download_email_required' => 'Enter your email to download photos.',
         'invalid_email' => 'Check the email address.',
         'favorites_unavailable' => 'Photos cannot be marked in this gallery.',
         'guests_full' => 'This gallery cannot take new guests. Write to the photographer.',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\GuestAccess;
 use App\Enums\ZipVariant;
+use App\Http\Api\ApiError;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
@@ -135,6 +136,10 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
+        }
+
         $key = $album->visiblePhotos()->whereKey($photo)->first()?->previews()->where('variant', 'web')->value('key');
 
         if ($key === null) {
@@ -164,6 +169,10 @@ class GalleryController extends Controller
         // Prieš bet kokią nuotraukos paiešką ir abiem atsakymo pavidalams (nukreipimui ir JSON) vienodai.
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
         }
 
         $found = $album->visiblePhotos()->whereKey($photo)->first();
@@ -197,16 +206,21 @@ class GalleryController extends Controller
 
     /**
      * Visos galerijos atsisiuntimas ZIP dalimis (D-039, D-041): kol kuri nors neparuošta, puslapis pats atsinaujina.
-     * Svečio el. pašto neprašome. Tik su atsisiuntimo teise; ką rodyti, sprendžia ZipOffer.
+     * Svečio el. pašto neprašome, nebent galerija prašo jo prieš atsisiuntimą (askName). Tik su atsisiuntimo teise;
+     * ką rodyti, sprendžia ZipOffer.
      * Web dydis (?size=web, WS2) siūlomas tik tada, kai jį turi visos matomos nuotraukos.
      */
-    public function zip(Request $request, string $photographer, string $gallery, ZipOffer $offer, GalleryAccess $guests): BaseResponse
+    public function zip(Request $request, string $photographer, string $gallery, ZipOffer $offer, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
 
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
         }
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
@@ -243,6 +257,10 @@ class GalleryController extends Controller
 
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
         }
 
         $variant = $this->zipVariant($request);
@@ -323,7 +341,7 @@ class GalleryController extends Controller
     }
 
     /** Puslapis su mygtuku „atsisiųsti į aplanką“ (D-374). Kur RAW nesiūlomi, jo nėra ir su slaptažodžiu. */
-    public function raw(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
+    public function raw(Request $request, string $photographer, string $gallery, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         abort_unless($guests->offersRaw($album), 404);
@@ -331,6 +349,10 @@ class GalleryController extends Controller
 
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
         }
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
@@ -349,13 +371,17 @@ class GalleryController extends Controller
      * RAW failų sąrašas svečiui (Q-104): tik patikrinti failai (parašas ir SHA-256). Ar RAW apskritai siūlomi,
      * sprendžia GalleryAccess; be teisės atsisiųsti – tas pats atsakymas kaip originalams.
      */
-    public function rawFiles(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
+    public function rawFiles(Request $request, string $photographer, string $gallery, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
 
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
         }
 
         abort_unless($guests->offersRaw($album), 404);
@@ -380,12 +406,41 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
+        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+            return $asked;
+        }
+
         abort_unless($guests->offersRaw($album), 404);
 
         $found = $album->rawFiles()->forGuests()->whereKey($raw)->firstOrFail();
         $taken->record($album, $request->session(), 'raw', rawFileId: $found->id);
 
         return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
+    }
+
+    /**
+     * Galerijoje „el. paštas prieš atsisiuntimą“ (GuestEmailAsk::Download, D-282) failą gauna tik pasisakęs svečias:
+     * originalą, web dydį, ZIP ir RAW. Kviečiama po „ar gali atsisiųsti“, kad slaptažodžio ir laikino slaptažodžio
+     * atsakymai nepasikeistų. Scenarijui (JSON) – 403 ir kodas download_email_required; naršyklei – atgal į galeriją su
+     * sesijos žyma guest_email_required (prašytas adresas): po adreso įvedimo šablonas gali tęsti. Null – galima.
+     */
+    private function askName(Request $request, Album $album, string $photographer, GuestDownloads $taken): ?BaseResponse
+    {
+        if (! $taken->needsName($album, $request->session())) {
+            return null;
+        }
+
+        $headers = ['Cache-Control' => 'no-store, private', 'Vary' => 'Accept'];
+
+        if ($request->wantsJson()) {
+            return $this->noindex(ApiError::json('download_email_required', 403, headers: $headers));
+        }
+
+        $response = redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
+            ->with('guest_email_required', $request->fullUrl());
+        $response->headers->add($headers);
+
+        return $this->noindex($response);
     }
 
     /**

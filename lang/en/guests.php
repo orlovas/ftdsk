@@ -37,6 +37,7 @@ return [
         'title' => 'When to ask for the guest email',
         'entry' => 'When the gallery is opened',
         'action' => 'When they first mark a photo',
+        'download' => 'Before any download (and when they first mark a photo)',
         'save' => 'Save',
     ],
 ];
