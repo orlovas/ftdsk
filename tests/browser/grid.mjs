@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { slideshowChecks } from './slideshow.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -105,6 +106,8 @@ for (const picker of [false, true]) {
             + [...problems].slice(0, 3).map((p) => `\n      ${p}`).join(''));
     }
 }
+
+failed += await slideshowChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);

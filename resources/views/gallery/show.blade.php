@@ -124,7 +124,12 @@
         </div>
 
         @php
-            $slideshowConfig = ['pause' => __('ftdsk.gallery.slideshow.pause'), 'play' => __('ftdsk.gallery.slideshow.play'), 'position' => __('ftdsk.gallery.position', ['number' => ':number', 'count' => ':count']), 'error' => __('ftdsk.gallery.slideshow.error')];
+            $slideshowConfig = [
+                'pause' => __('ftdsk.gallery.slideshow.pause'),
+                'play' => __('ftdsk.gallery.slideshow.play'),
+                'position' => __('ftdsk.gallery.position', ['number' => ':number', 'count' => ':count']),
+                'error' => __('ftdsk.gallery.slideshow.error'),
+            ];
         @endphp
         <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
         <script src="{{ asset('js/slideshow.js') }}" defer></script>

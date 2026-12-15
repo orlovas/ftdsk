@@ -34,3 +34,7 @@ Programos ir konteinerių nereikia, užtenka Node ir Chrome (`CHROME`, kaip auk�
 ```
 cd tests/browser && npm ci && node grid.mjs
 ```
+
+## Skaidrių peržiūra
+
+`slideshow.mjs` tikrina tikrą `public/js/slideshow.js` naršyklėje (Wake Lock gyvavimo ciklas ir 1 kadro atvejis, `Space` ant mygtukų ir `Alt`/`Meta`+rodyklės, `inert` + `Tab` ciklas ir fokusas po `exitFullscreen()`, istorijos žetonas ir „Atgal“ po perkrovimo / „Pirmyn“ / greito uždarymo-atidarymo). Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node slideshow.mjs`).

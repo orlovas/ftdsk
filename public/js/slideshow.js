@@ -33,15 +33,20 @@
     if (cover && coverImg && coverImg.getAttribute('src')) viewUrls[cover.dataset.coverId] = coverImg.getAttribute('src');
 
     var open = false, playing = true, loading = false, intervalMs = 5000, scope = 'all', slides = allSlides, index = 0;
-    var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, wasFullscreen = false, opener = null, preloader = null, touchStart = null;
-    var wakeLock = null, wakePending = false, inertNodes = [], pushedHistory = false;
+    var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, opener = null, preloader = null, touchStart = null;
+    var wakeLock = null, wakePending = false, inertNodes = [];
+    var historyPrefix = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2), historySeq = 0, historyToken = null, historyPushed = false, pendingBack = 0;
+    var fsSession = 0, fsActiveSession = 0, fsExitPromise = null;
 
     function samePath(a, b) { try { return new URL(a, location.href).pathname === new URL(b, location.href).pathname; } catch (e) { return false; } }
     function resolveViewUrl(slide) {
         if (viewUrls[slide.id]) return Promise.resolve(viewUrls[slide.id]);
         if (pending[slide.id]) return pending[slide.id];
         pending[slide.id] = fetch(slide.url, { credentials: 'same-origin' })
-            .then(function (r) { if (!r.ok || !samePath(r.url, slide.url)) throw new Error('HTTP ' + r.status); return r.text(); })
+            .then(function (r) {
+                if (!r.ok || !samePath(r.url, slide.url)) throw new Error('HTTP ' + r.status);
+                return r.text();
+            })
             .then(function (html) {
                 var doc = new DOMParser().parseFromString(html, 'text/html'), viewerImg = doc.querySelector('img.viewer__image');
                 if (!viewerImg || !viewerImg.getAttribute('src')) throw new Error('No image');
@@ -63,15 +68,38 @@
             if (img.complete && img.naturalWidth > 0) img.onload();
         });
     }
+    function wantsWakeLock() {
+        return open && playing && slides.length > 1 && !document.hidden;
+    }
     function syncWakeLock() {
-        if (!(open && playing && !document.hidden)) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
+        if (!wantsWakeLock()) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
         if (wakeLock || wakePending || !navigator.wakeLock || !navigator.wakeLock.request) return;
         wakePending = true;
         navigator.wakeLock.request('screen').then(function (l) {
             wakePending = false;
-            if (!(open && playing && !document.hidden)) { l.release().catch(function () {}); return; }
+            if (!wantsWakeLock()) { l.release().catch(function () {}); return; }
             wakeLock = l; l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
         }, function () { wakePending = false; });
+    }
+    function clearHistoryFlag() {
+        var s = history.state;
+        if (!s || typeof s !== 'object' || !s.ftdskSlideshow) return;
+        var next = {}, keep = false;
+        Object.keys(s).forEach(function (k) { if (k !== 'ftdskSlideshow') { next[k] = s[k]; keep = true; } });
+        try { history.replaceState(keep ? next : null, ''); } catch (e) { return; }
+    }
+    function pushHistory() {
+        clearHistoryFlag();
+        var next = {}, s = history.state;
+        if (s && typeof s === 'object') Object.keys(s).forEach(function (k) { next[k] = s[k]; });
+        next.ftdskSlideshow = historyToken;
+        try { history.pushState(next, ''); historyPushed = true; } catch (e) { historyPushed = false; }
+    }
+    function enterFullscreen(session) {
+        if (!open || session !== fsSession || !overlay.requestFullscreen) return;
+        overlay.requestFullscreen().then(function () {
+            if (open && session === fsSession && document.fullscreenElement === overlay) fsActiveSession = session;
+        }, function () {});
     }
     function setBackgroundInert(flag) {
         if (flag) Array.prototype.forEach.call(overlay.parentNode.children, function (el) {
@@ -106,55 +134,94 @@
     function showSlide(targetIndex) {
         index = ((targetIndex % slides.length) + slides.length) % slides.length;
         var slide = slides[index], token = ++turn;
-        loading = true; clearTimeout(advanceTimer); errorEl.hidden = true; updateUi();
+        loading = true;
+        clearTimeout(advanceTimer);
+        errorEl.hidden = true;
+        updateUi();
         resolveViewUrl(slide).then(function (url) {
             if (!open || token !== turn) return null;
             var nextImg = activeSlot === 0 ? imgB : imgA, prevImg = activeSlot === 0 ? imgA : imgB;
             return loadImage(nextImg, url, slide.alt).then(function () {
                 if (!open || token !== turn) return;
-                loading = false; nextImg.classList.add('slideshow__image--active'); prevImg.classList.remove('slideshow__image--active');
-                activeSlot = activeSlot === 0 ? 1 : 0; scheduleAdvance(); preloadNext();
+                loading = false;
+                nextImg.classList.add('slideshow__image--active');
+                prevImg.classList.remove('slideshow__image--active');
+                activeSlot = activeSlot === 0 ? 1 : 0;
+                scheduleAdvance();
+                preloadNext();
             });
         }).catch(function () {
             if (!open || token !== turn) return;
-            loading = false; clearImages(); errorEl.textContent = config.error; errorEl.hidden = false; setPlaying(false);
+            loading = false;
+            clearImages();
+            errorEl.textContent = config.error;
+            errorEl.hidden = false;
+            setPlaying(false);
         });
     }
     function setPlaying(value) {
-        playing = value; updateUi();
+        playing = value;
+        updateUi();
         playing ? scheduleAdvance() : clearTimeout(advanceTimer);
-        resetIdle(); syncWakeLock();
+        resetIdle();
+        syncWakeLock();
     }
     function applyScope(nextScope, sectionName, reset) {
         var current = slides[index] || allSlides[0], targetSection = sectionName !== undefined ? sectionName : current.section;
-        var filtered = nextScope === 'section' && targetSection ? allSlides.filter(function (s) { return s.section === targetSection; }) : [];
-        scope = filtered.length ? 'section' : 'all';
-        slides = filtered.length ? filtered : allSlides;
-        var pos = reset ? 0 : slides.indexOf(current);
-        return pos >= 0 ? pos : 0;
+        if (nextScope === 'section' && targetSection) {
+            var filtered = allSlides.filter(function (s) { return s.section === targetSection; });
+            if (filtered.length) {
+                scope = 'section'; slides = filtered;
+                var pos = reset ? 0 : filtered.indexOf(current);
+                return pos >= 0 ? pos : 0;
+            }
+        }
+        scope = 'all'; slides = allSlides;
+        var allPos = reset ? 0 : allSlides.indexOf(current);
+        return allPos >= 0 ? allPos : 0;
     }
     function close(fromPopstate) {
         if (!open) return;
-        open = false; loading = false; turn += 1;
+        var returnTo = opener;
+        open = false; loading = false; fsActiveSession = 0; var closeTurn = ++turn;
         clearTimeout(advanceTimer); clearTimeout(idleTimer); syncWakeLock();
         overlay.hidden = true; overlay.classList.remove('slideshow--idle'); document.body.classList.remove('is-slideshow-open');
         clearImages(); setBackgroundInert(false);
-        if (document.fullscreenElement === overlay && document.exitFullscreen) document.exitFullscreen().catch(function () {});
-        wasFullscreen = false;
-        if (fromPopstate === true) pushedHistory = false;
-        else if (pushedHistory) { pushedHistory = false; history.back(); }
-        if (opener && opener.focus) opener.focus();
+        var exiting = null;
+        if (document.fullscreenElement === overlay && document.exitFullscreen) {
+            try { exiting = document.exitFullscreen(); } catch (e) { exiting = null; }
+        }
+        if (exiting && exiting.then) {
+            var exitDone = exiting.then(function () { if (fsExitPromise === exitDone) fsExitPromise = null; }, function () { if (fsExitPromise === exitDone) fsExitPromise = null; });
+            fsExitPromise = exitDone;
+        }
+        if (fromPopstate === true) {
+            historyPushed = false; historyToken = null;
+        } else if (historyPushed) {
+            historyPushed = false; historyToken = null; clearHistoryFlag();
+            try { pendingBack += 1; history.back(); } catch (e) { pendingBack -= 1; }
+        } else {
+            historyToken = null;
+        }
+        var restoreFocus = function () { if (!open && turn === closeTurn && returnTo && returnTo.focus) returnTo.focus(); };
+        if (fsExitPromise && exiting && exiting.then) fsExitPromise.then(restoreFocus, restoreFocus);
+        else restoreFocus();
     }
 
     function step(delta) { resetIdle(); if (slides.length > 1) showSlide(index + delta); }
     function on(el, type, fn, opts) { el.addEventListener(type, fn, opts); }
+    clearHistoryFlag();
     triggers.forEach(function (btn) {
         on(btn, 'click', function () {
-            opener = btn; open = true; playing = true; wasFullscreen = false;
+            if (open) return;
+            opener = btn; open = true; playing = true;
+            var session = ++fsSession; fsActiveSession = 0;
             var section = btn.dataset.slideshowSection || '', start = applyScope(section ? 'section' : 'all', section || undefined, true);
-            try { history.pushState({ ftdskSlideshow: true }, ''); pushedHistory = true; } catch (e) { pushedHistory = false; }
+            historyToken = historyPrefix + '-' + (++historySeq);
+            if (pendingBack === 0) pushHistory();
             overlay.hidden = false; document.body.classList.add('is-slideshow-open'); setBackgroundInert(true);
-            if (overlay.requestFullscreen) overlay.requestFullscreen().catch(function () {});
+            if (fsExitPromise) fsExitPromise.then(function () { if (!fsExitPromise) enterFullscreen(session); });
+            else enterFullscreen(session);
             overlay.focus(); resetIdle(); syncWakeLock(); showSlide(start);
         });
     });
@@ -163,11 +230,22 @@
     on(nextBtn, 'click', function () { step(1); });
     on(toggleBtn, 'click', function () { setPlaying(!playing); });
     intervalBtns.forEach(function (b) { on(b, 'click', function () { intervalMs = Number(b.dataset.slideshowInterval) * 1000; updateUi(); scheduleAdvance(); resetIdle(); }); });
-    scopeBtns.forEach(function (b) { on(b, 'click', function () { index = applyScope(b.dataset.slideshowScope, undefined, false); updateUi(); scheduleAdvance(); preloadNext(); resetIdle(); }); });
-    on(document, 'fullscreenchange', function () { if (document.fullscreenElement === overlay) wasFullscreen = true; else if (open && wasFullscreen) close(false); });
-    on(window, 'popstate', function (e) { if (open && pushedHistory && !(e.state && e.state.ftdskSlideshow)) close(true); });
+    scopeBtns.forEach(function (b) { on(b, 'click', function () { index = applyScope(b.dataset.slideshowScope, undefined, false); updateUi(); scheduleAdvance(); preloadNext(); resetIdle(); syncWakeLock(); }); });
+    on(document, 'fullscreenchange', function () { if (document.fullscreenElement !== overlay && open && fsActiveSession === fsSession) close(false); });
+    on(window, 'popstate', function (e) {
+        if (pendingBack > 0) {
+            pendingBack -= 1;
+            if (pendingBack === 0) {
+                if (open && !historyPushed) pushHistory();
+                else if (!open) clearHistoryFlag();
+            }
+            return;
+        }
+        if (open && historyPushed && !(e.state && e.state.ftdskSlideshow === historyToken)) { close(true); clearHistoryFlag(); }
+        else if (!open) clearHistoryFlag();
+    });
     on(document, 'keydown', function (e) {
-        if (!open) return;
+        if (!open || e.altKey || e.metaKey || e.ctrlKey) return;
         resetIdle();
         if (e.key === 'Escape') { e.preventDefault(); close(false); }
         else if (e.key === ' ') { if (e.target && e.target.closest && e.target.closest('button')) return; e.preventDefault(); setPlaying(!playing); }
