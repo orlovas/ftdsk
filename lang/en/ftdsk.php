@@ -40,6 +40,7 @@ return [
     'blocked' => [
         'title' => 'Gallery unavailable',
         'guest' => 'This gallery is currently unavailable.',
+        'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
     ],
 
     'gallery' => [

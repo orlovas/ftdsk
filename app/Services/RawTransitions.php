@@ -193,9 +193,16 @@ final class RawTransitions
      */
     public function restoreWithAlbum(Album $album, Carbon $at): int
     {
-        // Atmestas dėl turinio (uploaded_at tuščias, sha256 yra) negrįžta.
-        return $this->restoreFrom($album, RawFile::query()->whereNull('purged_at')->where('deleted_at', $at)
-            ->where(fn (Builder $query) => $query->whereNotNull('uploaded_at')->orWhereNull('sha256')));
+        // Atmestas dėl turinio (uploaded_at tuščias, sha256 yra) negrįžta; pasibaigus ftdsk+ negrąžinami ir nebaigti įkelti.
+        $query = RawFile::query()->whereNull('purged_at')->where('deleted_at', $at);
+
+        if (Limits::for($album->account)->rawQuotaBytes() > 0) {
+            $query->where(fn (Builder $q) => $q->whereNotNull('uploaded_at')->orWhereNull('sha256'));
+        } else {
+            $query->whereNotNull('uploaded_at');
+        }
+
+        return $this->restoreFrom($album, $query);
     }
 
     /** Objektas jau ištrintas iš saugyklos (TrashPurger). */
@@ -272,9 +279,13 @@ final class RawTransitions
         return $this->inAccount($album, function (Account $account) use ($album, $query): int {
             $files = $query->where('album_id', $album->id)->lockForUpdate()->get();
 
-            if (Limits::for($account)->rawQuotaBytes() > 0) {
-                $this->quota->assertRawFits($account, (int) $files->sum(fn (RawFile $raw) => $raw->bytes ?? $raw->bytes_declared));
-            }
+            $limits = Limits::for($account);
+            $limit = $limits->rawQuotaBytes() > 0 ? null : $limits->rawRestoreLimitBytes();
+            $this->quota->assertRawFits(
+                $account,
+                (int) $files->sum(fn (RawFile $raw) => $raw->bytes ?? $raw->bytes_declared),
+                $limit,
+            );
 
             $this->freeNames($album, $files);
 

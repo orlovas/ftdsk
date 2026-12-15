@@ -24,7 +24,7 @@ final class UploadCompletion
      */
     public function complete(Photo $photo, ?string $sha256): array
     {
-        if ($sha256 !== null && $photo->deleted_at === null && $this->content->differs($photo->original_key, $sha256)) {
+        if ($sha256 !== null && $photo->deleted_at === null && $this->content->differsFor($photo->album->account_id, $photo->original_key, $photo->sha256, $sha256)) {
             return ['photo' => $this->transitions->refuseForeignContent($photo), 'different' => true];
         }
 

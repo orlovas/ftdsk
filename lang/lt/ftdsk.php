@@ -98,6 +98,7 @@ return [
         'owner' => 'Galerija užblokuota :date: svečiai jos nemato, failai neištrinti. Priežastis: :reason. Jei nesutinkate, atsakykite į laišką, kurį gavote, arba parašykite :email.', // RU: Галерея заблокирована :date: гости её не видят, файлы не удалены. Причина: … Если не согласны — ответьте на письмо или напишите на :email.
         'label' => 'Užblokuota', // RU: Заблокировано
         'reason' => ':facts; pagrindas – :basis', // RU: :facts; основание – :basis (шаблон C)
+        'upload_forbidden' => 'Į užblokuotą galeriją kelti failų negalima.', // RU: В заблокированную галерею загружать файлы нельзя.
         'mail' => [
             'subject' => 'Jūsų galerija užblokuota', // RU: Ваша галерея заблокирована
             'text' => 'Jūsų galerija „:title“ (:url) užblokuota :date. Ką apribojome: galerija svečiams neprieinama, failai neištrinti. Kodėl: :reason. Sprendimą priėmė žmogus, automatinių priemonių nenaudojome. Jei nesutinkate, atsakykite į šį laišką – peržiūrėsime. Taip pat galite kreiptis į Ryšių reguliavimo tarnybą arba į teismą.', // RU: шаблон C

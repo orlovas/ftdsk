@@ -9,6 +9,7 @@ return [
         'invalid_request' => 'Netinkama užklausa.',
         'section_exists' => 'Skyrius tokiu pavadinimu jau yra.',
         'plan_required' => 'Įkelti per įskiepį galima tik su ftdsk+.',
+        'album_blocked' => 'Į užblokuotą galeriją kelti failų negalima.', // RU: В заблокированную галерею загружать файлы нельзя.
         'unsupported_format' => 'Šio formato failų įkelti negalima.',
         'empty_file' => 'Failas tuščias.',
         'file_too_large' => 'Failas per didelis.',

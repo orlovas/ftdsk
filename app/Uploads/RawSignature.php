@@ -19,7 +19,9 @@ final class RawSignature
     {
         if (in_array($extension, (array) config('ftdsk.raw.sidecar_extensions'), true)) {
             // .xmp – XML tekstas (UTF-8 ar UTF-16), iki 1 MB: tikrinama tik, kad tai ne nuotrauka ar archyvas.
-            return preg_match('/^(\xEF\xBB\xBF)?\s*</', $head) === 1 || str_starts_with($head, "\xFF\xFE") || str_starts_with($head, "\xFE\xFF");
+            return preg_match('/^(?:\xEF\xBB\xBF)?\s*</', $head) === 1
+                || preg_match('/^\xFF\xFE(?:[\x09\x0A\x0D\x20]\x00)*<\x00/', $head) === 1
+                || preg_match('/^\xFE\xFF(?:\x00[\x09\x0A\x0D\x20])*\x00</', $head) === 1;
         }
 
         foreach (self::PREFIXES as $prefix) {

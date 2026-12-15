@@ -4,7 +4,9 @@ namespace App\Uploads;
 
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * S1b: saugykla atsakė 412 – tuo raktu objektas jau yra, ir jis nebūtinai tas failas, kurį naršyklė kėlė (kitas to paties
@@ -49,5 +51,26 @@ final class StoredContent
         }
 
         return ! hash_equals(hash_final($hash), $sha256);
+    }
+
+    /**
+     * Kai žinoma objekto SHA-256 suma jau išsaugota, saugyklos neskaito; nepatvirtintų objektų patikroms taikoma riba.
+     *
+     * @throws OriginalStoreUnavailable kai saugykla neatsako arba perskaitytas ne visas objektas
+     * @throws ThrottleRequestsException kai viršyta patikrų per minutę riba
+     */
+    public function differsFor(string $accountId, string $key, ?string $knownSha256, string $declaredSha256): bool
+    {
+        if ($knownSha256 !== null) {
+            return ! hash_equals($knownSha256, $declaredSha256);
+        }
+
+        $limit = (int) config('ftdsk.rate_limits.content_checks_per_minute');
+
+        if (RateLimiter::hit('content-check:'.$accountId, 60) > $limit) {
+            throw new ThrottleRequestsException('Too Many Attempts.');
+        }
+
+        return $this->differs($key, $declaredSha256);
     }
 }

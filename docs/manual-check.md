@@ -164,7 +164,9 @@ ftdsk+ pabaiga (vietoje):
 12. `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','rawfoto')->update(['plan_until'=>now()->subDay()]);"`, tada `docker compose exec app php artisan ftdsk:expire-plans`. RAW puslapyje – data, kada failai bus ištrinti (po 90 dienų); įkėlimo nebėra, atsisiųsti galima.
 13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.
 
-Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Įjungti galima tik kai serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta.
+Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Įjungti galima tik kai:
+- serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta;
+- išspręstas `postponeRawErasure` termino atidėjimo per šiukšlinę / atkūrimą ciklas (D-413: kitaip ištrynus ir atkūrus RAW terminas prasitęsia dar 14 dienų be viršutinės ribos).
 
 Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
 `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`
@@ -184,3 +186,14 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
    antraštės nepaiso; jei „CORS error“ – 412 naršyklė nemato. Abiem atvejais grąžinti `false`.
    Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
 5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.
+
+## Блокировка галереи по жалобе (DSA): ручная очистка превью и ZIP
+
+Если по жалобе нужно немедленно убрать уже выданные ссылки на превью и ZIP (сама блокировка в админке ставит `451` на маршрутах галереи, помечает ZIP-части `deleted` и растит `epoch`, а загрузка новых фото и RAW в альбом запрещается, D-309 / D-416):
+
+1. Узнать `id` альбома, `account_id` и (если нужно оборвать 6-часовые ZIP-ссылки) ключи объектов ZIP в базе:
+   `docker compose -p ftdsk exec app php artisan tinker --execute="\$a = App\Models\Album::findOrFail('ALBUM_ID'); echo \$a->account_id, PHP_EOL; App\Models\ZipPart::where('album_id', \$a->id)->pluck('key')->each(fn (\$k) => print(\$k . PHP_EOL));"`
+2. **Bunny Storage:** удалить каталог `p/<ALBUM_ID>/` (превью вариантов `thumb`, `view`, `web`).
+3. **Bunny Pull Zone (кэш CDN):** выполнить Purge кэша по пути `/p/<ALBUM_ID>/*` (или Purge зоны целиком), чтобы ранее открытые URL превью перестали отдаваться с edge-узлов CDN.
+4. **OVH Object Storage (ZIP):** при необходимости немедленно закрыть выданные 6-часовые ссылки — удалить выведенные в п. 1 объекты `z/<ACCOUNT_ID>/<ALBUM_ID>/…`.
+5. **Оригиналы не трогать:** объекты `o/<ACCOUNT_ID>/<ALBUM_ID>/…` и `r/<ACCOUNT_ID>/<ALBUM_ID>/…` в OVH и вторая копия на Hetzner Storage Box (`/archive/o/<ACCOUNT_ID>/<ALBUM_ID>/…`) не удаляются (D-272): они нужны на случай апелляции или снятия блокировки. При снятии блокировки превью пересоздаются, а ZIP-части пересобираются.

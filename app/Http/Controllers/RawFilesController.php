@@ -50,8 +50,8 @@ class RawFilesController extends Controller
                 'allowed' => $album->raw_for_guests,
                 'url' => $this->guestUrl($album, $guests),
             ],
-            // Įkelti gali tik ftdsk+.
-            'upload' => $limit === 0 ? null : $this->uploadConfig($album),
+            // Įkelti gali tik ftdsk+ ir tik į neužblokuotą galeriją.
+            'upload' => $limit === 0 || $album->blocked_at !== null ? null : $this->uploadConfig($album),
             'usage' => $limit === 0 ? null : __('ftdsk.raw.usage', [
                 'used' => Number::fileSize($quota->rawUsedBytes($album->account), precision: 1),
                 'limit' => Number::fileSize($limit, precision: 1),

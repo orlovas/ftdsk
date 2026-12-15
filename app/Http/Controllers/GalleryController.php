@@ -326,8 +326,13 @@ class GalleryController extends Controller
     public function raw(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
-        abort_unless($guests->offersRaw($album), 404);
         $access = $guests->of($album, $request->session());
+
+        if ($access === GuestAccess::Locked) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        abort_unless($guests->offersRaw($album), 404);
 
         if (! $access->canDownload()) {
             return $this->refuse($request, $album, $access, $photographer);
