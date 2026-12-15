@@ -32,6 +32,9 @@
     @if ($coverUrl !== null)
         <a class="link" href="{{ $coverUrl }}">{{ __('ftdsk.cover.link') }}</a>
     @endif
+    @if ($guestsUrl !== null)
+        <a class="link" href="{{ $guestsUrl }}">{{ __('guests.link') }}</a>
+    @endif
 
     <div class="progress" id="upload-progress" hidden>
         <h1 class="figure" id="upload-count" aria-live="polite"></h1>

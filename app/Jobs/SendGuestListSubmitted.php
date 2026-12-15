@@ -43,7 +43,7 @@ final class SendGuestListSubmitted implements ShouldQueue
             $guest->email,
             $marks->count($guest),
             $guest->pick_limit,
-            route('app.albums.show', ['album' => $guest->album_id]),
+            route('app.albums.guests', ['album' => $guest->album_id]),
         ));
     }
 }
