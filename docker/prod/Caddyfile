@@ -10,6 +10,17 @@
 {
 	email {$ACME_EMAIL}
 	skip_install_trust
+
+	# Caddy klaidose būna kliento IP, o „docker logs“ neturi laiko ribos. Todėl jos rašomos į failą su ta pačia 30 dienų
+	# riba kaip access.log (žr. ten); ribas keisk abiejose vietose kartu.
+	log default {
+		output file /var/log/caddy/error.log {
+			roll_size 50MiB
+			roll_at 00:00
+			roll_keep_for 28d
+			roll_keep 100
+		}
+	}
 }
 
 # Bendras turinys pagrindiniam adresui ir visiems subdomenams: kas subdomene leidžiama, sprendžia programa (Subdomains::guard).
