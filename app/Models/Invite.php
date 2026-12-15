@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InviteStatus;
 use App\Enums\Plan;
+use App\Support\Limits;
 use App\Support\SecretToken;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -85,6 +86,16 @@ class Invite extends Model
         return ($this->account?->effectivePlan() ?? $this->plan) === Plan::Plus && $this->account?->email === null;
     }
 
+    /**
+     * Galiojanti įrenginių riba: pakvietimo riba, bet ne daugiau nei paskyrai sutarta riba.
+     */
+    public function maxDevices(): int
+    {
+        return $this->account === null
+            ? $this->max_devices
+            : min($this->max_devices, Limits::for($this->account)->maxDevices());
+    }
+
     public function status(): InviteStatus
     {
         if ($this->expires_at->isPast()) {
@@ -97,7 +108,7 @@ class Invite extends Model
             return InviteStatus::EmailLogin;
         }
 
-        if ($this->devicesInUse() >= $this->max_devices) {
+        if ($this->devicesInUse() >= $this->maxDevices()) {
             return InviteStatus::Exhausted;
         }
 

@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
 /**
@@ -25,7 +26,7 @@ final class HumanCheck
     public static function fields(): array
     {
         return [
-            'started' => Crypt::encryptString((string) Carbon::now()->getTimestamp()),
+            'started' => Crypt::encryptString(Carbon::now()->getTimestamp().':'.bin2hex(random_bytes(16))),
             'honeypot' => self::HONEYPOT,
         ];
     }
@@ -44,14 +45,34 @@ final class HumanCheck
             return false;
         }
 
-        $started = $request->input('started');
+        $token = $request->input('started');
+
+        if (! is_string($token) || $token === '') {
+            return false;
+        }
 
         try {
-            $started = (int) Crypt::decryptString(is_string($started) ? $started : '');
+            $raw = Crypt::decryptString($token);
         } catch (DecryptException) {
             return false;
         }
 
-        return Carbon::now()->getTimestamp() - $started >= $minFillSeconds;
+        $parts = explode(':', $raw, 2);
+        $started = (int) $parts[0];
+        $nonce = $parts[1] ?? null;
+
+        $elapsed = Carbon::now()->getTimestamp() - $started;
+        $maxAge = (int) config('ftdsk.human_check.max_age_seconds');
+
+        if ($elapsed < $minFillSeconds || $elapsed > $maxAge) {
+            return false;
+        }
+
+        if ($nonce !== null && $nonce !== '') {
+            // Viena žymė tinka tik vienam sėkmingam pateikimui; per greitas bandymas jos nesudegina.
+            return Cache::add('human-check:'.$nonce, true, $maxAge);
+        }
+
+        return true;
     }
 }

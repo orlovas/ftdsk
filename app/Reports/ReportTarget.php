@@ -90,15 +90,33 @@ final class ReportTarget
      */
     public static function pointsHere(string $normalized): bool
     {
-        $host = parse_url($normalized, PHP_URL_HOST);
+        if ($normalized === '' || preg_match('/[\s\x00-\x1F\x7F]/', $normalized) === 1) {
+            return false;
+        }
 
-        return is_string($host) && self::isOurs($host);
+        $parts = parse_url($normalized);
+
+        if ($parts === false
+            || ! isset($parts['scheme'], $parts['host'])
+            || ! in_array(strtolower($parts['scheme']), ['http', 'https'], true)
+            || isset($parts['user'])
+            || isset($parts['pass'])) {
+            return false;
+        }
+
+        return self::isOurs($parts['host']);
     }
 
     private static function isOurs(string $host): bool
     {
         $ours = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
 
-        return ($ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true)) || Subdomains::label($host) !== null;
+        if ($ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true)) {
+            return true;
+        }
+
+        $label = Subdomains::label($host);
+
+        return $label !== null && Subdomains::eligible($label);
     }
 }

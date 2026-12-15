@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Atsakymas tas pats, ar toks el. paštas jau yra, ar ne: paskyra nekuriama, o laiškas eina per SendLoginLink
  * (nepatvirtintai – nauja patvirtinimo nuoroda, patvirtintai – prisijungimo). Užimtas adresas (vardas) klaida laukelyje:
- * jis ir taip viešas. Registracijų skaičiaus iš vieno tinklo riba netaikoma (D-319): laiškų riba – tik adresui (su tinklu).
+ * jis ir taip viešas. Užklausų iš vieno tinklo (IPv6 /48) riba – throttle:register (D-415), laiškų riba – adresui (su tinklu).
  *
  * Žinoma riba: vardas užimamas iš karto, todėl užimtas vardas po bandymo (E, S) išduoda, kad E buvo naujas (naujam E paskyra su S
  * sukuriama, žinomam – ne). Kainuoja sudegintą vardą ir nepatvirtintą registraciją; pašalinti nepašalinus rezervavimo negalima.
@@ -76,7 +76,7 @@ final class RegisterController extends Controller
         }
 
         // Laiškų riba – adresui iš to paties tinklo ir adresui per parą (kaip prisijungime): kitaip vienas tinklas, žinodamas
-        // svetimą el. paštą, užverstų jį laiškais ir gesintų nepanaudotą nuorodą. Registracijų skaičiaus riba netaikoma.
+        // svetimą el. paštą, užverstų jį laiškais ir gesintų nepanaudotą nuorodą. Tinklo ribą taiko maršrutas (D-415).
         if ($limiter->attempt($email, $networks->loginNetwork($request))) {
             SendLoginLink::dispatch($email);
         }

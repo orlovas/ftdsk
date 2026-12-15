@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * taip pat skaičiuojami) ir nėra su kvietimu: tai Account::awaitsVerification(), tikrinama iš naujo po paskyros užrakto,
  * kad nuoroda, atidaryta tuo pačiu metu (LoginLinkActivator užrakina tą pačią eilutę), laimėtų.
  *
- * Paskyra, kuriai per paskutinę parą išduota nuoroda (žmogus bando prisijungti), šį kartą paliekama: ištrinama kitą naktį.
+ * Paskyra, kuriai per paskutinę parą išduota nuoroda (žmogus bando prisijungti), šį kartą paliekama: ištrinama kitą naktį,
+ * bet ne ilgiau nei register.unverified_max_days nuo sukūrimo (D-415).
  *
  * Paskyra su albumu ar el. pašto keitimo prašymu neliečiama: tokios neturėtų būti (be įrenginio albumo nesukursi), todėl
  * jos tik skaičiuojamos ir perspėjamos. Trinamos duomenų bazės eilutės – paskyra ir jos login_tokens; saugyklų tai neliečia.
@@ -27,6 +28,7 @@ final class RegistrationPruner
     public function prune(): array
     {
         $before = Carbon::now()->subDays((int) config('ftdsk.register.unverified_days'));
+        $maxAge = Carbon::now()->subDays((int) config('ftdsk.register.unverified_max_days'));
         $deleted = 0;
         $kept = 0;
 
@@ -37,8 +39,8 @@ final class RegistrationPruner
             ->whereDoesntHave('deviceSessions')
             ->orderBy('id')
             ->pluck('id')
-            ->each(function (string $id) use ($before, &$deleted, &$kept): void {
-                $removed = $this->remove($id, $before);
+            ->each(function (string $id) use ($before, $maxAge, &$deleted, &$kept): void {
+                $removed = $this->remove($id, $before, $maxAge);
 
                 if ($removed === true) {
                     $deleted++;
@@ -53,17 +55,19 @@ final class RegistrationPruner
     /**
      * @return bool|null true – ištrinta, false – palikta (albumai ar prašymai), null – jau nebetinka (patvirtinta, atsirado įrenginys)
      */
-    private function remove(string $id, Carbon $before): ?bool
+    private function remove(string $id, Carbon $before, Carbon $maxAge): ?bool
     {
-        return DB::transaction(function () use ($id, $before): ?bool {
+        return DB::transaction(function () use ($id, $before, $maxAge): ?bool {
             $account = Account::query()->lockForUpdate()->find($id);
 
             if ($account === null || $account->created_at >= $before || ! $account->awaitsVerification()) {
                 return null;
             }
 
-            // Žmogus ką tik vėl paprašė nuorodos (RegisterController siunčia ją esamai paskyrai): nešalinam po jo kojomis.
-            if (LoginToken::query()->where('account_id', $account->id)->where('created_at', '>=', Carbon::now()->subDay())->exists()) {
+            // Žmogus ką tik vėl paprašė nuorodos (RegisterController siunčia ją esamai paskyrai): nešalinam po jo kojomis,
+            // kol paskyra nėra senesnė nei unverified_max_days (D-415).
+            if ($account->created_at >= $maxAge
+                && LoginToken::query()->where('account_id', $account->id)->where('created_at', '>=', Carbon::now()->subDay())->exists()) {
                 return null;
             }
 

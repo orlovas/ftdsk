@@ -61,6 +61,19 @@ class PruneRegistrationsTest extends TestCase
         $this->assertSame(1, LoginToken::query()->count());
     }
 
+    public function test_the_one_day_grace_does_not_apply_to_registrations_older_than_thirty_days(): void
+    {
+        $underCap = $this->registration('dar-ne-trisdesimt', 29);
+        $this->link($underCap, 2);
+        $overCap = $this->registration('per-senas', 31);
+        $this->link($overCap, 2);
+
+        $this->artisan('ftdsk:prune-registrations')->expectsOutput('registered in 24 h: 0, deleted: 1, kept: 0')->assertSuccessful();
+
+        $this->assertSame(['dar-ne-trisdesimt'], Account::query()->pluck('slug')->all());
+        $this->assertSame(1, LoginToken::query()->count());
+    }
+
     public function test_the_seven_day_boundary_is_exclusive(): void
     {
         $this->registration('beveik-sena', 6.9);

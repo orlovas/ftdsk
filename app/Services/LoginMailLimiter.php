@@ -21,21 +21,17 @@ final class LoginMailLimiter
         $decay = 60 * (int) config('ftdsk.login.decay_minutes');
         $perDay = 'login-email-day:'.hash('sha256', $email);
         $perNetwork = $network !== null ? 'login-email:'.hash('sha256', $email.'|'.$network) : null;
+        $maxPerDay = (int) config('ftdsk.login.max_letters_per_email_per_day');
+        $maxPerNetwork = (int) config('ftdsk.login.max_letters_per_email_and_network');
 
-        if ($perNetwork !== null && RateLimiter::tooManyAttempts($perNetwork, (int) config('ftdsk.login.max_letters_per_email_and_network'))) {
+        if (RateLimiter::tooManyAttempts($perDay, $maxPerDay)) {
             return false;
         }
 
-        if (RateLimiter::tooManyAttempts($perDay, (int) config('ftdsk.login.max_letters_per_email_per_day'))) {
+        if ($perNetwork !== null && RateLimiter::hit($perNetwork, $decay) > $maxPerNetwork) {
             return false;
         }
 
-        if ($perNetwork !== null) {
-            RateLimiter::hit($perNetwork, $decay);
-        }
-
-        RateLimiter::hit($perDay, 24 * 60 * 60);
-
-        return true;
+        return RateLimiter::hit($perDay, 24 * 60 * 60) <= $maxPerDay;
     }
 }

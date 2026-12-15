@@ -97,15 +97,23 @@ return [
         'mail_queue' => 'mail',
     ],
 
-    // Atvira registracija (D-316…D-319, G2). Laiškų riba – `login` (adresui, ne tinklui); registracijų iš tinklo riba netaikoma,
-    // šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
+    // Atvira registracija (D-316…D-318, D-415, G2). Tinklui – per_network_per_hour per valandą (IPv6 /48); laiškų riba –
+    // `login`; šlamštą atsijoja paslėptas laukas (HumanCheck) ir mažiausias pildymo laikas.
     'register' => [
+        'per_network_per_hour' => 20,
         'min_fill_seconds' => 3,
         // Nepatvirtinta registracija po tiek dienų ištrinama ir adresas (vardas) atsilaisvina (D-316, G3).
+        // Dienos atsarga dėl neseniai prašytos nuorodos netaikoma registracijoms, senesnėms nei unverified_max_days (D-415).
         'unverified_days' => 7,
+        'unverified_max_days' => 30,
         'prune_at' => '03:20',
         // Perspėjimas operatoriui, jei per paskutines 24 val. registracijų daugiau nei tiek (D-347); ne dažniau kaip kartą per parą.
         'alert_threshold' => (int) env('REGISTER_ALERT_THRESHOLD', 20),
+    ],
+
+    // Formų apsaugos nuo robotų (HumanCheck) pradžios žymės galiojimo laikas sekundėmis.
+    'human_check' => [
+        'max_age_seconds' => 2 * 3600,
     ],
 
     /*

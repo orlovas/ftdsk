@@ -73,8 +73,9 @@ final class AuthorizeAdminAction
     {
         $key = 'admin-step-up:'.$admin->getKey();
         $limit = (int) config('ftdsk.admin.step_up_failures');
+        $failures = RateLimiter::hit($key, 60 * (int) config('ftdsk.admin.step_up_lockout_minutes'));
 
-        if (RateLimiter::tooManyAttempts($key, $limit)) {
+        if ($failures > $limit) {
             $this->refuse();
         }
 
@@ -84,7 +85,6 @@ final class AuthorizeAdminAction
             return;
         }
 
-        $failures = RateLimiter::hit($key, 60 * (int) config('ftdsk.admin.step_up_lockout_minutes'));
         // Taikinio (paskyros, kvietimo) middleware nežino; žurnale – kurio veiksmo kodas netiko.
         $meta = ['action' => $action->value];
 

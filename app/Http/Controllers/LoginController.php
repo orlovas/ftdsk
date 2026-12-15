@@ -50,13 +50,11 @@ class LoginController extends Controller
         $network = $networks->loginNetwork($request);
         $ipLimit = 'login-ip:'.$network;
 
-        if (RateLimiter::tooManyAttempts($ipLimit, (int) config('ftdsk.login.max_requests_per_ip'))) {
+        if (RateLimiter::hit($ipLimit, $decay) > (int) config('ftdsk.login.max_requests_per_ip')) {
             throw ValidationException::withMessages(['email' => __('ftdsk.gallery.locked.too_many', [
                 'minutes' => LimitWait::minutes($ipLimit),
             ])]);
         }
-
-        RateLimiter::hit($ipLimit, $decay);
 
         $request->merge(['email' => Account::normalizeEmail($request->input('email'))]);
         $message = __('ftdsk.email.invalid');
@@ -80,7 +78,7 @@ class LoginController extends Controller
         $link = LoginToken::findByToken($token);
 
         if ($link === null) {
-            return $this->unusable('not_found', 404);
+            return $this->tokenPage($this->unusable('not_found', 404));
         }
 
         if (DeviceCookie::device($request)?->account_id === $link->account_id) {
@@ -88,20 +86,20 @@ class LoginController extends Controller
         }
 
         if (! $link->isUsable()) {
-            return $this->unusable('expired', 410);
+            return $this->tokenPage($this->unusable('expired', 410));
         }
 
         if (InAppBrowser::matches($request->userAgent())) {
-            return response()->view('invite.in_app_browser');
+            return $this->tokenPage(response()->view('invite.in_app_browser'));
         }
 
         // Registracijos nuoroda (G2): tas pats mygtukas ir tas pats aktyvatorius, tik kitas tekstas. Paskyra tuo metu dar be įrenginio.
-        return response()->view($link->account->awaitsVerification() ? 'register.confirm' : 'login.show', [
+        return $this->tokenPage(response()->view($link->account->awaitsVerification() ? 'register.confirm' : 'login.show', [
             'token' => $token,
             'email' => $link->account->email,
             'replaced' => $activator->devicesToReplace($link->account),
             'maxDevices' => Limits::for($link->account)->maxDevices(),
-        ]);
+        ]));
     }
 
     public function activate(Request $request, LoginLinkActivator $activator, string $token): Response
@@ -140,5 +138,13 @@ class LoginController extends Controller
     private function unusable(string $reason, int $status): Response
     {
         return response()->view('login.unusable', ['reason' => $reason], $status);
+    }
+
+    private function tokenPage(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+
+        return $response;
     }
 }
