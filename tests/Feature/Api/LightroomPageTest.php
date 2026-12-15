@@ -3,8 +3,11 @@
 namespace Tests\Feature\Api;
 
 use App\Models\ApiToken;
+use App\Models\DeviceSession;
 use App\Services\ApiTokens;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -101,6 +104,62 @@ class LightroomPageTest extends TestCase
 
         $this->asDevice($this->device)->get(route('app.lightroom'))->assertSee('https://example.test/ftdsk.zip', false)
             ->assertDontSee(__('lightroom.download_soon'));
+    }
+
+    public function test_a_form_sent_again_leaves_one_working_token(): void
+    {
+        $form = ['name' => 'MacBook', 'form' => $this->formId()];
+
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)
+            ->assertOk()->assertDontSee(__('lightroom.replaced'));
+        $first = ApiToken::query()->sole();
+
+        $second = $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)
+            ->assertOk()->assertSee(__('lightroom.replaced'));
+
+        $this->assertNotNull($first->refresh()->revoked_at);
+        $active = ApiToken::query()->whereNull('revoked_at')->sole();
+        // Parodyta paslaptis – būtent likusio galioti tokeno.
+        $this->assertSame(1, preg_match('/id="token-secret" type="text" value="([^"]+)"/', (string) $second->getContent(), $shown));
+        $this->assertTrue(app(ApiTokens::class)->authenticate($shown[1])?->is($active));
+    }
+
+    public function test_a_form_whose_token_was_revoked_creates_nothing_more(): void
+    {
+        $form = ['name' => 'MacBook', 'form' => $this->formId()];
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)->assertOk();
+        ApiToken::query()->update(['revoked_at' => now()]);
+
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), $form)
+            ->assertRedirect(route('app.lightroom'))
+            ->assertSessionHasErrors(['name' => __('lightroom.repeated')]);
+
+        $this->assertSame(1, ApiToken::query()->count());
+    }
+
+    /** Įrenginys atjungiamas jau praėjus AuthenticateDevice, kaip per el. pašto keitimą kitame įrenginyje. */
+    public function test_a_device_disconnected_during_the_request_gets_no_token(): void
+    {
+        $revoked = false;
+        DB::listen(function (QueryExecuted $query) use (&$revoked): void {
+            if (! $revoked && str_contains($query->sql, 'from "accounts"')) {
+                $revoked = true;
+                DeviceSession::query()->update(['revoked_at' => now()]);
+            }
+        });
+
+        $this->asDevice($this->device)->post(route('app.lightroom.tokens.store'), ['name' => 'MacBook'])->assertForbidden();
+
+        $this->assertTrue($revoked);
+        $this->assertSame(0, ApiToken::query()->count());
+    }
+
+    private function formId(): string
+    {
+        $html = (string) $this->asDevice($this->device)->get(route('app.lightroom'))->getContent();
+        $this->assertSame(1, preg_match('/name="form" value="([0-9A-Za-z]{26})"/', $html, $found));
+
+        return $found[1];
     }
 
     /**

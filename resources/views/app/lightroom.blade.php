@@ -21,6 +21,9 @@
         <div class="stack stack--tight">
             <label class="label" for="token-secret">{{ __('lightroom.new_token') }}</label>
             <input class="field stack__field" id="token-secret" type="text" value="{{ $secret }}" readonly autocomplete="off" spellcheck="false">
+            @if ($replaced)
+                <p class="notice" role="status">{{ __('lightroom.replaced') }}</p>
+            @endif
             <p class="notice" role="status">{{ __('lightroom.once') }}</p>
         </div>
     @endif
@@ -48,6 +51,7 @@
 
     <form class="stack" method="post" action="{{ route('app.lightroom.tokens.store') }}">
         @csrf
+        <input type="hidden" name="form" value="{{ $formId }}">
         <div class="stack stack--tight">
             <label class="label" for="token-name">{{ __('lightroom.name') }}</label>
             <input class="field stack__field" id="token-name" name="name" type="text" maxlength="{{ \App\Models\ApiToken::NAME_LENGTH }}" required

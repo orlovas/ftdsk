@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\ApiTokenIssuerRevoked;
 use App\Exceptions\ApiTokenLimitReached;
 use App\Models\Account;
 use App\Models\ApiToken;
+use App\Models\DeviceSession;
 use App\Support\Limits;
 use App\Support\SecretToken;
 use Illuminate\Support\Carbon;
@@ -18,15 +20,24 @@ use SensitiveParameter;
 final class ApiTokens
 {
     /**
+     * @param  DeviceSession|null  $issuer  įrenginys, kurio vardu prašoma (kabinetas)
      * @return array{token: ApiToken, secret: string}
      *
      * @throws ApiTokenLimitReached
+     * @throws ApiTokenIssuerRevoked
      */
-    public function issue(Account $account, string $name): array
+    public function issue(Account $account, string $name, ?DeviceSession $issuer = null): array
     {
-        return DB::transaction(function () use ($account, $name): array {
+        return DB::transaction(function () use ($account, $name, $issuer): array {
             // Paskyros eilutė užrakinama, kad du vienalaikiai prašymai neperžengtų ribos.
             $locked = Account::query()->lockForUpdate()->findOrFail($account->id);
+
+            // El. pašto keitimas laiko tą patį užraktą ir atjungia įrenginius bei tokenus: įrenginys tikrinamas jau
+            // turint užraktą, kitaip prašymas, praėjęs AuthenticateDevice prieš keitimą, sukurtų tokeną po atšaukimo.
+            if ($issuer !== null && ! DeviceSession::query()->whereKey($issuer->id)->whereNull('revoked_at')->exists()) {
+                throw new ApiTokenIssuerRevoked;
+            }
+
             $limit = Limits::for($locked)->maxApiTokens();
 
             if ($locked->apiTokens()->whereNull('revoked_at')->count() >= $limit) {

@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Api;
 
+use App\Exceptions\ApiTokenIssuerRevoked;
 use App\Exceptions\ApiTokenLimitReached;
 use App\Mail\EmailChangeLink;
 use App\Models\ApiToken;
+use App\Models\DeviceSession;
 use App\Services\ApiTokens;
 use App\Services\EmailChangeApplier;
 use App\Services\EmailChangeIssuer;
@@ -112,6 +114,21 @@ class ApiTokenServiceTest extends TestCase
         app(EmailChangeApplier::class)->apply(Str::afterLast($url, '/'), Request::create('/'));
 
         $this->assertNull(app(ApiTokens::class)->authenticate($secret));
+    }
+
+    /** Įrenginys paimtas iki atjungimo, kaip užklausoje, kuri AuthenticateDevice praėjo prieš el. pašto keitimą. */
+    public function test_a_device_revoked_meanwhile_gets_no_token(): void
+    {
+        $account = $this->accountOf($this->device);
+        $issuer = DeviceSession::query()->where('account_id', $account->id)->sole();
+        DeviceSession::query()->whereKey($issuer->id)->update(['revoked_at' => now()]);
+
+        try {
+            app(ApiTokens::class)->issue($account, 'MacBook', $issuer);
+            $this->fail('Atjungtas įrenginys gavo tokeną.');
+        } catch (ApiTokenIssuerRevoked) {
+            $this->assertSame(0, ApiToken::query()->count());
+        }
     }
 
     /**

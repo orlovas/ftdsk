@@ -43,7 +43,7 @@ Kodėl failas čia – viena eilutė; kaip jis veikia – failo viršuje esanči
 ### Raudona zona (ne daugiau 18 failų)
 
 Sąrašą keičia tik Sergej. Jei manai, kad naujas failas turėtų būti raudonas, parašyk klausimą PR apraše; sąrašo pats nekeisk.
-Mašina tikrina, kad failų ne daugiau kaip 17 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
+Mašina tikrina, kad failų ne daugiau kaip 18 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
 
 - `routes/web.php` – kurios maršrutų grupės kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
 - `app/Http/DeviceCookie.php` – įrenginio slapuko vardas, požymiai ir galiojimas; iš jo žetono randamas įrenginys.
