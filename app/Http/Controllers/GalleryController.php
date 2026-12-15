@@ -380,11 +380,11 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
+        abort_unless($guests->offersRaw($album), 404);
+
         if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
             return $asked;
         }
-
-        abort_unless($guests->offersRaw($album), 404);
 
         $files = $album->rawFiles()->forGuests()->orderBy('original_name')->get();
 
@@ -406,11 +406,11 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
+        abort_unless($guests->offersRaw($album), 404);
+
         if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
             return $asked;
         }
-
-        abort_unless($guests->offersRaw($album), 404);
 
         $found = $album->rawFiles()->forGuests()->whereKey($raw)->firstOrFail();
         $taken->record($album, $request->session(), 'raw', rawFileId: $found->id);
@@ -422,7 +422,7 @@ class GalleryController extends Controller
      * Galerijoje „el. paštas prieš atsisiuntimą“ (GuestEmailAsk::Download, D-282) failą gauna tik pasisakęs svečias:
      * originalą, web dydį, ZIP ir RAW. Kviečiama po „ar gali atsisiųsti“, kad slaptažodžio ir laikino slaptažodžio
      * atsakymai nepasikeistų. Scenarijui (JSON) – 403 ir kodas download_email_required; naršyklei – atgal į galeriją su
-     * sesijos žyma guest_email_required (prašytas adresas): po adreso įvedimo šablonas gali tęsti. Null – galima.
+     * sesijos žyma guest_email_required (prašytas kelias su užklausa, ne visas adresas): po adreso įvedimo šablonas gali tęsti. Null – galima.
      */
     private function askName(Request $request, Album $album, string $photographer, GuestDownloads $taken): ?BaseResponse
     {
@@ -437,7 +437,7 @@ class GalleryController extends Controller
         }
 
         $response = redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
-            ->with('guest_email_required', $request->fullUrl());
+            ->with('guest_email_required', $request->getRequestUri());
         $response->headers->add($headers);
 
         return $this->noindex($response);

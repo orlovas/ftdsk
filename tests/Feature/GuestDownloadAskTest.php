@@ -62,7 +62,7 @@ class GuestDownloadAskTest extends TestCase
             route('gallery.zip', $this->address()),
             route('gallery.zip.download', $this->address(['part' => $this->part->id])),
         ] as $wanted) {
-            $response = $this->get($wanted)->assertRedirect($back)->assertSessionHas('guest_email_required', $wanted);
+            $response = $this->get($wanted)->assertRedirect($back)->assertSessionHas('guest_email_required', parse_url($wanted, PHP_URL_PATH));
             // Nuoroda su sesijos žyma vienam žmogui: jokios talpyklos.
             $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         }
@@ -83,6 +83,10 @@ class GuestDownloadAskTest extends TestCase
                 ->assertJsonMissingPath('url')
                 ->assertSessionMissing('guest_email_required');
         }
+
+        // Ir neegzistuojanti nuotrauka be adreso gauna tą patį atsakymą, o ne 404: adresas klausiamas pirmiau.
+        $this->getJson(route('gallery.photo.download', $this->address(['photo' => str_repeat('0', 26)])))
+            ->assertForbidden()->assertJsonPath('error', 'download_email_required');
 
         $this->assertNothingTaken();
     }
