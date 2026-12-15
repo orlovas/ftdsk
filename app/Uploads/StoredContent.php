@@ -67,8 +67,11 @@ final class StoredContent
 
         $limit = (int) config('ftdsk.rate_limits.content_checks_per_minute');
 
-        if (RateLimiter::hit('content-check:'.$accountId, 60) > $limit) {
-            throw new ThrottleRequestsException('Too Many Attempts.');
+        $bucket = 'content-check:'.$accountId;
+
+        if (RateLimiter::hit($bucket, 60) > $limit) {
+            // Retry-After: docs/api.md liepia įskiepiui laukti būtent tiek.
+            throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => max(1, RateLimiter::availableIn($bucket))]);
         }
 
         return $this->differs($key, $declaredSha256);

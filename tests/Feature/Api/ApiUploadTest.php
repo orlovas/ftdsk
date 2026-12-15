@@ -67,6 +67,25 @@ class ApiUploadTest extends TestCase
         $this->open('Ceremonija/a.jpg', 1000)->assertOk()->assertJson(['photo_id' => $photo->id, 'upload' => null]);
     }
 
+    public function test_a_blocked_album_refuses_opening_replacing_and_completing_uploads(): void
+    {
+        $old = $this->ready('Vakaras/a.jpg');
+        $response = $this->open('b.jpg', 1000)->assertCreated();
+        $pending = Photo::query()->findOrFail($response->json('photo_id'));
+        $this->originals->put($pending->original_key, 1000);
+        $before = Photo::query()->count();
+
+        $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
+
+        $this->open('new.jpg', 1000)->assertForbidden()->assertJson(['error' => 'album_blocked']);
+        $this->open('renamed.jpg', 1000, ['replace_photo_id' => $old->id])->assertForbidden()->assertJson(['error' => 'album_blocked']);
+        $this->complete($pending->id)->assertForbidden()->assertJson(['error' => 'album_blocked']);
+
+        $this->assertSame($before, Photo::query()->count());
+        $this->assertSame(PhotoStatus::Uploading, $pending->fresh()?->status);
+        $this->assertNull($old->fresh()?->deleted_at);
+    }
+
     public function test_another_file_with_a_taken_name_is_kept_beside_it(): void
     {
         $first = $this->accepted('a.jpg');

@@ -85,7 +85,8 @@ class UploadHardeningTest extends TestCase
 
         $this->asDevice($device)
             ->postJson(route('app.albums.photos.uploaded', [$album, $unverified]), ['sha256' => str_repeat('e', 64)])
-            ->assertStatus(429);
+            ->assertStatus(429)
+            ->assertHeader('Retry-After');
     }
 
     public function test_expired_plus_raw_restore_respects_cap_and_skips_unfinished_uploads(): void

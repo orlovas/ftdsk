@@ -200,11 +200,16 @@
         var offset = 0;
         var furthest = 0;
         var verify = Boolean(file.sha256 && window.crypto && crypto.subtle);
-        var buffer = verify ? new Uint8Array(file.bytes) : null;
+        var buffer = null;
 
         state.currentBytes = 0;
 
         try {
+            // Atmintis skiriama čia: jei jos nepakanka, rašomas failas vis tiek nutraukiamas (catch žemiau).
+            if (verify) {
+                buffer = new Uint8Array(file.bytes);
+            }
+
             // Ryšys galėjo nutrūkti jau po paskutinio baito: tada prašyti nebėra ko.
             for (var attempt = 0; offset === 0 || offset < file.bytes; ) {
                 var controller = new AbortController();
