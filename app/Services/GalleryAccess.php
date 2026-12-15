@@ -41,12 +41,14 @@ class GalleryAccess
     }
 
     /**
-     * Ar svečias gali žymėti širdelėmis (D-282): kas galeriją mato, išskyrus laikiną slaptažodį – jis skirtas tik
-     * parodyti (D-139). Atsisiuntimo teisės nereikia: PIN ateityje širdelių nestabdys (P1).
+     * Ar svečias gali žymėti širdelėmis (D-282): kas galeriją mato. Laikinas slaptažodis irgi tinka: žymos failų
+     * neatveria, o D-139 „tik peržiūra“ riboja atsisiuntimą, ne žymėjimą (patikslinimas, ADR PROPOSED). Pasibaigus
+     * laikinam slaptažodžiui galerija uždaryta, todėl žymų nepriima. Atsisiuntimo teisės nereikia: PIN ateityje
+     * širdelių nestabdys (P1). $album lieka parašyje: taisyklė gali vėl priklausyti nuo galerijos nustatymų.
      */
     public function acceptsMarks(Album $album, GuestAccess $access): bool
     {
-        return $access->canView() && $album->access_mode !== AccessMode::Temporary;
+        return $access->canView();
     }
 
     /**

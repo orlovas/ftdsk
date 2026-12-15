@@ -143,14 +143,6 @@ class GuestFavoritesTest extends TestCase
         $this->mark($this->first)->assertOk();
     }
 
-    public function test_the_temporary_password_shows_photos_but_takes_no_marks(): void
-    {
-        $this->access(AccessMode::Temporary, ['temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay()]);
-        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
-
-        $this->assertRefused();
-    }
-
     public function test_a_blocked_gallery_takes_nothing(): void
     {
         $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'x'])->save();
@@ -277,15 +269,10 @@ class GuestFavoritesTest extends TestCase
         $this->assertNothingStored();
     }
 
-    public function test_the_gallery_page_gets_the_addresses_only_where_marks_are_taken(): void
+    public function test_the_gallery_page_gets_the_favorites_addresses(): void
     {
         $this->get($this->urlOf($this->album))->assertViewHas('favorites', fn ($favorites) => is_array($favorites)
             && $favorites['urls']['state'] === $this->route('favorites'));
-
-        $this->access(AccessMode::Temporary, ['temp_password_hash' => Hash::make('laikinas'), 'temp_password_expires_at' => now()->addDay()]);
-        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
-
-        $this->get($this->urlOf($this->album))->assertOk()->assertViewHas('favorites', fn ($favorites) => $favorites === null);
     }
 
     /**
