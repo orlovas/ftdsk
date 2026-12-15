@@ -29,4 +29,6 @@
             </li>
         @endforeach
     </ul>
+
+    <p class="muted small">{{ __('ftdsk.devices.tokens_note') }} <a class="link" href="{{ route('app.lightroom') }}">{{ __('lightroom.title') }}</a>.</p>
 @endsection
