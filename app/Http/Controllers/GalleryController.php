@@ -9,6 +9,7 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\GalleryAccess;
+use App\Services\GuestDownloads;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\FavoritesScreen;
@@ -125,7 +126,7 @@ class GalleryController extends Controller
      * Web size (D-283, D-133): 2048 px JPEG be metaduomenų iš peržiūrų saugyklos. Teisė ta pati kaip originalui
      * (laikinas slaptažodis – tik peržiūra), nuotrauka – tik matoma puslapyje. Nukreipimas: programa baitų nemato.
      */
-    public function webSize(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests): BaseResponse
+    public function webSize(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -140,6 +141,7 @@ class GalleryController extends Controller
             abort(404);
         }
 
+        $taken->record($album, $request->session(), 'web', photoId: $photo);
         // Peržiūrų adresas viešas ir be galiojimo (kaip „view“ puslapyje), todėl atsakymas nelaikomas jokioje talpykloje.
         $response = redirect()->away($previews->url((string) $key));
         $response->headers->set('Cache-Control', 'no-store, private');
@@ -154,7 +156,7 @@ class GalleryController extends Controller
      * (4 invariantas). Su „Accept: application/json“ ta pati nuoroda
      * grąžinama JSON: ją naudoja telefono meniu „Pasidalinti“ (D-077), kuriam failą reikia turėti rankose.
      */
-    public function download(Request $request, string $photographer, string $gallery, string $photo, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    public function download(Request $request, string $photographer, string $gallery, string $photo, OriginalStore $originals, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -178,6 +180,8 @@ class GalleryController extends Controller
             $type,
             now()->addMinutes((int) config('ftdsk.download.url_ttl_minutes')),
         );
+
+        $taken->record($album, $request->session(), 'photo', photoId: $found->id);
 
         $response = $request->wantsJson()
             ? response()->json(['url' => $url, 'name' => $name, 'type' => $type])
@@ -232,7 +236,7 @@ class GalleryController extends Controller
      * Viena ZIP dalis: nukreipimas į pasirašytą saugyklos nuorodą (galioja ftdsk.zip.link_ttl_hours), baitai programa
      * neina. Dalis, kurios sąraše nebėra (pasikeitė albumas), grąžina į sąrašą.
      */
-    public function zipPart(Request $request, string $photographer, string $gallery, string $part, ZipOffer $offer, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    public function zipPart(Request $request, string $photographer, string $gallery, string $part, ZipOffer $offer, OriginalStore $originals, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -257,6 +261,8 @@ class GalleryController extends Controller
                 now()->addHours((int) config('ftdsk.zip.link_ttl_hours')),
             ));
             $response->headers->set('Cache-Control', 'no-store');
+            // Visos dalys – vienas įrašas: fotografui svarbu, kad svečias ėmė visą galeriją.
+            $taken->record($album, $request->session(), 'zip');
 
             return $this->noindex($response);
         }
@@ -365,7 +371,7 @@ class GalleryController extends Controller
     }
 
     /** Vieno RAW pasirašyta nuoroda (D-372): naršyklė iš saugyklos siunčiasi pati, dalimis. */
-    public function rawDownload(Request $request, string $photographer, string $gallery, string $raw, OriginalStore $originals, GalleryAccess $guests): BaseResponse
+    public function rawDownload(Request $request, string $photographer, string $gallery, string $raw, OriginalStore $originals, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -377,6 +383,7 @@ class GalleryController extends Controller
         abort_unless($guests->offersRaw($album), 404);
 
         $found = $album->rawFiles()->forGuests()->whereKey($raw)->firstOrFail();
+        $taken->record($album, $request->session(), 'raw', rawFileId: $found->id);
 
         return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
     }

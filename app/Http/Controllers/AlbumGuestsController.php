@@ -25,6 +25,7 @@ class AlbumGuestsController extends Controller
     public function index(Album $album): View
     {
         $marked = $this->marked($album);
+        $taken = $this->taken($album);
         $guests = $album->guests()->orderBy('created_at')->orderBy('id')->get();
 
         return view('app.guests', [
@@ -32,6 +33,12 @@ class AlbumGuestsController extends Controller
             'guests' => $guests->map(fn (Guest $guest): array => [
                 'guest' => $guest,
                 ...$marked[$guest->id] ?? ['names' => '', 'count' => 0, 'deleted' => 0],
+                'taken' => [
+                    'photo' => array_values($taken[$guest->id]['photo'] ?? []),
+                    'web' => array_values($taken[$guest->id]['web'] ?? []),
+                    'zip' => isset($taken[$guest->id]['zip']),
+                    'raw' => count($taken[$guest->id]['raw'] ?? []),
+                ],
             ]),
             'maxLimit' => (int) config('ftdsk.favorites.max_pick_limit'),
         ]);
@@ -69,6 +76,30 @@ class AlbumGuestsController extends Controller
         }
 
         return $marked;
+    }
+
+    /**
+     * Ką svečiai atsisiuntė, pagal svečią ir rūšį. Tas pats failas – vieną kartą: pakeistas ir iš naujo paimtas ar du
+     * kartu atėję prašymai sąrašo neaugina.
+     *
+     * @return array<string, array<string, array<string, string>>>
+     */
+    private function taken(Album $album): array
+    {
+        $rows = DB::table('guest_downloads')->leftJoin('photos', 'photos.id', '=', 'guest_downloads.photo_id')
+            ->whereIn('guest_downloads.guest_id', $album->guests()->select('id'))
+            ->orderBy('photos.uploaded_seq')
+            ->select(['guest_downloads.guest_id', 'guest_downloads.kind', 'guest_downloads.raw_file_id', 'photos.original_name'])
+            ->cursor();
+
+        $taken = [];
+
+        foreach ($rows as $row) {
+            $file = (string) ($row->original_name ?? $row->raw_file_id);
+            $taken[$row->guest_id][$row->kind][$file] = basename($file);
+        }
+
+        return $taken;
     }
 
     /** Atrankos prašymas adresui: N ir pastaba. Toks adresas jau yra – keičiamas jo sąrašas (F1). */
