@@ -429,6 +429,17 @@ return [
         'api_per_network_per_minute' => 600,
         // RAW nuorodos svečiui – atskirai, kad visų RAW atsisiuntimas neužimtų originalų ir ZIP ribos tam pačiam tinklui.
         'raw_links_per_minute' => 300,
+        // Svečio širdelės (rašymas be prisijungimo, D-282): visos užklausos ir, griežčiau, el. pašto įvedimas. Vienam
+        // tinklui: per vestuves svečiai sėdi už vieno IP.
+        'guest_favorites_per_minute' => 240,
+        'guest_identify_per_minute' => 20,
+        // Nauji adresai vienoje galerijoje iš vieno tinklo per valandą (vietoje, kur visi už vieno IP, – su atsarga).
+        'new_guests_per_hour' => 60,
+    ],
+
+    // Svečių atranka (docs/favorites.md). Riba saugo duomenų bazę nuo išgalvotų adresų.
+    'favorites' => [
+        'max_guests_per_album' => 500,
     ],
 
     'gallery_access' => [

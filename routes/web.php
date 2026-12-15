@@ -10,6 +10,7 @@ use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\AlbumPhotosController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
+use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
@@ -211,6 +212,26 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
             ->where($where + ['raw' => '[0-9a-z]{26}'])
             ->middleware('throttle:raw-links')
             ->name($name.'raw.download');
+
+        // Svečio širdelės (D-282; docs/favorites.md): be prisijungimo, tik JSON; svečią atpažįsta sesija, ne adresas.
+        Route::middleware('throttle:guest-favorites')->group(function () use ($prefix, $name, $where) {
+            Route::get($prefix.'/{gallery}/favorites', [FavoritesController::class, 'favorites'])
+                ->where($where)
+                ->name($name.'favorites');
+
+            Route::post($prefix.'/{gallery}/favorites/guest', [FavoritesController::class, 'identify'])
+                ->where($where)
+                ->middleware('throttle:guest-identify')
+                ->name($name.'favorites.guest');
+
+            Route::put($prefix.'/{gallery}/favorites/{photo}', [FavoritesController::class, 'mark'])
+                ->where($where + ['photo' => '[0-9a-z]{26}'])
+                ->name($name.'favorites.mark');
+
+            Route::delete($prefix.'/{gallery}/favorites/{photo}', [FavoritesController::class, 'unmark'])
+                ->where($where + ['photo' => '[0-9a-z]{26}'])
+                ->name($name.'favorites.unmark');
+        });
 
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
         Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])

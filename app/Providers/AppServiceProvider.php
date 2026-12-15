@@ -93,6 +93,11 @@ class AppServiceProvider extends ServiceProvider
             ->by('raw-links:'.$this->guestNetwork($request)));
         RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
             ->by('upload-links:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
+        // Svečio širdelės (docs/favorites.md): rašymas be prisijungimo, todėl ribojama kiekviena užklausa.
+        RateLimiter::for('guest-favorites', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.guest_favorites_per_minute'))
+            ->by('guest-favorites:'.$this->guestNetwork($request)));
+        RateLimiter::for('guest-identify', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.guest_identify_per_minute'))
+            ->by('guest-identify:'.$this->guestNetwork($request)));
         // Lightroom API: pagal tokeną (maišą, ne patį) ir atskirai pagal tinklą, kad netikri tokenai neapeitų ribos.
         RateLimiter::for('api', function (Request $request): array {
             $network = $this->guestNetwork($request);

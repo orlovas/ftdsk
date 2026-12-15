@@ -11,6 +11,7 @@ use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\FavoritesScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use App\Support\PhotoOrder;
@@ -66,6 +67,7 @@ class GalleryController extends Controller
             'zip' => $access->canDownload()
                 ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
+            'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
         ]));
     }
 
@@ -108,6 +110,7 @@ class GalleryController extends Controller
             'webSize' => $access->canDownload() && $tile['web']
                 ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
+            'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),
@@ -420,7 +423,7 @@ class GalleryController extends Controller
         ];
     }
 
-    private function publishedAlbum(string $photographer, string $gallery): Album
+    protected function publishedAlbum(string $photographer, string $gallery): Album
     {
         $account = Account::query()->where('slug', $photographer)->first();
 
@@ -483,7 +486,7 @@ class GalleryController extends Controller
      * @param  T  $response
      * @return T
      */
-    private function noindex(BaseResponse $response): BaseResponse
+    protected function noindex(BaseResponse $response): BaseResponse
     {
         // Galerijų paieškos sistemoms nerodome (B-02, 0.5): ir antraštė, ir <meta> pačiame puslapyje.
         $response->headers->set('X-Robots-Tag', 'noindex');
