@@ -88,7 +88,7 @@
             @include('gallery.partials.locale')
         </footer>
 
-        <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>
+        <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" tabindex="-1" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>
             <header class="bar slideshow__bar">
                 <span class="slideshow__status">
                     <span id="slideshow-position"></span>

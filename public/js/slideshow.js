@@ -33,7 +33,10 @@
     if (cover && coverImg && coverImg.getAttribute('src')) viewUrls[cover.dataset.coverId] = coverImg.getAttribute('src');
 
     var open = false, playing = true, loading = false, intervalMs = 5000, scope = 'all', slides = allSlides, index = 0;
-    var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, wasFullscreen = false, opener = null, preloader = null, touchStart = null;
+    var activeSlot = 0, turn = 0, advanceTimer = null, idleTimer = null, opener = null, preloader = null, touchStart = null;
+    var wakeLock = null, wakePending = false, inertNodes = [];
+    var historyPrefix = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2), historySeq = 0, historyToken = null, historyPushed = false, pendingBack = 0;
+    var fsSession = 0, fsActiveSession = 0, fsExitPromise = null;
 
     function samePath(a, b) { try { return new URL(a, location.href).pathname === new URL(b, location.href).pathname; } catch (e) { return false; } }
     function resolveViewUrl(slide) {
@@ -64,6 +67,45 @@
             img.src = url;
             if (img.complete && img.naturalWidth > 0) img.onload();
         });
+    }
+    function wantsWakeLock() {
+        return open && playing && slides.length > 1 && !document.hidden;
+    }
+    function syncWakeLock() {
+        if (!wantsWakeLock()) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
+        if (wakeLock || wakePending || !navigator.wakeLock || !navigator.wakeLock.request) return;
+        wakePending = true;
+        navigator.wakeLock.request('screen').then(function (l) {
+            wakePending = false;
+            if (!wantsWakeLock()) { l.release().catch(function () {}); return; }
+            wakeLock = l; l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+        }, function () { wakePending = false; });
+    }
+    function clearHistoryFlag() {
+        var s = history.state;
+        if (!s || typeof s !== 'object' || !s.ftdskSlideshow) return;
+        var next = {}, keep = false;
+        Object.keys(s).forEach(function (k) { if (k !== 'ftdskSlideshow') { next[k] = s[k]; keep = true; } });
+        try { history.replaceState(keep ? next : null, ''); } catch (e) { return; }
+    }
+    function pushHistory() {
+        clearHistoryFlag();
+        var next = {}, s = history.state;
+        if (s && typeof s === 'object') Object.keys(s).forEach(function (k) { next[k] = s[k]; });
+        next.ftdskSlideshow = historyToken;
+        try { history.pushState(next, ''); historyPushed = true; } catch (e) { historyPushed = false; }
+    }
+    function enterFullscreen(session) {
+        if (!open || session !== fsSession || !overlay.requestFullscreen) return;
+        overlay.requestFullscreen().then(function () {
+            if (open && session === fsSession && document.fullscreenElement === overlay) fsActiveSession = session;
+        }, function () {});
+    }
+    function setBackgroundInert(flag) {
+        if (flag) Array.prototype.forEach.call(overlay.parentNode.children, function (el) {
+            if (el !== overlay && el.tagName !== 'SCRIPT' && !el.inert) { el.inert = true; inertNodes.push(el); }
+        });
+        else { inertNodes.forEach(function (el) { el.inert = false; }); inertNodes = []; }
     }
     function updateUi() {
         var current = slides[index];
@@ -122,6 +164,7 @@
         updateUi();
         playing ? scheduleAdvance() : clearTimeout(advanceTimer);
         resetIdle();
+        syncWakeLock();
     }
     function applyScope(nextScope, sectionName, reset) {
         var current = slides[index] || allSlides[0], targetSection = sectionName !== undefined ? sectionName : current.section;
@@ -137,41 +180,83 @@
         var allPos = reset ? 0 : allSlides.indexOf(current);
         return allPos >= 0 ? allPos : 0;
     }
-    function close() {
+    function close(fromPopstate) {
         if (!open) return;
-        open = false; loading = false; turn += 1;
-        clearTimeout(advanceTimer); clearTimeout(idleTimer);
+        var returnTo = opener;
+        open = false; loading = false; fsActiveSession = 0; var closeTurn = ++turn;
+        clearTimeout(advanceTimer); clearTimeout(idleTimer); syncWakeLock();
         overlay.hidden = true; overlay.classList.remove('slideshow--idle'); document.body.classList.remove('is-slideshow-open');
-        clearImages();
-        if (document.fullscreenElement === overlay && document.exitFullscreen) document.exitFullscreen().catch(function () {});
-        wasFullscreen = false;
-        if (opener && opener.focus) opener.focus();
+        clearImages(); setBackgroundInert(false);
+        var exiting = null;
+        if (document.fullscreenElement === overlay && document.exitFullscreen) {
+            try { exiting = document.exitFullscreen(); } catch (e) { exiting = null; }
+        }
+        if (exiting && exiting.then) {
+            var exitDone = exiting.then(function () { if (fsExitPromise === exitDone) fsExitPromise = null; }, function () { if (fsExitPromise === exitDone) fsExitPromise = null; });
+            fsExitPromise = exitDone;
+        }
+        if (fromPopstate === true) {
+            historyPushed = false; historyToken = null;
+        } else if (historyPushed) {
+            historyPushed = false; historyToken = null; clearHistoryFlag();
+            try { pendingBack += 1; history.back(); } catch (e) { pendingBack -= 1; }
+        } else {
+            historyToken = null;
+        }
+        var restoreFocus = function () { if (!open && turn === closeTurn && returnTo && returnTo.focus) returnTo.focus(); };
+        if (fsExitPromise && exiting && exiting.then) fsExitPromise.then(restoreFocus, restoreFocus);
+        else restoreFocus();
     }
 
     function step(delta) { resetIdle(); if (slides.length > 1) showSlide(index + delta); }
     function on(el, type, fn, opts) { el.addEventListener(type, fn, opts); }
+    clearHistoryFlag();
     triggers.forEach(function (btn) {
         on(btn, 'click', function () {
-            opener = btn; open = true; playing = true; wasFullscreen = false;
+            if (open) return;
+            opener = btn; open = true; playing = true;
+            var session = ++fsSession; fsActiveSession = 0;
             var section = btn.dataset.slideshowSection || '', start = applyScope(section ? 'section' : 'all', section || undefined, true);
-            overlay.hidden = false; document.body.classList.add('is-slideshow-open');
-            if (overlay.requestFullscreen) overlay.requestFullscreen().catch(function () {});
-            closeBtn.focus(); resetIdle(); showSlide(start);
+            historyToken = historyPrefix + '-' + (++historySeq);
+            if (pendingBack === 0) pushHistory();
+            overlay.hidden = false; document.body.classList.add('is-slideshow-open'); setBackgroundInert(true);
+            if (fsExitPromise) fsExitPromise.then(function () { if (!fsExitPromise) enterFullscreen(session); });
+            else enterFullscreen(session);
+            overlay.focus(); resetIdle(); syncWakeLock(); showSlide(start);
         });
     });
-    on(closeBtn, 'click', close);
+    on(closeBtn, 'click', function () { close(false); });
     on(prevBtn, 'click', function () { step(-1); });
     on(nextBtn, 'click', function () { step(1); });
     on(toggleBtn, 'click', function () { setPlaying(!playing); });
     intervalBtns.forEach(function (b) { on(b, 'click', function () { intervalMs = Number(b.dataset.slideshowInterval) * 1000; updateUi(); scheduleAdvance(); resetIdle(); }); });
-    scopeBtns.forEach(function (b) { on(b, 'click', function () { index = applyScope(b.dataset.slideshowScope, undefined, false); updateUi(); scheduleAdvance(); preloadNext(); resetIdle(); }); });
-    on(document, 'fullscreenchange', function () { if (document.fullscreenElement === overlay) wasFullscreen = true; else if (open && wasFullscreen) close(); });
+    scopeBtns.forEach(function (b) { on(b, 'click', function () { index = applyScope(b.dataset.slideshowScope, undefined, false); updateUi(); scheduleAdvance(); preloadNext(); resetIdle(); syncWakeLock(); }); });
+    on(document, 'fullscreenchange', function () { if (document.fullscreenElement !== overlay && open && fsActiveSession === fsSession) close(false); });
+    on(window, 'popstate', function (e) {
+        if (pendingBack > 0) {
+            pendingBack -= 1;
+            if (pendingBack === 0) {
+                if (open && !historyPushed) pushHistory();
+                else if (!open) clearHistoryFlag();
+            }
+            return;
+        }
+        if (open && historyPushed && !(e.state && e.state.ftdskSlideshow === historyToken)) { close(true); clearHistoryFlag(); }
+        else if (!open) clearHistoryFlag();
+    });
     on(document, 'keydown', function (e) {
-        if (!open) return;
+        if (!open || e.altKey || e.metaKey || e.ctrlKey) return;
         resetIdle();
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
-        else if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+        if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        else if (e.key === ' ') { if (e.target && e.target.closest && e.target.closest('button')) return; e.preventDefault(); setPlaying(!playing); }
         else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+        else if (e.key === 'Tab') {
+            var btns = Array.prototype.filter.call(overlay.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled; });
+            if (!btns.length) return;
+            var first = btns[0], last = btns[btns.length - 1];
+            if (e.shiftKey && (e.target === first || e.target === overlay)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
+        }
     });
     on(stage, 'touchstart', function (e) { if (e.touches.length === 1) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
     on(stage, 'touchend', function (e) {
@@ -183,5 +268,5 @@
     }, { passive: true });
     on(overlay, 'mousemove', resetIdle);
     on(overlay, 'focusin', resetIdle);
-    on(document, 'visibilitychange', function () { if (open) document.hidden ? clearTimeout(advanceTimer) : scheduleAdvance(); });
+    on(document, 'visibilitychange', function () { if (open) { document.hidden ? clearTimeout(advanceTimer) : scheduleAdvance(); syncWakeLock(); } });
 })();

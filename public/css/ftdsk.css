@@ -875,6 +875,7 @@ a {
 .gallery__section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-5) 0 var(--space-3); }
 .gallery__section-head .gallery__section { margin: 0; }
 .slideshow { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-bg); }
+.slideshow:focus { outline: none; }
 .slideshow__bar { position: relative; z-index: 2; background: var(--landing-overlay-scrim); transition: opacity var(--slideshow-fade) ease; }
 .slideshow--idle .slideshow__bar { opacity: 0; pointer-events: none; }
 .slideshow__status { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
