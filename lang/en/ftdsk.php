@@ -48,6 +48,18 @@ return [
             'good_faith' => 'Confirm that the information is accurate and complete.',
             'expired' => 'The form has expired or was already sent, so the report was not sent. Check your details and press "Submit report" again.',
         ],
+        'decision' => [
+            'subject' => 'Decision on your report',
+            'actioned' => 'gallery blocked',
+            'rejected' => 'no action taken',
+            'text' => 'We have reviewed your report regarding :url. Decision: :decision. Reason: :reason. If you disagree, you may contact the Communications Regulatory Authority (Digital Services Coordinator) or a court.',
+        ],
+        'mail' => [
+            'subject' => 'We received your report',
+            'received' => 'We received your report about content at :url (:date). We will review it and inform you of our decision at this address. This usually takes up to 2 business days.',
+            'received_external' => 'We received your report about the content you specified (:date). We will review it and inform you of our decision at this address. This usually takes up to 2 business days.',
+            'signature' => '– ftdsk, MB Jodian',
+        ],
     ],
 
     'blocked' => [
@@ -57,6 +69,10 @@ return [
         'label' => 'Blocked',
         'reason' => ':facts; basis – :basis',
         'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
+        'mail' => [
+            'subject' => 'Your gallery has been blocked',
+            'text' => 'Your gallery ":title" (:url) was blocked on :date. What we restricted: the gallery is unavailable to guests, files are not deleted. Why: :reason. The decision was made by a human; automated tools were not used. If you disagree, reply to this email and we will review it. You may also contact the Communications Regulatory Authority or a court.',
+        ],
     ],
 
     'gallery' => [
@@ -178,6 +194,17 @@ return [
             'expired' => 'This link has already been used, replaced by a newer one, or expired.',
             'taken' => 'This email is already in use and cannot be set.',
         ],
+        'changed_mail' => [
+            'subject' => 'Your ftdsk account email was changed',
+            'text' => 'Your ftdsk account email was changed to another address, and all connected devices were signed out.',
+            'help' => 'If you did not do this, reply to this email immediately.',
+        ],
+        'mail' => [
+            'subject' => 'Confirm your new ftdsk email',
+            'lead' => 'A request was made to change your ftdsk account email to this address. To confirm, open the link:',
+            'expires' => 'The link is valid for :hours hr and can be used once.',
+            'ignore' => 'If you did not request this, you do not need to do anything: without confirmation, the email will not change.',
+        ],
     ],
 
     'invite' => [
@@ -230,6 +257,12 @@ return [
             'not_found' => 'This link does not exist. Check that you copied it in full.',
             'expired' => 'This link has already been used or expired.',
             'again' => 'Get a new link',
+        ],
+        'mail' => [
+            'subject' => 'Sign in to ftdsk',
+            'lead' => 'To sign in to ftdsk, open this link on the device you want to connect:',
+            'expires' => 'The link is valid for :minutes min and can be used once.',
+            'ignore' => 'If you did not ask to sign in, you do not need to do anything: no one can sign in without this link.',
         ],
     ],
 
