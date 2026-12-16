@@ -233,7 +233,6 @@ return [
         ],
     ],
 
-    // Photographer details shown to guests at the end of a gallery (D-121).
     // Album statuses: the same words everywhere (D-123).
     'status' => [
         'uploading' => 'Uploading',
@@ -444,6 +443,7 @@ return [
         ],
     ],
 
+    // Photographer details shown to guests at the end of a gallery (D-121).
     'profile' => [
         'title' => 'Profile',
         'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
