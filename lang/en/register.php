@@ -15,6 +15,7 @@ return [
     'no_account' => 'No account yet? Sign up',
     'error' => [
         'terms' => 'You can\'t sign up without agreeing to the terms.',
+        'expired' => 'The form has expired or was already sent. Check your details and press "Sign up" again.',
         'too_fast' => 'The form was sent too quickly. Check your details and press "Sign up" again.',
     ],
     'sent' => [

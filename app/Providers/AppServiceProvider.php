@@ -113,6 +113,9 @@ class AppServiceProvider extends ServiceProvider
         // Pranešimai apie turinį (D-273): pateikimai iš vieno tinklo per valandą; IP niekur kitur nesaugomas (D-304).
         RateLimiter::for('reports', fn (Request $request): Limit => Limit::perHour((int) config('ftdsk.reports.per_network_per_hour'))
             ->by('reports:'.$this->guestNetwork($request)));
+        // Atvira registracija (D-415): pateikimai iš vieno tinklo (IPv6 /48) per valandą.
+        RateLimiter::for('register', fn (Request $request): Limit => Limit::perHour((int) config('ftdsk.register.per_network_per_hour'))
+            ->by('register:'.$this->app->make(GalleryAccess::class)->loginNetwork($request)));
     }
 
     private function guestNetwork(Request $request): string

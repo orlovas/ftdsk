@@ -15,6 +15,7 @@ return [
     'no_account' => 'Dar neturi paskyros? Užsiregistruok', // RU: Ещё нет аккаунта? Зарегистрируйся
     'error' => [
         'terms' => 'Be sutikimo su sąlygomis užsiregistruoti negalima.', // RU: Без согласия с условиями зарегистрироваться нельзя.
+        'expired' => 'Forma pasenusi arba jau išsiųsta. Patikrink duomenis ir spausk „Registruotis“ dar kartą.', // RU: Форма устарела или уже отправлена. Проверь данные и нажми «Registruotis» ещё раз.
         'too_fast' => 'Forma išsiųsta per greitai. Patikrink duomenis ir spausk „Registruotis“ dar kartą.', // RU: Форма отправлена слишком быстро. Проверь данные и нажми «Registruotis» ещё раз.
     ],
     'sent' => [

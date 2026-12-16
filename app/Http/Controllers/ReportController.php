@@ -65,7 +65,14 @@ final class ReportController extends Controller
             'good_faith.*' => __('ftdsk.report.error.good_faith'),
         ]);
 
-        if (! HumanCheck::passes($request, (int) config('ftdsk.reports.min_fill_seconds'))) {
+        $check = HumanCheck::verdict($request, (int) config('ftdsk.reports.min_fill_seconds'));
+
+        if ($check === 'stale') {
+            // Pranešimas gali būti teisinis (DSA 16): žmogaus, kurio forma pasenusi, neapgaudinėjame sakydami „išsiųsta“.
+            return back()->withInput()->withErrors(['form' => __('ftdsk.report.error.expired')]);
+        }
+
+        if ($check !== 'ok') {
             return $this->sent();
         }
 
