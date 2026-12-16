@@ -105,6 +105,7 @@ class AdminAccountsTest extends TestCase
 
     public function test_the_account_page_shows_fields_albums_invites_and_devices(): void
     {
+        $this->freezeBeforeInviteExpiry();
         $account = $this->account('jonas');
         $account->forceFill(['bytes_originals' => 1024 ** 3])->save();
         $album = $this->album($account, 'Vestuvės');
