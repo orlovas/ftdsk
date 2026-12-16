@@ -2,11 +2,18 @@ local T = require('test_helper')
 local Mock = require('sdk_mock')
 local Json = require('FtdskJson')
 
-local function makeCollection(name, remoteId)
-    return {
-        getName = function() return name end,
-        getRemoteId = function() return remoteId end,
+local function makeCollection(name, remoteId, parent, children)
+    local col = {
+        _name = name, _remoteId = remoteId, _remoteUrl = nil,
+        getName = function(self) return self._name end,
+        getRemoteId = function(self) return self._remoteId end,
+        setRemoteId = function(self, id) self._remoteId = id end,
+        getRemoteUrl = function(self) return self._remoteUrl end,
+        setRemoteUrl = function(self, u) self._remoteUrl = u end,
+        getParent = function() return parent end,
+        getChildCollections = function() return children or {} end,
     }
+    return col
 end
 
 local function makeExportContext(opts)
@@ -53,7 +60,8 @@ local tests = {
             T.assertEqual(defaults.LR_size_doConstrain, false)
             T.assertEqual(defaults.LR_removeLocationMetadata, true)
             T.assertNil(defaults._token)
-            T.assertEqual(Provider.getCollectionBehaviorInfo().maxCollectionSetDepth, 0)
+            T.assertEqual(Provider.getCollectionBehaviorInfo().maxCollectionSetDepth, 1)
+            T.assertEqual(Provider.supportsCustomSortOrder, true)
 
             local props = { serverUrl = 'https://ftd.sk', language = 'en', _token = 'tok-ui-secret' }
             Provider.endDialog(props)
@@ -158,6 +166,123 @@ local tests = {
             local ok2, err2 = pcall(Provider.processRenderedPhotos, nil, ctx)
             T.assertEqual(ok2, false)
             T.assertEqual(tostring(err2):find('USER_ERROR:.*Update required') ~= nil, true)
+        end,
+    },
+    {
+        name = 'publishes depth-1 collection set as gallery + sections and syncs known section order',
+        fn = function()
+            local parentSet = makeCollection('Wedding 2026', nil, nil)
+            local secA = makeCollection('Morning', nil, parentSet)
+            local secB = makeCollection('Evening', nil, parentSet)
+            local secUnpub = makeCollection('Draft', nil, parentSet)
+            parentSet.getChildCollections = function() return { secB, secA, secUnpub } end
+            local seenPaths, orderedSections = {}, nil
+            local state = Mock.setup({
+                files = { ['/tmp/m.jpg'] = 'morning-bytes' },
+                onRequest = function(method, url, _, body)
+                    seenPaths[#seenPaths + 1] = method .. ' ' .. url
+                    if method == 'GET' and url:match('/me$') then
+                        return Json.encode({ plus_active = true, file_limit_bytes = 26214400, plugin = { minimum_version = '0.1.0', latest_version = '0.1.0' } }), { status = 200 }
+                    end
+                    if method == 'POST' and url:match('/albums$') then
+                        T.assertEqual(Json.decode(body).title, 'Wedding 2026')
+                        return Json.encode({ id = 'alb-set', title = 'Wedding 2026', url = 'https://ftd.sk/g/set' }), { status = 201 }
+                    end
+                    if method == 'POST' and url:match('/sections$') then
+                        T.assertEqual(Json.decode(body).name, 'Morning')
+                        return Json.encode({ sections = { 'Evening', 'Morning' } }), { status = 201 }
+                    end
+                    if method == 'PUT' and url:match('/sections/order$') then
+                        orderedSections = Json.decode(body).names
+                        return Json.encode({ sections = orderedSections }), { status = 200 }
+                    end
+                    if method == 'POST' and url:match('/uploads$') then
+                        T.assertEqual(Json.decode(body).name, 'Morning/m.jpg')
+                        return Json.encode({ photo_id = 'ph-m1', name = 'Morning/m.jpg', state = 'ready', upload = Json.NULL }), { status = 200 }
+                    end
+                end,
+            })
+            local Provider = require('FtdskServiceProvider')
+            require('FtdskTransport').storeToken('http://localhost:8000', 'tok-sec')
+            local ctx, results = makeExportContext({ collection = secA, photos = { { path = '/tmp/m.jpg' } } })
+            Provider.processRenderedPhotos(nil, ctx)
+            local r = results()
+            T.assertEqual(parentSet:getRemoteId(), 'alb-set')
+            T.assertEqual(parentSet:getRemoteUrl(), 'https://ftd.sk/g/set')
+            T.assertEqual(state.writeAccessCalls, 1)
+            T.assertEqual(r.albumId, 'alb-set/Morning')
+            T.assertEqual(r.albumUrl, 'https://ftd.sk/g/set')
+            T.assertEqual(#orderedSections, 2)
+            T.assertEqual(orderedSections[1], 'Evening')
+            T.assertEqual(orderedSections[2], 'Morning')
+        end,
+    },
+    {
+        name = 'imposes custom sort order and filters failed/rejected photos on 422',
+        fn = function()
+            local orderBodies = {}
+            Mock.setup({
+                onRequest = function(method, url, _, body)
+                    if method == 'PUT' and url:match('/albums/alb1/order$') then
+                        local ids = Json.decode(body).photo_ids
+                        orderBodies[#orderBodies + 1] = ids
+                        if #orderBodies == 1 then return '{"error":"invalid_request"}', { status = 422 } end
+                        return Json.encode({ photo_ids = ids }), { status = 200 }
+                    end
+                    if method == 'GET' and url:match('/albums/alb1$') then
+                        return Json.encode({ id = 'alb1', photos = {
+                            { id = '01A', state = 'ready' }, { id = '01BAD', state = 'failed' }, { id = '01B', state = 'processing' },
+                        } }), { status = 200 }
+                    end
+                end,
+            })
+            local Provider = require('FtdskServiceProvider')
+            require('FtdskTransport').storeToken('http://localhost:8000', 'tok-ord')
+            local ok = Provider.imposeSortOrderOnPublishedCollection({ serverUrl = 'http://localhost:8000' }, { remoteId = 'alb1/Morning' }, { '01B', '01BAD', '01A' })
+            T.assertEqual(ok, true)
+            T.assertEqual(#orderBodies, 2)
+            T.assertEqual(#orderBodies[2], 2)
+            T.assertEqual(orderBodies[2][1], '01B')
+            T.assertEqual(orderBodies[2][2], '01A')
+        end,
+    },
+    {
+        name = 'renames gallery and section, trashes removed photos, and deletePublishedCollection is a no-op',
+        fn = function()
+            local parentSet = makeCollection('Old Gal', 'alb1', nil)
+            local secCol = makeCollection('Old Sec', 'alb1/Old Sec', parentSet)
+            local ops = {}
+            local state = Mock.setup({
+                collectionsByLocalId = { [77] = secCol },
+                onRequest = function(method, url, _, body)
+                    local payload = body and body ~= '' and Json.decode(body) or nil
+                    ops[#ops + 1] = { method = method, url = url, body = payload }
+                    if method == 'DELETE' and url:match('/01GONE$') then return '{"error":"not_found"}', { status = 404 } end
+                    if method == 'DELETE' then return '{"deleted":true}', { status = 200 } end
+                    return '{}', { status = 200 }
+                end,
+            })
+            local Provider = require('FtdskServiceProvider')
+            require('FtdskTransport').storeToken('http://localhost:8000', 'tok-rn')
+            local pubSettings = { serverUrl = 'http://localhost:8000' }
+            Provider.renamePublishedCollection(pubSettings, { name = 'New Gal', remoteId = 'alb1', publishedCollection = parentSet })
+            Provider.renamePublishedCollection(pubSettings, { name = 'New Sec', remoteId = 'alb1/Old Sec', publishedCollection = secCol })
+            T.assertEqual(secCol:getRemoteId(), 'alb1/New Sec')
+
+            local acked = {}
+            Provider.deletePhotosFromPublishedCollection(pubSettings, { '01DEL', '01GONE' }, function(id) acked[#acked + 1] = id end, 77)
+            T.assertEqual(#acked, 2)
+            T.assertEqual(acked[1], '01DEL')
+            T.assertEqual(acked[2], '01GONE')
+
+            local beforeCount = #state.httpCalls
+            Provider.deletePublishedCollection(pubSettings, { remoteId = 'alb1/New Sec' })
+            T.assertEqual(#state.httpCalls, beforeCount)
+            T.assertEqual(ops[1].method, 'PATCH')
+            T.assertEqual(ops[1].body.title, 'New Gal')
+            T.assertEqual(ops[2].method, 'PATCH')
+            T.assertEqual(ops[2].body.from, 'Old Sec')
+            T.assertEqual(ops[2].body.to, 'New Sec')
         end,
     },
 }

@@ -16,9 +16,24 @@ function M.setup(opts)
         httpCalls = {},
         sleeps = {},
         files = opts.files or {},
+        collectionsByLocalId = opts.collectionsByLocalId or {},
+        writeAccessCalls = 0,
     }
 
     local modules = {
+        LrApplication = {
+            activeCatalog = function()
+                return {
+                    withWriteAccessDo = function(_, _, fn)
+                        state.writeAccessCalls = state.writeAccessCalls + 1
+                        fn()
+                    end,
+                    getPublishedCollectionByLocalIdentifier = function(_, id)
+                        return state.collectionsByLocalId[id]
+                    end,
+                }
+            end,
+        },
         LrLogger = function()
             return {
                 enable = function() end,
