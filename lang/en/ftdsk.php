@@ -1,10 +1,22 @@
 <?php
 
-// Guest-facing gallery copy in English (D-062, D-096). Key tree matches guest subtrees and keys of lang/lt/ftdsk.php.
+// Guest and photographer cabinet copy in English (D-062, D-096). Key tree matches lang/lt/ftdsk.php.
 
 return [
 
     'brand' => 'ftdsk',
+
+    'nav' => [
+        'albums' => 'Albums',
+        'devices' => 'Devices',
+        'profile' => 'Profile',
+        'trash' => 'Trash',
+    ],
+
+    'home' => [
+        'title' => 'Photo galleries for photographers',
+        'text' => 'Registration is by invitation only.',
+    ],
 
     'report' => [
         'link' => 'Report',
@@ -143,6 +155,109 @@ return [
         'save' => 'Save',
         'invalid' => 'Enter a valid email address.',
         'taken' => 'This email is already in use.',
+    ],
+
+    // Photographer email change (D-208). Draft (Q-055).
+    'email_change' => [
+        'confirm' => [
+            'title' => 'Change email?',
+            'lead' => 'Your account email will be changed to :email. You will use this address to sign in to ftdsk.',
+            'devices' => 'All connected devices will be signed out: sign in again using the new email.',
+            'button' => 'Change email',
+        ],
+        'done' => [
+            'title' => 'Email changed',
+            'text' => 'All devices have been signed out. Sign in with your new email.',
+        ],
+        'unusable' => [
+            'title' => 'Link is invalid',
+            'not_found' => 'This link does not exist. Check that you copied it in full.',
+            'expired' => 'This link has already been used, replaced by a newer one, or expired.',
+            'taken' => 'This email is already in use and cannot be set.',
+        ],
+    ],
+
+    'invite' => [
+        'title' => 'Invitation to ftdsk',
+        'lead' => 'Press the button and this device will be connected to your account. There is no sign-up form.',
+        'button' => 'Start',
+        'email_hint' => 'You will use this address to sign in on another device and receive notices when ftdsk+ ends.',
+        'terms' => 'By pressing "Start", you agree to the',
+        'devices_left' => 'This link can still be used on :count device(s).',
+        'computer_hint' => 'Uploading photos is easier from a computer. You can open the same link there too.',
+        'unusable' => [
+            'title' => 'Invitation is invalid',
+            'not_found' => 'This invitation does not exist. Check that you copied the link in full.',
+            'expired' => 'This invitation has expired. Ask for a new link.',
+            'exhausted' => 'This link has already been used on all allowed devices. Revoke one of them under "Devices" or ask for a new link.',
+            'email_login' => 'This account has already been signed in with email, so the invitation link is no longer valid. Connect a new device by email.',
+        ],
+        'in_app' => [
+            'title' => 'Open the link in a browser',
+            'text' => 'Instagram and Messenger open links in their built-in browser where sign-in is not saved. Copy the link and open it in Safari or Chrome.',
+        ],
+    ],
+
+    'auth' => [
+        'required' => [
+            'title' => 'Sign-in required',
+            'text' => 'This device is not connected to an account. Open your invitation link or sign in with email.',
+        ],
+    ],
+
+    'login' => [
+        'title' => 'Sign in',
+        'link' => 'Sign in with email',
+        'lead' => 'Enter the email address you set in ftdsk. We will send a link that connects this device to your account.',
+        'send' => 'Send link',
+        'sent' => [
+            'title' => 'Check your email',
+            'text' => 'If :email is an ftdsk account address, we have sent a sign-in link there. Open it on this device within :minutes min.',
+            'missing' => 'No email? Wait a few minutes and check your spam folder.',
+            'again' => 'Enter another address',
+        ],
+        'confirm' => [
+            'title' => 'Sign in on this device?',
+            'lead' => 'Press the button and this device will be connected to the account :email.',
+            'button' => 'Sign in',
+            'replaces' => 'An account can have at most :max devices, so the least recently used one will be disconnected: :device (last seen :when).',
+        ],
+        'unusable' => [
+            'title' => 'Link is invalid',
+            'not_found' => 'This link does not exist. Check that you copied it in full.',
+            'expired' => 'This link has already been used or expired.',
+            'again' => 'Get a new link',
+        ],
+    ],
+
+    // Photographer details shown to guests at the end of a gallery (D-121).
+    'profile' => [
+        'title' => 'Profile',
+        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'display_name' => 'Name or studio name',
+        'display_name_hint' => 'If left blank, your gallery address part is shown.',
+        'website' => 'Website',
+        'website_hint' => 'For example, https://yourwebsite.com',
+        'instagram' => 'Instagram',
+        'instagram_hint' => 'Username only, without @ or a link.',
+        'booking' => 'Booking link',
+        'booking_hint' => 'A web page or form. Guests open it with the "Book a shoot" button.',
+        'save' => 'Save',
+        'saved' => 'Saved.',
+        'display_name_invalid' => 'Enter a single-line name of no more than :max characters.',
+        'website_invalid' => 'Enter a website address, for example https://yourwebsite.com',
+        'instagram_invalid' => 'Enter only your Instagram username: letters, digits, dots and underscores.',
+        'booking_invalid' => 'Enter a link to a page, for example https://yourwebsite.com/booking. Email addresses and phone numbers are not accepted.',
+    ],
+
+    'devices' => [
+        'title' => 'Devices',
+        'lead' => 'Devices connected to your account.',
+        'tokens_note' => 'Disconnecting a device does not revoke Lightroom tokens. Revoke them on the',
+        'current' => 'this device',
+        'unknown' => 'Unknown device',
+        'last_seen' => 'Last seen :when',
+        'revoke' => 'Revoke',
     ],
 
     'errors' => [
