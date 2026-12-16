@@ -37,6 +37,7 @@ return [
         'title' => 'Kada klausti svečio el. pašto',
         'entry' => 'Atidarius galeriją',
         'action' => 'Kai pirmą kartą pažymi nuotrauką',
+        'download' => 'Prieš bet kokį atsisiuntimą (ir kai pirmą kartą pažymi nuotrauką)',
         'save' => 'Išsaugoti',
     ],
 ];
