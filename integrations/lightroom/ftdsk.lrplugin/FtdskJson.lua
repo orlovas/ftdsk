@@ -18,9 +18,7 @@ end
 local function isArray(tbl)
     local max, count = 0, 0
     for k in pairs(tbl) do
-        if type(k) ~= 'number' or k < 1 or math.floor(k) ~= k then
-            return false, 0
-        end
+        if type(k) ~= 'number' or k < 1 or math.floor(k) ~= k then return false, 0 end
         if k > max then max = k end
         count = count + 1
     end
@@ -53,10 +51,7 @@ local function encodeValue(val, seen)
         keys[#keys + 1] = k
     end
     table.sort(keys)
-    for i = 1, #keys do
-        local k = keys[i]
-        parts[i] = encodeString(k) .. ':' .. encodeValue(val[k], seen)
-    end
+    for i = 1, #keys do parts[i] = encodeString(keys[i]) .. ':' .. encodeValue(val[keys[i]], seen) end
     seen[val] = nil
     return '{' .. table.concat(parts, ',') .. '}'
 end
@@ -89,29 +84,25 @@ function M.decode(str)
             local ch = str:sub(pos, pos)
             if ch == '"' then pos = pos + 1; return table.concat(chunks) end
             if string.byte(ch) < 32 then error('Unescaped control char at ' .. pos) end
-            if ch == '\\' then
-                local esc = str:sub(pos + 1, pos + 1)
-                if UNESCAPE[esc] then
-                    chunks[#chunks + 1] = UNESCAPE[esc]
-                    pos = pos + 2
-                elseif esc == 'u' then
-                    local hex = str:sub(pos + 2, pos + 5)
-                    local cp = hex:match('^%x%x%x%x$') and tonumber(hex, 16)
-                    if not cp then error('Invalid unicode escape at ' .. pos) end
-                    pos = pos + 6
-                    if cp >= 0xD800 and cp <= 0xDBFF and str:sub(pos, pos + 1) == '\\u' then
-                        local hex2 = str:sub(pos + 2, pos + 5)
-                        local low = hex2:match('^%x%x%x%x$') and tonumber(hex2, 16)
-                        if low and low >= 0xDC00 and low <= 0xDFFF then
-                            cp = 0x10000 + (cp - 0xD800) * 1024 + (low - 0xDC00)
-                            pos = pos + 6
-                        end
+        if ch == '\\' then
+            local esc = str:sub(pos + 1, pos + 1)
+            if UNESCAPE[esc] then
+                chunks[#chunks + 1] = UNESCAPE[esc]; pos = pos + 2
+            elseif esc == 'u' then
+                local hex = str:sub(pos + 2, pos + 5)
+                local cp = hex:match('^%x%x%x%x$') and tonumber(hex, 16)
+                if not cp then error('Invalid unicode escape at ' .. pos) end
+                pos = pos + 6
+                if cp >= 0xD800 and cp <= 0xDBFF and str:sub(pos, pos + 1) == '\\u' then
+                    local hex2 = str:sub(pos + 2, pos + 5)
+                    local low = hex2:match('^%x%x%x%x$') and tonumber(hex2, 16)
+                    if low and low >= 0xDC00 and low <= 0xDFFF then
+                        cp = 0x10000 + (cp - 0xD800) * 1024 + (low - 0xDC00); pos = pos + 6
                     end
-                    chunks[#chunks + 1] = codepointToUtf8(cp)
-                else
-                    error('Invalid escape at ' .. pos)
                 end
-            else
+                chunks[#chunks + 1] = codepointToUtf8(cp)
+            else error('Invalid escape at ' .. pos) end
+        else
                 local _, nextStop = str:find('^[^\\"%z\001-\031]+', pos)
                 chunks[#chunks + 1] = str:sub(pos, nextStop)
                 pos = nextStop + 1

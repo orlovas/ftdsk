@@ -14,12 +14,6 @@ function M.assertEqual(actual, expected, msg)
     end
 end
 
-function M.assertTrue(cond, msg)
-    if not cond then
-        error(msg or 'assertTrue failed', 2)
-    end
-end
-
 function M.assertNil(val, msg)
     if val ~= nil then
         error((msg or 'assertNil failed') .. ': got ' .. formatVal(val), 2)
@@ -29,18 +23,6 @@ end
 function M.assertNotNil(val, msg)
     if val == nil then
         error(msg or 'assertNotNil failed', 2)
-    end
-end
-
-function M.assertContains(haystack, needle, msg)
-    if type(haystack) ~= 'string' or not haystack:find(needle, 1, true) then
-        error((msg or 'assertContains failed') .. ': ' .. formatVal(needle) .. ' not in ' .. formatVal(haystack), 2)
-    end
-end
-
-function M.assertNotContains(haystack, needle, msg)
-    if type(haystack) == 'string' and haystack:find(needle, 1, true) then
-        error((msg or 'assertNotContains failed') .. ': unexpected ' .. formatVal(needle) .. ' in ' .. formatVal(haystack), 2)
     end
 end
 

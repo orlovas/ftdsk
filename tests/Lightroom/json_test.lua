@@ -57,13 +57,32 @@ local tests = {
         end,
     },
     {
-        name = 'rejects malformed json',
+        name = 'encodes floats and rejects non-finite, circular, or non-string keys',
         fn = function()
+            T.assertEqual(Json.encode(1.5), '1.5')
+            local ok1 = pcall(Json.encode, 0 / 0)
+            local ok2 = pcall(Json.encode, math.huge)
+            local cyc = {}
+            cyc.self = cyc
+            local ok3 = pcall(Json.encode, cyc)
+            local ok4 = pcall(Json.encode, { [true] = 1 })
+            T.assertEqual(ok1, false)
+            T.assertEqual(ok2, false)
+            T.assertEqual(ok3, false)
+            T.assertEqual(ok4, false)
+        end,
+    },
+    {
+        name = 'decodes escaped slashes in URLs and rejects malformed json',
+        fn = function()
+            local v, err = Json.decode([[{"url":"https:\/\/ftd.sk\/a\/b"}]])
+            T.assertNil(err)
+            T.assertEqual(v.url, 'https://ftd.sk/a/b')
             local bad = { '', '{', '[1,]', '{"a":}', '{"a":01}', '"unterminated', '{"a":1} trailing' }
             for _, s in ipairs(bad) do
-                local res, err = Json.decode(s)
+                local res, berr = Json.decode(s)
                 T.assertNil(res, 'Should fail for ' .. s)
-                T.assertNotNil(err)
+                T.assertNotNil(berr)
             end
         end,
     },

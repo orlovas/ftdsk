@@ -33,20 +33,30 @@ local tests = {
         end,
     },
     {
-        name = 'hashes binary file in chunks cleanly',
+        name = 'hashes binary file in chunks cleanly and invokes chunk callback',
         fn = function()
             local tmp = os.tmpname()
             local f = assert(io.open(tmp, 'wb'))
             local data = string.rep('\000\255\128\064abc', 15000)
             f:write(data)
             f:close()
+            local chunks = 0
             local ok, res = pcall(function()
-                local hex, err = Sha.file(tmp)
+                local hex, err = Sha.file(tmp, function() chunks = chunks + 1 end)
                 T.assertNil(err)
                 T.assertEqual(hex, Sha.hex(data))
+                T.assertEqual(chunks, 2)
             end)
             os.remove(tmp)
             if not ok then error(res) end
+        end,
+    },
+    {
+        name = 'returns nil and error for missing file',
+        fn = function()
+            local hex, err = Sha.file('/nonexistent/ftdsk-missing-file-12345.jpg')
+            T.assertNil(hex)
+            T.assertNotNil(err)
         end,
     },
 }

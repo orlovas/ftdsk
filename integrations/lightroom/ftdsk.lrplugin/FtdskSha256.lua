@@ -1,33 +1,42 @@
 -- Pure Lua 5.1 streaming SHA-256 (FIPS 180-4) without bit-library dependencies.
 local M = {}
 
+local floor = math.floor
 local MOD = 4294967296
-local XOR8 = {}
-for i = 0, 255 do
-    for j = 0, 255 do
-        local a, b, r, p = i, j, 0, 1
-        while a > 0 or b > 0 do
-            if (a % 2) ~= (b % 2) then r = r + p end
-            a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+local function buildPureOps()
+    local XOR8, POW2 = {}, { [0] = 1 }
+    for i = 1, 32 do POW2[i] = POW2[i - 1] * 2 end
+    for i = 0, 255 do
+        for j = 0, 255 do
+            local a, b, r, p = i, j, 0, 1
+            while a > 0 or b > 0 do
+                if (a % 2) ~= (b % 2) then r = r + p end
+                a, b, p = floor(a / 2), floor(b / 2), p * 2
+            end
+            XOR8[i * 256 + j] = r
         end
-        XOR8[i * 256 + j] = r
     end
+    local function bxor(a, b)
+        return XOR8[(a % 256) * 256 + (b % 256)] + XOR8[(floor(a / 256) % 256) * 256 + (floor(b / 256) % 256)] * 256
+            + XOR8[(floor(a / 65536) % 256) * 256 + (floor(b / 65536) % 256)] * 65536
+            + XOR8[floor(a / 16777216) * 256 + floor(b / 16777216)] * 16777216
+    end
+    return bxor,
+        function(a, b) return floor((a + b - bxor(a, b)) / 2) end,
+        function(x, n) return floor(x / POW2[n]) + (x % POW2[n]) * POW2[32 - n] end,
+        function(x, n) return floor(x / POW2[n]) end
 end
-
-local function bxor(a, b)
-    local a0, b0 = a % 256, b % 256
-    local a1, b1 = math.floor(a / 256) % 256, math.floor(b / 256) % 256
-    local a2, b2 = math.floor(a / 65536) % 256, math.floor(b / 65536) % 256
-    local a3, b3 = math.floor(a / 16777216), math.floor(b / 16777216)
-    return XOR8[a0 * 256 + b0] + XOR8[a1 * 256 + b1] * 256
-        + XOR8[a2 * 256 + b2] * 65536 + XOR8[a3 * 256 + b3] * 16777216
+local bitOk, bitLib = pcall(require, 'bit')
+local bit = rawget(_G, 'bit32') or (bitOk and type(bitLib) == 'table' and bitLib) or nil
+local bxor, band, rrot, rsh
+if bit and bit.bxor and bit.band and bit.rrotate and bit.rshift then
+    bxor = function(a, b) return bit.bxor(a, b) % MOD end
+    band = function(a, b) return bit.band(a, b) % MOD end
+    rrot = function(x, n) return bit.rrotate(x, n) % MOD end
+    rsh = function(x, n) return bit.rshift(x, n) % MOD end
+else
+    bxor, band, rrot, rsh = buildPureOps()
 end
-
-local function band(a, b) return math.floor((a + b - bxor(a, b)) / 2) end
-local function bnot(a) return 4294967295 - a end
-local POW2 = { [0] = 1 }
-for i = 1, 32 do POW2[i] = POW2[i - 1] * 2 end
-local function rrot(x, n) return math.floor(x / POW2[n]) + (x % POW2[n]) * POW2[32 - n] end
 
 local K = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -45,17 +54,17 @@ local function compress(H, block, offset)
     end
     for i = 17, 64 do
         local v1, v2 = w[i - 15], w[i - 2]
-        local s0 = bxor(bxor(rrot(v1, 7), rrot(v1, 18)), math.floor(v1 / 8))
-        local s1 = bxor(bxor(rrot(v2, 17), rrot(v2, 19)), math.floor(v2 / 1024))
+        local s0 = bxor(bxor(rrot(v1, 7), rrot(v1, 18)), rsh(v1, 3))
+        local s1 = bxor(bxor(rrot(v2, 17), rrot(v2, 19)), rsh(v2, 10))
         w[i] = (w[i - 16] + s0 + w[i - 7] + s1) % MOD
     end
     local a, b, c, d, e, f, g, h = H[1], H[2], H[3], H[4], H[5], H[6], H[7], H[8]
     for i = 1, 64 do
         local S1 = bxor(bxor(rrot(e, 6), rrot(e, 11)), rrot(e, 25))
-        local ch = bxor(band(e, f), band(bnot(e), g))
+        local ch = bxor(g, band(e, bxor(f, g)))
         local t1 = (h + S1 + ch + K[i] + w[i]) % MOD
         local S0 = bxor(bxor(rrot(a, 2), rrot(a, 13)), rrot(a, 22))
-        local maj = bxor(bxor(band(a, b), band(a, c)), band(b, c))
+        local maj = bxor(band(a, b), band(c, bxor(a, b)))
         local t2 = (S0 + maj) % MOD
         h, g, f, e, d, c, b, a = g, f, e, (d + t1) % MOD, c, b, a, (t1 + t2) % MOD
     end
@@ -96,21 +105,21 @@ end
 
 function M.hex(str) return M.new():update(str):finish() end
 
-function M.file(path)
+function M.file(path, onChunk)
     local f, err = io.open(path, 'rb')
     if not f then return nil, err end
     local hasher = M.new()
     local ok, res = pcall(function()
         while true do
-            local chunk = f:read(65536)
-            if not chunk then break end
+            local chunk, readErr = f:read(65536)
+            if not chunk then if readErr then error(readErr) end; break end
             hasher:update(chunk)
+            if onChunk then onChunk() end
         end
         return hasher:finish()
     end)
     f:close()
-    if not ok then return nil, res end
-    return res
+    return ok and res or nil, not ok and res or nil
 end
 
 return M
