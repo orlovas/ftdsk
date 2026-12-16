@@ -10,6 +10,7 @@ use App\Services\PhotoTransitions;
 use App\Services\RawTransitions;
 use App\Storage\OriginalStoreUnavailable;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -30,6 +31,8 @@ class SweepUploads extends Command
             ->where('status', PhotoStatus::Uploading)
             ->whereNull('deleted_at')
             ->where('upload_expires_at', '<=', Carbon::now())
+            // Užblokuotoje galerijoje (D-416) nepatvirtintų įkėlimų nepriimame: jie lieka iki blokavimo panaikinimo.
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'))
             ->chunkById(200, function ($photos) use ($transitions, &$counts): void {
                 foreach ($photos as $photo) {
                     try {
@@ -74,6 +77,7 @@ class SweepUploads extends Command
             ->whereNull('uploaded_at')
             ->whereNull('deleted_at')
             ->where('upload_expires_at', '<=', Carbon::now())
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'))
             ->chunkById(200, function ($files) use ($transitions, $giveUpBefore, &$unavailable): void {
                 foreach ($files as $raw) {
                     try {

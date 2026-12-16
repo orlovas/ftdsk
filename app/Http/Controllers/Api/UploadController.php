@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\PhotoStatus;
 use App\Enums\Plan;
+use App\Exceptions\AlbumBlocked;
 use App\Exceptions\QuotaExceeded;
 use App\Http\Api\ApiError;
 use App\Http\Controllers\Controller;
@@ -56,6 +57,8 @@ class UploadController extends Controller
                     ? $this->replacing($album, $file, $data['replace_photo_id'], $sha256)
                     : $this->adding($album, $file);
             });
+        } catch (AlbumBlocked) {
+            throw new ApiError('album_blocked', 403);
         } catch (QuotaExceeded) {
             throw new ApiError('quota_exceeded', 422);
         }
@@ -86,6 +89,10 @@ class UploadController extends Controller
     {
         $row = $album->photos()->whereNull('deleted_at')->find($photo);
         abort_if($row === null, 404);
+
+        if ($album->blocked_at !== null) {
+            throw new ApiError('album_blocked', 403);
+        }
 
         try {
             $result = $completion->complete($row, StoredContent::declaredChecksum($request));

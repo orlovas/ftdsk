@@ -81,13 +81,13 @@ final class Quota
      *
      * @throws QuotaExceeded
      */
-    public function assertRawFits(Account $account, int $newBytes): void
+    public function assertRawFits(Account $account, int $newBytes, ?int $limit = null): void
     {
         if ($newBytes === 0) {
             return;
         }
 
-        $limit = Limits::for($account)->rawQuotaBytes();
+        $limit ??= Limits::for($account)->rawQuotaBytes();
         $used = $this->rawUsedBytes($account);
 
         if ($used + $newBytes > $limit) {

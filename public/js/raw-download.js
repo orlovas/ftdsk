@@ -165,11 +165,15 @@
             return true;
         }
 
-        var digest = await crypto.subtle.digest('SHA-256', await found.arrayBuffer());
+        return await sha256Hex(await found.arrayBuffer()) === file.sha256;
+    }
+
+    async function sha256Hex(data) {
+        var digest = await crypto.subtle.digest('SHA-256', data);
 
         return Array.from(new Uint8Array(digest)).map(function (byte) {
             return byte.toString(16).padStart(2, '0');
-        }).join('') === file.sha256;
+        }).join('');
     }
 
     /**
@@ -195,10 +199,17 @@
         var writable = await toDisk(handle.createWritable());
         var offset = 0;
         var furthest = 0;
+        var verify = Boolean(file.sha256 && window.crypto && crypto.subtle);
+        var buffer = null;
 
         state.currentBytes = 0;
 
         try {
+            // Atmintis skiriama čia: jei jos nepakanka, rašomas failas vis tiek nutraukiamas (catch žemiau).
+            if (verify) {
+                buffer = new Uint8Array(file.bytes);
+            }
+
             // Ryšys galėjo nutrūkti jau po paskutinio baito: tada prašyti nebėra ko.
             for (var attempt = 0; offset === 0 || offset < file.bytes; ) {
                 var controller = new AbortController();
@@ -230,6 +241,12 @@
 
                     for (var part = await reader.read(); !part.done; part = await reader.read()) {
                         watch();
+                        if (buffer !== null) {
+                            if (offset + part.value.byteLength > buffer.byteLength) {
+                                throw new Error('Unexpected file size');
+                            }
+                            buffer.set(part.value, offset);
+                        }
                         await toDisk(writable.write(part.value));
                         offset += part.value.byteLength;
                         state.currentBytes = offset;
@@ -268,6 +285,10 @@
                 } finally {
                     clearTimeout(stalled);
                 }
+            }
+
+            if (buffer !== null && await sha256Hex(buffer) !== file.sha256) {
+                throw new Error('Checksum mismatch');
             }
 
             await toDisk(writable.close());

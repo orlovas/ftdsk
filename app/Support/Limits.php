@@ -24,12 +24,14 @@ final class Limits
         private readonly int $maxFileBytes,
         private readonly int $maxDevices,
         private readonly int $rawQuotaBytes,
+        private readonly int $rawRestoreLimitBytes,
     ) {}
 
     public static function for(Account $account): self
     {
         $plan = $account->effectivePlan();
         $tariff = self::forPlan($plan);
+        $plusRawQuota = self::forPlan(Plan::Plus)->rawQuotaBytes();
 
         return new self(
             $account->quota_bytes ?? $tariff->quotaBytes,
@@ -38,6 +40,7 @@ final class Limits
             $account->max_devices ?? $tariff->maxDevices,
             // Sutarta RAW riba galioja tik ftdsk+: pasibaigus planui ji RAW neatveria.
             $plan === Plan::Plus ? $account->raw_quota_bytes ?? $tariff->rawQuotaBytes : 0,
+            $account->raw_quota_bytes ?? $plusRawQuota,
         );
     }
 
@@ -47,13 +50,15 @@ final class Limits
     public static function forPlan(Plan $plan): self
     {
         $free = (int) config('ftdsk.quota.free_bytes');
+        $rawQuota = (int) config('ftdsk.raw.quota_bytes');
 
         return new self(
             $plan === Plan::Free ? $free + (int) config('ftdsk.quota.free_tolerance_bytes') : null,
             $plan === Plan::Free ? $free : null,
             (int) config('ftdsk.upload.max_file_bytes'),
             (int) config('ftdsk.device.max_per_account'),
-            $plan === Plan::Plus ? (int) config('ftdsk.raw.quota_bytes') : 0,
+            $plan === Plan::Plus ? $rawQuota : 0,
+            $rawQuota,
         );
     }
 
@@ -97,5 +102,13 @@ final class Limits
     public function maxApiTokens(): int
     {
         return (int) config('ftdsk.api.max_tokens');
+    }
+
+    /**
+     * Riba atkuriant iš šiukšlinės pasibaigus ftdsk+: ne daugiau nei ftdsk+ kvota ar sutarta paskyros riba.
+     */
+    public function rawRestoreLimitBytes(): int
+    {
+        return $this->rawRestoreLimitBytes;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AccessMode;
 use App\Enums\PhotoStatus;
+use App\Exceptions\AlbumBlocked;
 use App\Exceptions\QuotaExceeded;
 use App\Http\CurrentDevice;
 use App\Media\MediaRegistry;
@@ -60,7 +61,11 @@ class UploadController extends Controller
     {
         $files = DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.max_plan_files'));
 
-        $plan = $intake->plan($album, $files);
+        try {
+            $plan = $intake->plan($album, $files);
+        } catch (AlbumBlocked) {
+            abort(403, __('ftdsk.blocked.upload_forbidden'));
+        }
 
         return response()->json([
             'files' => array_map(fn (Verdict $verdict) => $this->verdictJson($verdict), $plan['verdicts']),
@@ -77,6 +82,8 @@ class UploadController extends Controller
 
         try {
             $opened = $intake->open($album, $files);
+        } catch (AlbumBlocked) {
+            abort(403, __('ftdsk.blocked.upload_forbidden'));
         } catch (QuotaExceeded $e) {
             return response()->json(['quota' => $this->quotaMessage($e)], 422);
         }
@@ -99,6 +106,7 @@ class UploadController extends Controller
     public function uploaded(Request $request, Album $album, Photo $photo, UploadCompletion $completion): JsonResponse
     {
         abort_unless($photo->album_id === $album->id, 404);
+        abort_if($album->blocked_at !== null, 403, __('ftdsk.blocked.upload_forbidden'));
         $checksum = StoredContent::declaredChecksum($request);
 
         try {

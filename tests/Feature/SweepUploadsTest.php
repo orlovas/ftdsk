@@ -53,6 +53,25 @@ class SweepUploadsTest extends TestCase
         $this->assertSame(1000, $this->album->account->refresh()->bytes_originals);
     }
 
+    public function test_a_blocked_album_keeps_its_unconfirmed_uploads_untouched(): void
+    {
+        $photo = $this->startUpload('uploaded.jpg', 1000);
+        $this->originals->put($photo->original_key, 1000);
+        $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
+
+        $this->travel(61)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')
+            ->expectsOutput('processing: 0, failed: 0, unavailable: 0')
+            ->assertSuccessful();
+
+        $this->assertSame(PhotoStatus::Uploading, $photo->refresh()->status);
+
+        $this->album->forceFill(['blocked_at' => null, 'blocked_reason' => null])->save();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+
+        $this->assertSame(PhotoStatus::Processing, $photo->refresh()->status);
+    }
+
     public function test_a_renewed_url_postpones_the_check(): void
     {
         $photo = $this->startUpload('slow.jpg', 1000);

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AlbumBlocked;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Account;
 use App\Models\Album;
@@ -34,9 +35,15 @@ final class RawIntake
      *
      * @param  list<DeclaredFile>  $files
      * @return array{verdicts: list<RawVerdict>, quota: QuotaExceeded|null}
+     *
+     * @throws AlbumBlocked
      */
     public function plan(Album $album, array $files): array
     {
+        if ($album->blocked_at !== null) {
+            throw new AlbumBlocked;
+        }
+
         $verdicts = $this->verdicts($album, $files);
 
         try {
@@ -52,6 +59,7 @@ final class RawIntake
      * @param  list<DeclaredFile>  $files
      * @return list<array{verdict: RawVerdict, raw: RawFile|null, url: string|null}>
      *
+     * @throws AlbumBlocked
      * @throws QuotaExceeded
      */
     public function open(Album $album, array $files): array
@@ -61,7 +69,11 @@ final class RawIntake
         return DB::transaction(function () use ($album, $files, $expiresAt): array {
             // Kaip UploadIntake::open: paskyros eilutė užrakinama, kad dvi porcijos kartu neperžengtų limito.
             $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
-            Album::query()->whereNull('trashed_at')->findOrFail($album->id);
+            $current = Album::query()->whereNull('trashed_at')->lockForUpdate()->findOrFail($album->id);
+
+            if ($current->blocked_at !== null) {
+                throw new AlbumBlocked;
+            }
 
             $verdicts = $this->verdicts($album, $files);
             $this->quota->assertRawFits($account, $this->newBytes($verdicts));

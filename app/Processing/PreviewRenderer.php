@@ -7,6 +7,7 @@ use Jcupitt\Vips\BandFormat;
 use Jcupitt\Vips\ForeignKeep;
 use Jcupitt\Vips\Image;
 use Jcupitt\Vips\Size;
+use RuntimeException;
 
 /**
  * Originalo failas → variantai (D-029, 3 žingsnis): pasukimas pagal EXIF, sRGB, visi metaduomenys išmesti.
@@ -24,6 +25,7 @@ final class PreviewRenderer
         private readonly array $variants,
         private readonly string $failOn,
         private readonly array $background,
+        private readonly int $maxPixels = 0,
     ) {}
 
     /**
@@ -35,6 +37,10 @@ final class PreviewRenderer
         $upright = Image::newFromFile($path, ['fail_on' => $this->failOn])->autorot();
         $width = $upright->width;
         $height = $upright->height;
+
+        if ($this->maxPixels > 0 && $width * $height > $this->maxPixels) {
+            throw new RuntimeException("The image is too large: {$width}x{$height}.");
+        }
 
         $previews = [];
         $smallest = null;

@@ -8,6 +8,7 @@ return [
         'invalid_request' => 'The request is not valid.',
         'section_exists' => 'A section with this name already exists.',
         'plan_required' => 'Uploading through the plugin needs ftdsk+.',
+        'album_blocked' => 'Files cannot be uploaded to a blocked gallery.',
         'unsupported_format' => 'Files of this format cannot be uploaded.',
         'empty_file' => 'The file is empty.',
         'file_too_large' => 'The file is too large.',
