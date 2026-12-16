@@ -63,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
             config('ftdsk.processing.variants'),
             config('ftdsk.processing.fail_on'),
             config('ftdsk.processing.background'),
+            (int) config('ftdsk.processing.max_image_pixels'),
         ));
     }
 

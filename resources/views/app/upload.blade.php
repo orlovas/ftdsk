@@ -57,34 +57,38 @@
         <ul class="rows" id="upload-problem-list"></ul>
     </div>
 
-    <div class="drop" id="upload-drop">
-        <p class="title" id="upload-lead">{{ __('ftdsk.upload.drop') }}</p>
-        <p class="muted">{{ __('ftdsk.upload.hint', ['mb' => $maxMegabytes]) }}</p>
-        <label class="link">
-            {{ __('ftdsk.upload.pick') }}
-            <input class="visually-hidden" id="upload-pick" type="file" webkitdirectory multiple>
-        </label>
-        <label class="link">
-            {{ __('ftdsk.upload.pick_files') }}
-            <input class="visually-hidden" id="upload-pick-files" type="file" multiple>
-        </label>
-    </div>
-
-    {{-- D-357: klausiama vieną kartą visai pačiai failų porcijai. --}}
-    <dialog class="dialog" id="upload-choice" aria-labelledby="upload-choice-title">
-        {{-- Ne <form>: niekas į serverį nesiunčiama, o forma be CSRF žetono atrodytų kaip spraga (ZAP 10202). --}}
-        <div class="dialog__body">
-            <h2 class="title" id="upload-choice-title"></h2>
-            <p class="muted">{{ __('ftdsk.upload.choice.hint') }}</p>
-            <button class="button" type="button" value="keep">{{ __('ftdsk.upload.choice.keep') }}</button>
-            <button class="link link--button" type="button" value="replace">{{ __('ftdsk.upload.choice.replace') }}</button>
-            <button class="link link--button" type="button" value="skip">{{ __('ftdsk.upload.choice.skip') }}</button>
+    @if ($blocked === null)
+        <div class="drop" id="upload-drop">
+            <p class="title" id="upload-lead">{{ __('ftdsk.upload.drop') }}</p>
+            <p class="muted">{{ __('ftdsk.upload.hint', ['mb' => $maxMegabytes]) }}</p>
+            <label class="link">
+                {{ __('ftdsk.upload.pick') }}
+                <input class="visually-hidden" id="upload-pick" type="file" webkitdirectory multiple>
+            </label>
+            <label class="link">
+                {{ __('ftdsk.upload.pick_files') }}
+                <input class="visually-hidden" id="upload-pick-files" type="file" multiple>
+            </label>
         </div>
-    </dialog>
+
+        {{-- D-357: klausiama vieną kartą visai pačiai failų porcijai. --}}
+        <dialog class="dialog" id="upload-choice" aria-labelledby="upload-choice-title">
+            {{-- Ne <form>: niekas į serverį nesiunčiama, o forma be CSRF žetono atrodytų kaip spraga (ZAP 10202). --}}
+            <div class="dialog__body">
+                <h2 class="title" id="upload-choice-title"></h2>
+                <p class="muted">{{ __('ftdsk.upload.choice.hint') }}</p>
+                <button class="button" type="button" value="keep">{{ __('ftdsk.upload.choice.keep') }}</button>
+                <button class="link link--button" type="button" value="replace">{{ __('ftdsk.upload.choice.replace') }}</button>
+                <button class="link link--button" type="button" value="skip">{{ __('ftdsk.upload.choice.skip') }}</button>
+            </div>
+        </dialog>
+    @endif
 
     <script type="application/json" id="upload-config">@json($config)</script>
-    <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
-    <script src="{{ asset('js/files.js') }}?v={{ filemtime(public_path('js/files.js')) }}"></script>
     <script src="{{ asset('js/share.js') }}?v={{ filemtime(public_path('js/share.js')) }}"></script>
-    <script src="{{ asset('js/upload.js') }}?v={{ filemtime(public_path('js/upload.js')) }}"></script>
+    @if ($blocked === null)
+        <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
+        <script src="{{ asset('js/files.js') }}?v={{ filemtime(public_path('js/files.js')) }}"></script>
+        <script src="{{ asset('js/upload.js') }}?v={{ filemtime(public_path('js/upload.js')) }}"></script>
+    @endif
 @endsection

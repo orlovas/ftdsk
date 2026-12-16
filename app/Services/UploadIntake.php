@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
+use App\Exceptions\AlbumBlocked;
 use App\Exceptions\QuotaExceeded;
 use App\Media\MediaRegistry;
 use App\Models\Account;
@@ -36,9 +37,15 @@ final class UploadIntake
      *
      * @param  list<DeclaredFile>  $files
      * @return array{verdicts: list<Verdict>, quota: QuotaExceeded|null}
+     *
+     * @throws AlbumBlocked
      */
     public function plan(Album $album, array $files): array
     {
+        if ($album->blocked_at !== null) {
+            throw new AlbumBlocked;
+        }
+
         $verdicts = $this->withNameChoices($album, $files, $this->verdicts($album, $files));
 
         try {
@@ -58,6 +65,7 @@ final class UploadIntake
      * @param  bool  $replace  failas sąmoningai keičia to paties vardo nuotrauką (API): sutapęs dydis – ne „jau įkelta“
      * @return list<array{verdict: Verdict, photo: Photo|null, url: string|null}>
      *
+     * @throws AlbumBlocked
      * @throws QuotaExceeded
      */
     public function open(Album $album, array $files, bool $replace = false): array
@@ -67,8 +75,12 @@ final class UploadIntake
         return DB::transaction(function () use ($album, $files, $expiresAt, $replace): array {
             // Paskyros eilutė užrakinama, kad dvi vienalaikės porcijos kartu neperžengtų limito.
             $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
-            // Po užrakto: galerija galėjo ką tik atsidurti šiukšlinėje (AlbumTrash rakina tą pačią eilutę).
-            Album::query()->whereNull('trashed_at')->findOrFail($album->id);
+            // Po užrakto: galerija galėjo ką tik atsidurti šiukšlinėje arba būti užblokuota.
+            $current = Album::query()->whereNull('trashed_at')->lockForUpdate()->findOrFail($album->id);
+
+            if ($current->blocked_at !== null) {
+                throw new AlbumBlocked;
+            }
 
             $verdicts = $this->verdicts($album, $files, $replace);
 

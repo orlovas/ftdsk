@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PhotoStatus;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\PhotoTransitions;
@@ -48,7 +49,16 @@ class AlbumPhotosController extends Controller
             ['photos.*' => $none, 'confirm.*' => __('ftdsk.albums.photos.not_confirmed')],
         );
 
-        $deleted = $transitions->delete($album, array_values($valid['photos']));
+        $ids = array_map(
+            static fn (mixed $id): string => (string) $id,
+            array_values($album->photos()
+                ->whereIn('status', PhotoStatus::stored())
+                ->whereKey($valid['photos'])
+                ->pluck('id')
+                ->all()),
+        );
+
+        $deleted = $ids === [] ? 0 : $transitions->delete($album, $ids);
 
         return redirect()->route('app.albums.photos', ['album' => $album->id])->with('photos_deleted', $deleted);
     }

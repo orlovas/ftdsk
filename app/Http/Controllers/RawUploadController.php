@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AlbumBlocked;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Album;
 use App\Models\RawFile;
@@ -25,7 +26,12 @@ class RawUploadController extends Controller
     public function plan(Request $request, Album $album, RawIntake $intake): JsonResponse
     {
         $this->requireRaw($album);
-        $plan = $intake->plan($album, DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.max_plan_files')));
+
+        try {
+            $plan = $intake->plan($album, DeclaredFile::listFrom($request->input('files'), (int) config('ftdsk.upload.max_plan_files')));
+        } catch (AlbumBlocked) {
+            abort(403, __('ftdsk.blocked.upload_forbidden'));
+        }
 
         return response()->json([
             'files' => array_map(fn (RawVerdict $verdict) => $this->verdictJson($verdict), $plan['verdicts']),
@@ -40,6 +46,8 @@ class RawUploadController extends Controller
 
         try {
             $opened = $intake->open($album, $files);
+        } catch (AlbumBlocked) {
+            abort(403, __('ftdsk.blocked.upload_forbidden'));
         } catch (QuotaExceeded $e) {
             return response()->json(['quota' => $this->quotaMessage($e)], 422);
         }
@@ -61,13 +69,14 @@ class RawUploadController extends Controller
     public function uploaded(Request $request, Album $album, RawFile $raw, RawTransitions $transitions, StoredContent $content): JsonResponse
     {
         abort_unless($raw->album_id === $album->id, 404);
+        abort_if($album->blocked_at !== null, 403, __('ftdsk.blocked.upload_forbidden'));
         $checksum = StoredContent::declaredChecksum($request);
 
         try {
             // Objektas – anksčiau įkeltas failas, ir jis priimamas; naršyklei pasakoma, kad jos failas neįkeltas.
             $raw = $transitions->confirmUpload($raw);
 
-            if ($checksum !== null && $raw->deleted_at === null && $content->differs($raw->original_key, $checksum)) {
+            if ($checksum !== null && $raw->deleted_at === null && $content->differsFor($album->account_id, $raw->original_key, $raw->sha256, $checksum)) {
                 return response()->json(['status' => 'different']);
             }
         } catch (OriginalStoreUnavailable $e) {
@@ -85,6 +94,7 @@ class RawUploadController extends Controller
 
     private function requireRaw(Album $album): void
     {
+        abort_if($album->blocked_at !== null, 403, __('ftdsk.blocked.upload_forbidden'));
         abort_if(Limits::for($album->account)->rawQuotaBytes() === 0, 403, __('ftdsk.raw.plus_only'));
     }
 

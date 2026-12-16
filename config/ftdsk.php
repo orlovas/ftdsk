@@ -292,6 +292,9 @@ return [
         // GIF ribos (darbuotojo atmintis 768 MB). Drobė (plotis × aukštis) didesnė – „failed“: ji dekoduojama visa.
         'max_gif_canvas_pixels' => 25_000_000,
 
+        // Didžiausias originalo pikselių skaičius (plotis × aukštis), kurį bandoma apdoroti.
+        'max_image_pixels' => 250_000_000,
+
         // Judanti peržiūra: plotis × aukštis × kadrai ir gauto WebP baitai. Viršijus bet kurį – peržiūra nejudanti.
         // Baitų riba – ir dėl svečio: peržiūra yra galerijos puslapyje, viršelyje ir įkeliama iš anksto.
         'max_animation_pixels' => 50_000_000,
@@ -435,6 +438,8 @@ return [
         'guest_identify_per_minute' => 20,
         // Nauji adresai vienoje galerijoje iš vieno tinklo per valandą (vietoje, kur visi už vieno IP, – su atsarga).
         'new_guests_per_hour' => 60,
+        // Objekto turinio patikros po 412 per minutę vienai paskyrai.
+        'content_checks_per_minute' => 10,
     ],
 
     // Svečių atranka (docs/favorites.md). Riba saugo duomenų bazę nuo išgalvotų adresų.
@@ -535,8 +540,8 @@ return [
         // D-354, Q-103: po ftdsk+ pabaigos RAW saugomi tiek dienų; laiškai – likus tiek dienų.
         'erase_after_days' => 90,
         'erase_notice_days' => [30, 7],
-        // Automatinis RAW trynimas po ftdsk+ (D-354) turi savo jungiklį: įjungiamas tik kai /salygos apie jį pasako (Q-122).
-        // Reikia ir FTDSK_TRASH_PURGE=true.
+        // Automatinis RAW trynimas po ftdsk+ (D-354) turi savo jungiklį: įjungiamas tik kai /salygos apie jį pasako (Q-122)
+        // ir sutvarkytas trynimo/atkūrimo termino atidėjimas (D-413). Reikia ir FTDSK_TRASH_PURGE=true.
         'expiry_purge_enabled' => (bool) env('FTDSK_RAW_EXPIRY_PURGE', false),
         // Atsisiunčiant: kiek sekundžių be nė vieno baito laikoma, kad ryšys „pakibo“, ir užklausa kartojama.
         'download_stall_seconds' => 60,
