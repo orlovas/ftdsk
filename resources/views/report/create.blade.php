@@ -20,6 +20,10 @@
                 <input name="{{ $honeypot }}" type="text" value="" tabindex="-1" autocomplete="off">
             </div>
 
+            @error('form')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+
             <div class="stack stack--tight">
                 <label class="label" for="report-url">{{ __('ftdsk.report.url') }}</label>
                 <input class="field stack__field" id="report-url" name="url" type="text" inputmode="url" maxlength="2048" value="{{ old('url', $url) }}" required>

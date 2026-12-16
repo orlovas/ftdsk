@@ -8,6 +8,7 @@ use App\Http\DeviceCookie;
 use App\Models\Invite;
 use App\Services\InviteActivator;
 use App\Support\InAppBrowser;
+use App\Support\TokenPage;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,7 +23,7 @@ class InviteController extends Controller
         $invite = Invite::findByToken($token);
 
         if ($invite === null) {
-            return $this->unusable('not_found', 404);
+            return TokenPage::harden($this->unusable('not_found', 404));
         }
 
         if ($this->activatedOnThisDevice($request, $invite)) {
@@ -32,18 +33,18 @@ class InviteController extends Controller
         $status = $invite->status();
 
         if ($status !== InviteStatus::Active) {
-            return $this->unusable($status->value, 410);
+            return TokenPage::harden($this->unusable($status->value, 410));
         }
 
         if (InAppBrowser::matches($request->userAgent())) {
-            return response()->view('invite.in_app_browser');
+            return TokenPage::harden(response()->view('invite.in_app_browser'));
         }
 
-        return response()->view('invite.show', [
+        return TokenPage::harden(response()->view('invite.show', [
             'token' => $token,
-            'devicesLeft' => $invite->max_devices - $invite->devicesInUse(),
+            'devicesLeft' => max(0, $invite->maxDevices() - $invite->devicesInUse()),
             'needsEmail' => $invite->needsEmail(),
-        ]);
+        ]));
     }
 
     public function activate(Request $request, InviteActivator $activator, string $token): Response

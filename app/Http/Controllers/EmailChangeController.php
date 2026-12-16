@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\EmailChangeRequest;
 use App\Services\EmailChangeApplier;
+use App\Support\TokenPage;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -25,7 +26,7 @@ final class EmailChangeController extends Controller
             return $this->unusable(EmailChangeApplier::EXPIRED, 410);
         }
 
-        return $this->private(response()->view('email-change.show', ['email' => $change->new_email, 'token' => $token]));
+        return TokenPage::harden(response()->view('email-change.show', ['email' => $change->new_email, 'token' => $token]));
     }
 
     public function apply(Request $request, EmailChangeApplier $applier, string $token): Response
@@ -33,7 +34,7 @@ final class EmailChangeController extends Controller
         $result = $applier->apply($token, $request);
 
         return match ($result) {
-            EmailChangeApplier::CHANGED => $this->private(response()->view('email-change.done')),
+            EmailChangeApplier::CHANGED => TokenPage::harden(response()->view('email-change.done')),
             EmailChangeApplier::NOT_FOUND => $this->unusable($result, 404),
             EmailChangeApplier::EXPIRED => $this->unusable($result, 410),
             EmailChangeApplier::TAKEN => $this->unusable($result, 409),
@@ -42,14 +43,6 @@ final class EmailChangeController extends Controller
 
     private function unusable(string $reason, int $status): Response
     {
-        return $this->private(response()->view('email-change.unusable', ['reason' => $reason], $status));
-    }
-
-    private function private(Response $response): Response
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-        $response->headers->set('Referrer-Policy', 'no-referrer');
-
-        return $response;
+        return TokenPage::harden(response()->view('email-change.unusable', ['reason' => $reason], $status));
     }
 }

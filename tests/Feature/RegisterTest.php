@@ -24,7 +24,7 @@ use Tests\TestCase;
 
 /**
  * G2 (D-316…D-319): atvira registracija. Paskyra be įrenginio, el. paštas patvirtinamas nuoroda, atsakymas tas pats, ar toks
- * el. paštas jau yra, ar ne; sutikimas – action_log; šlamštas neįrašomas; registracijų iš tinklo riba netaikoma.
+ * el. paštas jau yra, ar ne; sutikimas – action_log; šlamštas neįrašomas; registracijų iš tinklo riba – D-415 (AccessHardeningTest).
  */
 class RegisterTest extends TestCase
 {
@@ -358,7 +358,7 @@ class RegisterTest extends TestCase
         $this->assertFalse($other->awaitsVerification());
     }
 
-    public function test_registrations_from_one_network_are_not_limited_but_letters_to_one_address_are(): void
+    public function test_letters_to_one_address_are_limited_within_the_network_registration_limit(): void
     {
         $limit = (int) config('ftdsk.login.max_requests_per_ip');
 
@@ -381,6 +381,35 @@ class RegisterTest extends TestCase
         // Pirmas laiškas foto0 jau išsiųstas registruojant.
         $this->assertSame($limit + 3 + $perNetwork - 1, Queue::pushed(SendLoginLink::class)->count());
         $this->assertSame($limit + 3, Account::query()->count());
+    }
+
+    public function test_registrations_from_one_network_are_limited_per_hour_including_ipv6_48(): void
+    {
+        $this->assertSame(20, config('ftdsk.register.per_network_per_hour'));
+        config(['ftdsk.register.per_network_per_hour' => 2]);
+
+        $this->asNewBrowser()
+            ->withServerVariables(['REMOTE_ADDR' => '2001:db8:abcd:1::1'])
+            ->post(route('register.store'), $this->form(['email' => 'v1@example.com', 'slug' => 'v1-foto']))
+            ->assertRedirect(route('register'));
+        $this->asNewBrowser()
+            ->withServerVariables(['REMOTE_ADDR' => '2001:db8:abcd:2::9'])
+            ->post(route('register.store'), $this->form(['email' => 'v2@example.com', 'slug' => 'v2-foto']))
+            ->assertRedirect(route('register'));
+
+        // Tas pats IPv6 /48 tinklas trečią kartą per valandą atmetamas su 429.
+        $this->asNewBrowser()
+            ->withServerVariables(['REMOTE_ADDR' => '2001:db8:abcd:ffff::1'])
+            ->post(route('register.store'), $this->form(['email' => 'v3@example.com', 'slug' => 'v3-foto']))
+            ->assertStatus(429);
+        $this->assertDatabaseMissing('accounts', ['email' => 'v3@example.com']);
+
+        // Kitas /48 tinklas turi savo ribą.
+        $this->asNewBrowser()
+            ->withServerVariables(['REMOTE_ADDR' => '2001:db8:abce:1::1'])
+            ->post(route('register.store'), $this->form(['email' => 'v4@example.com', 'slug' => 'v4-foto']))
+            ->assertRedirect(route('register'));
+        $this->assertDatabaseHas('accounts', ['email' => 'v4@example.com']);
     }
 
     public function test_the_letter_names_the_link_and_its_lifetime(): void

@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
 /**
@@ -25,7 +26,7 @@ final class HumanCheck
     public static function fields(): array
     {
         return [
-            'started' => Crypt::encryptString((string) Carbon::now()->getTimestamp()),
+            'started' => Crypt::encryptString(Carbon::now()->getTimestamp().':'.bin2hex(random_bytes(16))),
             'honeypot' => self::HONEYPOT,
         ];
     }
@@ -40,18 +41,52 @@ final class HumanCheck
 
     public static function passes(Request $request, int $minFillSeconds): bool
     {
+        return self::verdict($request, $minFillSeconds) === 'ok';
+    }
+
+    /**
+     * @return 'ok'|'trapped'|'fast'|'stale'|'invalid' ok – praėjo; trapped – užpildytas paslėptas laukas; fast – per greitai;
+     *                                                 stale – žymė pasenusi arba jau panaudota; invalid – žymės nėra ar ji sugadinta
+     */
+    public static function verdict(Request $request, int $minFillSeconds): string
+    {
         if (self::trapped($request)) {
-            return false;
+            return 'trapped';
         }
 
-        $started = $request->input('started');
+        $token = $request->input('started');
+
+        if (! is_string($token) || $token === '') {
+            return 'invalid';
+        }
 
         try {
-            $started = (int) Crypt::decryptString(is_string($started) ? $started : '');
+            $raw = Crypt::decryptString($token);
         } catch (DecryptException) {
-            return false;
+            return 'invalid';
         }
 
-        return Carbon::now()->getTimestamp() - $started >= $minFillSeconds;
+        $parts = explode(':', $raw, 2);
+        $started = (int) $parts[0];
+        $nonce = $parts[1] ?? null;
+
+        $elapsed = Carbon::now()->getTimestamp() - $started;
+        $maxAge = (int) config('ftdsk.human_check.max_age_seconds');
+
+        if ($elapsed < $minFillSeconds) {
+            return 'fast';
+        }
+
+        if ($elapsed > $maxAge) {
+            return 'stale';
+        }
+
+        if ($nonce !== null && $nonce !== '') {
+            // Viena žymė tinka tik vienam sėkmingam pateikimui; per greitas bandymas jos nesudegina.
+            return Cache::add('human-check:'.$nonce, true, $maxAge) ? 'ok' : 'stale';
+        }
+
+        // Be atsitiktinio skaičiaus: forma, išduota prieš šį pakeitimą; galioja iki to paties senumo ribos.
+        return 'ok';
     }
 }

@@ -51,14 +51,33 @@ class AdminLoginController extends Controller
         $failuresKey = 'admin-login:failures:'.$emailKey;
         $lockKey = 'admin-login:locked:'.$emailKey;
 
-        $refused = RateLimiter::tooManyAttempts($ipKey, (int) config('ftdsk.admin.login_attempts_per_minute'))
+        $ipAttempts = RateLimiter::hit($ipKey, 60);
+        $lockoutAfter = (int) config('ftdsk.admin.lockout_after_failures');
+        $lockoutSeconds = 60 * (int) config('ftdsk.admin.lockout_minutes');
+
+        $refused = $ipAttempts > (int) config('ftdsk.admin.login_attempts_per_minute')
             || Cache::has($lockKey);
 
-        RateLimiter::hit($ipKey, 60);
+        $emailAttempts = 0;
+
+        if (! $refused) {
+            $emailAttempts = RateLimiter::hit($failuresKey, $lockoutSeconds);
+
+            if ($emailAttempts > $lockoutAfter) {
+                Cache::put($lockKey, true, $lockoutSeconds);
+                $refused = true;
+            }
+        }
 
         if ($refused || ! is_string($password) || $email === '' || ! $this->attempt($email, $password, $code, $totp)) {
             if (! $refused) {
-                $locked = $this->countFailure($failuresKey, $lockKey);
+                $locked = false;
+
+                if ($emailAttempts >= $lockoutAfter) {
+                    Cache::put($lockKey, true, $lockoutSeconds);
+                    RateLimiter::clear($failuresKey);
+                    $locked = true;
+                }
                 // Taikinys – administratorius, kurio el. paštas įvestas (jei toks yra); paties el. pašto žurnale nėra.
                 /** @var SessionGuard $guard */
                 $guard = Auth::guard('admin');
@@ -105,24 +124,6 @@ class AdminLoginController extends Controller
         AuthenticateAdmin::end($request);
 
         return redirect()->route('admin.login');
-    }
-
-    /**
-     * Nesėkmės skaičiuojamos lange (lockout_minutes). Pasiekus ribą el. paštas užrakinamas lockout_minutes
-     * nuo paskutinės nesėkmės, o skaitiklis pradedamas iš naujo. Grąžina, ar ši nesėkmė užrakino.
-     */
-    private function countFailure(string $failuresKey, string $lockKey): bool
-    {
-        $seconds = 60 * (int) config('ftdsk.admin.lockout_minutes');
-
-        if (RateLimiter::hit($failuresKey, $seconds) >= (int) config('ftdsk.admin.lockout_after_failures')) {
-            Cache::put($lockKey, true, $seconds);
-            RateLimiter::clear($failuresKey);
-
-            return true;
-        }
-
-        return false;
     }
 
     /**

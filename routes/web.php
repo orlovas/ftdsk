@@ -54,12 +54,11 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/pranesti', [ReportController::class, 'store'])->middleware('throttle:reports')->name('report.store');
 });
 
-// Atvira registracija (D-316…D-319, G2): kalba – kaip svečio (slapukas, Accept-Language). Patvirtinimo nuoroda –
-// /login/{token}. Ribos vienam tinklui nėra (D-319): šlamštą atsijoja paslėptas laukas ir pildymo laikas, laiškų riba –
-// tik adresui (LoginMailLimiter).
+// Atvira registracija (D-316…D-318, D-415, G2): kalba – kaip svečio (slapukas, Accept-Language). Patvirtinimo nuoroda –
+// /login/{token}. Riba vienam tinklui (IPv6 /48) – throttle:register (AppServiceProvider); laiškų riba adresui – LoginMailLimiter.
 Route::middleware(SetLocale::class)->group(function () {
     Route::get('/registracija', [RegisterController::class, 'create'])->name('register');
-    Route::post('/registracija', [RegisterController::class, 'store'])->name('register.store');
+    Route::post('/registracija', [RegisterController::class, 'store'])->middleware('throttle:register')->name('register.store');
 });
 
 Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
