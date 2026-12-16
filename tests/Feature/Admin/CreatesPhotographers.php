@@ -15,9 +15,16 @@ use Illuminate\Support\Str;
  * Bendros C1 ekranų testų fikstūros: paskyra, albumas, nuotrauka, kvietimas, įrenginys.
  * AdminAlbumsTest laiko savo kopijas – esamų testų keisti negalima (brifo 2 skyrius).
  * Nuotrauka – be PhotoTransitions: ekranui reikia tik būsenų ir archived_at, ne tikros eigos su saugykla.
+ * Kvietimas galioja iki pastovios datos (ji rodoma ekrane), todėl testas, kuriam jis turi būti aktyvus, sustabdo laiką
+ * freezeBeforeInviteExpiry(): kitaip jis nustotų veikti, kai ateis tikroji data.
  */
 trait CreatesPhotographers
 {
+    private function freezeBeforeInviteExpiry(): void
+    {
+        $this->travelTo('2026-12-02 12:00:00 UTC');
+    }
+
     private function account(string $slug): Account
     {
         $account = new Account;
