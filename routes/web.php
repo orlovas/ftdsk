@@ -6,10 +6,12 @@ use App\Http\Controllers\AlbumAccessController;
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\AlbumCoverController;
 use App\Http\Controllers\AlbumDetailsController;
+use App\Http\Controllers\AlbumGuestsController;
 use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\AlbumPhotosController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
+use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
@@ -118,6 +120,12 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/delete', [TrashController::class, 'trashAlbum'])->name('app.albums.delete.store');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
+        // Svečiai ir jų atrankos (D-282, F2). Svečio id ieškomas tik šiame albume.
+        Route::get('/guests', [AlbumGuestsController::class, 'index'])->name('app.albums.guests');
+        Route::post('/guests', [AlbumGuestsController::class, 'store'])->name('app.albums.guests.store');
+        Route::post('/guests/ask', [AlbumGuestsController::class, 'ask'])->name('app.albums.guests.ask');
+        Route::post('/guests/{guest}/reopen', [AlbumGuestsController::class, 'reopen'])->name('app.albums.guests.reopen');
+        Route::post('/guests/{guest}/delete', [AlbumGuestsController::class, 'destroy'])->name('app.albums.guests.delete');
         Route::get('/cover', [AlbumCoverController::class, 'edit'])->name('app.albums.cover');
         Route::post('/cover', [AlbumCoverController::class, 'update'])->name('app.albums.cover.update');
         Route::get('/order', [AlbumOrderController::class, 'edit'])->name('app.albums.order');
@@ -211,6 +219,30 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
             ->where($where + ['raw' => '[0-9a-z]{26}'])
             ->middleware('throttle:raw-links')
             ->name($name.'raw.download');
+
+        // Svečio širdelės (D-282; docs/favorites.md): be prisijungimo, tik JSON; svečią atpažįsta sesija, ne adresas.
+        Route::middleware('throttle:guest-favorites')->group(function () use ($prefix, $name, $where) {
+            Route::get($prefix.'/{gallery}/favorites', [FavoritesController::class, 'favorites'])
+                ->where($where)
+                ->name($name.'favorites');
+
+            Route::post($prefix.'/{gallery}/favorites/guest', [FavoritesController::class, 'identify'])
+                ->where($where)
+                ->middleware('throttle:guest-identify')
+                ->name($name.'favorites.guest');
+
+            Route::post($prefix.'/{gallery}/favorites/submit', [FavoritesController::class, 'submit'])
+                ->where($where)
+                ->name($name.'favorites.submit');
+
+            Route::put($prefix.'/{gallery}/favorites/{photo}', [FavoritesController::class, 'mark'])
+                ->where($where + ['photo' => '[0-9a-z]{26}'])
+                ->name($name.'favorites.mark');
+
+            Route::delete($prefix.'/{gallery}/favorites/{photo}', [FavoritesController::class, 'unmark'])
+                ->where($where + ['photo' => '[0-9a-z]{26}'])
+                ->name($name.'favorites.unmark');
+        });
 
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
         Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])

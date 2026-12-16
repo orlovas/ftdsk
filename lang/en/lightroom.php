@@ -14,4 +14,6 @@ return [
     'last_used' => 'Last used :when',
     'name_invalid' => 'Enter a name of at most :max characters.',
     'limit' => 'At most :max active tokens. Revoke one you no longer need and create a new one.',
+    'repeated' => 'This form was already sent and its token is revoked. Create a new one.',
+    'replaced' => 'The form was sent again: its previous token is revoked, use this one.',
 ];

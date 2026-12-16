@@ -25,6 +25,7 @@ class AdminInvitesTest extends TestCase
 
     public function test_the_row_shows_account_plan_status_devices_and_times(): void
     {
+        $this->freezeBeforeInviteExpiry();
         $account = $this->account('jonas');
         $invite = $this->invite($account, maxDevices: 5);
         $invite->forceFill(['created_at' => '2026-11-30 09:00:00'])->save();
@@ -48,6 +49,7 @@ class AdminInvitesTest extends TestCase
 
     public function test_the_status_comes_from_invite_status(): void
     {
+        $this->freezeBeforeInviteExpiry();
         // expired: galiojimas baigėsi.
         $expired = $this->invite($this->account('senas'));
         $expired->forceFill(['expires_at' => now()->subDay()])->save();
@@ -74,6 +76,7 @@ class AdminInvitesTest extends TestCase
 
     public function test_an_invite_without_an_account_shows_the_dash(): void
     {
+        $this->freezeBeforeInviteExpiry();
         $invite = new Invite;
         $invite->token_hash = hash('sha256', 'test-'.Str::random(16));
         $invite->plan = Plan::Plus;

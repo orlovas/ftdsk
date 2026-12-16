@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\QuotaExceeded;
 use App\Models\Account;
 use App\Models\Album;
+use App\Models\Guest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -60,10 +61,19 @@ final class AlbumTrash
         });
     }
 
-    /** Visi galerijos objektai ištrinti (TrashPurger): atkurti nebėra ko. */
+    /**
+     * Visi galerijos objektai ištrinti (TrashPurger): atkurti nebėra ko. Kartu ištrinami svečių el. paštai, jų
+     * širdelės ir atsisiuntimų žurnalas (D-282: saugoma, kol gyvena galerija).
+     */
     public function markPurged(Album $album): void
     {
-        Album::query()->whereKey($album->id)->whereNotNull('trashed_at')->toBase()->update(['purged_at' => Carbon::now()]);
+        DB::transaction(function () use ($album): void {
+            $marked = Album::query()->whereKey($album->id)->whereNotNull('trashed_at')->toBase()->update(['purged_at' => Carbon::now()]);
+
+            if ($marked === 1) {
+                Guest::query()->where('album_id', $album->id)->delete();
+            }
+        });
     }
 
     /** Ta pati eilių tvarka kaip visur: pirma paskyra, paskui albumas. */

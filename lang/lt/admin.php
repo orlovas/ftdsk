@@ -182,6 +182,7 @@ return [
         'saved' => 'Sąlygos išsaugotos.', // RU: Условия сохранены.
         'unchanged' => 'Nieko nepakeista.', // RU: Ничего не изменено.
         'until_required' => 'ftdsk+ reikia pabaigos datos.', // RU: Для ftdsk+ нужна дата окончания.
+        'email_required' => 'ftdsk+ reikia el. pašto: pirma pridėkite jį paskyrai.', // RU: Для ftdsk+ нужен email: сначала добавьте его аккаунту.
         'until_past' => 'Pabaigos data turi būti šiandien arba vėliau.', // RU: Дата окончания должна быть сегодня или позже.
         // Laukų klaidos (be lang/lt/validation.php).
         'bad' => [

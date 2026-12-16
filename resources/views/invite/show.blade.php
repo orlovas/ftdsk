@@ -9,8 +9,16 @@
 
     <p class="muted">{{ __('ftdsk.invite.terms') }} <a class="link" href="{{ route('beta.terms') }}">{{ __('ftdsk.beta_terms.link') }}</a></p>
 
-    <form method="post" action="{{ route('invite.activate', ['token' => $token]) }}">
+    <form class="stack stack--tight" method="post" action="{{ route('invite.activate', ['token' => $token]) }}">
         @csrf
+        @if ($needsEmail)
+            <label class="label" for="invite-email">{{ __('ftdsk.email.label') }}</label>
+            <p class="muted small" id="invite-email-hint">{{ __('ftdsk.invite.email_hint') }}</p>
+            <input class="field stack__field" id="invite-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email" aria-describedby="invite-email-hint">
+            @error('email')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+        @endif
         <button class="button" type="submit">{{ __('ftdsk.invite.button') }}</button>
     </form>
 

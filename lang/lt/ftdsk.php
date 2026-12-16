@@ -104,6 +104,14 @@ return [
         ],
     ],
 
+    // Svečio pateikta atranka: laiškas fotografui (F3). Juodraštis (Q-055).
+    'favorites' => [
+        'mail' => [
+            'subject' => 'Svečias pateikė atranką', // RU: Гость отправил отбор
+            'text' => 'Galerijoje „:title“ svečias :email pateikė atranką: pažymėta :count iš :limit. Svečio adresas nepatvirtintas. Kabinete: :url', // RU: в галерее гость отправил отбор, адрес не подтверждён
+        ],
+    ],
+
     // Paskyros el. pašto keitimas (D-208). Juodraštis (Q-055).
     'email_change' => [
         'confirm' => [
@@ -139,6 +147,8 @@ return [
         'title' => 'Pakvietimas į ftdsk',
         'lead' => 'Paspausk mygtuką, ir šis įrenginys bus prijungtas prie tavo paskyros. Registracijos formos nėra.',
         'button' => 'Pradėti',
+        // Juodraštis (Q-055). RU: По этому адресу вы будете входить на другом устройстве и получать письма об окончании ftdsk+.
+        'email_hint' => 'Šiuo adresu prisijungsi kitame įrenginyje ir gausi laiškus apie ftdsk+ pabaigą.',
         // Juodraštis (Q-055).
         'terms' => 'Spausdamas „Pradėti“ sutinki su',
         'devices_left' => 'Šią nuorodą dar galima panaudoti įrenginiuose: :count.',

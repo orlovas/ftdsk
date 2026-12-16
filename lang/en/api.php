@@ -17,5 +17,14 @@ return [
         'upload_failed' => 'The upload failed. Upload the file again.',
         'storage_unavailable' => 'The storage does not answer. Try again later.',
         'rate_limited' => 'Too many requests. Wait a minute and try again.',
+        // Guest favourites in a gallery (docs/favorites.md).
+        'email_required' => 'Enter your email to mark photos.',
+        'invalid_email' => 'Check the email address.',
+        'favorites_unavailable' => 'Photos cannot be marked in this gallery.',
+        'guests_full' => 'This gallery cannot take new guests. Write to the photographer.',
+        'list_submitted' => 'The selection is already submitted. The photographer can reopen it.',
+        'limit_reached' => 'Too many photos are marked. Remove some marks.',
+        'nothing_marked' => 'Mark at least one photo.',
+        'no_list' => 'The photographer did not ask this address for a selection.',
     ],
 ];

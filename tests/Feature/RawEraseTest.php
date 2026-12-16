@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Alerts\AlertChannel;
 use App\Enums\Plan;
 use App\Jobs\SendPlanNotice;
 use App\Jobs\SendRawEraseNotice;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Feature\Admin\CreatesAdmins;
+use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
 /**
@@ -248,6 +250,29 @@ class RawEraseTest extends TestCase
 
             return $mail->hasTo($account->email) && $mail->date === '2027-09-13' && str_contains($text, 'Jonas & Ona');
         });
+    }
+
+    public function test_an_account_without_an_email_is_reported_to_the_operator_once(): void
+    {
+        Queue::fake();
+        $channel = new FakeAlertChannel;
+        $this->app->instance(AlertChannel::class, $channel);
+        $account = $this->account(['email' => null]);
+        $this->ready($this->album($account));
+        $this->leave($account);
+
+        Carbon::setTestNow(Carbon::parse('2027-06-15 12:00:00')->addDays(60));
+        app(PlanExpirer::class)->notify();
+        app(PlanExpirer::class)->notify();
+
+        Queue::assertNotPushed(SendRawEraseNotice::class);
+        $this->assertSame(['ftdsk: RAW files will be erased in 30 days, but these accounts have no email address: '.$account->id.'.'], $channel->messages);
+
+        // Adresas pridėtas tą pačią dieną – laiškas dar išeina.
+        $account->forceFill(['email' => 'veliau@example.test'])->save();
+        app(PlanExpirer::class)->notify();
+
+        Queue::assertPushed(SendRawEraseNotice::class, 1);
     }
 
     public function test_no_warning_after_coming_back(): void
