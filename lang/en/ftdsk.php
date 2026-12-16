@@ -253,7 +253,7 @@ return [
     'devices' => [
         'title' => 'Devices',
         'lead' => 'Devices connected to your account.',
-        'tokens_note' => 'Disconnecting a device does not revoke Lightroom tokens. Revoke them on the',
+        'tokens_note' => 'Disconnecting a device does not revoke Lightroom tokens. Revoke them under',
         'current' => 'this device',
         'unknown' => 'Unknown device',
         'last_seen' => 'Last seen :when',
