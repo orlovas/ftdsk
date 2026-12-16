@@ -1,26 +1,27 @@
 -- Lightroom Classic SDK transport, secure password storage, and startup version check.
-local LrDialogs = import('LrDialogs')
-local LrFileUtils = import('LrFileUtils')
-local LrHttp = import('LrHttp')
-local LrLogger = import('LrLogger')
-local LrPasswords = import('LrPasswords')
-local LrPrefs = import('LrPrefs')
-local LrTasks = import('LrTasks')
-
-local FtdskApi = require('FtdskApi')
-local FtdskSha256 = require('FtdskSha256')
-
-local M = { PLUGIN_VERSION = '0.1.0' }
-local SALT = 'sk.ftd.lightroom.token.v1'
+local LrDialogs, LrFileUtils, LrHttp, LrLogger, LrPasswords, LrPrefs, LrTasks =
+    import('LrDialogs'), import('LrFileUtils'), import('LrHttp'), import('LrLogger'), import('LrPasswords'), import('LrPrefs'), import('LrTasks')
+local FtdskApi, FtdskSha256 = require('FtdskApi'), require('FtdskSha256')
+local M, SALT = { PLUGIN_VERSION = '0.1.0' }, 'sk.ftd.lightroom.token.v1'
 local logger = LrLogger('ftdsk')
 logger:enable('logfile')
 
 local function safeUrl(url) return tostring(url or ''):gsub('%?.*$', '') end
-local function tokenKey(serverUrl)
+function M.resolveUrl(serverUrl)
     local norm = FtdskApi.normalizeBaseUrl(serverUrl)
-    return norm ~= '' and norm or 'https://ftd.sk/api/v1'
+    return norm ~= '' and tostring(serverUrl):match('^%s*(.-)%s*$') or 'https://ftd.sk'
 end
-function M.storeToken(serverUrl, token) LrPasswords.store(tokenKey(serverUrl), tostring(token or ''), SALT) end
+local function tokenKey(serverUrl) return FtdskApi.normalizeBaseUrl(M.resolveUrl(serverUrl)) end
+function M.storeToken(serverUrl, token)
+    local t = tostring(token or '')
+    if t == '' and not M.retrieveToken(serverUrl) then return end
+    LrPasswords.store(tokenKey(serverUrl), t, SALT)
+end
+local function httpError(hdrs, fallback)
+    if type(hdrs) == 'table' and hdrs.status then return nil end
+    local e = type(hdrs) == 'table' and type(hdrs.error) == 'table' and (hdrs.error.name or hdrs.error.errorCode) or nil
+    return e and tostring(e) or fallback
+end
 function M.retrieveToken(serverUrl)
     local val = LrPasswords.retrieve(tokenKey(serverUrl), SALT)
     return (type(val) == 'string' and val ~= '') and val or nil
@@ -32,9 +33,7 @@ function M.fileSize(path)
     if type(attrs) == 'table' and type(attrs.fileSize) == 'number' then return attrs.fileSize end
     local f = io.open(path, 'rb')
     if not f then return 0 end
-    local size = f:seek('end') or 0
-    f:close()
-    return size
+    local size = f:seek('end') or 0; f:close(); return size
 end
 
 local function openReader(path)
@@ -82,7 +81,7 @@ function M.createTransport()
             if method == 'GET' then resp, hdrs = LrHttp.get(url, headers, 60)
             else resp, hdrs = LrHttp.post(url, body or '', headers, method, 60) end
             logger:info(string.format('%s %s -> %s', method, safeUrl(url), tostring(hdrs and hdrs.status or 'network')))
-            return resp, hdrs, (not hdrs) and 'Network request failed' or nil
+            return resp, hdrs, httpError(hdrs, 'Network request failed')
         end,
         putFile = function(url, headers, path, size)
             local putHeaders, hasCt = {}, false
@@ -99,35 +98,30 @@ function M.createTransport()
             closeFn()
             if not ok then return nil, nil, tostring(resp) end
             logger:info(string.format('PUT %s -> %s', safeUrl(url), tostring(hdrs and hdrs.status or 'network')))
-            return resp, hdrs, (not hdrs) and 'Storage upload failed' or nil
+            return resp, hdrs, httpError(hdrs, 'Storage upload failed')
         end,
     }
 end
 
 function M.makeClient(serverUrl, token, language)
-    return FtdskApi.new({
-        baseUrl = serverUrl, token = token, language = language or 'en',
-        transport = M.createTransport(), sleep = M.sleep, sha256File = M.sha256File,
-    })
+    return FtdskApi.new({ baseUrl = M.resolveUrl(serverUrl), token = token, language = language or 'en',
+        transport = M.createTransport(), sleep = M.sleep, sha256File = M.sha256File })
 end
 
 function M.versionNote(pluginInfo)
     local status = FtdskApi.checkPluginVersion(M.PLUGIN_VERSION, pluginInfo)
     if status == 'ok' then return status, nil end
     local dl = type(pluginInfo) == 'table' and type(pluginInfo.download_url) == 'string' and ('\n' .. pluginInfo.download_url) or ''
-    if status == 'blocked' then
-        return status, 'This ftdsk plugin version (' .. M.PLUGIN_VERSION .. ') is no longer supported. Update required.' .. dl
-    end
+    if status == 'blocked' then return status, 'This ftdsk plugin version (' .. M.PLUGIN_VERSION .. ') is no longer supported. Update required.' .. dl end
     return status, 'A newer ftdsk plugin version (' .. tostring(pluginInfo.latest_version) .. ') is available.' .. dl
 end
 
 function M.checkStartup()
     LrTasks.startAsyncTask(function()
         local prefs = LrPrefs.prefsForPlugin()
-        local url = (type(prefs.serverUrl) == 'string' and prefs.serverUrl ~= '') and prefs.serverUrl or 'https://ftd.sk'
+        local url = M.resolveUrl(prefs.serverUrl)
         local token = M.retrieveToken(url)
-        if not token then return end
-        local me = M.makeClient(url, token, prefs.language):me()
+        local me = token and M.makeClient(url, token, prefs.language):me() or nil
         if not me then return end
         local status, msg = M.versionNote(me.plugin)
         if status ~= 'ok' then LrDialogs.message('ftdsk', msg, status == 'blocked' and 'critical' or 'info') end

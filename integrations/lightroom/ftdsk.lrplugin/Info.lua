@@ -5,6 +5,7 @@ return {
     LrPluginName = 'ftdsk',
     LrPluginInfoUrl = 'https://ftd.sk',
     LrInitPlugin = 'FtdskInit.lua',
+    LrForceInitPlugin = true,
     LrExportServiceProvider = {
         title = 'ftdsk',
         file = 'FtdskServiceProvider.lua',

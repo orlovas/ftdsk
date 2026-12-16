@@ -12,15 +12,18 @@ end
 
 local tests = {
     {
-        name = 'stores and retrieves token via LrPasswords normalized by server url',
+        name = 'stores and retrieves token via LrPasswords normalized by server url without storing empty keys',
         fn = function()
-            Mock.setup()
+            local state = Mock.setup()
             local Transport = require('FtdskTransport')
             T.assertNil(Transport.retrieveToken('https://ftd.sk'))
+            Transport.storeToken('https://ftd.sk', '')
+            T.assertNil(next(state.passwords))
             Transport.storeToken('https://ftd.sk/', 'secret-tok-1')
             T.assertEqual(Transport.retrieveToken('https://ftd.sk/api/v1'), 'secret-tok-1')
             Transport.storeToken('https://ftd.sk', '')
             T.assertNil(Transport.retrieveToken('https://ftd.sk'))
+            T.assertEqual(Transport.resolveUrl('   '), 'https://ftd.sk')
         end,
     },
     {
@@ -93,6 +96,22 @@ local tests = {
             T.assertEqual(#state.dialogs, 1)
             T.assertEqual(state.dialogs[1].style, 'critical')
             T.assertNotContains(table.concat(state.logs, '\n'), 'tok-startup')
+            local info = assert(loadfile('integrations/lightroom/ftdsk.lrplugin/Info.lua'))()
+            T.assertEqual(info.LrForceInitPlugin, true)
+        end,
+    },
+    {
+        name = 'extracts LrHttp hdrs.error.name on network failure without status',
+        fn = function()
+            Mock.setup({
+                onRequest = function() return nil, { error = { errorCode = 'cannotConnectToHost', name = 'Could not connect to server' } } end,
+            })
+            local Transport = require('FtdskTransport')
+            local tr = Transport.createTransport()
+            local resp, hdrs, err = tr.request('GET', 'https://ftd.sk/api/v1/me', {})
+            T.assertNil(resp)
+            T.assertNotNil(hdrs)
+            T.assertEqual(err, 'Could not connect to server')
         end,
     },
 }

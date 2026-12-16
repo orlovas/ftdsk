@@ -151,11 +151,13 @@ local tests = {
             local Provider = require('FtdskServiceProvider')
             require('FtdskTransport').storeToken('http://localhost:8000', 'tok-blk')
             local ctx = makeExportContext({ collection = makeCollection('Wedding', nil), photos = {} })
-            local ok1 = pcall(Provider.processRenderedPhotos, nil, ctx)
+            local ok1, err1 = pcall(Provider.processRenderedPhotos, nil, ctx)
             T.assertEqual(ok1, false)
+            T.assertEqual(tostring(err1):find('USER_ERROR:.*ftdsk%+') ~= nil, true)
             plus, minVer = true, '0.9.0'
-            local ok2 = pcall(Provider.processRenderedPhotos, nil, ctx)
+            local ok2, err2 = pcall(Provider.processRenderedPhotos, nil, ctx)
             T.assertEqual(ok2, false)
+            T.assertEqual(tostring(err2):find('USER_ERROR:.*Update required') ~= nil, true)
         end,
     },
 }

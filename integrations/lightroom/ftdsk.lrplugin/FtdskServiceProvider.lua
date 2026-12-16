@@ -6,7 +6,7 @@ local FtdskTransport = require('FtdskTransport')
 local function leafName(path) return tostring(path):match('[^/\\]+$') or 'photo.jpg' end
 local function formatMb(bytes) return string.format('%.1f MB', (tonumber(bytes) or 0) / 1048576) end
 local function saveConfig(propertyTable)
-    local url = propertyTable.serverUrl or 'https://ftd.sk'
+    local url = FtdskTransport.resolveUrl(propertyTable.serverUrl)
     if propertyTable._token ~= nil then FtdskTransport.storeToken(url, propertyTable._token) end
     local prefs = LrPrefs.prefsForPlugin()
     prefs.serverUrl, prefs.language = url, propertyTable.language or 'en'
@@ -71,7 +71,7 @@ end
 
 function provider.processRenderedPhotos(_, exportContext)
     local settings = exportContext.propertyTable
-    local url = settings.serverUrl or 'https://ftd.sk'
+    local url = FtdskTransport.resolveUrl(settings.serverUrl)
     local token = (type(settings._token) == 'string' and settings._token ~= '') and settings._token or FtdskTransport.retrieveToken(url)
     if not token then LrErrors.throwUserError('Missing ftdsk API token. Open Publish Service settings and enter your token.') end
     saveConfig(settings)
