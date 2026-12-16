@@ -29,10 +29,11 @@ end
 local bitOk, bitLib = pcall(require, 'bit')
 local bit = rawget(_G, 'bit32') or (bitOk and type(bitLib) == 'table' and bitLib) or nil
 local bxor, band, rrot, rsh
-if bit and bit.bxor and bit.band and bit.rrotate and bit.rshift then
+local rot = bit and (bit.rrotate or bit.ror)
+if bit and bit.bxor and bit.band and rot and bit.rshift then
     bxor = function(a, b) return bit.bxor(a, b) % MOD end
     band = function(a, b) return bit.band(a, b) % MOD end
-    rrot = function(x, n) return bit.rrotate(x, n) % MOD end
+    rrot = function(x, n) return rot(x, n) % MOD end
     rsh = function(x, n) return bit.rshift(x, n) % MOD end
 else
     bxor, band, rrot, rsh = buildPureOps()
