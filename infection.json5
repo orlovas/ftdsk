@@ -15,5 +15,5 @@
     // patikrinimų (risky: 1), o Infection priverstinai nustato failOnRisky="true" ir nutraukia pradinį
     // paleidimą. Pašalink --exclude-filter, kai A juosta pataisys PhotographerSlugTest.php.
     "testFrameworkExtraArgs": "--testsuite=Feature,Architecture --exclude-filter=test_every_reserved_slug_fails_with_reserved_message",
-    "minMsi": 74
+    "minMsi": 76
 }
