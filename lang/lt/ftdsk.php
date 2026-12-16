@@ -554,6 +554,8 @@ return [
     'devices' => [
         'title' => 'Įrenginiai',
         'lead' => 'Įrenginiai, prijungti prie tavo paskyros.',
+        // Juodraštis (Q-055). Q-136: įrenginio atjungimas Lightroom tokenų neatšaukia; po tekstu – nuoroda „Lightroom“.
+        'tokens_note' => 'Atjungus įrenginį, Lightroom tokenai neatšaukiami. Juos atšauk puslapyje', // RU: При отключении устройства токены Lightroom не отзываются. Отзови их на странице [Lightroom].
         'current' => 'šis įrenginys',
         'unknown' => 'Nežinomas įrenginys',
         'last_seen' => 'Paskutinį kartą matytas :when',
