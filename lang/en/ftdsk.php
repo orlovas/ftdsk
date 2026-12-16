@@ -71,7 +71,7 @@ return [
         'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
         'mail' => [
             'subject' => 'Your gallery has been blocked',
-            'text' => 'Your gallery ":title" (:url) was blocked on :date. What we restricted: the gallery is unavailable to guests, files are not deleted. Why: :reason. The decision was made by a human; automated tools were not used. If you disagree, reply to this email and we will review it. You may also contact the Communications Regulatory Authority or a court.',
+            'text' => 'Your gallery ":title" (:url) was blocked :date. What we restricted: the gallery is unavailable to guests, files are not deleted. Why: :reason. The decision was made by a human; automated tools were not used. If you disagree, reply to this email and we will review it. You may also contact the Communications Regulatory Authority or a court.',
         ],
     ],
 
