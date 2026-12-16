@@ -126,7 +126,7 @@ class AlbumGuestsController extends Controller
 
     public function ask(Request $request, Album $album): RedirectResponse
     {
-        $data = $request->validate(['ask' => ['required', Rule::enum(GuestEmailAsk::class)]]);
+        $data = $request->validate(['ask' => ['required', Rule::enum(GuestEmailAsk::class)->only(GuestEmailAsk::offered())]]);
         $album->forceFill(['guest_email_ask' => $data['ask']])->save();
 
         return $this->back($album);

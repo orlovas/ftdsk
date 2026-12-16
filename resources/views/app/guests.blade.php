@@ -95,7 +95,7 @@
         @csrf
         <fieldset class="choices">
             <legend class="label">{{ __('guests.ask.title') }}</legend>
-            @foreach (\App\Enums\GuestEmailAsk::cases() as $case)
+            @foreach (\App\Enums\GuestEmailAsk::offered() as $case)
                 <label class="choice__label">
                     <input type="radio" name="ask" value="{{ $case->value }}" @checked($album->guest_email_ask === $case)>
                     {{ __('guests.ask.'.$case->value) }}
