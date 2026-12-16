@@ -4,6 +4,8 @@ local suites = {
     'tests/Lightroom/json_test.lua',
     'tests/Lightroom/sha256_test.lua',
     'tests/Lightroom/api_test.lua',
+    'tests/Lightroom/transport_test.lua',
+    'tests/Lightroom/service_provider_test.lua',
 }
 
 local totalPassed, totalFailed = 0, 0
