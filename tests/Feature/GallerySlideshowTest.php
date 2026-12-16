@@ -42,7 +42,7 @@ class GallerySlideshowTest extends TestCase
             ->assertOk()
             ->assertSee('data-cover-id="'.$first->id.'"', false)
             ->assertSee('data-slideshow-open hidden', false)
-            ->assertSee('id="slideshow"', false)
+            ->assertSee('id="slideshow" role="dialog" aria-modal="true" tabindex="-1"', false)
             ->assertSee('data-slideshow-interval="5" aria-pressed="true"', false)
             ->assertSee('data-slideshow-interval="8" aria-pressed="false"', false)
             ->assertSee('data-slideshow-interval="10" aria-pressed="false"', false)
@@ -95,7 +95,7 @@ class GallerySlideshowTest extends TestCase
         $this->post($this->urlOf($this->album), ['password' => 'slaptas'])->assertRedirect($this->urlOf($this->album));
         $this->get($this->urlOf($this->album))
             ->assertOk()
-            ->assertSee('id="slideshow"', false);
+            ->assertSee('id="slideshow" role="dialog" aria-modal="true" tabindex="-1"', false);
 
         $this->flushSession();
         $this->album->forceFill([
@@ -107,7 +107,7 @@ class GallerySlideshowTest extends TestCase
         $this->post($this->urlOf($this->album), ['password' => 'laikinas'])->assertRedirect($this->urlOf($this->album));
         $this->get($this->urlOf($this->album))
             ->assertOk()
-            ->assertSee('id="slideshow"', false);
+            ->assertSee('id="slideshow" role="dialog" aria-modal="true" tabindex="-1"', false);
 
         $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
         $this->get($this->urlOf($this->album))
