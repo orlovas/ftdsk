@@ -13,4 +13,16 @@ enum GuestEmailAsk: string
 
     // Prieš bet kokį atsisiuntimą (originalą, web dydį, ZIP, RAW); širdelėms adresas reikalingas ir taip.
     case Download = 'download';
+
+    /**
+     * Ką fotografas gali pasirinkti (ftdsk.favorites.download_ask_offered).
+     *
+     * @return list<self>
+     */
+    public static function offered(): array
+    {
+        return config('ftdsk.favorites.download_ask_offered') === true
+            ? self::cases()
+            : [self::Entry, self::Action];
+    }
 }

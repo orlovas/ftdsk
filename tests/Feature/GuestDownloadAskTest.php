@@ -170,8 +170,23 @@ class GuestDownloadAskTest extends TestCase
         $this->getJson($this->downloadUrlOf($this->photo))->assertForbidden()->assertJsonMissingPath('error');
     }
 
+    public function test_the_download_mode_is_not_offered_until_the_gallery_can_ask_the_guest_for_an_address(): void
+    {
+        // Svečio lange adreso įvesti dar nėra kur: įjungus režimą, galerija niekam neatiduotų nė vieno failo.
+        $this->album->forceFill(['guest_email_ask' => GuestEmailAsk::Action])->save();
+
+        $this->asDevice($this->ownerDevice)->post(route('app.albums.guests.ask', ['album' => $this->album->id]), ['ask' => 'download'])
+            ->assertSessionHasErrors('ask');
+        $this->assertSame(GuestEmailAsk::Action, $this->album->refresh()->guest_email_ask);
+
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.guests', ['album' => $this->album->id]))->assertOk()
+            ->assertSee('value="action" checked', false)
+            ->assertDontSee(__('guests.ask.download'));
+    }
+
     public function test_the_photographer_chooses_the_download_mode(): void
     {
+        config(['ftdsk.favorites.download_ask_offered' => true]);
         $this->album->forceFill(['guest_email_ask' => GuestEmailAsk::Action])->save();
 
         $this->asDevice($this->ownerDevice)->post(route('app.albums.guests.ask', ['album' => $this->album->id]), ['ask' => 'download'])
