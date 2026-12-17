@@ -44,15 +44,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Security audit (Composer)
-        run: composer audit --abandoned=report
-
       - name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
 
+      - name: Security audit (Composer)
+        run: composer audit --abandoned=report
+
       - name: Code style (Pint)
+        if: ${{ !cancelled() }}
         run: vendor/bin/pint --test
 
       - name: Static analysis (Larastan)
@@ -72,6 +73,12 @@ jobs:
       - name: Coverage ratchet
         if: ${{ !cancelled() }}
         run: php tests/ci/coverage-ratchet.php build/coverage.xml tests/coverage-baseline.txt
+
+      - name: Lightroom plugin tests (Lua 5.1)
+        if: ${{ !cancelled() && hashFiles('tests/Lightroom/run.lua') != '' }}
+        run: |
+          command -v lua5.1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1; }
+          lua5.1 tests/Lightroom/run.lua
 
       - name: Grid layout (Chrome)
         if: ${{ !cancelled() }}
