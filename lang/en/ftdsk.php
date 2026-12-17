@@ -1,10 +1,22 @@
 <?php
 
-// Guest-facing gallery copy in English (D-062, D-096). Key tree matches guest subtrees and keys of lang/lt/ftdsk.php.
+// Guest and photographer cabinet copy in English (D-062, D-096). Key tree matches lang/lt/ftdsk.php.
 
 return [
 
     'brand' => 'ftdsk',
+
+    'nav' => [
+        'albums' => 'Albums',
+        'devices' => 'Devices',
+        'profile' => 'Profile',
+        'trash' => 'Trash',
+    ],
+
+    'home' => [
+        'title' => 'Photo galleries for photographers',
+        'text' => 'Registration is by invitation only.',
+    ],
 
     'report' => [
         'link' => 'Report',
@@ -36,12 +48,31 @@ return [
             'good_faith' => 'Confirm that the information is accurate and complete.',
             'expired' => 'The form has expired or was already sent, so the report was not sent. Check your details and press "Submit report" again.',
         ],
+        'decision' => [
+            'subject' => 'Decision on your report',
+            'actioned' => 'gallery blocked',
+            'rejected' => 'no action taken',
+            'text' => 'We have reviewed your report regarding :url. Decision: :decision. Reason: :reason. If you disagree, you may contact the Communications Regulatory Authority (Digital Services Coordinator) or a court.',
+        ],
+        'mail' => [
+            'subject' => 'We received your report',
+            'received' => 'We received your report about content at :url (:date). We will review it and inform you of our decision at this address. This usually takes up to 2 business days.',
+            'received_external' => 'We received your report about the content you specified (:date). We will review it and inform you of our decision at this address. This usually takes up to 2 business days.',
+            'signature' => '– ftdsk, MB Jodian',
+        ],
     ],
 
     'blocked' => [
         'title' => 'Gallery unavailable',
         'guest' => 'This gallery is currently unavailable.',
+        'owner' => 'Gallery blocked :date: guests cannot see it, files are not deleted. Reason: :reason. If you disagree, reply to the email you received or write to :email.',
+        'label' => 'Blocked',
+        'reason' => ':facts; basis – :basis',
         'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
+        'mail' => [
+            'subject' => 'Your gallery has been blocked',
+            'text' => 'Your gallery ":title" (:url) was blocked :date. What we restricted: the gallery is unavailable to guests, files are not deleted. Why: :reason. The decision was made by a human; automated tools were not used. If you disagree, reply to this email and we will review it. You may also contact the Communications Regulatory Authority or a court.',
+        ],
     ],
 
     'gallery' => [
@@ -143,6 +174,336 @@ return [
         'save' => 'Save',
         'invalid' => 'Enter a valid email address.',
         'taken' => 'This email is already in use.',
+    ],
+
+    // Photographer email change (D-208). Draft (Q-055).
+    'email_change' => [
+        'confirm' => [
+            'title' => 'Change email?',
+            'lead' => 'Your account email will be changed to :email. You will use this address to sign in to ftdsk.',
+            'devices' => 'All connected devices will be signed out: sign in again using the new email.',
+            'button' => 'Change email',
+        ],
+        'done' => [
+            'title' => 'Email changed',
+            'text' => 'All devices have been signed out. Sign in with your new email.',
+        ],
+        'unusable' => [
+            'title' => 'Link is invalid',
+            'not_found' => 'This link does not exist. Check that you copied it in full.',
+            'expired' => 'This link has already been used, replaced by a newer one, or expired.',
+            'taken' => 'This email is already in use and cannot be set.',
+        ],
+        'changed_mail' => [
+            'subject' => 'Your ftdsk account email was changed',
+            'text' => 'Your ftdsk account email was changed to another address, and all connected devices were signed out.',
+            'help' => 'If you did not do this, reply to this email immediately.',
+        ],
+        'mail' => [
+            'subject' => 'Confirm your new ftdsk email',
+            'lead' => 'A request was made to change your ftdsk account email to this address. To confirm, open the link:',
+            'expires' => 'The link is valid for :hours hr and can be used once.',
+            'ignore' => 'If you did not request this, you do not need to do anything: without confirmation, the email will not change.',
+        ],
+    ],
+
+    'invite' => [
+        'title' => 'Invitation to ftdsk',
+        'lead' => 'Press the button and this device will be connected to your account. There is no sign-up form.',
+        'button' => 'Start',
+        'email_hint' => 'You will use this address to sign in on another device and receive notices when ftdsk+ ends.',
+        'terms' => 'By pressing "Start", you agree to the',
+        'devices_left' => 'This link can still be used on :count device(s).',
+        'computer_hint' => 'Uploading photos is easier from a computer. You can open the same link there too.',
+        'unusable' => [
+            'title' => 'Invitation is invalid',
+            'not_found' => 'This invitation does not exist. Check that you copied the link in full.',
+            'expired' => 'This invitation has expired. Ask for a new link.',
+            'exhausted' => 'This link has already been used on all allowed devices. Revoke one of them under "Devices" or ask for a new link.',
+            'email_login' => 'This account has already been signed in with email, so the invitation link is no longer valid. Connect a new device by email.',
+        ],
+        'in_app' => [
+            'title' => 'Open the link in a browser',
+            'text' => 'Instagram and Messenger open links in their built-in browser where sign-in is not saved. Copy the link and open it in Safari or Chrome.',
+        ],
+    ],
+
+    'auth' => [
+        'required' => [
+            'title' => 'Sign-in required',
+            'text' => 'This device is not connected to an account. Open your invitation link or sign in with email.',
+        ],
+    ],
+
+    'login' => [
+        'title' => 'Sign in',
+        'link' => 'Sign in with email',
+        'lead' => 'Enter the email address you set in ftdsk. We will send a link that connects this device to your account.',
+        'send' => 'Send link',
+        'sent' => [
+            'title' => 'Check your email',
+            'text' => 'If :email is an ftdsk account address, we have sent a sign-in link there. Open it on this device within :minutes min.',
+            'missing' => 'No email? Wait a few minutes and check your spam folder.',
+            'again' => 'Enter another address',
+        ],
+        'confirm' => [
+            'title' => 'Sign in on this device?',
+            'lead' => 'Press the button and this device will be connected to the account :email.',
+            'button' => 'Sign in',
+            'replaces' => 'An account can have at most :max devices, so the least recently used one will be disconnected: :device (last seen :when).',
+        ],
+        'unusable' => [
+            'title' => 'Link is invalid',
+            'not_found' => 'This link does not exist. Check that you copied it in full.',
+            'expired' => 'This link has already been used or expired.',
+            'again' => 'Get a new link',
+        ],
+        'mail' => [
+            'subject' => 'Sign in to ftdsk',
+            'lead' => 'To sign in to ftdsk, open this link on the device you want to connect:',
+            'expires' => 'The link is valid for :minutes min and can be used once.',
+            'ignore' => 'If you did not ask to sign in, you do not need to do anything: no one can sign in without this link.',
+        ],
+    ],
+
+    // Album statuses: the same words everywhere (D-123).
+    'status' => [
+        'uploading' => 'Uploading',
+        'processing' => 'Processing',
+        'ready' => 'Ready',
+        'two_copies' => 'Two copies',
+    ],
+
+    'albums' => [
+        'title' => 'Albums',
+        'empty' => 'No albums yet.',
+        'new' => 'New album',
+        'untitled' => 'Album :date',
+        'usage' => 'Used :used of :limit.',
+        'usage_unlimited' => 'Used :used. No space limit.',
+        'published' => 'Published',
+        'photos' => [
+            'title' => 'Delete photos',
+            'lead' => 'Select the photos you want to remove from the gallery.',
+            'confirm' => 'I understand: the selected photos will disappear from the gallery.',
+            'delete' => 'Delete selected',
+            'deleted' => 'Photos deleted: :count',
+            'none_selected' => 'No photo selected.',
+            'not_confirmed' => 'Tick the box to confirm.',
+            'empty' => 'Ready photos will appear here.',
+        ],
+        'trash' => [
+            'title' => 'Trash',
+            'empty' => 'Trash is empty.',
+            'until' => 'Can be restored until :date',
+            'restore' => 'Restore',
+            'restore_selected' => 'Restore selected',
+            'photos_restored' => 'Photos restored: :count',
+            'none_selected' => 'No photo selected.',
+            'no_space' => 'Does not fit within your space limit. Free some space and try again.',
+            'in_album' => ':title – deleted photos: :count',
+            'delete_album' => 'Delete gallery',
+            'delete_lead' => 'The gallery will disappear immediately. Days to restore it: :days. After that it is erased permanently.',
+            'confirm' => 'I understand: clients will no longer see this gallery.',
+            'not_confirmed' => 'Tick the box to confirm.',
+            'album_trashed' => 'Gallery ":title" moved to the trash.',
+            'album_restored' => 'Gallery ":title" restored.',
+        ],
+        'details' => [
+            'title' => 'Title and date',
+            'name' => 'Gallery title',
+            'date' => 'Shoot date',
+            'address' => 'The gallery address will not change, and the link sent to the client will keep working.',
+            'save' => 'Save',
+            'saved' => 'Saved.',
+            'title_invalid' => 'Enter a title no longer than :max characters.',
+            'date_invalid' => 'Invalid date.',
+        ],
+        'problems' => 'Unprocessed photos: :count',
+        'column' => [
+            'cover' => 'Cover',
+            'title' => 'Title',
+            'date' => 'Date',
+            'photos' => 'Photos',
+            'status' => 'Status',
+            'access' => 'Access',
+        ],
+        'order' => [
+            'link' => 'Photo order',
+            'title' => 'Photo order',
+            'lead' => 'This is how guests will see the photos. Photos without a capture time are sorted by name at the end.',
+            'mode' => [
+                'time' => 'By capture time',
+                'name' => 'By file name',
+                'manual' => 'Manual',
+            ],
+            'sections' => 'Section order',
+            'up' => 'Up',
+            'down' => 'Down',
+            'photos' => 'Manual photo order',
+            'photos_lead' => 'Select photos and move them to the start or end of the section.',
+            'to_start' => 'To start',
+            'to_end' => 'To end',
+            'pick' => 'Select at least one photo.',
+            'saved' => 'Saved.',
+            'invalid' => 'Choose an order from the list.',
+        ],
+    ],
+
+    // Photographer screen: how guests open the gallery (D-131, D-132, D-139).
+    'access' => [
+        'title' => 'Gallery access',
+        'link' => 'Access: :mode',
+        'back' => '← Back to album',
+        'current' => 'Current: :mode.',
+        'mode' => [
+            'open' => 'Open',
+            'password' => 'Password protected',
+            'closed' => 'Closed',
+            'temporary' => 'Temporary password',
+        ],
+        'hint' => [
+            'open' => 'Anyone with the link can view the gallery.',
+            'password' => 'The gallery opens after entering the password. Guests can download photos.',
+            'closed' => 'Guests see a message that the gallery is closed.',
+            'temporary' => 'For example, to show work to prospective clients: view only, no downloads. When it expires, the gallery closes.',
+        ],
+        'state' => [
+            'no_password' => 'No password is set, so the gallery is closed to guests.',
+            'valid_until' => 'The temporary password is valid until :date.',
+            'expired' => 'The temporary password has expired, so the gallery is closed to guests.',
+        ],
+        'password' => 'Password',
+        'temporary_password' => 'Temporary password',
+        'days' => 'Valid for how many days from saving',
+        'kept' => 'A password is set. Leave the field empty to keep the same one. If you enter a new one, guests will need to use the new password.',
+        'save' => 'Save',
+        'saved' => 'Saved.',
+        'mode_invalid' => 'Choose how guests open the gallery.',
+        'password_required' => 'Enter a password.',
+        'password_length' => 'Password must be :min to :max characters.',
+        'password_bytes' => 'Password is too long: emojis and other special characters take more space.',
+        'days_invalid' => 'Enter a number of days from 1 to :max.',
+    ],
+
+    // Photographer screen: which photo is the gallery cover (D-121).
+    'cover' => [
+        'title' => 'Gallery cover',
+        'link' => 'Cover photo',
+        'lead' => 'Click a photo to make it the cover. Photo order in the gallery will not change.',
+        'state' => [
+            'default' => 'Currently the cover is the first photo.',
+            'chosen' => 'Currently the cover is the photo you selected.',
+            'waiting' => 'The selected photo is not shown right now (for example, still processing), so the first photo is used as the cover.',
+        ],
+        'reset' => 'Restore first photo',
+        'mark' => 'Cover',
+        'saved' => 'Saved.',
+        'empty' => 'You will be able to choose a cover once at least one photo is ready.',
+        'empty_chosen' => 'Selection saved, though no photo is currently shown.',
+        'invalid' => 'This photo cannot be set as the cover: guests cannot see it.',
+    ],
+
+    'upload' => [
+        'title' => 'New album',
+        'drop' => 'Drop a folder with photos here',
+        'drop_more' => 'Want to add or replace photos? Drop the folder again – only new and changed files will be uploaded.',
+        'hint' => 'JPG, HEIC, PNG, TIFF and GIF files up to :mb MB are accepted.',
+        'pick' => 'Choose folder',
+        'pick_files' => 'Choose files',
+        'meter' => 'Upload progress',
+        'count' => ':done of :total',
+        'checking' => 'Checking what needs uploading…',
+        'keep_open' => 'Keep this window open until the upload finishes. If the connection drops, the upload resumes from where it left off.',
+        'done' => 'All photos uploaded.',
+        'done_with_problems' => 'Upload finished, but not every file was uploaded. See the list below.',
+        'nothing_new' => 'No new or changed files – everything is already uploaded.',
+        'offline' => 'No internet connection. The upload resumes by itself when the connection returns.',
+        'resume' => 'Upload was not finished. Drop the same folder again – only the missing files will be uploaded.',
+        'problems' => 'Files that failed to upload',
+        'reason' => [
+            'type' => 'wrong file type',
+            'size' => 'file is larger than :mb MB',
+            'empty' => 'empty file',
+            'failed' => 'upload failed, drop the file again',
+            'retrying' => 'upload failed, trying again',
+            'quota' => 'does not fit in account limit',
+            'busy' => 'another file with the same name is still uploading, drop it again when the upload finishes',
+            'different' => 'NOT UPLOADED: another file with this name already exists. Rename this file and upload it again',
+            'unverified' => 'NOT UPLOADED: could not read the file, drop it again',
+        ],
+        'choice' => [
+            'title' => 'Photos with this name already exist in the gallery: :count',
+            'hint' => 'If you keep both, the new ones get a " (2)" suffix. If you replace, guests will see only the new ones.',
+            'keep' => 'Keep both',
+            'replace' => 'Replace old ones',
+            'skip' => 'Skip these',
+        ],
+        'quota' => 'Photos do not fit in the account limit (:limit). Used :used, trying to upload :requested.',
+        'too_many' => 'Too many files in the folder: at most :max.',
+        'server_down' => 'The server is not responding. Trying again – keep the tab open.',
+        'error' => 'Something went wrong. Reload the page and try again.',
+    ],
+
+    // Upload screen: gallery address and message for the client (D-074, D-122).
+    'share' => [
+        'link' => 'Gallery link',
+        'copy_link' => 'Copy link',
+        'client_text' => 'Message for the client',
+        'copy_text' => 'Copy text',
+        'add_email' => 'Add email',
+        'copying' => [
+            'copied' => 'Copied.',
+            'copy_manually' => 'Could not copy automatically. Text is selected, copy it yourself.',
+        ],
+        'state' => [
+            'preparing' => 'Gallery is not published yet, the link does not work for now. Send it when you see "Gallery published" here.',
+            'preparing_closed' => 'Gallery is not published yet, and it is closed to guests. Change access if you want to show it.',
+            'published' => 'Gallery published, the link works.',
+            'empty' => 'The link does not work yet: the gallery will be published once it has photos.',
+            'empty_needs_email' => 'The link does not work yet: the gallery will be published once it has photos and you add an email.',
+            'incomplete' => 'Gallery published, but not all photos are ready: guests cannot see some of them yet.',
+            'updating' => 'Gallery published, but new or replaced photos are still processing: guests will see them after processing.',
+            'needs_email' => 'The link does not work yet: the gallery will be published once you add an email.',
+            'closed' => 'Gallery published, but it is currently closed to guests. Change access if you want to show it.',
+            'nothing_to_show' => 'Gallery is not published: no photo could be uploaded or processed.',
+            'no_address' => 'This account does not have a gallery address yet, so the gallery is not published.',
+        ],
+        'message' => [
+            'open' => "Hello! Photo gallery:\n:url\n\nWhen you open a photo, you can save it.",
+            'password' => "Hello! Photo gallery:\n:url\n\nThe gallery is password protected; I will send the password separately. When you open a photo, you can save it.",
+            'temporary' => "Hello! Photo gallery for preview:\n:url\n\nI will send the password separately. The gallery is open until :date.",
+        ],
+    ],
+
+    // Photographer details shown to guests at the end of a gallery (D-121).
+    'profile' => [
+        'title' => 'Profile',
+        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'display_name' => 'Name or studio name',
+        'display_name_hint' => 'If left blank, your gallery address part is shown.',
+        'website' => 'Website',
+        'website_hint' => 'For example, https://yourwebsite.com',
+        'instagram' => 'Instagram',
+        'instagram_hint' => 'Username only, without @ or a link.',
+        'booking' => 'Booking link',
+        'booking_hint' => 'A web page or form. Guests open it with the "Book a shoot" button.',
+        'save' => 'Save',
+        'saved' => 'Saved.',
+        'display_name_invalid' => 'Enter a single-line name of no more than :max characters.',
+        'website_invalid' => 'Enter a website address, for example https://yourwebsite.com',
+        'instagram_invalid' => 'Enter only your Instagram username: letters, digits, dots and underscores.',
+        'booking_invalid' => 'Enter a link to a page, for example https://yourwebsite.com/booking. Email addresses and phone numbers are not accepted.',
+    ],
+
+    'devices' => [
+        'title' => 'Devices',
+        'lead' => 'Devices connected to your account.',
+        'tokens_note' => 'Disconnecting a device does not revoke Lightroom tokens. Revoke them under',
+        'current' => 'this device',
+        'unknown' => 'Unknown device',
+        'last_seen' => 'Last seen :when',
+        'revoke' => 'Revoke',
     ],
 
     'errors' => [
