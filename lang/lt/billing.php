@@ -7,9 +7,9 @@ return [
     'title' => 'Rinktis ftdsk+',
     'interval' => [
         // RU: «:price в месяц»
-        'month' => ':price / mėn.',
+        'month' => ':price per mėnesį',
         // RU: «:price в год»
-        'year' => ':price / metus',
+        'year' => ':price per metus',
     ],
     'buyer' => [
         // RU: «Покупаю как частное лицо»
@@ -42,10 +42,10 @@ return [
         'immediate_start' => 'Prašau pradėti teikti paslaugą iš karto. Suprantu, kad atsisakęs per 14 dienų sumokėsiu tik už jau panaudotas dienas.',
     ],
     'window' => [
-        // RU: «Кнопка «Выбрать ftdsk+» появится :date, за :days дн. до конца бесплатного периода.»
-        'opens_at' => 'Mygtukas „Rinktis ftdsk+“ atsiras :date, likus :days d. iki nemokamo laikotarpio pabaigos.',
-        // RU: «Карту вводишь сейчас, :amount спишем :date, когда закончится бесплатный период. До этого можно отменить бесплатно.»
-        'trial' => 'Kortelę įvesi dabar, o :amount nuskaičiuosime :date, kai baigsis nemokamas laikotarpis. Iki tol gali atšaukti nemokamai.',
+        // RU: «Кнопка «Выбрать ftdsk+» появится :date, за :days дн. до конца текущего ftdsk+.»
+        'opens_at' => 'Mygtukas „Rinktis ftdsk+“ atsiras :date, likus :days d. iki dabartinio ftdsk+ pabaigos.',
+        // RU: «Карту вводишь сейчас, :amount спишем :date, когда закончится текущий ftdsk+. До этого можно отменить, ничего не платя.»
+        'trial' => 'Kortelę įvesi dabar, o :amount nuskaičiuosime :date, kai baigsis dabartinis ftdsk+. Iki tol gali atšaukti nieko nemokėdamas.',
         // RU: «:amount спишем сразу; оплаченный период начнётся :date.»
         'charge_now_from' => ':amount nuskaičiuosime iš karto; apmokėtas laikotarpis prasidės :date.',
         // RU: «:amount спишем сразу.»

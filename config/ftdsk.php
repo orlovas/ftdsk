@@ -9,10 +9,6 @@ $maxDevices = 3;
 // Iki kada galioja ftdsk+ pagal nutylėjimą (D-328): ir pakvietimo plan_until, ir tekstas lendinge.
 $planUntil = '2028-03-31';
 
-// ftdsk+ kainos centais (D-249, D-256: be PVM, galutinės): ir lendingo tekstas, ir mokėjimas (billing).
-$priceMonthlyCents = 1990;
-$priceYearlyCents = 19900;
-
 // Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
 $archiveCopyTimeout = 10 * 60;
@@ -875,8 +871,8 @@ return [
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
-        'price_monthly_cents' => $priceMonthlyCents,
-        'price_yearly_cents' => $priceYearlyCents,
+        'price_monthly_cents' => 1990,
+        'price_yearly_cents' => 19900,
         'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,

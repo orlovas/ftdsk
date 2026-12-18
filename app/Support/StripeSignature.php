@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  *
  * Antraštė Stripe-Signature – kableliais atskirti „raktas=reikšmė“: t (pasirašymo laikas, sekundės), vienas ar keli v1
  * (HMAC-SHA256 nuo „t.žalias kūnas“ su galinio taško paslaptimi; keli – kai paslaptis keičiama), v0 ir derinimo įrašai
- * (secret, destination, payload). Tikrinami tik t ir v1: kiti nepaisomi, kad nebūtų „downgrade“. Tvarka ir įrašų skaičius
+ * (secret, destination, payload). Tikrinami tik t (lygiai vienas) ir v1: kiti nepaisomi, kad nebūtų „downgrade“. Tvarka ir įrašų skaičius
  * nesvarbūs. Kūnas tikrinamas toks, koks atėjo: suformatuotas iš naujo JSON netinka.
  *
  * Senas ar ateities t (daugiau nei ftdsk.billing.webhook_tolerance_seconds) atmetamas – apsauga nuo pakartoto siuntimo.
@@ -30,7 +30,12 @@ final class StripeSignature
         foreach (explode(',', $header) as $entry) {
             [$key, $value] = array_pad(explode('=', trim($entry), 2), 2, '');
 
-            if ($key === 't' && ctype_digit($value)) {
+            if ($key === 't') {
+                // Du t – sugadinta ar suklastota antraštė: nespėliojame, kurį imti.
+                if ($timestamp !== null || ! ctype_digit($value)) {
+                    return false;
+                }
+
                 $timestamp = (int) $value;
             } elseif ($key === 'v1' && $value !== '') {
                 $signatures[] = $value;
