@@ -4,8 +4,8 @@ namespace Tests\Feature\Lang;
 
 use App\Enums\ReportStatus;
 use App\Mail\AlbumBlocked;
-use App\Mail\EmailChangeLink;
 use App\Mail\EmailChanged;
+use App\Mail\EmailChangeLink;
 use App\Mail\GuestListSubmitted;
 use App\Mail\LoginLink;
 use App\Mail\PlanEnding;
