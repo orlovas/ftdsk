@@ -307,11 +307,15 @@ export async function favoritesChecks(browser) {
             }));
             assert(invalidState.open && !invalidState.errHidden && invalidState.errText.length > 0, `invalid_email turi palikti dialogą su klaida: ${JSON.stringify(invalidState)}`, problems);
 
-            // 5. Tab neišeina iš modalinio dialogo.
+            // 5. Tab ir Shift+Tab neišeina iš modalinio dialogo.
             await page.keyboard.press('Tab');
             await page.keyboard.press('Tab');
             await page.keyboard.press('Tab');
             assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-dialog')), 'Tab neturi išeiti iš dialogo', problems);
+            await page.keyboard.down('Shift');
+            await page.keyboard.press('Tab');
+            await page.keyboard.up('Shift');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-dialog')), 'Shift+Tab neturi išeiti iš dialogo', problems);
 
             // 2. Teisingas adresas ir Enter -> POST guest -> pakartotas PUT -> aria-pressed=true.
             await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
@@ -349,12 +353,11 @@ export async function favoritesChecks(browser) {
             await page.keyboard.press('Escape');
             await flush(page);
 
-            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7.
+            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7; 429 rate_limited -> serverio tekstas.
             mock.guest = 'ona@example.test';
             mock.nextMarkError = { status: 419, body: { message: 'CSRF expired' } };
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => !document.getElementById('favorites-reload').hidden);
-            assert(document.body !== null, '', problems);
             const s419 = await page.evaluate(() => ({
                 status: document.getElementById('favorites-status').textContent,
                 reloadHidden: document.getElementById('favorites-reload').hidden,
@@ -365,17 +368,41 @@ export async function favoritesChecks(browser) {
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('7'));
 
-            // 8. 404 -> tekstas ir pakartotinis GET state; guests_full -> tekstas; favorites_unavailable -> širdelės paslėptos.
+            mock.nextMarkError = { status: 429, body: { error: 'rate_limited', message: 'Per daug naujų adresų.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Per daug naujų adresų'));
+
+            // 8. 404 -> tekstas ir pakartotinis GET state; 409 ir 422 -> serverio tekstas + state; guests_full per POST guest; favorites_unavailable.
             const before404 = mock.stateRequests;
             mock.nextMarkError = { status: 404, body: null };
             await page.click('[data-heart="p1"]');
-            await page.waitForFunction((n) => document.getElementById('favorites-status').textContent.includes('nebėra'), {}, before404);
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('nebėra'));
             await flush(page);
             assert(mock.stateRequests > before404, 'po 404 turi perskaityti state', problems);
 
-            mock.nextMarkError = { status: 403, body: { error: 'guests_full', message: 'Svečių limitas pasiektas.' } };
-            await page.click('[data-heart="p1"]');
-            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('limitas'));
+            for (const errCase of [
+                { status: 409, body: { error: 'limit_reached', message: 'Pasiekta riba.' } },
+                { status: 409, body: { error: 'list_submitted', message: 'Atranka pateikta.' } },
+                { status: 409, body: { error: 'no_list', message: 'Atrankos nėra.' } },
+                { status: 422, body: { error: 'nothing_marked', message: 'Nieko nepažymėta.' } },
+            ]) {
+                const before = mock.stateRequests;
+                mock.nextMarkError = errCase;
+                await page.click('[data-heart="p1"]');
+                await page.waitForFunction((m) => document.getElementById('favorites-status').textContent === m, {}, errCase.body.message);
+                await flush(page);
+                assert(mock.stateRequests > before, `po ${errCase.body.error} turi perskaityti state`, problems);
+            }
+
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            mock.nextGuestError = { status: 403, body: { error: 'guests_full', message: 'Svečių limitas pasiektas.' } };
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'naujas@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !document.getElementById('favorites-dialog-error').hidden && document.getElementById('favorites-dialog-error').textContent.includes('limitas'));
+            await page.keyboard.press('Escape');
+            await flush(page);
 
             mock.nextMarkError = { status: 403, body: { error: 'favorites_unavailable', message: 'Žymėjimas išjungtas.' } };
             await page.click('[data-heart="p1"]');
@@ -385,6 +412,17 @@ export async function favoritesChecks(browser) {
                 status: document.getElementById('favorites-status').textContent,
             }));
             assert(unavail.heartHidden && unavail.status.includes('išjungtas'), `favorites_unavailable turi paslėpti širdeles: ${JSON.stringify(unavail)}`, problems);
+
+            // visibilitychange -> perskaito būseną; GET state 404 -> nesukasi cikle.
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            mock.marksByEmail['ona@example.test'] = ['p2'];
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            const beforeState404 = mock.stateRequests;
+            mock.nextStateError = { status: 404, body: null };
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await flush(page);
+            assert(mock.stateRequests === beforeState404 + 1, `GET state 404 neturi sukti ciklo (buvo ${beforeState404}, tapo ${mock.stateRequests})`, problems);
 
             // Nuotraukos puslapis (page: photo).
             mock.reset({ ask: 'action', guest: 'ona@example.test' });

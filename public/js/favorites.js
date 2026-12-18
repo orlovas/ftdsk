@@ -106,18 +106,18 @@
         el.input.focus();
     }
 
-    function handleError(res, retry, trigger) {
+    function handleError(res, retry, trigger, fromState) {
         var data = res.data || {}, err = data.error || '', msg = data.message || '';
         if (res.status === 451) return window.location.reload();
         if (res.status === 419) { if (el.dialog.open) el.dialog.close('cancel'); return setStatus(texts.expired, true); }
-        if (res.status === 404) { setStatus(texts.gone, false); return loadState(false); }
+        if (res.status === 404) { showError(texts.gone); if (!fromState) loadState(false); return; }
         if (res.status === 429) {
             var sec = parseInt(res.retryAfter, 10);
             return showError((err ? msg : texts.wait.replace(':seconds', String(sec > 0 ? sec : 60))) || texts.failed);
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
             if (state) { state.guest = null; render(); }
-            return openDialog(retry, trigger, err === 'download_email_required' ? texts.download_lead : null, null);
+            return openDialog(retry, trigger, null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
             unavailable = true;
@@ -125,9 +125,11 @@
             render();
             return setStatus(msg || texts.failed, false);
         }
+        if (res.status === 403 && err === 'guests_full') return showError(msg || texts.failed);
         if (res.status === 409 || (res.status === 422 && err !== 'invalid_email')) {
-            setStatus(msg || texts.failed, false);
-            return loadState(false);
+            showError(msg || texts.failed);
+            if (!fromState) loadState(false);
+            return;
         }
         if (res.status === 422 && err === 'invalid_email') return showDialogError(msg || texts.failed);
         showError(msg || texts.failed);
@@ -144,7 +146,7 @@
                 if (openOnEntry && state.ask === 'entry' && !state.guest && !el.dialog.open) openDialog(null, null, null, null);
                 return;
             }
-            handleError(res, function () { return loadState(openOnEntry); }, null);
+            handleError(res, function () { return loadState(openOnEntry); }, null, true);
         });
     }
 
@@ -193,6 +195,15 @@
             }
             handleError(res, null, null);
         });
+    });
+
+    el.dialog.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
+        var items = Array.prototype.filter.call(el.dialog.querySelectorAll('input:not([type="hidden"]), button'), function (n) { return !n.hidden && !n.disabled; });
+        if (!items.length) return;
+        var first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (e.target === first || e.target === el.dialog)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
     });
 
     el.dialog.addEventListener('close', function () {
