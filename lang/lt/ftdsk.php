@@ -25,6 +25,7 @@ return [
     'beta_terms' => [
         'link' => 'beta sąlygomis',
         'title' => 'ftdsk beta sąlygos',
+        'translation_notice' => '', // RU: пометка «перевод; при расхождении действует литовский текст» — только в переводах, в lt пусто
         'updated' => 'Atnaujinta 2027-01-__.', // TODO Sergej: data prieš sujungimą
         'provider' => 'Paslaugą teikia :company, Lietuva.',
         'provider_with_code' => 'Paslaugą teikia :company (įmonės kodas :code), Lietuva.',

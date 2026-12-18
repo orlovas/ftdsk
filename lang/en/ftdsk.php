@@ -494,6 +494,30 @@ return [
         'revoke' => 'Revoke',
     ],
 
+    // Short beta terms (D-111). English DRAFT (Q-055), strictly following the Lithuanian text; the Lithuanian text prevails.
+    // To be checked by Sergej with a lawyer before the first external photographer (Q-080). See "translation_notice".
+    'beta_terms' => [
+        'link' => 'beta terms',
+        'title' => 'ftdsk beta terms',
+        // Shown under the title only where the text is not Lithuanian; Sergej approves the wording.
+        'translation_notice' => 'This is a translation. If the English and Lithuanian texts differ, the Lithuanian text applies.',
+        'updated' => 'Updated 2027-01-__.', // TODO Sergej: date before merging
+        'provider' => 'The service is provided by :company, Lithuania.',
+        'provider_with_code' => 'The service is provided by :company (company code :code), Lithuania.',
+        'report_label' => 'ftd.sk/pranesti',
+        'sections' => [
+            ['title' => 'What beta means', 'text' => 'ftdsk is still being built. During the beta the service is free, may change and sometimes may not work. We will notify you of important changes by email. Before we start charging, we will publish new terms and ask you to agree to them.'],
+            ['title' => 'Your photos', 'text' => 'The photos stay yours. We store originals unchanged in OVH storage in Poland, and a second copy in Hetzner storage in Germany. We store only one copy of RAW files. The reduced preview copies for the gallery are stored and served quickly by Bunny CDN, only from servers in the European Economic Area. We do not sell photos, show them in advertising, or pass them on to anyone else.'],
+            ['title' => 'Your responsibility', 'text' => 'Upload only photos you have the right to publish, and share galleries with those they are meant for. You are responsible for the passwords and links you send to clients. You are responsible, as the data controller, for the data of the people in the photos, and we process it only so that your galleries work.'],
+            ['title' => 'What is not allowed', 'text' => 'You may not upload content that violates the rights of others or the law: other people\'s photos without permission, intimate photos without the consent of the people in them, any content showing the sexual exploitation of children, incitement to violence or hatred. You may not use ftdsk as a file archive for things other than photos.'],
+            ['title' => 'Reports about content', 'text' => 'If you have seen illegal content in a gallery, report it through the form :report. We review a report within 2 working days, and obviously serious cases the same day. If a report is justified, we block the gallery, but we delete nothing. We email the gallery owner about why we blocked it, and they can object.'],
+            ['title' => 'Data about you', 'text' => 'We keep what is needed to provide the service: your email, your address ftd.sk/…, the profile details you enter (name, website, Instagram), the list of connected devices with the browser name, album titles and file names, and the IP addresses of sign-ins. We keep server logs with IP addresses for 30 days. Emails (sign-in links) are sent by Brevo. The person who maintains the service sees account data (email, album and file names, sizes), but not photos; each such view is written to a log. Deleted photos and galleries stop being visible immediately. For 14 days you can restore them from the trash, after that they are deleted permanently; they disappear from all copies, including backups, no later than 60 days after deletion. After ftdsk+ ends, we keep RAW files for 90 days, warning you 30 and 7 days before; then we delete them. If you want us to delete your whole account, write to us – we will delete it manually within a month.'],
+            ['title' => 'Limit of liability', 'text' => 'We do everything we can so that photos do not disappear: two copies with different providers, a daily database backup. We store only one copy of RAW files. Still, ftdsk is meant for delivering work to clients, not for archive storage, so keep your own copy too. During the beta, while the service is free, our liability is limited to €100, except for intent and gross negligence, and for consumers – as far as the law allows.'],
+            ['title' => 'Governing law', 'text' => 'The law of the Republic of Lithuania applies, and disputes are resolved in Lithuanian courts. If you are a consumer, you remain protected by the laws of your country.'],
+            ['title' => 'Contacts', 'text' => 'Questions, requests, reports of security vulnerabilities and approaches from authorities: hello@jodians.com (in Lithuanian and English).'],
+        ],
+    ],
+
     'slug' => [
         'length' => 'The address part must be :min to :max characters.',
         'format' => 'The address part can only contain lowercase Latin letters, digits and hyphens between them.',
