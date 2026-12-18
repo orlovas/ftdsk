@@ -12,7 +12,7 @@ use App\Mail\PlanEnding;
 use App\Mail\RawErasing;
 use App\Mail\ReportDecided;
 use App\Mail\VerifyEmail;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Support\Facades\App;
