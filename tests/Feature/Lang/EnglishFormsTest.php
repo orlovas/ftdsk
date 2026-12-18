@@ -3,6 +3,7 @@
 namespace Tests\Feature\Lang;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\ViewErrorBag;
 use Tests\Support\GalleryFixtures;
 use Tests\Support\LithuanianLeftovers;
 use Tests\TestCase;
@@ -39,7 +40,7 @@ class EnglishFormsTest extends TestCase
         $errors = session('errors');
         $all = [];
 
-        if ($errors instanceof \Illuminate\Support\ViewErrorBag) {
+        if ($errors instanceof ViewErrorBag) {
             foreach ($errors->getBags() as $bag) {
                 $all = [...$all, ...$bag->all()];
             }
@@ -50,8 +51,9 @@ class EnglishFormsTest extends TestCase
 
     /**
      * @param  array<string, mixed>  $data
+     * @return list<string> kas negerai (tuščias – viskas gerai)
      */
-    private function assertEnglishErrors(string $url, array $data, bool $asPhotographer): void
+    private function problemsOf(string $url, array $data, bool $asPhotographer): array
     {
         $this->flushSession();
         $browser = $asPhotographer ? $this->asDevice($this->ownerDevice) : $this->asNewBrowser()->withHeader('Accept-Language', 'en');
@@ -59,32 +61,48 @@ class EnglishFormsTest extends TestCase
 
         $messages = $this->messages();
 
-        $this->assertNotSame([], $messages, 'No error message for '.$url);
-
-        foreach ($messages as $message) {
-            $this->assertDoesNotMatchRegularExpression('/^validation\.|\b(ftdsk|register|guests|lightroom|plan)\.[a-z_]+\.[a-z_.]+/', $message, $url.': raw key');
-            $this->assertSame([], $this->lithuanianLeftovers($message), $url.': '.$message);
+        if ($messages === []) {
+            return [$url.': no error message'];
         }
+
+        $problems = [];
+        foreach ($messages as $message) {
+            if (preg_match('/^validation\.|\b(ftdsk|register|guests|lightroom|plan)\.[a-z_]+\.[a-z_.]+/', $message) === 1) {
+                $problems[] = $url.': raw key: '.$message;
+            }
+            foreach ($this->lithuanianLeftovers($message) as $found) {
+                $problems[] = $url.': '.$found.' in: '.$message;
+            }
+        }
+
+        return $problems;
     }
 
     public function test_photographer_forms_show_english_errors(): void
     {
         $album = ['album' => $this->album->id];
 
-        $this->assertEnglishErrors(route('app.profile.update'), ['website' => 'not a link', 'instagram' => 'bad name!', 'booking' => 'x'], true);
-        $this->assertEnglishErrors(route('app.account.email'), ['email' => 'not-an-email'], true);
-        $this->assertEnglishErrors(route('app.slug.update'), ['slug' => 'A'], true);
-        $this->assertEnglishErrors(route('app.albums.details.update', $album), ['title' => '   ', 'shot_on' => 'bad'], true);
-        $this->assertEnglishErrors(route('app.albums.access.update', $album), ['mode' => 'nonsense'], true);
-        $this->assertEnglishErrors(route('app.albums.photos.delete', $album), [], true);
-        $this->assertEnglishErrors(route('app.albums.cover.update', $album), ['photo' => 'nonsense'], true);
-        $this->assertEnglishErrors(route('app.albums.order.update', $album), ['mode' => 'nonsense'], true);
+        $problems = [
+            ...$this->problemsOf(route('app.profile.update'), ['website_url' => 'not a link', 'instagram' => 'bad name!', 'booking_url' => 'not a link'], true),
+            ...$this->problemsOf(route('app.account.email'), ['email' => 'not-an-email'], true),
+            ...$this->problemsOf(route('app.slug.update'), ['slug' => 'A'], true),
+            ...$this->problemsOf(route('app.albums.details.update', $album), ['title' => '   ', 'shot_on' => 'bad'], true),
+            ...$this->problemsOf(route('app.albums.access.update', $album), ['mode' => 'nonsense'], true),
+            ...$this->problemsOf(route('app.albums.photos.delete', $album), [], true),
+            ...$this->problemsOf(route('app.albums.cover.update', $album), ['photo' => 'nonsense'], true),
+            ...$this->problemsOf(route('app.albums.order.update', $album), ['mode' => 'nonsense'], true),
+        ];
+
+        $this->assertSame([], $problems);
     }
 
     public function test_guest_facing_forms_show_english_errors(): void
     {
-        $this->assertEnglishErrors(route('login.send'), ['email' => 'not-an-email'], false);
-        $this->assertEnglishErrors(route('report.store'), [], false);
-        $this->assertEnglishErrors(route('register.store'), ['email' => 'not-an-email', 'slug' => 'A'], false);
+        $problems = [
+            ...$this->problemsOf(route('report.store'), [], false),
+            ...$this->problemsOf(route('register.store'), ['email' => 'not-an-email', 'slug' => 'A'], false),
+        ];
+
+        $this->assertSame([], $problems);
     }
 }

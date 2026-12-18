@@ -64,13 +64,27 @@ class EnglishCabinetTest extends TestCase
 
     public function test_every_cabinet_screen_is_english(): void
     {
+        $problems = [];
+
         foreach ($this->screens() as $url) {
             $response = $this->asDevice($this->ownerDevice)->get($url);
+            $content = (string) $response->getContent();
 
-            $this->assertLessThan(500, $response->getStatusCode(), $url);
-            $this->assertSame([], $this->lithuanianLeftovers((string) $response->getContent()), $url);
-            $this->assertStringContainsString('<html lang="en"', (string) $response->getContent(), $url);
+            if ($response->getStatusCode() >= 500) {
+                $problems[] = $url.': status '.$response->getStatusCode();
+            }
+
+            // Kai kurie adresai grąžina JSON (pvz., /share būsena): HTML žymės tikrinamos tik puslapiams.
+            if (str_starts_with(ltrim($content), '<') && ! str_contains($content, '<html lang="en"')) {
+                $problems[] = $url.': page is not <html lang="en">';
+            }
+
+            foreach ($this->lithuanianLeftovers($content) as $found) {
+                $problems[] = $url.': '.$found;
+            }
         }
+
+        $this->assertSame([], $problems);
     }
 
     public function test_the_album_list_and_navigation_use_english_words(): void
