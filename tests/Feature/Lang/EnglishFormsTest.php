@@ -62,7 +62,7 @@ class EnglishFormsTest extends TestCase
         $messages = $this->messages();
 
         if ($messages === []) {
-            return [$url.': no error message (status '.$response->getStatusCode().', session keys: '.implode(',', array_keys(session()->all())).')'];
+            return [$url.': no error message (status '.$response->getStatusCode().', session keys: '.implode(',', array_keys(session()->all())).', errors: '.json_encode(session('errors')).')'];
         }
 
         $problems = [];
