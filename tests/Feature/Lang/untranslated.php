@@ -4,10 +4,4 @@
 // Sąrašas gali tik mažėti: išvertus raktą ar grupę į lang/en/, įrašą iš čia būtina pašalinti.
 return [
     'ftdsk.beta_terms.*',
-    'ftdsk.report.decision.*',
-    'ftdsk.report.mail.*',
-    'ftdsk.blocked.owner',
-    'ftdsk.blocked.label',
-    'ftdsk.blocked.reason',
-    'ftdsk.blocked.mail.*',
 ];
