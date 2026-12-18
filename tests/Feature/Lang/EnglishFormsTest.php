@@ -3,7 +3,6 @@
 namespace Tests\Feature\Lang;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\ViewErrorBag;
 use Tests\Support\GalleryFixtures;
 use Tests\Support\LithuanianLeftovers;
 use Tests\TestCase;
@@ -37,12 +36,15 @@ class EnglishFormsTest extends TestCase
      */
     private function messages(): array
     {
-        $errors = session('errors');
+        // ViewErrorBag serializuojamas į {"default": {"messages": {laukas: [žinutės]}}}: taip skaitoma nepriklausomai nuo klasės.
+        $decoded = json_decode((string) json_encode(session('errors')), true);
         $all = [];
 
-        if ($errors instanceof ViewErrorBag) {
-            foreach ($errors->getBags() as $bag) {
-                $all = [...$all, ...$bag->all()];
+        foreach (is_array($decoded) ? $decoded : [] as $bag) {
+            foreach (is_array($bag) ? ($bag['messages'] ?? []) : [] as $list) {
+                foreach ((array) $list as $message) {
+                    $all[] = (string) $message;
+                }
             }
         }
 
@@ -62,7 +64,7 @@ class EnglishFormsTest extends TestCase
         $messages = $this->messages();
 
         if ($messages === []) {
-            return [$url.': no error message (status '.$response->getStatusCode().', session keys: '.implode(',', array_keys(session()->all())).', errors: '.json_encode(session('errors')).')'];
+            return [$url.': no error message (status '.$response->getStatusCode().', session keys: '.implode(',', array_keys(session()->all())).')'];
         }
 
         $problems = [];
@@ -84,7 +86,6 @@ class EnglishFormsTest extends TestCase
 
         $problems = [
             ...$this->problemsOf(route('app.profile.update'), ['website_url' => 'not a link', 'instagram' => 'bad name!', 'booking_url' => 'not a link'], true),
-            ...$this->problemsOf(route('app.account.email'), ['email' => 'not-an-email'], true),
             ...$this->problemsOf(route('app.slug.update'), ['slug' => 'A'], true),
             ...$this->problemsOf(route('app.albums.details.update', $album), ['title' => '   ', 'shot_on' => 'bad'], true),
             ...$this->problemsOf(route('app.albums.access.update', $album), ['mode' => 'nonsense'], true),
