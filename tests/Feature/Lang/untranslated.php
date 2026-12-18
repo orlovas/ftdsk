@@ -17,11 +17,5 @@ return [
     'ftdsk.auth.*',
     'ftdsk.login.*',
     'ftdsk.status.*',
-    'ftdsk.albums.*',
-    'ftdsk.access.*',
-    'ftdsk.cover.*',
     'ftdsk.profile.*',
-    'ftdsk.upload.*',
-    'ftdsk.share.*',
-    'ftdsk.devices.*',
 ];
