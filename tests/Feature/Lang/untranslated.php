@@ -10,10 +10,4 @@ return [
     'ftdsk.blocked.label',
     'ftdsk.blocked.reason',
     'ftdsk.blocked.mail.*',
-    'ftdsk.albums.*',
-    'ftdsk.access.*',
-    'ftdsk.cover.*',
-    'ftdsk.upload.*',
-    'ftdsk.share.*',
-    'ftdsk.devices.*',
 ];
