@@ -5,7 +5,6 @@
 return [
     'ftdsk.nav.*',
     'ftdsk.home.*',
-    'ftdsk.beta_terms.*',
     'ftdsk.report.decision.*',
     'ftdsk.report.mail.*',
     'ftdsk.blocked.owner',
