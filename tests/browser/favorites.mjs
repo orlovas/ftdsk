@@ -1,0 +1,408 @@
+/*
+ * Svečio širdelių ir el. pašto lango (public/js/favorites.js) elgsenos patikra tikroje naršyklėje (docs/favorites.md).
+ *
+ *   CHROME=/kelias/iki/chrome node favorites.mjs
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const FAVORITES_JS = fs.readFileSync(path.join(ROOT, 'public/js/favorites.js'), 'utf8');
+const FTD_CSS = fs.readFileSync(path.join(ROOT, 'public/css/ftdsk.css'), 'utf8');
+
+const TEXTS = {
+    mark: 'Pažymėti nuotrauką :number',
+    email_title: 'Tavo el. paštas',
+    email_lead: 'Įrašyk el. paštą.',
+    email_label: 'El. paštas',
+    save: 'Išsaugoti',
+    cancel: 'Atšaukti',
+    change: ':email · Keisti',
+    gone: 'Nuotraukos nebėra.',
+    expired: 'Puslapis paseno.',
+    reload: 'Atnaujinti puslapį',
+    wait: 'Palauk :seconds s.',
+    failed: 'Nepavyko išsaugoti.',
+};
+
+const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
+
+function pageHtml({ ask = 'action', page = 'grid' } = {}) {
+    const config = {
+        ask,
+        csrf: 'test-csrf',
+        urls: {
+            state: '/g/favorites',
+            guest: '/g/favorites/guest',
+            submit: '/g/favorites/submit',
+            mark: '/g/favorites/{photo}',
+        },
+        texts: TEXTS,
+        page,
+    };
+
+    const head = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>`;
+    const dialog = `
+        <dialog class="dialog" id="favorites-dialog" aria-labelledby="favorites-dialog-title">
+            <form class="dialog__body" id="favorites-form" method="post" action="/g/favorites/guest">
+                <input type="hidden" name="_token" value="test-csrf">
+                <h2 class="title" id="favorites-dialog-title">${TEXTS.email_title}</h2>
+                <p class="muted" id="favorites-dialog-lead">${TEXTS.email_lead}</p>
+                <div class="stack stack--tight favorites-dialog__field">
+                    <label class="label" for="favorites-email-input">${TEXTS.email_label}</label>
+                    <input class="field stack__field" id="favorites-email-input" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email">
+                </div>
+                <p class="error" id="favorites-dialog-error" role="alert" hidden></p>
+                <div class="actions">
+                    <button class="button" type="submit">${TEXTS.save}</button>
+                    <button class="link link--button" type="button" id="favorites-dialog-cancel" value="cancel">${TEXTS.cancel}</button>
+                </div>
+            </form>
+        </dialog>
+        <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script>
+        <script src="/js/favorites.js" defer></script>`;
+
+    if (page === 'photo') {
+        return `${head}<body class="viewer">
+            <header class="bar">
+                <a class="link" href="/g">Atgal</a>
+                <span class="viewer__meta">
+                    <span>1 / 2</span>
+                    <button class="link link--button" type="button" id="favorites-email" hidden></button>
+                    <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+                </span>
+            </header>
+            <div class="favorites__bar" id="favorites-bar" hidden>
+                <p class="favorites__status" id="favorites-status" role="status" hidden></p>
+                <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
+            </div>
+            <main class="viewer__frame"><img class="viewer__image" src="/img/1.svg" width="800" height="600" style="--ratio: 1.3333" alt="1"></main>
+            ${dialog}</body></html>`;
+    }
+
+    return `${head}<body class="gallery"><main class="gallery__main">
+        <div class="gallery__head">
+            <h1 class="title">Galerija</h1>
+            <div class="gallery__meta">
+                <button class="link link--button" type="button" id="favorites-email" hidden></button>
+            </div>
+        </div>
+        <div class="favorites__bar" id="favorites-bar" hidden>
+            <p class="favorites__status" id="favorites-status" role="status" hidden></p>
+            <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
+        </div>
+        <ul class="grid" data-section="">
+            <li class="grid__item" id="p1" style="--ratio: 1.5">
+                <a class="grid__link" href="/g/p1"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="600" height="400" alt="1"></a>
+                <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+            </li>
+            <li class="grid__item" id="p2" style="--ratio: 0.6667">
+                <a class="grid__link" href="/g/p2"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="400" height="600" alt="2"></a>
+                <button class="heart" type="button" data-heart="p2" aria-pressed="false" aria-label="Pažymėti 2" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+            </li>
+        </ul>
+    </main>${dialog}</body></html>`;
+}
+
+function startServer() {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6" fill="#333"/></svg>';
+    const mock = {
+        ask: 'action',
+        guest: null,
+        marksByEmail: { 'ona@example.test': [], 'petras@example.test': ['p2'] },
+        stateRequests: 0,
+        nextMarkError: null,
+        nextGuestError: null,
+        nextStateError: null,
+        reset(opts = {}) {
+            this.ask = opts.ask || 'action';
+            this.guest = opts.guest || null;
+            this.marksByEmail = { 'ona@example.test': [], 'petras@example.test': ['p2'] };
+            this.stateRequests = 0;
+            this.nextMarkError = null;
+            this.nextGuestError = null;
+            this.nextStateError = null;
+        },
+        statePayload() {
+            return {
+                guest: this.guest ? { email: this.guest } : null,
+                ask: this.ask,
+                marks: this.guest ? [...(this.marksByEmail[this.guest] || [])] : [],
+                list: null,
+            };
+        },
+    };
+
+    const readJson = (req) => new Promise((resolve) => {
+        let raw = '';
+        req.on('data', (chunk) => { raw += chunk; });
+        req.on('end', () => {
+            try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); }
+        });
+    });
+
+    const sendJson = (res, status, body, headers = {}) => {
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+        res.end(body === null ? '' : JSON.stringify(body));
+    };
+
+    const server = http.createServer(async (req, res) => {
+        const url = new URL(req.url, 'http://127.0.0.1');
+        const pathname = url.pathname;
+
+        if (pathname === '/js/favorites.js') {
+            res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+            return res.end(FAVORITES_JS);
+        }
+        if (pathname === '/css/ftdsk.css') {
+            res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+            return res.end(FTD_CSS);
+        }
+        if (pathname === '/img/1.svg') {
+            res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+            return res.end(svg);
+        }
+        if (pathname === '/gallery' || pathname === '/gallery-entry' || pathname === '/photo') {
+            const html = pageHtml({
+                ask: pathname === '/gallery-entry' ? 'entry' : 'action',
+                page: pathname === '/photo' ? 'photo' : 'grid',
+            });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP });
+            return res.end(html);
+        }
+        if (pathname === '/g/favorites' && req.method === 'GET') {
+            mock.stateRequests += 1;
+            if (mock.nextStateError) {
+                const err = mock.nextStateError;
+                mock.nextStateError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            return sendJson(res, 200, mock.statePayload());
+        }
+        if (pathname === '/g/favorites/guest' && req.method === 'POST') {
+            const body = await readJson(req);
+            if (mock.nextGuestError) {
+                const err = mock.nextGuestError;
+                mock.nextGuestError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            const email = String(body.email || '').trim().toLowerCase();
+            if (!email.includes('@')) {
+                return sendJson(res, 422, { error: 'invalid_email', message: 'Patikrink el. pašto adresą.' });
+            }
+            mock.guest = email;
+            mock.marksByEmail[email] = mock.marksByEmail[email] || [];
+            return sendJson(res, 200, mock.statePayload());
+        }
+        const markMatch = pathname.match(/^\/g\/favorites\/([^/]+)$/);
+        if (markMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+            if (mock.nextMarkError) {
+                const err = mock.nextMarkError;
+                mock.nextMarkError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            if (!mock.guest) {
+                return sendJson(res, 403, { error: 'email_required', message: 'Įrašyk el. paštą.' });
+            }
+            const id = decodeURIComponent(markMatch[1]);
+            const marks = mock.marksByEmail[mock.guest] || [];
+            if (req.method === 'PUT' && !marks.includes(id)) marks.push(id);
+            if (req.method === 'DELETE') {
+                const idx = marks.indexOf(id);
+                if (idx !== -1) marks.splice(idx, 1);
+            }
+            mock.marksByEmail[mock.guest] = marks;
+            return sendJson(res, 200, { marked: req.method === 'PUT', count: marks.length, limit: null });
+        }
+
+        res.writeHead(404);
+        res.end('Not found');
+    });
+
+    return new Promise((resolve) => {
+        server.listen(0, '127.0.0.1', () => {
+            const { port } = server.address();
+            resolve({ server, mock, baseUrl: `http://127.0.0.1:${port}` });
+        });
+    });
+}
+
+async function flush(page) {
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 60)));
+}
+
+function assert(cond, message, problems) {
+    if (!cond) problems.push(message);
+}
+
+async function runGroup(browser, name, fn) {
+    const page = await browser.newPage();
+    const problems = [];
+    const cspViolations = [];
+    await page.exposeFunction('__recordCsp', (v) => cspViolations.push(v));
+    await page.evaluateOnNewDocument(() => {
+        document.addEventListener('securitypolicyviolation', (e) => {
+            window.__recordCsp(`${e.effectiveDirective}: ${e.blockedURI || e.sample || '(inline)'}`);
+        });
+    });
+    page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
+    try {
+        await fn(page, problems);
+    } catch (err) {
+        problems.push(err.message);
+    } finally {
+        await page.close();
+    }
+    for (const v of cspViolations) problems.push(`CSP pažeidimas: ${v}`);
+    const ok = problems.length === 0;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  favorites: ${name}${problems.slice(0, 4).map((p) => `\n      ${p}`).join('')}`);
+    return ok ? 0 : 1;
+}
+
+export async function favoritesChecks(browser) {
+    const { server, mock, baseUrl } = await startServer();
+    let failed = 0;
+
+    try {
+        failed += await runGroup(browser, 'action režimas, Esc fokusas, Enter pakartojimas, invalid_email ir 390 px tikslas', async (page, problems) => {
+            mock.reset({ ask: 'action' });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+
+            // 9. Telefone širdelės paspaudimo tikslas >= 44×44 px.
+            const box = await page.$eval('[data-heart="p1"]', (el) => {
+                const r = el.getBoundingClientRect();
+                return { width: r.width, height: r.height };
+            });
+            assert(box.width >= 44 && box.height >= 44, `390 px širdelė per maža: ${JSON.stringify(box)}`, problems);
+
+            // 1. action: paspaudimas -> 403 email_required -> dialogas, fokusas įvestyje; Esc -> grįžta ant širdelės.
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await flush(page);
+            assert(await page.evaluate(() => document.activeElement?.id) === 'favorites-email-input', 'fokusas turi būti el. pašto lauke', problems);
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-dialog').open), 'po Esc dialogas turi užsidaryti', problems);
+            assert(await page.evaluate(() => document.activeElement?.getAttribute('data-heart')) === 'p1', 'po Esc fokusas turi grįžti ant širdelės', problems);
+
+            // 3. invalid_email: dialogas lieka atviras, klaida matoma.
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => {
+                const input = document.getElementById('favorites-email-input');
+                input.type = 'text';
+                input.value = 'blogas';
+            });
+            await page.keyboard.press('Enter');
+            await flush(page);
+            const invalidState = await page.evaluate(() => ({
+                open: document.getElementById('favorites-dialog').open,
+                errHidden: document.getElementById('favorites-dialog-error').hidden,
+                errText: document.getElementById('favorites-dialog-error').textContent,
+            }));
+            assert(invalidState.open && !invalidState.errHidden && invalidState.errText.length > 0, `invalid_email turi palikti dialogą su klaida: ${JSON.stringify(invalidState)}`, problems);
+
+            // 5. Tab neišeina iš modalinio dialogo.
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-dialog')), 'Tab neturi išeiti iš dialogo', problems);
+
+            // 2. Teisingas adresas ir Enter -> POST guest -> pakartotas PUT -> aria-pressed=true.
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]')?.getAttribute('aria-pressed') === 'true');
+            const marked = await page.evaluate(() => ({
+                pressed: document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed'),
+                classMarked: document.getElementById('p1').classList.contains('is-marked'),
+                emailBtn: document.getElementById('favorites-email').textContent,
+            }));
+            assert(marked.pressed === 'true' && marked.classMarked, `nuotrauka turi būti pažymėta: ${JSON.stringify(marked)}`, problems);
+            assert(marked.emailBtn.includes('ona@example.test'), `adreso mygtukas turi rodyti adresą: ${marked.emailBtn}`, problems);
+
+            // 6. Adreso keitimas: perpiešia naujo svečio sąrašą (petras turi p2).
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'petras@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            const switched = await page.evaluate(() => ({
+                p1: document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed'),
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+                emailBtn: document.getElementById('favorites-email').textContent,
+            }));
+            assert(switched.p1 === 'false' && switched.p2 === 'true' && switched.emailBtn.includes('petras@example.test'), `pakeitus adresą turi pasikeisti žymos: ${JSON.stringify(switched)}`, problems);
+        });
+
+        failed += await runGroup(browser, 'entry režimas, nuotraukos puslapis ir klaidos (419, 429, 404, unavailable, guests_full)', async (page, problems) => {
+            // 4. entry režimas: dialogas atsidaro iškart įkėlus.
+            mock.reset({ ask: 'entry' });
+            await page.goto(`${baseUrl}/gallery-entry`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+
+            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7.
+            mock.guest = 'ona@example.test';
+            mock.nextMarkError = { status: 419, body: { message: 'CSRF expired' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-reload').hidden);
+            assert(document.body !== null, '', problems);
+            const s419 = await page.evaluate(() => ({
+                status: document.getElementById('favorites-status').textContent,
+                reloadHidden: document.getElementById('favorites-reload').hidden,
+            }));
+            assert(!s419.reloadHidden && s419.status === TEXTS.expired, `419 turi rodyti atnaujinimo mygtuką: ${JSON.stringify(s419)}`, problems);
+
+            mock.nextMarkError = { status: 429, body: null, headers: { 'Retry-After': '7' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('7'));
+
+            // 8. 404 -> tekstas ir pakartotinis GET state; guests_full -> tekstas; favorites_unavailable -> širdelės paslėptos.
+            const before404 = mock.stateRequests;
+            mock.nextMarkError = { status: 404, body: null };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction((n) => document.getElementById('favorites-status').textContent.includes('nebėra'), {}, before404);
+            await flush(page);
+            assert(mock.stateRequests > before404, 'po 404 turi perskaityti state', problems);
+
+            mock.nextMarkError = { status: 403, body: { error: 'guests_full', message: 'Svečių limitas pasiektas.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('limitas'));
+
+            mock.nextMarkError = { status: 403, body: { error: 'favorites_unavailable', message: 'Žymėjimas išjungtas.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').hidden === true);
+            const unavail = await page.evaluate(() => ({
+                heartHidden: document.querySelector('[data-heart="p1"]').hidden,
+                status: document.getElementById('favorites-status').textContent,
+            }));
+            assert(unavail.heartHidden && unavail.status.includes('išjungtas'), `favorites_unavailable turi paslėpti širdeles: ${JSON.stringify(unavail)}`, problems);
+
+            // Nuotraukos puslapis (page: photo).
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            await page.goto(`${baseUrl}/photo`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]')?.getAttribute('aria-pressed') === 'true');
+        });
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+
+    return failed;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+    const failed = await favoritesChecks(browser);
+    await browser.close();
+    process.exit(failed === 0 ? 0 : 1);
+}
