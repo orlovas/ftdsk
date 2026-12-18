@@ -1,0 +1,56 @@
+<?php
+
+// ftdsk+ pirkimas (B4, B10, B11, D-255, D-460). Visi tekstai – juodraštis (Q-055): Sergej skaito PR, teisininkas vėliau (T2).
+// Formą ir laiškus jungia stripe-checkout PR; angliškus parašo G (cabinet-en).
+return [
+    // RU: «Выбрать ftdsk+»
+    'title' => 'Rinktis ftdsk+',
+    'interval' => [
+        // RU: «:price в месяц»
+        'month' => ':price / mėn.',
+        // RU: «:price в год»
+        'year' => ':price / metus',
+    ],
+    'buyer' => [
+        // RU: «Покупаю как частное лицо»
+        'person' => 'Perku kaip privatus asmuo',
+        // RU: «Покупаю как фирма или индивидуальная деятельность (IV)»
+        'company' => 'Perku kaip įmonė ar individuali veikla',
+        // RU: «При покупке как фирма право отказа в течение 14 дней не действует.»
+        'company_no_withdrawal' => 'Perkant kaip įmonei ar individualiai veiklai, 14 dienų atsisakymo teisė netaikoma.',
+    ],
+    'field' => [
+        // RU: «Имя и фамилия»
+        'name' => 'Vardas ir pavardė',
+        // RU: «Название фирмы или деятельности»
+        'company_name' => 'Įmonės ar veiklos pavadinimas',
+        // RU: «Код фирмы или индивидуальной деятельности»
+        'company_code' => 'Įmonės ar individualios veiklos kodas',
+        // RU: «Код плательщика НДС (PVM), если есть»
+        'vat_code' => 'PVM mokėtojo kodas (jei yra)',
+        // RU: «Адрес»
+        'address' => 'Adresas',
+        // RU: «Страна»
+        'country' => 'Šalis',
+    ],
+    // RU: «Пока ftdsk+ продаём только покупателям с адресом в Литве. Бесплатный план работает для всех.»
+    'only_lithuania' => 'Kol kas ftdsk+ parduodame tik pirkėjams, kurių adresas Lietuvoje. Nemokamas planas veikia visiems.',
+    'consent' => [
+        // RU: «Соглашаюсь с условиями сервиса и политикой приватности.»
+        'terms' => 'Sutinku su paslaugos sąlygomis ir privatumo politika.',
+        // RU: «Прошу начать оказывать услугу сразу. Понимаю, что при отказе в течение 14 дней заплачу только за уже использованные дни.»
+        'immediate_start' => 'Prašau pradėti teikti paslaugą iš karto. Suprantu, kad atsisakęs per 14 dienų sumokėsiu tik už jau panaudotas dienas.',
+    ],
+    'window' => [
+        // RU: «Кнопка «Выбрать ftdsk+» появится :date, за :days дн. до конца бесплатного периода.»
+        'opens_at' => 'Mygtukas „Rinktis ftdsk+“ atsiras :date, likus :days d. iki nemokamo laikotarpio pabaigos.',
+        // RU: «Карту вводишь сейчас, :amount спишем :date, когда закончится бесплатный период. До этого можно отменить бесплатно.»
+        'trial' => 'Kortelę įvesi dabar, o :amount nuskaičiuosime :date, kai baigsis nemokamas laikotarpis. Iki tol gali atšaukti nemokamai.',
+        // RU: «:amount спишем сразу; оплаченный период начнётся :date.»
+        'charge_now_from' => ':amount nuskaičiuosime iš karto; apmokėtas laikotarpis prasidės :date.',
+        // RU: «:amount спишем сразу.»
+        'charge_now' => ':amount nuskaičiuosime iš karto.',
+    ],
+    // RU: «Перейти к оплате»
+    'submit' => 'Pereiti prie mokėjimo',
+];

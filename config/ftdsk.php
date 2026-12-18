@@ -9,6 +9,10 @@ $maxDevices = 3;
 // Iki kada galioja ftdsk+ pagal nutylėjimą (D-328): ir pakvietimo plan_until, ir tekstas lendinge.
 $planUntil = '2028-03-31';
 
+// ftdsk+ kainos centais (D-249, D-256: be PVM, galutinės): ir lendingo tekstas, ir mokėjimas (billing).
+$priceMonthlyCents = 1990;
+$priceYearlyCents = 19900;
+
 // Vienos nuotraukos kopijavimo riba (D-110, D-167): ją viršijus užduotis nutraukiama, o eilės retry_after (žemiau ir
 // config/queue.php) turi būti didesnis, kitaip eilė tą pačią nuotrauką atiduotų antram darbuotojui.
 $archiveCopyTimeout = 10 * 60;
@@ -856,11 +860,23 @@ return [
         'expire_at' => '03:40',
     ],
 
+    // ftdsk+ mokėjimas per Stripe (D-458, B10). docs/billing.md.
+    'billing' => [
+        // „Rinktis ftdsk+“ atsiranda tiek dienų prieš plan_until (B10); anksčiau mygtuko nėra.
+        'window_days' => 30,
+        // Stripe Checkout: subscription_data.trial_end turi būti bent tiek valandų į priekį (Stripe API, 2026-12-18).
+        'trial_end_min_hours' => 48,
+        // Checkout sesijos expires_at (Stripe leidžia 30 min.–24 val.); tiek pridedama prie trial_end minimumo atsargai.
+        'checkout_session_minutes' => 60,
+        // Stripe-Signature laiko riba abiem kryptimis (Stripe bibliotekų numatytoji – 5 min.).
+        'webhook_tolerance_seconds' => 300,
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
-        'price_monthly_cents' => 1990,
-        'price_yearly_cents' => 19900,
+        'price_monthly_cents' => $priceMonthlyCents,
+        'price_yearly_cents' => $priceYearlyCents,
         'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,
