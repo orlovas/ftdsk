@@ -1,6 +1,6 @@
 <?php
 
-// Plan validity (LIM2). Draft (Q-055); keys match lang/lt/plan.php. The final lt and en texts are written by LIM5.
+// Plan validity (LIM2). The lt texts were approved by Sergej (2026-12-18); keys match lang/lt/plan.php.
 return [
     'mail' => [
         // lt has no plural forms ("d."), so the number of days stands alone: no "1 days".

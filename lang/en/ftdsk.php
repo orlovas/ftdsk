@@ -41,7 +41,7 @@ return [
             'subject' => 'Decision on your report',
             'actioned' => 'the gallery has been blocked',
             'rejected' => 'no action was taken',
-            'text' => 'We have reviewed your report about :url. Decision: :decision. Reason: :reason. If you disagree, you can contact the Communications Regulatory Authority (the digital services coordinator) or go to court.',
+            'text' => 'We have reviewed your report about :url. Decision: :decision. Reason: :reason. If you disagree, you can contact the Communications Regulatory Authority of the Republic of Lithuania (the digital services coordinator) or go to court.',
         ],
         'mail' => [
             'subject' => 'We received your report',
@@ -62,7 +62,7 @@ return [
         'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
         'mail' => [
             'subject' => 'Your gallery has been blocked',
-            'text' => 'Your gallery “:title” (:url) was blocked on :date. What we restricted: the gallery is unavailable to guests, the files were not deleted. Why: :reason. The decision was made by a person; we did not use automated means. If you disagree, reply to this email – we will review it. You can also contact the Communications Regulatory Authority or go to court.',
+            'text' => 'Your gallery “:title” (:url) was blocked on :date. What we restricted: the gallery is unavailable to guests, the files were not deleted. Why: :reason. The decision was made by a person; we did not use automated means. If you disagree, reply to this email – we will review it. You can also contact the Communications Regulatory Authority of the Republic of Lithuania or go to court.',
         ],
     ],
 
