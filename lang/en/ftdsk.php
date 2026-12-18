@@ -6,6 +6,138 @@ return [
 
     'brand' => 'ftdsk',
 
+    'nav' => [
+        'albums' => 'Albums',
+        'devices' => 'Devices',
+        'profile' => 'Profile',
+        'trash' => 'Trash',
+    ],
+
+    'home' => [
+        'title' => 'Photo galleries for photographers',
+        'text' => 'Sign-up by invitation only.',
+    ],
+
+    // Account email change (D-208). Draft (Q-055).
+    'email_change' => [
+        'confirm' => [
+            'title' => 'Change email?',
+            'lead' => 'Your account email will be changed to :email. You will use it to sign in to ftdsk.',
+            'devices' => 'All connected devices will be signed out: sign in again with the new email.',
+            'button' => 'Change email',
+        ],
+        'done' => [
+            'title' => 'Email changed',
+            'text' => 'All devices are signed out. Sign in with the new email.',
+        ],
+        'unusable' => [
+            'title' => 'Link not valid',
+            'not_found' => 'There is no such link. Check that you copied all of it.',
+            'expired' => 'The link has already been used, replaced by a newer one, or has expired.',
+            'taken' => 'This email is already in use, so it cannot be set.',
+        ],
+        'changed_mail' => [
+            'subject' => 'Your ftdsk account email was changed',
+            'text' => 'The email of your ftdsk account was changed to a different address, and all connected devices were signed out.',
+            'help' => 'If you did not do this, reply to this email right away.',
+        ],
+        'mail' => [
+            'subject' => 'Confirm your new email for ftdsk',
+            'lead' => 'A request was made to change the ftdsk account email to this address. To confirm, open the link:',
+            'expires' => 'The link is valid for :hours h and works once.',
+            'ignore' => 'If you did not request this, you do not need to do anything: the email will not change without confirmation.',
+        ],
+    ],
+
+    'invite' => [
+        'title' => 'Invitation to ftdsk',
+        'lead' => 'Press the button and this device will be connected to your account. There is no sign-up form.',
+        'button' => 'Start',
+        'email_hint' => 'You will use this address to sign in on another device and to get emails about the end of ftdsk+.',
+        'terms' => 'By pressing "Start" you agree to the',
+        'devices_left' => 'Devices this link can still be used on: :count.',
+        'computer_hint' => 'It is easier to upload photos from a computer. You can open the same link there too.',
+
+        'unusable' => [
+            'title' => 'Invitation not valid',
+            'not_found' => 'There is no such invitation. Check that you copied the whole link.',
+            'expired' => 'The invitation has expired. Ask for a new link.',
+            'exhausted' => 'This link has already been used on all the devices it allows. Revoke one of them under "Devices" or ask for a new link.',
+            'email_login' => 'This account is already signed in by email, so the invitation link no longer works. Connect the new device by email.',
+        ],
+
+        'in_app' => [
+            'title' => 'Open the link in your browser',
+            'text' => 'Instagram and Messenger open links in their own window, where sign-in is not kept. Copy the link and open it in Safari or Chrome.',
+        ],
+    ],
+
+    'auth' => [
+        'required' => [
+            'title' => 'Sign-in required',
+            'text' => 'This device is not connected to an account. Open your invitation link or sign in by email.',
+        ],
+    ],
+
+    // Signing in on a new device with a link from an email (D-073).
+    'login' => [
+        'title' => 'Sign in',
+        'link' => 'Sign in by email',
+        'lead' => 'Enter the email you gave to ftdsk. We will send a link that connects this device to your account.',
+        'send' => 'Send link',
+        'sent' => [
+            'title' => 'Check your email',
+            'text' => 'If :email is an ftdsk account address, we have sent a sign-in link there. Open it on this device within :minutes min.',
+            'missing' => 'No email? Wait a few minutes and check your spam folder.',
+            'again' => 'Enter a different address',
+        ],
+        'confirm' => [
+            'title' => 'Sign in on this device?',
+            'lead' => 'Press the button and this device will be connected to the account :email.',
+            'button' => 'Sign in',
+            'replaces' => 'An account can have at most :max devices, so the least recently used one will be signed out: :device (last used :when).',
+        ],
+        'unusable' => [
+            'title' => 'Link not valid',
+            'not_found' => 'There is no such link. Check that you copied all of it.',
+            'expired' => 'The link has already been used or has expired.',
+            'again' => 'Get a new link',
+        ],
+        'mail' => [
+            'subject' => 'Signing in to ftdsk',
+            'lead' => 'To sign in to ftdsk, open this link on the device you want to connect:',
+            'expires' => 'The link is valid for :minutes min and works once.',
+            'ignore' => 'If you did not ask to sign in, you do not need to do anything: no one can sign in without this link.',
+        ],
+    ],
+
+    // Album statuses: the same words everywhere (D-123).
+    'status' => [
+        'uploading' => 'Uploading',
+        'processing' => 'Processing',
+        'ready' => 'Ready',
+        'two_copies' => 'Two copies',
+    ],
+
+    'profile' => [
+        'title' => 'Profile',
+        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'display_name' => 'Name or studio name',
+        'display_name_hint' => 'If empty, the address part of your gallery is shown.',
+        'website' => 'Website',
+        'website_hint' => 'For example, https://yourwebsite.com',
+        'instagram' => 'Instagram',
+        'instagram_hint' => 'Account name only, without @ and without a link.',
+        'booking' => 'Link for booking a shoot',
+        'booking_hint' => 'A page or form on your website. Guests open it with the "Book a shoot" button.',
+        'save' => 'Save',
+        'saved' => 'Saved.',
+        'display_name_invalid' => 'Enter a name of up to :max characters on one line.',
+        'website_invalid' => 'Enter a website address, for example https://yourwebsite.com',
+        'instagram_invalid' => 'Enter only the Instagram account name: letters, digits, periods and underscores.',
+        'booking_invalid' => 'Enter a link to a page, for example https://yourwebsite.com/booking. An email address or phone number will not work.',
+    ],
+
     'report' => [
         'link' => 'Report',
         'title' => 'Report illegal content',
