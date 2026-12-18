@@ -1,6 +1,6 @@
 <?php
 
-// Tarifo galiojimas (LIM2). Tekstai – juodraštis (Q-055); galutinius lt ir en parašo LIM5.
+// Tarifo galiojimas (LIM2). Tekstus patvirtino Sergej (2026-12-18).
 return [
     'mail' => [
         // RU: «ftdsk+ закончится через :days д.»
