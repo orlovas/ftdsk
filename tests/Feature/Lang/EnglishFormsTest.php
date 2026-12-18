@@ -57,12 +57,12 @@ class EnglishFormsTest extends TestCase
     {
         $this->flushSession();
         $browser = $asPhotographer ? $this->asDevice($this->ownerDevice) : $this->asNewBrowser()->withHeader('Accept-Language', 'en');
-        $browser->post($url, $data);
+        $response = $browser->post($url, $data);
 
         $messages = $this->messages();
 
         if ($messages === []) {
-            return [$url.': no error message'];
+            return [$url.': no error message (status '.$response->getStatusCode().', session keys: '.implode(',', array_keys(session()->all())).')'];
         }
 
         $problems = [];
