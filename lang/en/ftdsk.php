@@ -36,12 +36,34 @@ return [
             'good_faith' => 'Confirm that the information is accurate and complete.',
             'expired' => 'The form has expired or was already sent, so the report was not sent. Check your details and press "Submit report" again.',
         ],
+        // Template B (10-LEGAL-PACKAGE 6.5). Draft (Q-055): to be checked by a lawyer.
+        'decision' => [
+            'subject' => 'Decision on your report',
+            'actioned' => 'the gallery has been blocked',
+            'rejected' => 'no action was taken',
+            'text' => 'We have reviewed your report about :url. Decision: :decision. Reason: :reason. If you disagree, you can contact the Communications Regulatory Authority (the digital services coordinator) or go to court.',
+        ],
+        'mail' => [
+            'subject' => 'We received your report',
+            'received' => 'We received your report about the content at :url (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
+            // Q-098: the address is not on ftd.sk – the letter has no link.
+            'received_external' => 'We received your report about the content you indicated (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
+            'signature' => '– ftdsk, MB Jodian',
+        ],
     ],
 
+    // Operator block (D-272). The letter is 10-LEGAL-PACKAGE 6.5, template C; "you", as in the template. Draft (Q-055).
     'blocked' => [
         'title' => 'Gallery unavailable',
         'guest' => 'This gallery is currently unavailable.',
+        'owner' => 'The gallery was blocked on :date: guests cannot see it, the files were not deleted. Reason: :reason. If you disagree, reply to the email you received or write to :email.',
+        'label' => 'Blocked',
+        'reason' => ':facts; basis – :basis',
         'upload_forbidden' => 'Files cannot be uploaded to a blocked gallery.',
+        'mail' => [
+            'subject' => 'Your gallery has been blocked',
+            'text' => 'Your gallery “:title” (:url) was blocked on :date. What we restricted: the gallery is unavailable to guests, the files were not deleted. Why: :reason. The decision was made by a person; we did not use automated means. If you disagree, reply to this email – we will review it. You can also contact the Communications Regulatory Authority or go to court.',
+        ],
     ],
 
     'gallery' => [
