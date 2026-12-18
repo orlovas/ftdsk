@@ -112,6 +112,35 @@ class StripeSignatureTest extends TestCase
         }
     }
 
+    public function test_two_timestamps_are_rejected_even_if_one_signature_matches(): void
+    {
+        $old = $this->now - 3600;
+        $header = 't='.$old.',v1='.$this->sign($old, self::PAYLOAD, self::SECRET).',t='.$this->now;
+
+        $this->assertFalse(StripeSignature::verify(self::PAYLOAD, $header, self::SECRET));
+
+        $header = 't='.$this->now.',t='.$this->now.',v1='.$this->sign($this->now, self::PAYLOAD, self::SECRET);
+
+        $this->assertFalse(StripeSignature::verify(self::PAYLOAD, $header, self::SECRET));
+    }
+
+    public function test_odd_timestamps_are_rejected(): void
+    {
+        foreach (['99999999999999999999', '+'.$this->now, '-'.$this->now, $this->now.'.0', ' '] as $t) {
+            $header = 't='.$t.',v1='.$this->sign($this->now, self::PAYLOAD, self::SECRET);
+
+            $this->assertFalse(StripeSignature::verify(self::PAYLOAD, $header, self::SECRET), "t: {$t}");
+        }
+    }
+
+    public function test_spaces_around_entries_are_allowed_but_the_signature_is_compared_exactly(): void
+    {
+        $v1 = $this->sign($this->now, self::PAYLOAD, self::SECRET);
+
+        $this->assertTrue(StripeSignature::verify(self::PAYLOAD, ' t='.$this->now.' , v1='.$v1.' ', self::SECRET));
+        $this->assertFalse(StripeSignature::verify(self::PAYLOAD, 't='.$this->now.',v1='.strtoupper($v1), self::SECRET));
+    }
+
     public function test_an_empty_secret_never_accepts(): void
     {
         $header = 't='.$this->now.',v1='.$this->sign($this->now, self::PAYLOAD, '');

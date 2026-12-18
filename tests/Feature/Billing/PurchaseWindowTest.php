@@ -54,6 +54,28 @@ class PurchaseWindowTest extends TestCase
         $this->assertNull($start->periodStart);
     }
 
+    public function test_plus_ending_exactly_now_buys_now(): void
+    {
+        $start = PurchaseWindow::forAccount($this->account(Plan::Plus, Carbon::now()));
+
+        $this->assertTrue($start->available);
+        $this->assertNull($start->trialEnd);
+        $this->assertNull($start->periodStart);
+    }
+
+    public function test_a_window_shorter_than_stripe_minimum_charges_now_as_soon_as_it_opens(): void
+    {
+        config(['ftdsk.billing.window_days' => 1]);
+        $until = Carbon::now()->addDay();
+
+        $start = PurchaseWindow::forAccount($this->account(Plan::Plus, $until));
+
+        $this->assertTrue($start->available);
+        $this->assertNull($start->trialEnd);
+        $this->assertNotNull($start->periodStart);
+        $this->assertTrue($start->periodStart->equalTo($until));
+    }
+
     public function test_more_than_window_before_the_end_the_button_is_hidden_until_it_opens(): void
     {
         $until = Carbon::now()->addDays(30)->addSecond();
