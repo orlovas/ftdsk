@@ -14,7 +14,8 @@ use LogicException;
  * processed_at rašomi vienoje transakcijoje po eilutės užrakto, todėl du vienalaikiai pristatymai neįvykdo to paties dukart.
  *
  * Nežinomi tipai (nėra config ftdsk.billing.webhook_handlers) tik užrašomi kaip apdoroti, be turinio. Gyvo režimo įvykiai
- * nevykdomi, kol ftdsk.billing.allow_live_events išjungta: kol kas tik Stripe test režimas.
+ * nevykdomi ir nežymimi apdorotais, kol ftdsk.billing.allow_live_events išjungta (kol kas tik Stripe test režimas): įjungus juos
+ * bus galima pakartoti iš Stripe.
  */
 final class StripeEventProcessor
 {
@@ -35,9 +36,11 @@ final class StripeEventProcessor
                 return;
             }
 
-            if (! $event->live || config('ftdsk.billing.allow_live_events')) {
-                $this->handler($event->type)?->handle($event);
+            if ($event->live && ! config('ftdsk.billing.allow_live_events')) {
+                return;
             }
+
+            $this->handler($event->type)?->handle($event);
 
             $row->processed_at = Carbon::now();
             $row->save();
