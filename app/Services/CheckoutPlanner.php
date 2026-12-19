@@ -55,7 +55,8 @@ final class CheckoutPlanner
         );
     }
 
-    private function priceId(Account $account, BillingInterval $interval): string
+    /** Price id šiai paskyrai ir intervalui: pakviestiems – su kainos garantija (D-269), kitiems – įprastas. */
+    public function priceId(Account $account, BillingInterval $interval): string
     {
         $locked = $account->price_locked_until !== null && ! $account->price_locked_until->copy()->endOfDay()->isPast();
         $key = $interval->value.'/'.($locked ? 'invited' : 'normal');
