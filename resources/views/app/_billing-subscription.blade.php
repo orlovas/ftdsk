@@ -1,6 +1,8 @@
 <section class="stack" aria-labelledby="billing-sub-heading">
     <h2 class="subtitle" id="billing-sub-heading">{{ __('billing.sub.heading') }}</h2>
 
+    <p>{{ __('billing.subscribed') }}</p>
+
     @if (session('billing_done'))
         <p role="status">{{ __('billing.sub.done.'.session('billing_done')) }}</p>
     @endif

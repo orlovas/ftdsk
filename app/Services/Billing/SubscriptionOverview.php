@@ -35,24 +35,24 @@ final class SubscriptionOverview
         $lines = [];
 
         if ($trialing && $cancelled) {
-            $lines[] = __('billing.sub.cancelled_trial');
+            $lines[] = $this->text('billing.sub.cancelled_trial');
         } elseif ($trialing) {
-            $lines[] = __('billing.sub.trial');
+            $lines[] = $this->text('billing.sub.trial');
         } elseif ($cancelled && $end !== null) {
-            $lines[] = __('billing.sub.cancelled', ['date' => $end]);
+            $lines[] = $this->text('billing.sub.cancelled', ['date' => $end]);
         } elseif ($end !== null) {
-            $lines[] = __('billing.sub.until', ['date' => $end]);
+            $lines[] = $this->text('billing.sub.until', ['date' => $end]);
 
             // Kita suma – tik veikiančiai prenumeratai: past_due/unpaid kitos datos tikrai nežinome.
             if ($account->subscription_status === 'active') {
-                $lines[] = __('billing.sub.next', ['amount' => $details->amountCents === null ? $this->amount($interval, $locale) : Euro::format($details->amountCents, $locale), 'date' => $end]);
+                $lines[] = $this->text('billing.sub.next', ['amount' => $details->amountCents === null ? $this->amount($interval, $locale) : Euro::format($details->amountCents, $locale), 'date' => $end]);
             }
         }
 
         return [
-            'plan' => __('billing.sub.plan.'.$interval->value),
+            'plan' => $this->text('billing.sub.plan.'.$interval->value),
             'lines' => $lines,
-            'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : __('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
+            'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : $this->text('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
             'pending' => $pending,
             'canCancel' => $live && ! $cancelled,
             'canResume' => $live && $cancelled && ! $trialing && $account->plan_until !== null && ! $account->plan_until->isPast(),
@@ -84,9 +84,9 @@ final class SubscriptionOverview
         foreach (BillingInterval::cases() as $interval) {
             foreach ((array) config('ftdsk.billing.prices.'.$interval->value) as $priceId) {
                 if (is_string($priceId) && $priceId !== '' && $priceId === $details->pendingPriceId) {
-                    return __('billing.sub.pending', [
+                    return $this->text('billing.sub.pending', [
                         'date' => $this->date(Carbon::createFromTimestampUTC($details->pendingAt), $locale),
-                        'plan' => __('billing.sub.plan.'.$interval->value),
+                        'plan' => $this->text('billing.sub.plan.'.$interval->value),
                         'amount' => $this->amount($interval, $locale),
                     ]);
                 }
@@ -104,5 +104,15 @@ final class SubscriptionOverview
     private function date(Carbon $at, string $locale): string
     {
         return $at->copy()->utc()->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
+    }
+
+    /**
+     * @param  array<string, string>  $replace
+     */
+    private function text(string $key, array $replace = []): string
+    {
+        $text = __($key, $replace);
+
+        return is_string($text) ? $text : $key;
     }
 }

@@ -57,8 +57,8 @@ return [
     'plan' => 'Planas',
     // RU: «условия»
     'terms_link' => '(sąlygos)',
-    // RU: «У тебя уже оформлена подписка на ftdsk+. Управление картой и отменой появится в кабинете позже.»
-    'subscribed' => 'Prenumerata ftdsk+ jau aktyvi. Kortelės ir atšaukimo valdymas kabinete atsiras vėliau.',
+    // RU: «У тебя уже оформлена подписка на ftdsk+.»
+    'subscribed' => 'Prenumerata ftdsk+ jau aktyvi.',
     // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
     'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
     'return' => [
