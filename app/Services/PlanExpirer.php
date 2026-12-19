@@ -6,10 +6,12 @@ use App\Alerts\RawNoticeAlerts;
 use App\Enums\ActorType;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
+use App\Jobs\SendBillingNotice;
 use App\Jobs\SendPlanNotice;
 use App\Jobs\SendRawEraseNotice;
 use App\Models\Account;
 use App\Models\Album;
+use App\Services\Billing\Renewal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * ftdsk+ galiojimo pabaiga (D-327, LIM2): paskyra perkeliama į Free ir išsiunčiami laiškai prieš pabaigą.
  *
+ * Pratęsiamam (mokančiam) ftdsk+ laiškai „baigiasi“ nesiunčiami: žr. Renewal.
  * Perkėlimas keičia tik tarifą: nuotraukos, albumai ir galerijos lieka, apimtis nemažinama, o nauji failai keliami pagal Free
  * ribas (Quota). Pati komanda nieko netrina; vienintelis terminas – RAW: po 90 dienų juos ištrina TrashPurger (D-354). Kiti
  * tarifo trynimo terminai (D-064, D-264) iki betos pabaigos nevykdomi.
@@ -24,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class PlanExpirer
 {
-    public function __construct(private readonly ActionLog $log, private readonly RawNoticeAlerts $alerts) {}
+    public function __construct(private readonly ActionLog $log, private readonly RawNoticeAlerts $alerts, private readonly Renewal $renewal) {}
 
     /**
      * @return int kiek paskyrų perkelta į Free
@@ -79,16 +82,28 @@ final class PlanExpirer
                 ->whereNotNull('email')
                 ->whereBetween('plan_until', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
                 ->orderBy('id')
-                ->get(['id', 'plan_until']);
+                ->get(['id', 'plan_until', 'stripe_subscription_id', 'subscription_status', 'subscription_cancel_at', 'subscription_interval']);
 
             foreach ($accounts as $account) {
+                // Pratęsiamas pats: „ftdsk+ baigiasi“ jam netinka; metiniam – tik priminimas apie pratęsimą (D-292).
+                $renews = $this->renewal->renews($account);
+
+                if ($renews && ! ($this->renewal->yearly($account) && (int) $days === (int) config('ftdsk.billing.renewal_reminder_days'))) {
+                    continue;
+                }
+
                 $key = 'plan-notice:'.$account->id.':'.$account->plan_until?->format('Y-m-d').':'.$days;
 
                 if (! Cache::add($key, true, Carbon::now()->addDays(3))) {
                     continue;
                 }
 
-                SendPlanNotice::dispatch($account->id, (int) $days);
+                if ($renews) {
+                    SendBillingNotice::dispatch($account->id, 'renewal');
+                } else {
+                    SendPlanNotice::dispatch($account->id, (int) $days);
+                }
+
                 $queued++;
             }
         }

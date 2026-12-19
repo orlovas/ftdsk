@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Jobs\SendBillingNotice;
 use Illuminate\Support\Carbon;
 
 /**
@@ -10,7 +11,7 @@ use Illuminate\Support\Carbon;
  * idempotentiškas ir be papildomos lentelės: naujas plan_until = max(dabartinis, naujo laikotarpio pradžia + grace_days);
  * naujo laikotarpio pradžia sutampa su ankstesnio pabaiga, todėl pakartotas įvykis rezultato nekeičia. Pirmas mokėjimas (subscription_create) plano neturi ką
  * pratęsti: plano dar nėra. Kitos nei užrašytoji prenumeratos sąskaita (D-491) ir ftdsk+ be pabaigos nekeičiami.
- * Laiškas klientui – billing-mail.
+ * Laiškas klientui (SendBillingNotice) išeina tik kai plan_until iš tiesų pasikeitė, todėl pakartotas įvykis antro laiško nedaro.
  */
 final class InvoicePaymentFailedHandler implements WebhookHandler
 {
@@ -36,6 +37,7 @@ final class InvoicePaymentFailedHandler implements WebhookHandler
         if ($until->greaterThan($account->plan_until)) {
             $account->plan_until = $until;
             $account->save();
+            SendBillingNotice::dispatch($account->id, 'payment_failed')->afterCommit();
         }
     }
 }
