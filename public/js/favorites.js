@@ -182,7 +182,7 @@
         if (unavailable) {
             filterOnly = false;
             el.hearts.forEach(function (btn) { btn.hidden = true; });
-            el.emailBtn.hidden = true;
+            if (el.emailBtn) el.emailBtn.hidden = true;
             renderFilter(Object.create(null));
             renderList();
             return;
@@ -193,11 +193,13 @@
             btn.hidden = false;
             applyHeartElement(btn, !!marked[btn.getAttribute('data-heart')]);
         });
-        if (state.guest && state.guest.email) {
-            el.emailBtn.textContent = texts.change.replace(':email', state.guest.email);
-            el.emailBtn.hidden = false;
-        } else {
-            el.emailBtn.hidden = true;
+        if (el.emailBtn) {
+            if (state.guest && state.guest.email) {
+                el.emailBtn.textContent = texts.change.replace(':email', state.guest.email);
+                el.emailBtn.hidden = false;
+            } else {
+                el.emailBtn.hidden = true;
+            }
         }
         renderFilter(marked);
         renderList();
@@ -289,7 +291,7 @@
         var btn = e.target.closest ? e.target.closest('[data-heart]') : null;
         if (btn) applyMark(btn, btn.getAttribute('aria-pressed') !== 'true');
     });
-    el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
+    if (el.emailBtn) el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
     if (el.filter) el.filter.addEventListener('click', function () { filterOnly = !filterOnly; render(); });
     if (el.filterReset) el.filterReset.addEventListener('click', function () {
         filterOnly = false;
@@ -397,13 +399,23 @@
         if (resolve) resolve(saved);
         if (action) action();
     });
+    function isSafeLocalPath(path) {
+        return typeof path === 'string' && path.indexOf('/') === 0 && path.indexOf('//') !== 0;
+    }
+
     document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
+        if (config.page !== 'raw' && !document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
     });
     window.ftdskFavorites = {
         askEmail: function (leadText) {
             return new Promise(function (resolve) { openDialog(null, document.activeElement, leadText, resolve); });
         },
     };
-    loadState(true);
+    if (config.page !== 'raw') {
+        var afterEmail = isSafeLocalPath(config.afterEmail) ? config.afterEmail : null;
+        if (afterEmail) {
+            openDialog(function () { window.location.assign(afterEmail); }, null, texts.download_email_lead, null);
+        }
+        loadState(!afterEmail);
+    }
 })();

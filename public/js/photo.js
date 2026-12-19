@@ -53,19 +53,35 @@
     }
 
     // Serveris išduoda naują 15 min. nuorodą, paskui failas parsiunčiamas tiesiai iš saugyklos (jai reikia CORS GET).
-    function fetchFile() {
+    function fetchFile(retried) {
         var signal = aborter ? aborter.signal : undefined;
 
         return fetch(link.href, { headers: { Accept: 'application/json' }, signal: signal })
-            .then(succeeded)
-            .then(function (response) { return response.json(); })
-            .then(function (issued) {
-                return fetch(issued.url, { credentials: 'omit', signal: signal })
-                    .then(succeeded)
-                    .then(function (response) { return response.blob(); })
-                    .then(function (blob) {
-                        return new File([blob], issued.name, { type: issued.type });
+            .then(function (response) {
+                if (response.status === 403 && !retried && window.ftdskFavorites && typeof window.ftdskFavorites.askEmail === 'function') {
+                    return response.json().catch(function () { return null; }).then(function (data) {
+                        if (data && data.error === 'download_email_required') {
+                            return window.ftdskFavorites.askEmail(data.message || null).then(function (saved) {
+                                if (!saved) {
+                                    throw { cancelled: true };
+                                }
+
+                                return fetchFile(true);
+                            });
+                        }
+
+                        throw new Error('HTTP ' + response.status);
                     });
+                }
+
+                return succeeded(response).json().then(function (issued) {
+                    return fetch(issued.url, { credentials: 'omit', signal: signal })
+                        .then(succeeded)
+                        .then(function (fileResponse) { return fileResponse.blob(); })
+                        .then(function (blob) {
+                            return new File([blob], issued.name, { type: issued.type });
+                        });
+                });
             });
     }
 
@@ -170,15 +186,24 @@
         fetchStartedAt = clickedAt;
         aborter = window.AbortController ? new window.AbortController() : null;
         link.textContent = config.saving;
-        fetchFile().then(function (fetched) {
+        fetchFile(false).then(function (fetched) {
             if (turn === owner) {
                 link.textContent = label;
                 offer(fetched, owner, clickedAt, true);
             }
-        }, function () {
-            if (turn === owner) {
-                plainDownload();
+        }, function (error) {
+            if (turn !== owner) {
+                return;
             }
+
+            if (error && error.cancelled) {
+                phase = 'idle';
+                link.textContent = label;
+
+                return;
+            }
+
+            plainDownload();
         });
     });
 })();
