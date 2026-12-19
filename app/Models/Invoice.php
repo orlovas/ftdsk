@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Enums\BuyerType;
 use App\Enums\InvoiceKind;
 use App\Exceptions\InvoiceIsImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,7 +55,7 @@ class Invoice extends Model
 
     public const UPDATED_AT = null;
 
-    /** Vieninteliai stulpeliai, kuriuos galima užpildyti po išdavimo ir tik kartą. */
+    /** Vieninteliai stulpeliai, kuriuos galima užpildyti po išdavimo, tik kartą ir kartu; abėcėlės tvarka. */
     private const array PDF_COLUMNS = ['pdf_path', 'pdf_sha256'];
 
     /** Eilutę rašo tik išdavimo kodas per forceFill; masinio priskyrimo iš užklausos nėra. */
@@ -81,19 +82,45 @@ class Invoice extends Model
         ];
     }
 
-    protected static function booted(): void
+    /**
+     * Vienintelis leidžiamas pakeitimas: abu PDF stulpeliai kartu iš null į reikšmę. UPDATE turi sąlygą „pdf_path dar null“,
+     * todėl du procesai vienu metu negali vienas kito PDF perrašyti. save() ir saveQuietly() eina per čia; masinius
+     * update()/delete() per užklausą ir DB::table('invoices') tikrina tests/Architecture/InvoiceImmutableTest (tipines formas).
+     * Pastaba: modelio įvykiai updating/updated čia nesiunčiami; stebėtojo (observer) ant Invoice nedėkite.
+     *
+     * @param  Builder<static>  $query
+     *
+     * @throws InvoiceIsImmutable
+     */
+    protected function performUpdate(Builder $query): bool
     {
-        static::updating(function (Invoice $invoice): void {
-            foreach (array_keys($invoice->getDirty()) as $column) {
-                if (! in_array($column, self::PDF_COLUMNS, true) || $invoice->getOriginal($column) !== null) {
-                    throw new InvoiceIsImmutable("Išduoto dokumento stulpelis „{$column}“ nekeičiamas (D-276).");
-                }
-            }
-        });
+        $changed = array_keys($this->getDirty());
 
-        static::deleting(function (): void {
-            throw new InvoiceIsImmutable('Išduoto dokumento trinti negalima (D-276, D-480).');
-        });
+        if ($changed === []) {
+            return true;
+        }
+
+        sort($changed);
+
+        if ($changed !== self::PDF_COLUMNS || $this->getOriginal('pdf_path') !== null || $this->getOriginal('pdf_sha256') !== null) {
+            throw new InvoiceIsImmutable('An issued invoice cannot change (D-276); only the PDF can be attached, once.');
+        }
+
+        if ($this->setKeysForSaveQuery($query)->whereNull('pdf_path')->update($this->getDirty()) !== 1) {
+            throw new InvoiceIsImmutable('The PDF of this invoice is already attached (or the invoice no longer exists).');
+        }
+
+        $this->syncChanges();
+
+        return true;
+    }
+
+    /**
+     * delete() ir deleteQuietly() eina per čia.
+     */
+    protected function performDeleteOnModel(): never
+    {
+        throw new InvoiceIsImmutable('An issued invoice cannot be deleted (D-276, D-480).');
     }
 
     /**
@@ -105,11 +132,15 @@ class Invoice extends Model
     public function attachPdf(string $path, string $sha256): void
     {
         if ($path === '') {
-            throw new InvalidArgumentException('PDF kelias negali būti tuščias.');
+            throw new InvalidArgumentException('The PDF path cannot be empty.');
         }
 
         if (preg_match('/^[0-9a-f]{64}$/', $sha256) !== 1) {
-            throw new InvalidArgumentException('PDF hašas turi būti 64 simbolių SHA-256.');
+            throw new InvalidArgumentException('The PDF hash must be a 64-character SHA-256.');
+        }
+
+        if ($this->pdf_path !== null || $this->pdf_sha256 !== null) {
+            throw new InvoiceIsImmutable('The PDF of this invoice is already attached (or the invoice no longer exists).');
         }
 
         $this->pdf_path = $path;

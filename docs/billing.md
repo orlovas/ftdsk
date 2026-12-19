@@ -14,7 +14,7 @@
   на 0 € не создают, пока VMI не ответит иначе (Q-088).
 - Выданный документ не меняется (D-276). Исправление и возврат — новым документом (кредитный счёт) со своей нумерацией.
 
-## Таблицы (нужно «да» Sergej)
+## Таблицы (приняты, D-478)
 
 Деньги везде в центах (`unsigned int`), валюта только `EUR`. Время в UTC, как во всей программе.
 
@@ -47,7 +47,7 @@
 | `company_code` | string(20), null | код компании (обязателен для `company`) |
 | `vat_code` | string(20), null | PVM-код, если есть |
 | `address` | string(300), null | адрес (обязателен для `company`; для `person` — вопрос ниже) |
-| `country` | char(2) | `LT`; список разрешённых стран — `config('ftdsk.billing.countries')`, ЕС добавляется конфигом после Q-086 |
+| `country` | char(2) | `LT`; список разрешённых стран — `config('ftdsk.billing.countries')` (ключ появится в `stripe-checkout` 2/3), ЕС добавляется конфигом после Q-086 |
 | `terms_accepted_at` | timestamp, null | когда последний раз принял условия и политику приватности в форме покупки |
 | `terms_version` | string(20), null | какую редакцию условий принял (дата редакции `/salygos`) |
 | `immediate_start_at` | timestamp, null | потребитель отметил «прошу начать сразу, понимаю правила отказа» (только `person`) |
@@ -140,5 +140,7 @@
 - Модели `BillingProfile`, `Invoice`, `StripeEvent`; таблица `document_sequences` — только через
   `App\Services\DocumentNumbers` (`next()` берёт номер под `lockForUpdate`, `format()` печатает `FTD-000001`).
 - `Invoice` не обновляется и не удаляется: единственное допустимое изменение — `attachPdf()` (из null, один раз).
-  Защита на уровне модели; от прямого SQL (`DB::table('invoices')->update`) её нет.
+  Защита на уровне модели (`performUpdate`/`performDeleteOnModel`, UPDATE с условием `pdf_path IS NULL`, поэтому два
+  процесса не перезапишут PDF друг друга); `saveQuietly` её не обходит; от массового `update()`/`delete()` и
+  `DB::table('invoices')` защищает `tests/Architecture/InvoiceImmutableTest`. Триггера в БД нет (он вышел бы за схему D-478).
 - Серии `FTD` (счета) и `FTDK` (кредитные) и длина номера — `config('ftdsk.billing')`, черновик до Q-087.

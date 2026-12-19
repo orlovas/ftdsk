@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\Plan;
 use App\Exceptions\InvoiceIsImmutable;
+use App\Models\Account;
 use App\Models\Invoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -146,5 +148,99 @@ class InvoiceImmutabilityTest extends TestCase
         $this->assertSame(19900, $stored->amount_net);
         $this->assertSame(0, $stored->vat_amount);
         $this->assertSame('EUR', $stored->currency);
+    }
+
+    public function test_a_quiet_save_cannot_edit_an_invoice_either(): void
+    {
+        $invoice = InvoiceFixtures::invoice();
+        $invoice->amount_gross = 1;
+
+        try {
+            $invoice->saveQuietly();
+            $this->fail('saveQuietly negali apeiti apsaugos.');
+        } catch (InvoiceIsImmutable) {
+            // laukiama
+        }
+
+        $this->assertSame(1990, Invoice::query()->findOrFail($invoice->id)->amount_gross);
+    }
+
+    public function test_a_quiet_delete_cannot_remove_an_invoice(): void
+    {
+        $invoice = InvoiceFixtures::invoice();
+
+        try {
+            $invoice->deleteQuietly();
+            $this->fail('deleteQuietly negali apeiti apsaugos.');
+        } catch (InvoiceIsImmutable) {
+            // laukiama
+        }
+
+        $this->assertSame(1, Invoice::query()->count());
+    }
+
+    public function test_only_one_of_the_pdf_columns_cannot_be_filled(): void
+    {
+        $invoice = InvoiceFixtures::invoice();
+        $invoice->pdf_path = 'invoices/a.pdf';
+
+        try {
+            $invoice->save();
+            $this->fail('PDF kelias be hašo neįrašomas.');
+        } catch (InvoiceIsImmutable) {
+            // laukiama
+        }
+
+        $this->assertNull(Invoice::query()->findOrFail($invoice->id)->pdf_path);
+    }
+
+    public function test_attaching_the_same_pdf_twice_is_refused(): void
+    {
+        $invoice = InvoiceFixtures::invoice();
+        $invoice->attachPdf('invoices/a.pdf', self::SHA);
+
+        $this->expectException(InvoiceIsImmutable::class);
+        $invoice->attachPdf('invoices/a.pdf', self::SHA);
+    }
+
+    public function test_two_processes_cannot_both_attach_a_pdf(): void
+    {
+        $invoice = InvoiceFixtures::invoice();
+        $first = Invoice::query()->findOrFail($invoice->id);
+        $second = Invoice::query()->findOrFail($invoice->id);
+
+        $first->attachPdf('invoices/first.pdf', self::SHA);
+
+        try {
+            $second->attachPdf('invoices/second.pdf', str_repeat('c', 64));
+            $this->fail('Antras procesas negali perrašyti PDF.');
+        } catch (InvoiceIsImmutable) {
+            // laukiama
+        }
+
+        $stored = Invoice::query()->findOrFail($invoice->id);
+        $this->assertSame('invoices/first.pdf', $stored->pdf_path);
+        $this->assertSame(self::SHA, $stored->pdf_sha256);
+    }
+
+    public function test_the_period_and_the_links_cannot_be_edited(): void
+    {
+        $account = new Account(['plan' => Plan::Plus]);
+        $account->save();
+        $invoice = InvoiceFixtures::invoice($account);
+
+        foreach (['service_from' => '2027-01-01', 'service_to' => '2027-12-31', 'credits_invoice_id' => $invoice->id, 'account_id' => null, 'buyer_email' => 'kitas@example.test', 'stripe_invoice_id' => 'in_other'] as $column => $value) {
+            $fresh = Invoice::query()->findOrFail($invoice->id);
+            $fresh->{$column} = $value;
+
+            try {
+                $fresh->save();
+                $this->fail("$column pakeisti negalima.");
+            } catch (InvoiceIsImmutable) {
+                // laukiama
+            }
+        }
+
+        $this->assertSame('jonas@example.test', Invoice::query()->findOrFail($invoice->id)->buyer_email);
     }
 }
