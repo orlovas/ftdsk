@@ -21,10 +21,7 @@ class CompletenessTest extends TestCase
      * Failai, kurie kol kas yra tik lang/lt/ (juodraštis, LOC2/LIM5 išvers). Sąrašas gali tik mažėti:
      * atsiradus lang/en/ failui, įrašą būtina pašalinti – tada jo raktai tikrinami kaip visi kiti.
      */
-    private const array LT_ONLY_FILES = [
-        'plan.php',
-        'billing.php',
-    ];
+    private const array LT_ONLY_FILES = [];
 
     public function test_language_files_match_and_keys_are_complete(): void
     {
