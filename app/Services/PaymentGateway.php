@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
+use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\SubscriptionDetails;
 
 /**
  * Vienintelė siena tarp programos ir mokėjimų tiekėjo (D-482): testuose – Tests\Support\FakePaymentGateway, gamyboje –
@@ -38,4 +41,53 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function cancelDuplicateSubscription(string $subscriptionId): bool;
+
+    /**
+     * Kortelė ir suplanuotas intervalo keitimas kabinetui.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function subscriptionDetails(string $subscriptionId): SubscriptionDetails;
+
+    /**
+     * Atšaukia prenumeratą: iškart (bandymo laikotarpiu sąskaita neturi atsirasti) arba laikotarpio pabaigoje (D-267).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function cancelSubscription(string $subscriptionId, bool $immediately): void;
+
+    /**
+     * Atšaukimas laikotarpio pabaigoje atšaukiamas (iki pabaigos).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function resumeSubscription(string $subscriptionId): void;
+
+    /**
+     * Checkout `setup` sesija naujai kortelei (D-493).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function createCardUpdateSession(CardUpdateRequest $request): CheckoutRedirect;
+
+    /**
+     * Baigtos setup sesijos kortelė tampa kliento ir prenumeratos numatytąja.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void;
+
+    /**
+     * Intervalas keičiamas einamojo laikotarpio pabaigoje, be proporcijų: iki tol galioja senas.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void;
+
+    /**
+     * Suplanuotas intervalo keitimas atšaukiamas.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function revertIntervalChange(string $subscriptionId): void;
 }
