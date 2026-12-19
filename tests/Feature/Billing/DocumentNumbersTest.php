@@ -131,4 +131,14 @@ class DocumentNumbersTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         app(DocumentNumbers::class)->next('');
     }
+
+    public function test_an_unknown_series_is_refused_and_no_counter_row_is_created(): void
+    {
+        try {
+            app(DocumentNumbers::class)->next('XYZ');
+            $this->fail('An unknown series must be refused.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame(0, DB::table('document_sequences')->where('series', 'XYZ')->count());
+        }
+    }
 }

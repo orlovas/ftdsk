@@ -15,12 +15,12 @@ final class DocumentNumbers
     /**
      * Kitas laisvas serijos numeris.
      *
-     * @throws InvalidArgumentException jei serija tuščia
+     * @throws InvalidArgumentException jei serija nėra viena iš config('ftdsk.billing') serijų
      */
     public function next(string $series): int
     {
-        if ($series === '') {
-            throw new InvalidArgumentException('Dokumento serija negali būti tuščia.');
+        if (! in_array($series, [config('ftdsk.billing.invoice.series'), config('ftdsk.billing.credit_note.series')], true)) {
+            throw new InvalidArgumentException('Unknown document series.');
         }
 
         return DB::transaction(function () use ($series): int {
