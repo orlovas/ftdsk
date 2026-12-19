@@ -5,6 +5,7 @@ namespace Tests\Support;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Pasirašytas Stripe įvykis į tikrą vebhuko maršrutą (StripeWebhookController): testai eina visu keliu – parašas, idempotencija,
@@ -24,7 +25,7 @@ trait SendsStripeEvents
 
     /**
      * @param  array<string, mixed>  $object
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     protected function stripeEvent(string $type, array $object, ?string $id = null, ?int $created = null): TestResponse
     {

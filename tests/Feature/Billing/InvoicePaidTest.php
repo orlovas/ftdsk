@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\SendsStripeEvents;
 use Tests\TestCase;
 
@@ -245,7 +246,7 @@ class InvoicePaidTest extends TestCase
     }
 
     /**
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     private function paid(
         string $invoice,
