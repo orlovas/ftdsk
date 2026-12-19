@@ -7,6 +7,7 @@ use App\Jobs\SendBillingNotice;
 use App\Jobs\SendPlanNotice;
 use App\Mail\BillingNotice;
 use App\Models\Account;
+use App\Services\Billing\Renewal;
 use App\Services\PlanExpirer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -60,7 +61,7 @@ class BillingMailTest extends TestCase
         Mail::fake();
         $account = $this->subscriber('mokantis', 'month', Carbon::parse('2027-04-26 23:59:59', 'UTC'));
 
-        (new SendBillingNotice($account->id, 'payment_failed'))->handle();
+        (new SendBillingNotice($account->id, 'payment_failed'))->handle(app(Renewal::class));
 
         Mail::assertSent(BillingNotice::class, function (BillingNotice $mail) use ($account): bool {
             $mail->assertHasSubject(__('billing.mail.payment_failed.subject'));
@@ -75,7 +76,7 @@ class BillingMailTest extends TestCase
         Mail::fake();
         $account = $this->subscriber('metinis', 'year', Carbon::parse('2027-05-12 23:59:59', 'UTC'));
 
-        (new SendBillingNotice($account->id, 'renewal'))->handle();
+        (new SendBillingNotice($account->id, 'renewal'))->handle(app(Renewal::class));
 
         Mail::assertSent(BillingNotice::class, function (BillingNotice $mail): bool {
             $mail->assertHasSubject(__('billing.mail.renewal.subject'));
@@ -94,10 +95,10 @@ class BillingMailTest extends TestCase
         $cancelled = $this->subscriber('atsaukes', 'year', Carbon::parse('2027-05-12 23:59:59', 'UTC'));
         $cancelled->forceFill(['subscription_cancel_at' => Carbon::parse('2027-05-12 23:59:59', 'UTC')])->save();
 
-        (new SendBillingNotice($noAddress->id, 'payment_failed'))->handle();
-        (new SendBillingNotice($ended->id, 'payment_failed'))->handle();
-        (new SendBillingNotice($cancelled->id, 'renewal'))->handle();
-        (new SendBillingNotice('01JNOTEXISTINGACCOUNT00000', 'renewal'))->handle();
+        (new SendBillingNotice($noAddress->id, 'payment_failed'))->handle(app(Renewal::class));
+        (new SendBillingNotice($ended->id, 'payment_failed'))->handle(app(Renewal::class));
+        (new SendBillingNotice($cancelled->id, 'renewal'))->handle(app(Renewal::class));
+        (new SendBillingNotice('01JNOTEXISTINGACCOUNT00000', 'renewal'))->handle(app(Renewal::class));
 
         Mail::assertNothingSent();
     }
