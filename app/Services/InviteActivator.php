@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\ActorType;
 use App\Enums\InviteStatus;
 use App\Enums\LoggedAction;
+use App\Enums\Plan;
 use App\Exceptions\InviteNotUsable;
 use App\Models\Account;
 use App\Models\DeviceSession;
 use App\Models\Invite;
 use App\Support\AccountEmail;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -74,6 +76,12 @@ final class InviteActivator
             // Tik pirmai aktyvacijai: vėliau operatorius galėjo pakeisti pabaigą (LIM3), ir kitas įrenginys jos negrąžina.
             if ($locked->plan_until !== null && $account->plan_until === null && $locked->devicesInUse() === 0) {
                 $account->plan_until = $locked->plan_until;
+                $account->save();
+            }
+
+            // Kainos garantija (D-269, D-481): kas aktyvuoja pakvietimą su ftdsk+, kainą išlaiko; ankstesnės datos nekeičiame.
+            if ($locked->plan === Plan::Plus && $account->price_locked_until === null) {
+                $account->price_locked_until = Carbon::parse((string) config('ftdsk.billing.price_locked_until'))->startOfDay();
                 $account->save();
             }
 
