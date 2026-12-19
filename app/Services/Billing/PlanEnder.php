@@ -13,7 +13,7 @@ final class PlanEnder
 {
     public function endNow(Account $account): void
     {
-        if ($account->plan_until !== null) {
+        if ($account->plan_until !== null && $account->plan_until->isFuture()) {
             $account->plan_until = Carbon::now();
         }
     }

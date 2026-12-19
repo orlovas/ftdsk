@@ -31,8 +31,12 @@ final class InvoicePaymentFailedHandler implements WebhookHandler
             return;
         }
 
-        $base = $invoice->periodStart === null ? $account->plan_until : Carbon::createFromTimestampUTC($invoice->periodStart);
-        $until = $base->copy()->addDays((int) config('ftdsk.billing.grace_days'));
+        // Be laikotarpio pradžios pratęsti nėra nuo ko: pakartotas įvykis stumtų plan_until dar kartą. Geriau praleisti.
+        if ($invoice->periodStart === null) {
+            return;
+        }
+
+        $until = Carbon::createFromTimestampUTC($invoice->periodStart)->addDays((int) config('ftdsk.billing.grace_days'));
 
         if ($until->greaterThan($account->plan_until)) {
             $account->plan_until = $until;

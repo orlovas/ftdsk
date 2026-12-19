@@ -44,9 +44,16 @@ final class SubscriptionHandler implements WebhookHandler
             return;
         }
 
+        $status = $event->string('status');
+
+        // Vėlavęs updated/created jau užbaigtos prenumeratos neprikelia jos atgal: id po `deleted` išvalytas, tad be šito
+        // `??=` vėl užrištų mirusią prenumeratą ir užblokuotų naują pirkimą.
+        if ($account->stripe_subscription_id === null && $event->type !== 'customer.subscription.deleted' && in_array($status, ['canceled', 'incomplete_expired'], true)) {
+            return;
+        }
+
         $account->stripe_customer_id ??= $event->string('customer');
         $account->stripe_subscription_id ??= $subscriptionId;
-        $status = $event->string('status');
 
         if ($status !== null) {
             $account->subscription_status = $status;

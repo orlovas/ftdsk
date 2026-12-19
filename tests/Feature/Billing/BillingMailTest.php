@@ -106,10 +106,10 @@ class BillingMailTest extends TestCase
     public function test_a_paying_subscriber_gets_no_plan_ending_letter_but_a_yearly_one_gets_the_renewal_reminder_at_thirty_days(): void
     {
         Queue::fake();
-        $monthly = $this->subscriber('menesinis', 'month', Carbon::now()->addDays(7));
-        $monthly30 = $this->subscriber('menesinis-30', 'month', Carbon::now()->addDays(30));
+        $this->subscriber('menesinis', 'month', Carbon::now()->addDays(7));
+        $this->subscriber('menesinis-30', 'month', Carbon::now()->addDays(30));
         $yearly30 = $this->subscriber('metinis-30', 'year', Carbon::now()->addDays(30));
-        $yearly7 = $this->subscriber('metinis-7', 'year', Carbon::now()->addDays(7));
+        $this->subscriber('metinis-7', 'year', Carbon::now()->addDays(7));
 
         $this->assertSame(1, app(PlanExpirer::class)->notify());
         $this->assertSame(0, app(PlanExpirer::class)->notify());
@@ -117,8 +117,23 @@ class BillingMailTest extends TestCase
         Queue::assertNotPushed(SendPlanNotice::class);
         Queue::assertPushed(SendBillingNotice::class, 1);
         Queue::assertPushed(SendBillingNotice::class, fn (SendBillingNotice $job): bool => $job->accountId === $yearly30->id && $job->kind === 'renewal');
-        $this->assertNotSame($monthly->id, $monthly30->id);
-        $this->assertNotSame($yearly7->id, $yearly30->id);
+    }
+
+    public function test_a_subscriber_whose_payment_failed_still_gets_the_plan_ending_letters(): void
+    {
+        Queue::fake();
+        $failing = $this->subscriber('nepavyko', 'year', Carbon::now()->addDays(7));
+        $failing->forceFill(['subscription_status' => 'past_due'])->save();
+
+        $this->assertSame(1, app(PlanExpirer::class)->notify());
+
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job): bool => $job->accountId === $failing->id && $job->days === 7);
+        Queue::assertNotPushed(SendBillingNotice::class);
+    }
+
+    public function test_the_renewal_reminder_day_is_one_of_the_plan_notice_days(): void
+    {
+        $this->assertContains((int) config('ftdsk.billing.renewal_reminder_days'), array_map('intval', (array) config('ftdsk.plan.notice_days')));
     }
 
     public function test_a_subscriber_who_cancelled_still_gets_the_plan_ending_letters(): void

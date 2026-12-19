@@ -89,6 +89,24 @@ class SubscriptionManagerTest extends TestCase
         $this->assertNull($account->plan_until);
     }
 
+    public function test_cancel_after_payment_first_removes_a_scheduled_interval_change(): void
+    {
+        $this->manager->cancel($this->account);
+
+        $this->assertSame(['sub_1'], $this->gateway->reverted);
+        $this->assertSame([['sub_1', false]], $this->gateway->cancellations);
+    }
+
+    public function test_an_unpaid_subscription_can_be_cancelled_at_once(): void
+    {
+        $this->account->forceFill(['subscription_status' => 'unpaid'])->save();
+
+        $this->manager->cancel($this->account);
+
+        $this->assertSame([['sub_1', true]], $this->gateway->cancellations);
+        $this->assertSame([], $this->gateway->reverted);
+    }
+
     public function test_cancel_is_refused_without_a_live_subscription_or_when_already_cancelled(): void
     {
         $this->account->forceFill(['subscription_cancel_at' => Carbon::parse('2027-05-11 23:59:59', 'UTC')])->save();

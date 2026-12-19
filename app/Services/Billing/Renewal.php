@@ -6,11 +6,11 @@ use App\Models\Account;
 
 /**
  * Ar ftdsk+ pratęsiamas pats (mokanti prenumerata, klientas neatšaukė): tokiam „ftdsk+ baigiasi“ laiškų nesiunčiame, o metiniam
- * priminimas apie pratęsimą išeina likus billing.renewal_reminder_days (D-292). Atšaukęs ar be prenumeratos gauna įprastus laiškus.
+ * priminimas apie pratęsimą išeina likus billing.renewal_reminder_days (D-292). Atšaukęs, be prenumeratos ar su nepavykusiu mokėjimu (past_due: planas jam tikrai baigsis) gauna įprastus laiškus.
  */
 final class Renewal
 {
-    private const array RENEWING = ['trialing', 'active', 'past_due'];
+    private const array RENEWING = ['trialing', 'active'];
 
     public function renews(Account $account): bool
     {

@@ -121,9 +121,30 @@ class SubscriptionLifecycleTest extends TestCase
 
     public function test_a_deleted_subscription_without_a_reason_and_without_a_client_cancel_counts_as_non_payment(): void
     {
+        $this->account->forceFill(['plan_until' => Carbon::parse('2027-04-26 23:59:59', 'UTC')])->save();
+
         $this->subscriptionEvent('customer.subscription.deleted', status: 'canceled')->assertOk();
 
         $this->assertEquals(Carbon::now(), $this->fresh()->plan_until);
+    }
+
+    public function test_the_end_of_an_already_lapsed_plan_does_not_move_plan_until_forward(): void
+    {
+        $this->subscriptionEvent('customer.subscription.deleted', status: 'canceled', reason: 'payment_failed')->assertOk();
+
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_late_update_of_an_ended_subscription_does_not_bring_it_back(): void
+    {
+        $this->subscriptionEvent('customer.subscription.deleted', status: 'canceled', reason: 'cancellation_requested')->assertOk();
+        $this->assertNull($this->fresh()->stripe_subscription_id);
+
+        $this->subscriptionEvent('customer.subscription.updated', status: 'canceled')->assertOk();
+
+        $account = $this->fresh();
+        $this->assertNull($account->stripe_subscription_id);
+        $this->assertSame('canceled', $account->subscription_status);
     }
 
     public function test_the_client_cancel_marks_the_end_date_and_leaves_plan_until_alone(): void

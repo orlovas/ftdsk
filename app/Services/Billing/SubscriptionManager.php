@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionManager
 {
-    private const array CANCELLABLE = ['trialing', 'active', 'past_due'];
+    private const array CANCELLABLE = ['trialing', 'active', 'past_due', 'unpaid'];
 
     public function __construct(private readonly PaymentGateway $gateway, private readonly CheckoutPlanner $planner) {}
 
@@ -42,7 +42,15 @@ final class SubscriptionManager
             throw new SubscriptionActionNotAvailable('The subscription is already cancelled.');
         }
 
-        $immediately = $account->subscription_status === 'trialing';
+        // Neapmokėtai (unpaid) ir bandomajai prenumeratai pinigų laukti nėra ko – atšaukiama iškart.
+        $immediately = in_array($account->subscription_status, ['trialing', 'unpaid'], true);
+
+        // Suplanuotas mėnuo ↔ metai kabo ant prenumeratos kaip Schedule; prieš atšaukiant jis nuimamas, kad cancel_at_period_end
+        // nesiremtų į fazę, kuri po atšaukimo niekada neįvyks.
+        if (! $immediately) {
+            $this->gateway->revertIntervalChange($id);
+        }
+
         $this->gateway->cancelSubscription($id, $immediately);
 
         $account->subscription_cancel_at = $immediately ? Carbon::now() : ($account->plan_until ?? Carbon::now());

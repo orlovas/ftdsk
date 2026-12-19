@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Alerts\AlertSender;
 use App\Models\Account;
 use App\Services\PaymentGateway;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Antra prenumerata iš dviejų skirtukų (D-491): paliekama ankstesnė pagal Stripe `created` (lygiu atveju – jau užrašytoji),
@@ -19,8 +20,17 @@ final class DuplicateSubscriptions
 
     public function resolve(Account $account, WebhookEvent $event, string $subscriptionId): void
     {
+        $created = $event->int('created');
+
+        // Sprendimas, kurią prenumeratą atšaukti ir už kurią grąžinti pinigus, nesiremia numatyta reikšme: nėra `created` – nieko.
+        if ($created === null) {
+            Log::warning('Stripe subscription event has no created time: duplicate check skipped.', ['event' => $event->id]);
+
+            return;
+        }
+
         $stored = (string) $account->stripe_subscription_id;
-        $storedIsEarlier = $this->gateway->subscriptionCreatedAt($stored) <= ($event->int('created') ?? 0);
+        $storedIsEarlier = $this->gateway->subscriptionCreatedAt($stored) <= $created;
         $extra = $storedIsEarlier ? $subscriptionId : $stored;
         $refunded = $this->gateway->cancelDuplicateSubscription($extra);
 
