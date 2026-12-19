@@ -72,6 +72,7 @@
      */
     async function getJson(url) {
         var before = el.status.textContent;
+        var askedEmail = false;
 
         for (var attempt = 0; ; ) {
             var response = null;
@@ -88,6 +89,20 @@
                 }
             } catch (networkError) {
                 response = null;
+            }
+
+            if (response !== null && response.status === 403 && !askedEmail
+                && window.ftdskFavorites && typeof window.ftdskFavorites.askEmail === 'function') {
+                var body = await response.json().catch(function () { return null; });
+
+                if (body && body.error === 'download_email_required') {
+                    askedEmail = true;
+                    if (await window.ftdskFavorites.askEmail(body.message || null)) {
+                        continue;
+                    }
+
+                    throw Object.assign(new Error('Email cancelled'), { status: 403, cancelled: true });
+                }
             }
 
             if (response !== null && !response.ok && response.status < 500 && response.status !== 429) {
@@ -391,8 +406,12 @@
                 say(list.files.length === 0 ? texts.empty : texts.done);
             }
         } catch (error) {
-            console.error(error);
-            say(error.disk ? texts.disk : texts.error);
+            if (error.cancelled) {
+                say('');
+            } else {
+                console.error(error);
+                say(error.disk ? texts.disk : texts.error);
+            }
         } finally {
             working = false;
             el.start.hidden = false;

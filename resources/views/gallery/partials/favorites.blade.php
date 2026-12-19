@@ -32,6 +32,7 @@
     $favoritesConfig = $favorites + [
         'texts' => __('guests.gallery'),
         'page' => $page,
+        'afterEmail' => $page === 'grid' && is_string(session('guest_email_required')) ? session('guest_email_required') : null,
     ];
 @endphp
 <script type="application/json" id="favorites-config">@json($favoritesConfig)</script>
