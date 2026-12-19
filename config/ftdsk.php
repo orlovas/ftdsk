@@ -872,6 +872,10 @@ return [
         'invoice' => ['series' => 'FTD'],
         'credit_note' => ['series' => 'FTDK'],
         'number_digits' => 6,
+        // Stripe slaptas raktas (test režimas: sk_test_…). Tik iš aplinkos; skaito tik AppServiceProvider (StripeSdkTest).
+        'stripe_secret' => env('STRIPE_SECRET'),
+        // Kurią /salygos redakciją pirkėjas priėmė (billing_profiles.terms_version): keisti kartu su sąlygų tekstu. Juodraštis.
+        'terms_version' => env('BILLING_TERMS_VERSION', 'draft-2026-12'),
         // Šalys, kurių pirkėjams parduodame (B11, D-460): ES pridedama čia po Q-086.
         'countries' => ['LT'],
         // Stripe Price id iš aplinkos (test režimas – test id; raktų čia nėra). „invited“ – D-269 kaina pakviestiems.

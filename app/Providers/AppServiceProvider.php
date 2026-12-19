@@ -9,6 +9,8 @@ use App\Http\DeviceCookie;
 use App\Media\MediaRegistry;
 use App\Processing\PreviewRenderer;
 use App\Services\GalleryAccess;
+use App\Services\PaymentGateway;
+use App\Services\StripePaymentGateway;
 use App\Storage\ArchiveStore;
 use App\Storage\BunnyPreviewStore;
 use App\Storage\FolderPreviewStore;
@@ -44,6 +46,9 @@ class AppServiceProvider extends ServiceProvider
 
             return new SftpArchiveStore(config('ftdsk.archive'));
         });
+
+        // Mokėjimai (D-482): Stripe tik per šį jungimą; testai pakeičia šliuzą FakePaymentGateway.
+        $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => new StripePaymentGateway((string) config('ftdsk.billing.stripe_secret')));
 
         $this->app->bind(AlertChannel::class, fn (): AlertChannel => match (config('ftdsk.alerts.driver')) {
             'log' => new LogAlertChannel,
