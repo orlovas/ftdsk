@@ -8,6 +8,7 @@ use App\Exceptions\PurchaseNotAvailable;
 use App\Http\CurrentDevice;
 use App\Http\Middleware\EnsureBillingEnabled;
 use App\Models\BillingProfile;
+use App\Services\Billing\SubscriptionOverview;
 use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
 use App\Services\PaymentGateway;
@@ -41,7 +42,7 @@ class BillingController extends Controller implements HasMiddleware
         return [EnsureBillingEnabled::class];
     }
 
-    public function show(Request $request): View
+    public function show(Request $request, SubscriptionOverview $overview): View
     {
         $account = CurrentDevice::of($request)->account;
         $start = PurchaseWindow::forAccount($account);
@@ -62,6 +63,7 @@ class BillingController extends Controller implements HasMiddleware
             'rows' => $rows,
             'form' => $start->available && ! $subscribed,
             'subscribed' => $subscribed,
+            'sub' => $subscribed && $account->stripe_subscription_id !== null ? $overview->for($account, $locale) : null,
             'opens' => $start->opensAt === null ? null : __('billing.window.opens_at', [
                 'date' => $this->date($start->opensAt, $locale),
                 'days' => (int) config('ftdsk.billing.window_days'),
