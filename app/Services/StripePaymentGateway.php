@@ -35,6 +35,23 @@ final class StripePaymentGateway implements PaymentGateway
         return self::redirectFrom((string) $session->id, $session->url);
     }
 
+    public function customerOfCharge(string $chargeId): ?string
+    {
+        if ($this->secret === '') {
+            throw new PaymentGatewayFailed('The Stripe secret key is not configured.');
+        }
+
+        try {
+            $customer = (new StripeClient($this->secret))->charges->retrieve($chargeId)->customer;
+        } catch (ApiErrorException $e) {
+            throw new PaymentGatewayFailed('Stripe did not return the charge (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
+        } catch (ExceptionInterface) {
+            throw new PaymentGatewayFailed('The Stripe SDK refused the charge request.');
+        }
+
+        return is_string($customer) && $customer !== '' ? $customer : null;
+    }
+
     /**
      * Vienintelė apsauga nuo atviro nukreipimo (redirect()->away imama iš šliuzo): adresas privalo būti Stripe Checkout, https.
      * Atskira funkcija, kad ją galima patikrinti be Stripe.
