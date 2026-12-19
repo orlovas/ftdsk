@@ -62,6 +62,7 @@ Mašina tikrina, kad failų ne daugiau kaip 21 ir kad jie egzistuoja (`tests/Arc
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
 - `app/Support/StripeSignature.php` – Stripe vebhuko parašo patikra: be jos kas nors galėtų pasiųsti „sumokėta“ (D-487).
 - `app/Http/Controllers/StripeWebhookController.php` – Stripe vebhuko įėjimas: kas ir kaip pasirašytas gali pranešti „sumokėta“ (D-487).
+- `app/Services/InvoiceIssuer.php` – kaip išduodama mūsų sąskaita faktūra: numeris, sumos, pirkėjo kopija; viena Stripe sąskaita – vienas dokumentas (D-487).
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
 - `app/Services/TrashPurger.php` – vienintelė vieta, kuri fiziškai trina iš saugyklų: negrįžtama (2 invarianto išimtis).
 - `app/Models/Account.php` – keičiant tarifą uždeda arba nuima RAW ištrynimo datą (`raw_erase_after`, D-354).
