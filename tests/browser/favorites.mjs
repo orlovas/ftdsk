@@ -26,6 +26,9 @@ const TEXTS = {
     reload: 'Atnaujinti puslapį',
     wait: 'Palauk :seconds s.',
     failed: 'Nepavyko išsaugoti.',
+    filter: 'Pažymėtos (:count)',
+    filter_empty: 'Pažymėtų nuotraukų nėra.',
+    filter_show_all: 'Rodyti visas',
 };
 
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
@@ -87,18 +90,31 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
         <div class="gallery__head">
             <h1 class="title">Galerija</h1>
             <div class="gallery__meta">
-                <button class="link link--button" type="button" id="favorites-email" hidden></button>
+                <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+                <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
             </div>
         </div>
         <div class="favorites__bar" id="favorites-bar" hidden>
             <p class="favorites__status" id="favorites-status" role="status" hidden></p>
             <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
         </div>
-        <ul class="grid" data-section="">
+        <div class="favorites__empty" id="favorites-filter-empty" hidden>
+            <p class="muted" role="status">${TEXTS.filter_empty}</p>
+            <button class="link link--button" type="button" id="favorites-filter-reset">${TEXTS.filter_show_all}</button>
+        </div>
+        <nav class="gallery__sections" aria-label="Skyriai">
+            <a class="link" href="#sec-a">Skyrius A</a>
+            <a class="link" href="#sec-b">Skyrius B</a>
+        </nav>
+        <div class="gallery__section-head"><h2 class="gallery__section title" id="sec-a">Skyrius A</h2></div>
+        <ul class="grid" data-section="Skyrius A">
             <li class="grid__item" id="p1" style="--ratio: 1.5">
                 <a class="grid__link" href="/g/p1"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="600" height="400" alt="1"></a>
                 <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
             </li>
+        </ul>
+        <div class="gallery__section-head"><h2 class="gallery__section title" id="sec-b">Skyrius B</h2></div>
+        <ul class="grid" data-section="Skyrius B">
             <li class="grid__item" id="p2" style="--ratio: 0.6667">
                 <a class="grid__link" href="/g/p2"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="400" height="600" alt="2"></a>
                 <button class="heart" type="button" data-heart="p2" aria-pressed="false" aria-label="Pažymėti 2" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
@@ -452,6 +468,108 @@ export async function favoritesChecks(browser) {
             await page.waitForSelector('[data-heart="p1"]:not([hidden])');
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => document.querySelector('[data-heart="p1"]')?.getAttribute('aria-pressed') === 'true');
+        });
+
+        failed += await runGroup(browser, 'filtras „tik pažymėtos“, tušti skyriai, tuščia būsena ir 390 px tikslas', async (page, problems) => {
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+
+            // Be žymų filtro mygtukas paslėptas.
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').hidden), 'be žymų filtras turi būti paslėptas', problems);
+
+            // Pažymėjus p1, filtras rodo (1), paspaudimo aukštis >= 44 px.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter').hidden);
+            const fState = await page.evaluate(() => {
+                const btn = document.getElementById('favorites-filter');
+                return { text: btn.textContent, height: btn.getBoundingClientRect().height };
+            });
+            assert(fState.text.includes('1') && fState.height >= 44, `filtro mygtukas turi rodyti 1 ir būti >= 44 px: ${JSON.stringify(fState)}`, problems);
+
+            // Įjungus filtrą: p2, skyrius B ir jo nuoroda paslepiami; pakartotinis paspaudimas išjungia filtrą.
+            await page.click('#favorites-filter');
+            await flush(page);
+            const filtered = await page.evaluate(() => ({
+                pressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                p1Hidden: document.getElementById('p1').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+            }));
+            assert(filtered.pressed === 'true' && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
+
+            await page.click('#favorites-filter');
+            await flush(page);
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').getAttribute('aria-pressed') === 'false' && !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
+            await page.click('#favorites-filter');
+            await flush(page);
+
+            // Pakeitus adresą į petras (turi p2): dabar matomas tik skyrius B ir p2, skaičius (1).
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'petras@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !document.getElementById('p2').hidden && document.getElementById('p1').hidden);
+            const petrasState = await page.evaluate(() => ({
+                secAHidden: document.querySelector('[data-section="Skyrius A"]').hidden,
+                secAHeadHidden: document.getElementById('sec-a').parentElement.hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                filterText: document.getElementById('favorites-filter').textContent,
+            }));
+            assert(petrasState.secAHidden && petrasState.secAHeadHidden && petrasState.secALinkHidden && !petrasState.secBHeadHidden && !petrasState.secBLinkHidden && petrasState.filterText.includes('1'), `po adreso keitimo turi matytis tik B: ${JSON.stringify(petrasState)}`, problems);
+
+            // Nuėmus paskutinę žymą: rodoma tuščia būsena, nav paslėptas, fokusas ant „Rodyti visas“ (>= 44 px).
+            await page.focus('[data-heart="p2"]');
+            await page.click('[data-heart="p2"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter-empty').hidden);
+            const emptyState = await page.evaluate(() => ({
+                navHidden: document.querySelector('.gallery__sections').hidden,
+                focusId: document.activeElement?.id,
+                resetHeight: document.getElementById('favorites-filter-reset').getBoundingClientRect().height,
+            }));
+            assert(emptyState.navHidden && emptyState.focusId === 'favorites-filter-reset' && emptyState.resetHeight >= 44, `tuščia būsena turi paslėpti nav ir perkelti fokusą: ${JSON.stringify(emptyState)}`, problems);
+
+            // „Rodyti visas“ grąžina visą tinklelį, skyrius, nuorodas ir fokusą.
+            await page.click('#favorites-filter-reset');
+            await flush(page);
+            const resetState = await page.evaluate(() => ({
+                p1Hidden: document.getElementById('p1').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                secAHeadHidden: document.getElementById('sec-a').parentElement.hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                navHidden: document.querySelector('.gallery__sections').hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                emptyHidden: document.getElementById('favorites-filter-empty').hidden,
+                filterHidden: document.getElementById('favorites-filter').hidden,
+                filterPressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                focusTag: document.activeElement?.tagName,
+            }));
+            assert(!resetState.p1Hidden && !resetState.p2Hidden && !resetState.secBHidden && !resetState.secAHeadHidden && !resetState.secBHeadHidden && !resetState.navHidden && !resetState.secALinkHidden && !resetState.secBLinkHidden && resetState.emptyHidden && resetState.filterHidden && resetState.filterPressed === 'false' && resetState.focusTag === 'A', `po atstatymo viskas turi matytis ir fokusas ant nuorodos: ${JSON.stringify(resetState)}`, problems);
+
+            // favorites_unavailable aktyviame filtre atstato tinklelį ir paslepia filtrą.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter').hidden);
+            await page.click('#favorites-filter');
+            await flush(page);
+            mock.nextMarkError = { status: 403, body: { error: 'favorites_unavailable', message: 'Išjungta.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').hidden);
+            const unavailFilter = await page.evaluate(() => ({
+                filterHidden: document.getElementById('favorites-filter').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                navHidden: document.querySelector('.gallery__sections').hidden,
+            }));
+            assert(unavailFilter.filterHidden && !unavailFilter.p2Hidden && !unavailFilter.secBHidden && !unavailFilter.navHidden, `favorites_unavailable turi atstatyti filtrą: ${JSON.stringify(unavailFilter)}`, problems);
         });
     } finally {
         await new Promise((resolve) => server.close(resolve));
