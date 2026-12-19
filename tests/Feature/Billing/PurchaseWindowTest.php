@@ -41,7 +41,7 @@ class PurchaseWindowTest extends TestCase
 
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
-        $this->assertNull($start->periodStart);
+        $this->assertNull($start->billingAnchor);
         $this->assertNull($start->opensAt);
     }
 
@@ -51,7 +51,7 @@ class PurchaseWindowTest extends TestCase
 
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
-        $this->assertNull($start->periodStart);
+        $this->assertNull($start->billingAnchor);
     }
 
     public function test_plus_ending_exactly_now_buys_now(): void
@@ -60,10 +60,10 @@ class PurchaseWindowTest extends TestCase
 
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
-        $this->assertNull($start->periodStart);
+        $this->assertNull($start->billingAnchor);
     }
 
-    public function test_a_window_shorter_than_stripe_minimum_charges_now_as_soon_as_it_opens(): void
+    public function test_a_window_shorter_than_stripe_minimum_anchors_the_cycle_as_soon_as_it_opens(): void
     {
         config(['ftdsk.billing.window_days' => 1]);
         $until = Carbon::now()->addDay();
@@ -72,8 +72,8 @@ class PurchaseWindowTest extends TestCase
 
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
-        $this->assertNotNull($start->periodStart);
-        $this->assertTrue($start->periodStart->equalTo($until));
+        $this->assertNotNull($start->billingAnchor);
+        $this->assertTrue($start->billingAnchor->equalTo($until));
     }
 
     public function test_more_than_window_before_the_end_the_button_is_hidden_until_it_opens(): void
@@ -97,7 +97,7 @@ class PurchaseWindowTest extends TestCase
         $this->assertTrue($start->available);
         $this->assertNotNull($start->trialEnd);
         $this->assertTrue($start->trialEnd->equalTo($until));
-        $this->assertNull($start->periodStart);
+        $this->assertNull($start->billingAnchor);
     }
 
     public function test_the_shortest_trial_still_lasts_stripe_minimum_after_the_session_expires(): void
@@ -112,7 +112,7 @@ class PurchaseWindowTest extends TestCase
         $this->assertTrue($start->trialEnd->equalTo($until));
     }
 
-    public function test_closer_than_stripe_minimum_charges_now_and_the_period_starts_at_the_end(): void
+    public function test_closer_than_stripe_minimum_anchors_the_billing_cycle_at_the_end_and_charges_nothing_now(): void
     {
         $until = Carbon::now()->addHours(48)->addMinutes(59);
 
@@ -120,8 +120,8 @@ class PurchaseWindowTest extends TestCase
 
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
-        $this->assertNotNull($start->periodStart);
-        $this->assertTrue($start->periodStart->equalTo($until));
+        $this->assertNotNull($start->billingAnchor);
+        $this->assertTrue($start->billingAnchor->equalTo($until));
     }
 
     public function test_plus_without_end_date_is_not_offered_a_purchase(): void
