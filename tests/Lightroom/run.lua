@@ -3,6 +3,7 @@ package.path = 'tests/Lightroom/?.lua;' .. package.path
 local suites = {
     'tests/Lightroom/json_test.lua',
     'tests/Lightroom/sha256_test.lua',
+    'tests/Lightroom/api_test.lua',
 }
 
 local totalPassed, totalFailed = 0, 0

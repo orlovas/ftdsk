@@ -26,6 +26,12 @@ function M.assertNotNil(val, msg)
     end
 end
 
+function M.assertNotContains(haystack, needle, msg)
+    if type(haystack) == 'string' and haystack:find(needle, 1, true) then
+        error((msg or 'assertNotContains failed') .. ': unexpected ' .. formatVal(needle) .. ' in ' .. formatVal(haystack), 2)
+    end
+end
+
 function M.runSuite(name, tests)
     local passed, failed = 0, 0
     for _, item in ipairs(tests) do
