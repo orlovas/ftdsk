@@ -53,15 +53,15 @@ final class InvoicePaidHandler implements WebhookHandler
         $account->stripe_customer_id ??= $invoice->customerId;
         $account->stripe_subscription_id ??= $invoice->subscriptionId;
 
-        if ($invoice->amountPaid > 0 && $invoice->periodEnd === null) {
-            // Pinigai gauti, o laikotarpio nėra: tylėti negalima – 500, Stripe pakartos, žurnale liks įvykio id.
-            throw new RuntimeException('Stripe invoice.paid has a payment but no period: '.$event->id);
-        }
-
-        if ($invoice->amountPaid <= 0 || $invoice->periodEnd === null) {
+        if ($invoice->amountPaid <= 0) {
             $account->save();
 
             return;
+        }
+
+        if ($invoice->periodEnd === null) {
+            // Pinigai gauti, o laikotarpio nėra: tylėti negalima – 500, Stripe pakartos, žurnale liks įvykio id.
+            throw new RuntimeException('Stripe invoice.paid has a payment but no period: '.$event->id);
         }
 
         $interval = $this->interval($invoice);
