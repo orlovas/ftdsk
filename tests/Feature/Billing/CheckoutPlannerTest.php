@@ -181,6 +181,32 @@ class CheckoutPlannerTest extends TestCase
         }
     }
 
+    public function test_an_unpaid_subscription_still_blocks_a_new_purchase(): void
+    {
+        $account = $this->account(Plan::Free, null);
+        $account->stripe_subscription_id = 'sub_1';
+        $account->subscription_status = 'unpaid';
+
+        $this->expectException(PurchaseNotAvailable::class);
+
+        $this->plan($account);
+    }
+
+    public function test_only_a_card_is_offered_in_checkout(): void
+    {
+        $params = $this->plan($this->account(Plan::Free, null))->toStripeParameters();
+
+        $this->assertSame(['card'], $params['payment_method_types']);
+    }
+
+    public function test_only_a_card_is_offered_in_the_future_setup_mode_too(): void
+    {
+        $request = new CheckoutSessionRequest('acc', BillingInterval::Month, 'price_m', self::SUCCESS, self::CANCEL, Carbon::now()->addHour(), 'lt');
+
+        $this->assertSame(['card'], CheckoutSessionRequest::cardOnly());
+        $this->assertSame(CheckoutSessionRequest::cardOnly(), $request->toStripeParameters()['payment_method_types']);
+    }
+
     public function test_a_cancelled_subscription_does_not_block_a_new_purchase(): void
     {
         $account = $this->account(Plan::Free, null);

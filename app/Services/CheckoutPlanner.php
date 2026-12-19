@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Enums\BillingInterval;
+use App\Exceptions\PaymentGatewayFailed;
 use App\Exceptions\PurchaseNotAvailable;
 use App\Models\Account;
 use App\Support\CheckoutSessionRequest;
 use App\Support\Locales;
 use App\Support\PurchaseWindow;
 use Illuminate\Support\Carbon;
-use RuntimeException;
 
 /**
  * Iš paskyros ir pasirinkto intervalo – Checkout Session užklausa (B10, D-269, D-483). Langas skaičiuojamas čia, sesijos
@@ -21,11 +21,16 @@ use RuntimeException;
 final class CheckoutPlanner
 {
     /** Prenumeratos būsenos, kai naujos pirkti negalima: senoji dar gyva arba laukia apmokėjimo. */
-    private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'incomplete'];
+    private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete'];
+
+    public static function hasLiveSubscription(Account $account): bool
+    {
+        return $account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true);
+    }
 
     public function plan(Account $account, BillingInterval $interval, string $successUrl, string $cancelUrl): CheckoutSessionRequest
     {
-        if ($account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true)) {
+        if (self::hasLiveSubscription($account)) {
             throw new PurchaseNotAvailable('The account already has a subscription.');
         }
 
@@ -57,7 +62,7 @@ final class CheckoutPlanner
         $priceId = config('ftdsk.billing.prices.'.str_replace('/', '.', $key));
 
         if (! is_string($priceId) || $priceId === '') {
-            throw new RuntimeException("Stripe price id is not configured: {$key}.");
+            throw new PaymentGatewayFailed("Stripe price id is not configured: {$key}.");
         }
 
         return $priceId;
