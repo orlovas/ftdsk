@@ -37,19 +37,60 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function customerOfCharge(string $chargeId): ?string
     {
+        $customer = $this->stripe('return the charge', fn (StripeClient $client): mixed => $client->charges->retrieve($chargeId)->customer);
+
+        return is_string($customer) && $customer !== '' ? $customer : null;
+    }
+
+    public function subscriptionCreatedAt(string $subscriptionId): int
+    {
+        $created = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId)->created);
+
+        return is_int($created) ? $created : 0;
+    }
+
+    public function cancelDuplicateSubscription(string $subscriptionId): bool
+    {
+        return (bool) $this->stripe('cancel the duplicate subscription', function (StripeClient $client) use ($subscriptionId): bool {
+            if ($client->subscriptions->retrieve($subscriptionId)->status !== 'canceled') {
+                $client->subscriptions->cancel($subscriptionId, ['prorate' => false, 'invoice_now' => false]);
+            }
+
+            $refunded = false;
+
+            foreach ($client->invoices->all(['subscription' => $subscriptionId, 'status' => 'paid', 'limit' => 20])->data as $invoice) {
+                foreach ($client->invoicePayments->all(['invoice' => $invoice->id, 'status' => 'paid'])->data as $payment) {
+                    $intent = $payment->payment->payment_intent ?? null;
+
+                    if (is_string($intent)) {
+                        $client->refunds->create(['payment_intent' => $intent], ['idempotency_key' => 'ftdsk-duplicate-'.$invoice->id]);
+                        $refunded = true;
+                    }
+                }
+            }
+
+            return $refunded;
+        });
+    }
+
+    /**
+     * Visi Stripe kvietimai eina čia: raktas tik iš aplinkos, klaidoje lieka tik Stripe kodas (be užklausos ir atsakymo turinio).
+     *
+     * @param  callable(StripeClient): mixed  $call
+     */
+    private function stripe(string $what, callable $call): mixed
+    {
         if ($this->secret === '') {
             throw new PaymentGatewayFailed('The Stripe secret key is not configured.');
         }
 
         try {
-            $customer = (new StripeClient($this->secret))->charges->retrieve($chargeId)->customer;
+            return $call(new StripeClient($this->secret));
         } catch (ApiErrorException $e) {
-            throw new PaymentGatewayFailed('Stripe did not return the charge (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
+            throw new PaymentGatewayFailed('Stripe did not '.$what.' (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
         } catch (ExceptionInterface) {
-            throw new PaymentGatewayFailed('The Stripe SDK refused the charge request.');
+            throw new PaymentGatewayFailed('The Stripe SDK refused the request to '.$what.'.');
         }
-
-        return is_string($customer) && $customer !== '' ? $customer : null;
     }
 
     /**
