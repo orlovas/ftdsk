@@ -13,11 +13,15 @@
         dialog: $('favorites-dialog'), form: $('favorites-form'), lead: $('favorites-dialog-lead'),
         input: $('favorites-email-input'), dialogError: $('favorites-dialog-error'), cancel: $('favorites-dialog-cancel'),
         emailBtn: $('favorites-email'), bar: $('favorites-bar'), status: $('favorites-status'), reload: $('favorites-reload'),
+        filter: $('favorites-filter'), filterEmpty: $('favorites-filter-empty'), filterReset: $('favorites-filter-reset'),
         hearts: Array.prototype.slice.call(document.querySelectorAll('[data-heart]')),
+        grids: Array.prototype.slice.call(document.querySelectorAll('.grid[data-section]')),
+        sectionLinks: Array.prototype.slice.call(document.querySelectorAll('.gallery__sections a[href^="#"]')),
+        sectionNav: document.querySelector('.gallery__sections'),
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, stateSeq = 0;
+    var state = null, unavailable = false, submitting = false, stateSeq = 0, filterOnly = false;
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null;
 
     function request(method, url, body) {
@@ -64,6 +68,57 @@
         });
     }
 
+    function marksMap() {
+        var marked = Object.create(null);
+        (state && state.marks ? state.marks : []).forEach(function (id) { marked[id] = true; });
+        return marked;
+    }
+
+    function renderFilter(marked) {
+        if (!el.filter) return;
+        var visibleCount = 0, markedCount = 0, hiddenAnchors = Object.create(null);
+        el.grids.forEach(function (grid) {
+            var items = grid.querySelectorAll('.grid__item'), gridVisible = 0;
+            Array.prototype.forEach.call(items, function (item) {
+                var isMarked = !!marked[item.id];
+                if (isMarked) markedCount += 1;
+                var hide = !unavailable && filterOnly && !isMarked;
+                item.hidden = hide;
+                if (!hide) { gridVisible += 1; visibleCount += 1; }
+            });
+            var hideGrid = !unavailable && filterOnly && gridVisible === 0;
+            grid.hidden = hideGrid;
+            var head = grid.previousElementSibling;
+            if (head && head.classList.contains('gallery__section-head')) {
+                head.hidden = hideGrid;
+                var heading = head.querySelector('[id]');
+                if (hideGrid && heading) hiddenAnchors['#' + heading.id] = true;
+            }
+        });
+        var visibleLinks = 0;
+        el.sectionLinks.forEach(function (link) {
+            var hideLink = !!hiddenAnchors[link.getAttribute('href')];
+            link.hidden = hideLink;
+            if (!hideLink) visibleLinks += 1;
+        });
+        if (el.sectionNav) el.sectionNav.hidden = visibleLinks === 0;
+        if (unavailable || !state) {
+            filterOnly = false;
+            el.filter.hidden = true;
+            if (el.filterEmpty) el.filterEmpty.hidden = true;
+            return;
+        }
+        el.filter.textContent = texts.filter.replace(':count', String(markedCount));
+        el.filter.setAttribute('aria-pressed', filterOnly ? 'true' : 'false');
+        el.filter.hidden = markedCount === 0 && !filterOnly;
+        if (el.filterEmpty) el.filterEmpty.hidden = !(filterOnly && visibleCount === 0);
+        var active = document.activeElement;
+        if (filterOnly && active && active.closest && active.closest('.grid__item[hidden]')) {
+            if (visibleCount === 0 && el.filterReset) el.filterReset.focus();
+            else if (!el.filter.hidden) el.filter.focus();
+        }
+    }
+
     function syncMark(id, marked) {
         if (state && Array.isArray(state.marks)) {
             var idx = state.marks.indexOf(id);
@@ -71,17 +126,19 @@
             else if (!marked && idx !== -1) state.marks.splice(idx, 1);
         }
         setHeartState(id, marked);
+        renderFilter(marksMap());
     }
 
     function render() {
         if (unavailable) {
+            filterOnly = false;
             el.hearts.forEach(function (btn) { btn.hidden = true; });
             el.emailBtn.hidden = true;
+            renderFilter(Object.create(null));
             return;
         }
         if (!state) return;
-        var marked = Object.create(null);
-        (state.marks || []).forEach(function (id) { marked[id] = true; });
+        var marked = marksMap();
         el.hearts.forEach(function (btn) {
             btn.hidden = false;
             applyHeartElement(btn, !!marked[btn.getAttribute('data-heart')]);
@@ -92,6 +149,7 @@
         } else {
             el.emailBtn.hidden = true;
         }
+        renderFilter(marked);
     }
 
     function openDialog(retry, trigger, leadText, resolve) {
@@ -119,7 +177,7 @@
             return showError((err ? msg : texts.wait.replace(':seconds', String(sec > 0 ? sec : 60))) || texts.failed);
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
-            if (state) { state.guest = null; state.marks = []; render(); }
+            if (state) { filterOnly = false; state.guest = null; state.marks = []; render(); }
             return openDialog(retry, trigger, null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
@@ -176,6 +234,16 @@
         if (btn) applyMark(btn, btn.getAttribute('aria-pressed') !== 'true');
     });
     el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
+    if (el.filter) el.filter.addEventListener('click', function () { filterOnly = !filterOnly; render(); });
+    if (el.filterReset) el.filterReset.addEventListener('click', function () {
+        filterOnly = false;
+        render();
+        if (el.filter && !el.filter.hidden) el.filter.focus();
+        else {
+            var firstLink = document.querySelector('.grid__item:not([hidden]) .grid__link');
+            if (firstLink) firstLink.focus();
+        }
+    });
     el.reload.addEventListener('click', function () { window.location.reload(); });
     el.cancel.addEventListener('click', function () { el.dialog.close('cancel'); });
 

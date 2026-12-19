@@ -53,5 +53,8 @@ return [
         'reload' => 'Reload page',
         'wait' => 'Too many requests. Wait :seconds s and try again.',
         'failed' => 'Could not save. Please try again.',
+        'filter' => 'Marked (:count)',
+        'filter_empty' => 'No marked photos.',
+        'filter_show_all' => 'Show all',
     ],
 ];
