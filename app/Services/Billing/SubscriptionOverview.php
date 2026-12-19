@@ -26,7 +26,7 @@ final class SubscriptionOverview
     public function for(Account $account, string $locale): array
     {
         $interval = BillingInterval::tryFrom((string) $account->subscription_interval) ?? BillingInterval::Month;
-        $live = in_array($account->subscription_status, ['trialing', 'active', 'past_due'], true) && $account->stripe_subscription_id !== null;
+        $live = in_array($account->subscription_status, SubscriptionManager::CANCELLABLE, true) && $account->stripe_subscription_id !== null;
         $cancelled = $account->subscription_cancel_at !== null;
         $trialing = $account->subscription_status === 'trialing';
         $details = $live ? $this->details((string) $account->stripe_subscription_id) : new SubscriptionDetails;
@@ -42,7 +42,11 @@ final class SubscriptionOverview
             $lines[] = __('billing.sub.cancelled', ['date' => $end]);
         } elseif ($end !== null) {
             $lines[] = __('billing.sub.until', ['date' => $end]);
-            $lines[] = __('billing.sub.next', ['amount' => $this->amount($interval, $locale), 'date' => $end]);
+
+            // Kita suma – tik veikiančiai prenumeratai: past_due/unpaid kitos datos tikrai nežinome.
+            if ($account->subscription_status === 'active') {
+                $lines[] = __('billing.sub.next', ['amount' => $details->amountCents === null ? $this->amount($interval, $locale) : Euro::format($details->amountCents, $locale), 'date' => $end]);
+            }
         }
 
         return [

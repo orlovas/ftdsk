@@ -10,7 +10,7 @@
 @section('content')
     <h1 class="title">{{ __('billing.title') }}</h1>
 
-    @foreach (['purchase', 'gateway', 'subscription'] as $key)
+    @foreach (['purchase', 'gateway', 'subscription', 'interval'] as $key)
         @error($key)
             <p class="error" role="alert">{{ $message }}</p>
         @enderror

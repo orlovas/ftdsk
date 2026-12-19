@@ -61,6 +61,26 @@ class BillingCabinetTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_the_next_charge_is_the_price_the_account_really_pays(): void
+    {
+        $this->gateway->details['sub_1'] = new SubscriptionDetails('visa', '4242', null, null, 1490);
+
+        $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
+
+        $page->assertSee(Euro::format(1490, 'lt'));
+        $page->assertDontSee(Euro::format(1990, 'lt'));
+    }
+
+    public function test_an_unpaid_subscription_can_be_cancelled_and_shows_no_next_charge(): void
+    {
+        $this->account->forceFill(['subscription_status' => 'unpaid'])->save();
+
+        $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
+
+        $page->assertSee(route('app.billing.cancel'), false);
+        $page->assertDontSee(Euro::format(1990, 'lt'));
+    }
+
     public function test_the_page_shows_the_plan_the_end_the_next_charge_and_the_card(): void
     {
         $this->gateway->details['sub_1'] = new SubscriptionDetails('visa', '4242');
