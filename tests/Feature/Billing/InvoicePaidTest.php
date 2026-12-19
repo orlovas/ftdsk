@@ -6,6 +6,7 @@ use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\BillingProfile;
 use App\Models\Invoice;
+use App\Models\StripeEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
@@ -162,6 +163,32 @@ class InvoicePaidTest extends TestCase
         $this->paid('in_old', start: '2027-03-11 23:59:59', end: '2027-04-11 23:59:59')->assertOk();
 
         $this->assertEquals(Carbon::parse('2027-06-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_late_monthly_invoice_does_not_turn_a_yearly_account_back_into_monthly(): void
+    {
+        $this->profile();
+
+        $this->paid('in_year', start: '2027-03-11 23:59:59', end: '2028-03-11 23:59:59', price: 'price_y', amount: 19900)->assertOk();
+        $this->paid('in_old_month', start: '2027-02-11 23:59:59', end: '2027-03-11 23:59:59')->assertOk();
+
+        $this->assertSame('year', $this->fresh()->subscription_interval);
+        $this->assertEquals(Carbon::parse('2028-03-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_payment_without_a_period_is_not_swallowed(): void
+    {
+        $this->stripeEvent('invoice.paid', [
+            'id' => 'in_noperiod',
+            'customer' => 'cus_1',
+            'amount_paid' => 1990,
+            'currency' => 'eur',
+            'parent' => ['type' => 'subscription_details', 'subscription_details' => ['subscription' => 'sub_1']],
+            'lines' => ['data' => []],
+        ])->assertStatus(500);
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertNull(StripeEvent::query()->first()?->processed_at);
     }
 
     public function test_a_free_account_that_pays_becomes_plus_and_loses_the_raw_erase_date(): void
