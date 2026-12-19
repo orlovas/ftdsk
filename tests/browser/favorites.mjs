@@ -353,7 +353,7 @@ export async function favoritesChecks(browser) {
             await page.keyboard.press('Escape');
             await flush(page);
 
-            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7; 429 rate_limited -> serverio tekstas.
+            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7; 429 be Retry-After -> 60; 429 rate_limited -> serverio tekstas.
             mock.guest = 'ona@example.test';
             mock.nextMarkError = { status: 419, body: { message: 'CSRF expired' } };
             await page.click('[data-heart="p1"]');
@@ -367,6 +367,12 @@ export async function favoritesChecks(browser) {
             mock.nextMarkError = { status: 429, body: null, headers: { 'Retry-After': '7' } };
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('7'));
+
+            mock.nextMarkError = { status: 429, body: null };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('60'));
+            // Optimistinis PUT po klaidos turi atsistatyti į false.
+            assert(await page.evaluate(() => document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed')) === 'false', 'po klaidingo PUT širdelė turi grįžti į false', problems);
 
             mock.nextMarkError = { status: 429, body: { error: 'rate_limited', message: 'Per daug naujų adresų.' } };
             await page.click('[data-heart="p1"]');
@@ -413,7 +419,23 @@ export async function favoritesChecks(browser) {
             }));
             assert(unavail.heartHidden && unavail.status.includes('išjungtas'), `favorites_unavailable turi paslėpti širdeles: ${JSON.stringify(unavail)}`, problems);
 
-            // visibilitychange -> perskaito būseną; GET state 404 -> nesukasi cikle.
+            // visibilitychange -> perskaito būseną; 403 email_required + Esc išvalo senas žymas.
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            mock.marksByEmail['ona@example.test'] = ['p2'];
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            mock.guest = null;
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            const cleared = await page.evaluate(() => ({
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+                emailHidden: document.getElementById('favorites-email').hidden,
+            }));
+            assert(cleared.p2 === 'false' && cleared.emailHidden, `po 403 email_required žymos turi išsivalyti: ${JSON.stringify(cleared)}`, problems);
+
+            // GET state 404 -> nesukasi cikle.
             mock.reset({ ask: 'action', guest: 'ona@example.test' });
             mock.marksByEmail['ona@example.test'] = ['p2'];
             await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });

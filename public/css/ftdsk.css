@@ -255,7 +255,6 @@ a {
 }
 
 .dialog__body > * { margin: 0; }
-.favorites-dialog__field { justify-self: stretch; width: 100%; }
 
 .link--button {
     padding: 0;
@@ -911,3 +910,4 @@ a {
 .viewer .favorites__bar { padding: 0 var(--space-4); margin-bottom: 0; }
 .favorites__status { margin: 0; color: var(--color-error); }
 .viewer .favorites__status { color: var(--color-bg); }
+.favorites__email { overflow-wrap: anywhere; text-align: left; }

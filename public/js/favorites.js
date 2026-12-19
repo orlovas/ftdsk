@@ -52,12 +52,15 @@
         if (el.dialog.open) showDialogError(message); else setStatus(message, false);
     }
 
+    function applyHeartElement(btn, marked) {
+        btn.setAttribute('aria-pressed', marked ? 'true' : 'false');
+        var item = btn.closest('.grid__item');
+        if (item) item.classList.toggle('is-marked', marked);
+    }
+
     function setHeartState(id, marked) {
         el.hearts.forEach(function (btn) {
-            if (btn.getAttribute('data-heart') !== id) return;
-            btn.setAttribute('aria-pressed', marked ? 'true' : 'false');
-            var item = btn.closest('.grid__item');
-            if (item) item.classList.toggle('is-marked', marked);
+            if (btn.getAttribute('data-heart') === id) applyHeartElement(btn, marked);
         });
     }
 
@@ -81,7 +84,7 @@
         (state.marks || []).forEach(function (id) { marked[id] = true; });
         el.hearts.forEach(function (btn) {
             btn.hidden = false;
-            setHeartState(btn.getAttribute('data-heart'), !!marked[btn.getAttribute('data-heart')]);
+            applyHeartElement(btn, !!marked[btn.getAttribute('data-heart')]);
         });
         if (state.guest && state.guest.email) {
             el.emailBtn.textContent = texts.change.replace(':email', state.guest.email);
@@ -116,7 +119,7 @@
             return showError((err ? msg : texts.wait.replace(':seconds', String(sec > 0 ? sec : 60))) || texts.failed);
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
-            if (state) { state.guest = null; render(); }
+            if (state) { state.guest = null; state.marks = []; render(); }
             return openDialog(retry, trigger, null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
@@ -131,7 +134,7 @@
             if (!fromState) loadState(false);
             return;
         }
-        if (res.status === 422 && err === 'invalid_email') return showDialogError(msg || texts.failed);
+        if (res.status === 422 && err === 'invalid_email') return showError(msg || texts.failed);
         showError(msg || texts.failed);
     }
 
@@ -159,7 +162,10 @@
         setStatus('', false);
         request(targetMarked ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
             delete inFlight[id];
-            if (res.ok && res.data) return syncMark(id, !!res.data.marked);
+            if (res.ok && res.data) {
+                stateSeq += 1;
+                return syncMark(id, !!res.data.marked);
+            }
             setHeartState(id, wasMarked);
             handleError(res, function () { applyMark(btn, targetMarked); }, btn);
         });
@@ -187,6 +193,7 @@
             submitting = false;
             if (el.submitBtn) el.submitBtn.disabled = false;
             if (res.ok && res.data) {
+                stateSeq += 1;
                 unavailable = false;
                 state = res.data;
                 render();

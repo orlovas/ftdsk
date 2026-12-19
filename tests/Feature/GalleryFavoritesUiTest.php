@@ -56,6 +56,8 @@ class GalleryFavoritesUiTest extends TestCase
         $config = $this->extractJsonScript($html, 'favorites-config');
         $this->assertSame('action', $config['ask']);
         $this->assertSame('grid', $config['page']);
+        $this->assertIsString($config['csrf']);
+        $this->assertNotSame('', $config['csrf']);
         $this->assertStringContainsString('{photo}', $config['urls']['mark']);
         $this->assertArrayHasKey('state', $config['urls']);
         $this->assertArrayHasKey('guest', $config['urls']);
@@ -125,6 +127,32 @@ class GalleryFavoritesUiTest extends TestCase
         $this->assertSame($expected['email_title'], $config['texts']['email_title']);
         $this->assertSame($expected['mark'], $config['texts']['mark']);
         $this->assertStringContainsString($expected['email_title'], $html);
+    }
+
+    public function test_guest_gallery_translations_match_keys_and_placeholders(): void
+    {
+        /** @var array<string, string> $lt */
+        $lt = __('guests.gallery', [], 'lt');
+        /** @var array<string, string> $en */
+        $en = __('guests.gallery', [], 'en');
+
+        $ltKeys = array_keys($lt);
+        $enKeys = array_keys($en);
+        sort($ltKeys);
+        sort($enKeys);
+
+        $this->assertSame($ltKeys, $enKeys);
+
+        foreach ($lt as $key => $value) {
+            $this->assertNotSame('', trim($en[$key]), "Empty en translation for guests.gallery.{$key}");
+            preg_match_all('/:[a-z_]+/', $value, $ltVars);
+            preg_match_all('/:[a-z_]+/', $en[$key], $enVars);
+            $a = array_values(array_unique($ltVars[0]));
+            $b = array_values(array_unique($enVars[0]));
+            sort($a);
+            sort($b);
+            $this->assertSame($a, $b, "Placeholder mismatch for guests.gallery.{$key}");
+        }
     }
 
     public function test_views_omit_hearts_and_script_when_favorites_is_null(): void

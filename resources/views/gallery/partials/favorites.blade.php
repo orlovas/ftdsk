@@ -4,7 +4,7 @@
         @csrf
         <h2 class="title" id="favorites-dialog-title">{{ __('guests.gallery.email_title') }}</h2>
         <p class="muted" id="favorites-dialog-lead">{{ __('guests.gallery.email_lead') }}</p>
-        <div class="stack stack--tight favorites-dialog__field">
+        <div class="stack stack--tight stack__field">
             <label class="label" for="favorites-email-input">{{ __('guests.gallery.email_label') }}</label>
             <input class="field stack__field" id="favorites-email-input" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email">
         </div>
