@@ -856,6 +856,16 @@ return [
         'expire_at' => '03:40',
     ],
 
+    // ftdsk+ mokėjimas ir sąskaitos (D-458, D-478). docs/billing.md.
+    'billing' => [
+        // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
+        'price_locked_until' => '2030-03-31',
+        // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).
+        'invoice' => ['series' => 'FTD'],
+        'credit_note' => ['series' => 'FTDK'],
+        'number_digits' => 6,
+    ],
+
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),

@@ -31,6 +31,14 @@ use Illuminate\Support\Str;
  * @property string|null $booking_url
  * @property int|null $raw_quota_bytes Sutarta RAW riba; null – kaip tarifo (Limits)
  * @property Carbon|null $raw_erase_after Kada ištrinami RAW pasibaigus ftdsk+ (D-354); null – netrinami
+ * @property string|null $stripe_customer_id Stripe klientas; sukuriamas per pirmą Checkout
+ * @property string|null $stripe_subscription_id Dabartinė Stripe prenumerata; null – jos nėra arba uždaryta
+ * @property string|null $subscription_interval month arba year (BillingInterval)
+ * @property string|null $subscription_status Stripe prenumeratos būsenos veidrodis, atnaujinamas Stripe įvykiais
+ * @property Carbon|null $subscription_cancel_at Klientas atšaukė: prenumerata baigsis šią dieną (D-267)
+ * @property Carbon|null $price_locked_until Kainos garantija pakviestiems (D-269, D-481); null – nėra
+ * @property Carbon|null $payment_disputed_at Atidarytas ginčas dėl kortelės; ftdsk+ automatiškai neišjungiamas
+ * @property string|null $referred_by „Atvedė“ (B13): neprivalomas, pildo operatorius
  */
 class Account extends Model implements HasLocalePreference
 {
@@ -59,6 +67,9 @@ class Account extends Model implements HasLocalePreference
             'email_verified_at' => 'datetime',
             'raw_quota_bytes' => 'integer',
             'raw_erase_after' => 'datetime',
+            'subscription_cancel_at' => 'datetime',
+            'price_locked_until' => 'date',
+            'payment_disputed_at' => 'datetime',
         ];
     }
 
@@ -145,6 +156,22 @@ class Account extends Model implements HasLocalePreference
     public function invite(): HasOne
     {
         return $this->hasOne(Invite::class);
+    }
+
+    /**
+     * @return HasOne<BillingProfile, $this>
+     */
+    public function billingProfile(): HasOne
+    {
+        return $this->hasOne(BillingProfile::class);
+    }
+
+    /**
+     * @return HasMany<Invoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
     }
 
     /**
