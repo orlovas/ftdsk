@@ -10,13 +10,15 @@
 @section('content')
     <h1 class="title">{{ __('billing.title') }}</h1>
 
-    @foreach (['purchase', 'gateway'] as $key)
+    @foreach (['purchase', 'gateway', 'subscription'] as $key)
         @error($key)
             <p class="error" role="alert">{{ $message }}</p>
         @enderror
     @endforeach
 
-    @if ($subscribed)
+    @if ($sub !== null)
+        @include('app._billing-subscription')
+    @elseif ($subscribed)
         <p>{{ __('billing.subscribed') }}</p>
     @elseif (! $form)
         <p>{{ $opens ?? __('billing.not_needed') }}</p>

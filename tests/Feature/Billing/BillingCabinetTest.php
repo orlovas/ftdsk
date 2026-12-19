@@ -5,6 +5,8 @@ namespace Tests\Feature\Billing;
 use App\Enums\Plan;
 use App\Models\Account;
 use App\Services\PaymentGateway;
+use App\Support\Euro;
+use App\Support\Locales;
 use App\Support\SubscriptionDetails;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -66,8 +68,8 @@ class BillingCabinetTest extends TestCase
         $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
 
         $page->assertSee(__('billing.sub.plan.month'));
-        $page->assertSee('2027-05-11');
-        $page->assertSee('19,90');
+        $page->assertSee($this->date('2027-05-11 23:59:59'));
+        $page->assertSee(Euro::format(1990, 'lt'));
         $page->assertSee('4242');
         $page->assertSee(route('app.billing.cancel'), false);
         $page->assertSee(route('app.billing.card'), false);
@@ -81,7 +83,7 @@ class BillingCabinetTest extends TestCase
 
         $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
 
-        $page->assertSee('199');
+        $page->assertSee(Euro::format(19900, 'lt'));
         $page->assertSee('value="month"', false);
     }
 
@@ -91,10 +93,10 @@ class BillingCabinetTest extends TestCase
 
         $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
 
-        $page->assertSee(__('billing.sub.cancelled', ['date' => '2027-05-11']));
+        $page->assertSee(__('billing.sub.cancelled', ['date' => $this->date('2027-05-11 23:59:59')]));
         $page->assertSee(route('app.billing.resume'), false);
         $page->assertDontSee(route('app.billing.cancel'), false);
-        $page->assertDontSee(__('billing.sub.next', ['amount' => '19,90 €', 'date' => '2027-05-11']), false);
+        $page->assertDontSee(__('billing.sub.next', ['amount' => Euro::format(1990, 'lt'), 'date' => $this->date('2027-05-11 23:59:59')]), false);
     }
 
     public function test_a_pending_interval_change_is_shown_with_its_date_and_can_be_taken_back(): void
@@ -103,7 +105,7 @@ class BillingCabinetTest extends TestCase
 
         $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
 
-        $page->assertSee('2027-05-12');
+        $page->assertSee($this->date('2027-05-12 00:00:00'));
         $page->assertSee(route('app.billing.interval.revert'), false);
     }
 
@@ -119,7 +121,7 @@ class BillingCabinetTest extends TestCase
         $this->asDevice($this->device)->post(route('app.billing.cancel'))->assertRedirect(route('app.billing'));
 
         $this->assertSame([['sub_1', false]], $this->gateway->cancellations);
-        $this->asDevice($this->device)->get(route('app.billing'))->assertSee(__('billing.sub.cancelled', ['date' => '2027-05-11']));
+        $this->asDevice($this->device)->get(route('app.billing'))->assertSee(__('billing.sub.cancelled', ['date' => $this->date('2027-05-11 23:59:59')]));
         $this->assertEquals(Carbon::parse('2027-05-11 23:59:59', 'UTC'), Account::query()->findOrFail($this->account->id)->plan_until);
     }
 
@@ -192,5 +194,10 @@ class BillingCabinetTest extends TestCase
         $this->asNewBrowser()->post(route('app.billing.cancel'))->assertUnauthorized();
 
         $this->assertSame([], $this->gateway->cancellations);
+    }
+
+    private function date(string $utc): string
+    {
+        return Carbon::parse($utc, 'UTC')->settings(['locale' => 'lt'])->isoFormat(Locales::dateFormat('lt'));
     }
 }

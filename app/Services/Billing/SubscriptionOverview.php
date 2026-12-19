@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\Enums\BillingInterval;
+use App\Exceptions\PaymentGatewayFailed;
+use App\Models\Account;
+use App\Services\PaymentGateway;
+use App\Support\Euro;
+use App\Support\Locales;
+use App\Support\SubscriptionDetails;
+use Illuminate\Support\Carbon;
+
+/**
+ * Ką kabinetas rodo apie prenumeratą (billing-cabinet): planas, pabaiga, kita suma ir data, kortelė, suplanuotas keitimas ir
+ * kurie veiksmai šiuo metu galimi. Datos – plan_until UTC diena (D-486). Suma – sąrašo kaina: pakviestiems kainos garantija
+ * (D-269) laiko tą pačią sumą. Kortelę ir suplanuotą keitimą skaito iš Stripe; neatsakė – tai paslepiama, puslapis lieka.
+ */
+final class SubscriptionOverview
+{
+    public function __construct(private readonly PaymentGateway $gateway) {}
+
+    /**
+     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool}
+     */
+    public function for(Account $account, string $locale): array
+    {
+        $interval = BillingInterval::tryFrom((string) $account->subscription_interval) ?? BillingInterval::Month;
+        $live = in_array($account->subscription_status, ['trialing', 'active', 'past_due'], true) && $account->stripe_subscription_id !== null;
+        $cancelled = $account->subscription_cancel_at !== null;
+        $trialing = $account->subscription_status === 'trialing';
+        $details = $live ? $this->details((string) $account->stripe_subscription_id) : new SubscriptionDetails;
+        $pending = $this->pending($details, $locale);
+        $end = $account->plan_until === null ? null : $this->date($account->plan_until, $locale);
+        $lines = [];
+
+        if ($trialing && $cancelled) {
+            $lines[] = __('billing.sub.cancelled_trial');
+        } elseif ($trialing) {
+            $lines[] = __('billing.sub.trial');
+        } elseif ($cancelled && $end !== null) {
+            $lines[] = __('billing.sub.cancelled', ['date' => $end]);
+        } elseif ($end !== null) {
+            $lines[] = __('billing.sub.until', ['date' => $end]);
+            $lines[] = __('billing.sub.next', ['amount' => $this->amount($interval, $locale), 'date' => $end]);
+        }
+
+        return [
+            'plan' => __('billing.sub.plan.'.$interval->value),
+            'lines' => $lines,
+            'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : __('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
+            'pending' => $pending,
+            'canCancel' => $live && ! $cancelled,
+            'canResume' => $live && $cancelled && ! $trialing && $account->plan_until !== null && ! $account->plan_until->isPast(),
+            'canCard' => $live && $account->stripe_customer_id !== null,
+            'switchTo' => $live && ! $cancelled && ! $trialing && $account->subscription_status === 'active' && $pending === null
+                ? ($interval === BillingInterval::Month ? BillingInterval::Year->value : BillingInterval::Month->value)
+                : null,
+            'canRevert' => $pending !== null,
+        ];
+    }
+
+    private function details(string $subscriptionId): SubscriptionDetails
+    {
+        try {
+            return $this->gateway->subscriptionDetails($subscriptionId);
+        } catch (PaymentGatewayFailed $e) {
+            report($e);
+
+            return new SubscriptionDetails;
+        }
+    }
+
+    private function pending(SubscriptionDetails $details, string $locale): ?string
+    {
+        if ($details->pendingPriceId === null || $details->pendingAt === null) {
+            return null;
+        }
+
+        foreach (BillingInterval::cases() as $interval) {
+            foreach ((array) config('ftdsk.billing.prices.'.$interval->value) as $priceId) {
+                if (is_string($priceId) && $priceId !== '' && $priceId === $details->pendingPriceId) {
+                    return __('billing.sub.pending', [
+                        'date' => $this->date(Carbon::createFromTimestampUTC($details->pendingAt), $locale),
+                        'plan' => __('billing.sub.plan.'.$interval->value),
+                        'amount' => $this->amount($interval, $locale),
+                    ]);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function amount(BillingInterval $interval, string $locale): string
+    {
+        return Euro::format((int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents'), $locale);
+    }
+
+    private function date(Carbon $at, string $locale): string
+    {
+        return $at->copy()->utc()->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
+    }
+}
