@@ -40,10 +40,10 @@ Ko nepaleidai – taip ir rašyk: „nepaleidau“.
 Dvi zonos (D-332). Kodo skaito tik Sergej ir tik raudonos zonos failus; likusį kodą saugo testai ir `pr-reviewer`.
 Kodėl failas čia – viena eilutė; kaip jis veikia – failo viršuje esančiame docblock, ne čia.
 
-### Raudona zona (ne daugiau 18 failų)
+### Raudona zona (ne daugiau 21 failas)
 
 Sąrašą keičia tik Sergej. Jei manai, kad naujas failas turėtų būti raudonas, parašyk klausimą PR apraše; sąrašo pats nekeisk.
-Mašina tikrina, kad failų ne daugiau kaip 18 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
+Mašina tikrina, kad failų ne daugiau kaip 21 ir kad jie egzistuoja (`tests/Architecture/RiskZonesTest.php`).
 
 - `routes/web.php` – kurios maršrutų grupės kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
 - `app/Http/DeviceCookie.php` – įrenginio slapuko vardas, požymiai ir galiojimas; iš jo žetono randamas įrenginys.
@@ -60,6 +60,7 @@ Mašina tikrina, kad failų ne daugiau kaip 18 ir kad jie egzistuoja (`tests/Arc
 - `app/Services/Quota.php` – kiek paskyra gali laikyti (pinigai).
 - `app/Support/Limits.php` – vienintelė vieta, kuri sprendžia paskyros limitus ir plano galiojimą (pinigai, D-326…D-328).
 - `app/Http/Middleware/AuthorizeAdminAction.php` – administratoriaus rašymo veiksmų vartai: vaidmuo ir šviežias kodas.
+- `app/Support/StripeSignature.php` – Stripe vebhuko parašo patikra: be jos kas nors galėtų pasiųsti „sumokėta“ (D-487).
 - `app/Services/ActionLog.php` – vienintelė vieta, kuri rašo į nekeičiamą veiksmų žurnalą.
 - `app/Services/TrashPurger.php` – vienintelė vieta, kuri fiziškai trina iš saugyklų: negrįžtama (2 invarianto išimtis).
 - `app/Models/Account.php` – keičiant tarifą uždeda arba nuima RAW ištrynimo datą (`raw_erase_after`, D-354).

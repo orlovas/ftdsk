@@ -16,7 +16,8 @@ use Illuminate\Support\Carbon;
  * - ftdsk+ su pabaiga toliau nei ftdsk.billing.window_days – mygtuko nėra iki window_days prieš pabaigą.
  * - Lange: kortelė dabar, pinigai plan_until dieną (Stripe trial_end). Stripe Checkout reikalauja trial_end bent
  *   trial_end_min_hours į priekį; sesija gyvena checkout_session_minutes, todėl tiek pridedama atsargai.
- * - Arčiau nei tas minimumas – pinigai iš karto, laikotarpis nuo plan_until (užduotis C, B10 tikslinimas).
+ * - Arčiau nei tas minimumas – nieko nenuskaičiuojama dabar: billing_cycle_anchor = plan_until, proration_behavior=none
+ *   (D-483); Stripe šiuo atveju sąskaitos nekuria iki pirmo mokamo laikotarpio.
  *
  * Ar paskyra jau turi aktyvią prenumeratą, čia nesprendžiama: tai stulpelis iš billing-schema (laukia „taip“).
  */
@@ -47,7 +48,7 @@ final class PurchaseWindow
             ->addMinutes((int) config('ftdsk.billing.checkout_session_minutes'));
 
         return $until->isBefore($shortestTrialEnd)
-            ? PurchaseStart::chargeNowFrom($until)
+            ? PurchaseStart::anchoredAt($until)
             : PurchaseStart::trialUntil($until);
     }
 }

@@ -10,8 +10,8 @@ use Illuminate\Support\Carbon;
  * - available: mygtukas rodomas ir pirkimą galima pradėti.
  * - opensAt: kada mygtukas atsiras; null – jau prieinamas arba pirkti nėra ko (ftdsk+ be pabaigos).
  * - trialEnd: kortelė įvedama dabar, pirmi pinigai nuskaičiuojami šią dieną (Stripe trial_end = plan_until).
- * - periodStart: pinigai nuskaičiuojami iš karto, o mokamas laikotarpis prasideda nuo šios dienos (plan_until per arti
- *   Stripe trial_end minimumo).
+ * - billingAnchor: plan_until per arti Stripe trial_end minimumo – nieko nenuskaičiuojama dabar, Stripe billing_cycle_anchor =
+ *   plan_until, proration_behavior=none (D-483): pirmas mokestis ir sąskaita atsiranda plan_until momentu.
  * Abu null ir available – mokama iš karto, laikotarpis nuo dabar.
  */
 final readonly class PurchaseStart
@@ -20,7 +20,7 @@ final readonly class PurchaseStart
         public bool $available,
         public ?Carbon $opensAt = null,
         public ?Carbon $trialEnd = null,
-        public ?Carbon $periodStart = null,
+        public ?Carbon $billingAnchor = null,
     ) {}
 
     public static function immediately(): self
@@ -33,9 +33,9 @@ final readonly class PurchaseStart
         return new self(true, trialEnd: $planUntil->copy());
     }
 
-    public static function chargeNowFrom(Carbon $planUntil): self
+    public static function anchoredAt(Carbon $planUntil): self
     {
-        return new self(true, periodStart: $planUntil->copy());
+        return new self(true, billingAnchor: $planUntil->copy());
     }
 
     public static function opensAt(Carbon $at): self
