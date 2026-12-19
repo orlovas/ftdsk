@@ -13,11 +13,14 @@ use Illuminate\Support\Carbon;
  *   nuimama. plan_until nejudinamas.
  * - deleted: kliento atšaukimas (cancellation_details.reason = cancellation_requested arba jau užrašytas subscription_cancel_at)
  *   plan_until neliečia: ftdsk+ galioja iki apmokėtos pabaigos. Kitaip – neapmokėjimas: plan_until = dabar (PlanEnder).
- * - Kitos nei užrašytoji prenumeratos įvykiai čia nieko nekeičia (dublis, D-491).
+ * - Kita nei užrašytoji gyva prenumerata – dublis (D-491): DuplicateSubscriptions; kitos nei užrašytoji prenumeratos įvykiai
+ *   paskyros veidrodžio nekeičia.
  */
 final class SubscriptionHandler implements WebhookHandler
 {
-    public function __construct(private readonly BillingAccounts $accounts, private readonly PlanEnder $ender) {}
+    private const array LIVE = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete'];
+
+    public function __construct(private readonly BillingAccounts $accounts, private readonly PlanEnder $ender, private readonly DuplicateSubscriptions $duplicates) {}
 
     public function handle(WebhookEvent $event): void
     {
@@ -29,7 +32,15 @@ final class SubscriptionHandler implements WebhookHandler
 
         $account = $this->accounts->lock($event->string('customer'), $subscriptionId, $event->string('metadata.account_id'));
 
-        if ($account === null || ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $subscriptionId)) {
+        if ($account === null) {
+            return;
+        }
+
+        if ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $subscriptionId) {
+            if ($event->type !== 'customer.subscription.deleted' && in_array($event->string('status'), self::LIVE, true)) {
+                $this->duplicates->resolve($account, $event, $subscriptionId);
+            }
+
             return;
         }
 
