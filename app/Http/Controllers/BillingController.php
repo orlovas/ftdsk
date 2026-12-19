@@ -109,7 +109,7 @@ class BillingController extends Controller
     /** Data žmogui – plan_until data (D-486), kaip AccountTerms::date, ne Vilniaus laiku. */
     private function date(Carbon $at, string $locale): string
     {
-        return $at->copy()->utc()->locale($locale)->isoFormat(Locales::dateFormat($locale));
+        return $at->copy()->utc()->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
     }
 
     /** Sąrašo kaina (D-269: pakviestiems ta pati 19,90 € ir 199 €), eurais pagal kalbą kaip pradiniame puslapyje. */
