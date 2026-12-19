@@ -83,7 +83,7 @@ class SecurityHeadersTest extends TestCase
     {
         $this->assertSame(
             "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; "
-            ."connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'",
+            ."connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self' https://checkout.stripe.com; base-uri 'self'; object-src 'none'",
             $this->policyOf($this->get('/')),
         );
     }
@@ -128,7 +128,7 @@ class SecurityHeadersTest extends TestCase
         $policy = $this->policyOf($response);
 
         $this->assertStringContainsString("object-src 'none'", $policy, $page);
-        $this->assertStringContainsString("form-action 'self'", $policy, $page);
+        $this->assertStringContainsString("form-action 'self' https://checkout.stripe.com;", $policy, $page);
         $this->assertSame('camera=(), microphone=(), geolocation=(), payment=()', $response->headers->get('Permissions-Policy'), $page);
         $this->assertSame('same-origin', $response->headers->get('Cross-Origin-Opener-Policy'), $page);
         // Šias antraštes jau deda Caddy: programa jų dubliuoti neturi.
