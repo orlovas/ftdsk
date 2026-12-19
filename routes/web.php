@@ -166,7 +166,7 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
 
     // ftdsk+ pirkimas (B4, B10): forma, Checkout Session, grįžimas iš Stripe. Planą keičia tik Stripe vebhukas.
     Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');
-    Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('app.billing.checkout');
+    Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:billing-checkout')->name('app.billing.checkout');
     Route::get('/billing/return', [BillingController::class, 'returned'])->name('app.billing.return');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');

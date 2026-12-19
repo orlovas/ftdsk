@@ -221,6 +221,68 @@ class BillingCheckoutTest extends TestCase
         $this->assertNull($account->stripe_subscription_id);
     }
 
+    public function test_the_form_prints_the_buyer_labels_and_the_company_withdrawal_notice(): void
+    {
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertSee(__('billing.buyer.person'))
+            ->assertSee(__('billing.buyer.company'))
+            ->assertSee(__('billing.buyer.company_no_withdrawal'))
+            ->assertSee(__('billing.consent.immediate_start'))
+            ->assertSee(__('billing.consent.terms'))
+            ->assertDontSee('billing.buyer.', false);
+    }
+
+    public function test_a_company_form_goes_to_stripe_without_the_withdrawal_mark(): void
+    {
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), [
+            'interval' => 'year', 'buyer_type' => 'company', 'name' => 'UAB Kadras', 'company_code' => '305000000',
+            'address' => 'Gedimino pr. 1, Vilnius', 'country' => 'LT', 'terms' => '1',
+        ])->assertRedirect(FakePaymentGateway::URL);
+
+        $profile = BillingProfile::query()->findOrFail($this->account->id);
+        $this->assertSame('305000000', $profile->company_code);
+        $this->assertNull($profile->immediate_start_at);
+        $this->assertSame('price_y', $this->gateway->requests[0]->priceId);
+    }
+
+    public function test_the_errors_are_printed_next_to_the_form_and_the_immediate_start_mark_is_never_pre_ticked(): void
+    {
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person())->assertRedirect(FakePaymentGateway::URL);
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertSee('value="Ona Žėrutė"', false)
+            ->assertDontSee('name="immediate_start" value="1" checked', false);
+
+        $this->followingRedirects()->asDevice($this->device)->from(route('app.billing'))
+            ->post(route('app.billing.checkout'), $this->person(['terms' => null, 'immediate_start' => null]))
+            ->assertSee(__('billing.error.terms'))
+            ->assertSee(__('billing.error.immediate_start'));
+    }
+
+    public function test_an_interval_sent_as_a_list_is_refused_not_a_server_error(): void
+    {
+        $this->asDevice($this->device)->from(route('app.billing'))
+            ->post(route('app.billing.checkout'), $this->person(['interval' => ['month']]))
+            ->assertSessionHasErrors('interval');
+
+        $this->assertSame([], $this->gateway->requests);
+    }
+
+    public function test_a_missing_price_id_says_try_later_and_saves_nothing(): void
+    {
+        config(['ftdsk.billing.prices.month.normal' => '']);
+
+        $this->asDevice($this->device)->from(route('app.billing'))
+            ->post(route('app.billing.checkout'), $this->person())
+            ->assertRedirect(route('app.billing'))
+            ->assertSessionHasErrors('gateway');
+
+        $this->assertSame([], $this->gateway->requests);
+        $this->assertSame(0, BillingProfile::query()->count());
+    }
+
     public function test_the_checkout_route_is_rate_limited(): void
     {
         for ($i = 0; $i < 10; $i++) {

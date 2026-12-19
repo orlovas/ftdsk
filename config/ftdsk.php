@@ -435,6 +435,8 @@ return [
         'signed_links_per_minute' => 120,
         'guest_ipv6_prefix' => 64,
         'upload_links_per_minute' => 60,
+        // Pirkimo formos pateikimai vienai paskyrai (ftdsk+, Checkout Session kūrimas).
+        'billing_checkout_per_minute' => 10,
         // Lightroom API: įkeliant nuotrauką – dvi užklausos. Tinklo riba didesnė: už vieno adreso gali būti keli fotografai.
         'api_per_token_per_minute' => 300,
         'api_per_network_per_minute' => 600,

@@ -12,6 +12,8 @@ return [
         'year' => ':price per metus',
     ],
     'buyer' => [
+        // RU: «Кто покупает»
+        'legend' => 'Pirkėjas',
         // RU: «Покупаю как частное лицо»
         'person' => 'Perku kaip privatus asmuo',
         // RU: «Покупаю как фирма или индивидуальная деятельность (IV)»
@@ -59,10 +61,6 @@ return [
     'subscribed' => 'Prenumerata ftdsk+ jau aktyvi. Kortelės ir atšaukimo valdymas kabinete atsiras vėliau.',
     // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
     'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
-    'buyer' => [
-        // RU: «Кто покупает»
-        'legend' => 'Pirkėjas',
-    ],
     'return' => [
         // RU: «Ждём подтверждения оплаты от платёжной системы. Когда оно придёт, ftdsk+ включится сам; страницу можно закрыть.»
         'waiting' => 'Laukiame mokėjimo patvirtinimo iš mokėjimų sistemos. Kai jis ateis, ftdsk+ įsijungs pats; puslapį gali uždaryti.',

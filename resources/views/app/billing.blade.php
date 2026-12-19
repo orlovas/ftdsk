@@ -57,7 +57,7 @@
                             </label>
                             <div class="choice__extra">
                                 <label class="choice__label">
-                                    <input type="checkbox" name="immediate_start" value="1" @checked(old('immediate_start', $profile?->immediate_start_at !== null)) @error('immediate_start') aria-invalid="true" @enderror>
+                                    <input type="checkbox" name="immediate_start" value="1" @checked(old('immediate_start')) @error('immediate_start') aria-invalid="true" @enderror>
                                     <span>{{ __('billing.consent.immediate_start') }}</span>
                                 </label>
                                 @error('immediate_start')
@@ -74,9 +74,9 @@
                             </label>
                             <p class="choice__hint muted small">{{ __('billing.buyer.company_no_withdrawal') }}</p>
                             <div class="choice__extra">
-                                @include('app._billing-field', ['name' => 'company_code', 'label' => __('billing.field.company_code'), 'value' => $profile?->company_code, 'max' => 20])
-                                @include('app._billing-field', ['name' => 'vat_code', 'label' => __('billing.field.vat_code'), 'value' => $profile?->vat_code, 'max' => 20])
-                                @include('app._billing-field', ['name' => 'address', 'label' => __('billing.field.address'), 'value' => $profile?->address, 'max' => 300])
+                                @include('app._billing-field', ['name' => 'company_code', 'label' => __('billing.field.company_code'), 'value' => $profile?->company_code, 'max' => config('ftdsk.billing.field_max.company_code')])
+                                @include('app._billing-field', ['name' => 'vat_code', 'label' => __('billing.field.vat_code'), 'value' => $profile?->vat_code, 'max' => config('ftdsk.billing.field_max.vat_code')])
+                                @include('app._billing-field', ['name' => 'address', 'label' => __('billing.field.address'), 'value' => $profile?->address, 'max' => config('ftdsk.billing.field_max.address')])
                             </div>
                         </div>
                     </li>
@@ -86,7 +86,7 @@
                 @enderror
             </fieldset>
 
-            @include('app._billing-field', ['name' => 'name', 'label' => __('billing.field.name'), 'value' => $profile?->name, 'max' => 200])
+            @include('app._billing-field', ['name' => 'name', 'label' => __('billing.field.name'), 'value' => $profile?->name, 'max' => config('ftdsk.billing.field_max.name')])
 
             <div class="stack stack--tight">
                 <label class="label" for="billing-country">{{ __('billing.field.country') }}</label>

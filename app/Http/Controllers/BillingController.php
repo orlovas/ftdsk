@@ -10,6 +10,7 @@ use App\Models\BillingProfile;
 use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
 use App\Services\PaymentGateway;
+use App\Support\Euro;
 use App\Support\Locales;
 use App\Support\PurchaseStart;
 use App\Support\PurchaseWindow;
@@ -17,7 +18,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 use Locale;
 
@@ -61,12 +61,13 @@ class BillingController extends Controller
 
     /**
      * Langas skaičiuojamas iš naujo čia, ne tik rodant formą: ji galėjo stovėti atvira, o riba tuo tarpu nusitraukti (D-483).
-     * Profilis rašomas prieš Stripe iškvietimą: sutikimo įrašas lieka, o nepavykus galima bandyti dar kartą.
+     * Profilis rašomas prieš Stripe iškvietimą, bet po lango ir kainos patikros: sutikimo įrašas lieka, o nepavykus galima bandyti dar kartą.
      */
     public function checkout(Request $request, CheckoutPlanner $planner, BillingProfileSaver $profiles, PaymentGateway $gateway): RedirectResponse
     {
         $account = CurrentDevice::of($request)->account;
-        $interval = BillingInterval::tryFrom((string) $request->input('interval'));
+        $value = $request->input('interval');
+        $interval = is_string($value) ? BillingInterval::tryFrom($value) : null;
 
         if ($interval === null) {
             throw ValidationException::withMessages(['interval' => __('billing.error.invalid')]);
@@ -76,6 +77,8 @@ class BillingController extends Controller
             $session = $planner->plan($account, $interval, route('app.billing.return'), route('app.billing'));
         } catch (PurchaseNotAvailable) {
             return redirect()->route('app.billing')->withErrors(['purchase' => __('billing.error.unavailable')]);
+        } catch (PaymentGatewayFailed $e) {
+            return $this->gatewayFailed($e);
         }
 
         $profiles->save($account, $request->only(self::FORM_FIELDS));
@@ -83,9 +86,7 @@ class BillingController extends Controller
         try {
             $redirect = $gateway->createCheckoutSession($session);
         } catch (PaymentGatewayFailed $e) {
-            report($e);
-
-            return redirect()->route('app.billing')->withInput()->withErrors(['gateway' => __('billing.error.gateway')]);
+            return $this->gatewayFailed($e);
         }
 
         return redirect()->away($redirect->url);
@@ -95,6 +96,13 @@ class BillingController extends Controller
     public function returned(): View
     {
         return view('app.billing-return');
+    }
+
+    private function gatewayFailed(PaymentGatewayFailed $e): RedirectResponse
+    {
+        report($e);
+
+        return redirect()->route('app.billing')->withInput()->withErrors(['gateway' => __('billing.error.gateway')]);
     }
 
     private function windowText(PurchaseStart $start, string $amount, string $locale): string
@@ -112,12 +120,10 @@ class BillingController extends Controller
         return $at->copy()->utc()->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
     }
 
-    /** Sąrašo kaina (D-269: pakviestiems ta pati 19,90 € ir 199 €), eurais pagal kalbą kaip pradiniame puslapyje. */
+    /** Sąrašo kaina (D-269: pakviestiems ta pati 19,90 € ir 199 €). */
     private function money(BillingInterval $interval, string $locale): string
     {
-        $cents = (int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents');
-
-        return (string) Number::currency($cents / 100, 'EUR', $locale, $cents % 100 === 0 ? 0 : 2);
+        return Euro::format((int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents'), $locale);
     }
 
     /**
