@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BuyerType;
 use App\Models\Account;
 use App\Models\BillingProfile;
+use App\Support\PlainText;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -17,9 +18,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class BillingProfileSaver
 {
-    /** Be valdymo ir krypties keitimo ženklų: tokį tekstą spausdintų sąskaita. */
-    private const string PLAIN_TEXT = '/^[^\p{Cc}\p{Zl}\p{Zp}\x{202A}-\x{202E}\x{2066}-\x{2069}]+$/uD';
-
     /**
      * @param  array<string, mixed>  $input
      *
@@ -30,16 +28,27 @@ final class BillingProfileSaver
         $input = array_map(static fn (mixed $value): mixed => is_string($value) ? trim($value) : $value, $input);
         $company = ($input['buyer_type'] ?? null) === BuyerType::Company->value;
 
-        $valid = Validator::make($input, [
-            'buyer_type' => ['required', Rule::enum(BuyerType::class)],
-            'name' => ['required', 'string', 'max:200', 'regex:'.self::PLAIN_TEXT],
+        $max = (array) config('ftdsk.billing.field_max');
+        $text = static fn (string $field): array => ['string', 'max:'.(int) $max[$field], 'regex:'.PlainText::PATTERN];
+
+        $rules = [
+            'buyer_type' => ['required', Rule::in(array_column(BuyerType::cases(), 'value'))],
+            'name' => ['required', ...$text('name')],
             'country' => ['required', Rule::in((array) config('ftdsk.billing.countries'))],
-            'company_code' => [$company ? 'required' : 'nullable', 'string', 'max:20', 'regex:'.self::PLAIN_TEXT],
-            'vat_code' => ['nullable', 'string', 'max:20', 'regex:'.self::PLAIN_TEXT],
-            'address' => [$company ? 'required' : 'nullable', 'string', 'max:300', 'regex:'.self::PLAIN_TEXT],
             'terms' => ['accepted'],
             'immediate_start' => [$company ? 'nullable' : 'accepted'],
-        ], $this->messages())->validate();
+        ];
+
+        // Firmos laukai tikrinami ir saugomi tik firmai: žmogui jų nėra, o paslėptų laukelių klaidos nesimatytų.
+        if ($company) {
+            $rules += [
+                'company_code' => ['required', ...$text('company_code')],
+                'vat_code' => ['nullable', ...$text('vat_code')],
+                'address' => ['required', ...$text('address')],
+            ];
+        }
+
+        $valid = Validator::make($input, $rules, $this->messages())->validate();
 
         $profile = BillingProfile::query()->find($account->id) ?? new BillingProfile;
         $profile->forceFill([
@@ -68,7 +77,7 @@ final class BillingProfileSaver
 
         return [
             'buyer_type.required' => $required,
-            'buyer_type.enum' => $invalid,
+            'buyer_type.in' => $invalid,
             'name.required' => $required,
             'name.string' => $invalid,
             'name.max' => $invalid,

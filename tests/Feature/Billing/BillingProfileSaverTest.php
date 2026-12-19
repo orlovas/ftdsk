@@ -69,6 +69,28 @@ class BillingProfileSaverTest extends TestCase
         $this->assertNull($profile->address);
     }
 
+    public function test_a_person_is_not_stopped_by_junk_in_the_hidden_company_fields(): void
+    {
+        $profile = $this->save([
+            'buyer_type' => 'person', 'name' => 'Ona', 'country' => 'LT', 'terms' => '1', 'immediate_start' => '1',
+            'company_code' => str_repeat('9', 50), 'address' => "bad\u{202E}", 'vat_code' => str_repeat('x', 50),
+        ]);
+
+        $this->assertNull($profile->company_code);
+        $this->assertNull($profile->address);
+        $this->assertNull($profile->vat_code);
+    }
+
+    public function test_a_wrong_buyer_type_gets_our_own_text_not_the_framework_one(): void
+    {
+        try {
+            $this->save(['buyer_type' => 'reseller', 'name' => 'Ona', 'country' => 'LT', 'terms' => '1']);
+            $this->fail('Expected a refusal.');
+        } catch (ValidationException $e) {
+            $this->assertSame([__('billing.error.invalid')], $e->errors()['buyer_type']);
+        }
+    }
+
     public function test_a_company_gives_name_code_and_address_and_has_no_withdrawal_mark(): void
     {
         $profile = $this->save([
