@@ -66,6 +66,8 @@ final class PlanExpirer
      * Pastato laiškus paskyroms, kurių ftdsk+ baigiasi po ftdsk.plan.notice_days dienų (pagal UTC datą). Kiekvienam
      * (paskyra, pabaigos data, dienos) – ne daugiau kaip vienas laiškas, nors komanda paleista kelis kartus.
      *
+     * Automatiškai pratęsiamiems (Renewal) „baigiasi“ laiškas nesiunčiamas; metiniam – priminimas apie pratęsimą.
+     *
      * Taip pat – prieš ištrinant RAW po ftdsk+ (D-354, Q-103), tik paskyroms, kurios RAW turi.
      *
      * @return int kiek laiškų pastatyta į eilę

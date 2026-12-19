@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Services\InvoiceIssuer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * invoice.paid (D-459, D-483): plan_until = apmokėto laikotarpio pabaiga ir mūsų sąskaita. Tik čia (ir sąskaitos-apmokėjimo
@@ -44,11 +45,18 @@ final class InvoicePaidHandler implements WebhookHandler
         }
 
         if ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $invoice->subscriptionId) {
+            Log::warning('Stripe invoice.paid for another subscription than the stored one: no plan change, no document.', ['event' => $event->id]);
+
             return;
         }
 
         $account->stripe_customer_id ??= $invoice->customerId;
         $account->stripe_subscription_id ??= $invoice->subscriptionId;
+
+        if ($invoice->amountPaid > 0 && $invoice->periodEnd === null) {
+            // Pinigai gauti, o laikotarpio nėra: tylėti negalima – 500, Stripe pakartos, žurnale liks įvykio id.
+            throw new RuntimeException('Stripe invoice.paid has a payment but no period: '.$event->id);
+        }
 
         if ($invoice->amountPaid <= 0 || $invoice->periodEnd === null) {
             $account->save();
@@ -59,7 +67,11 @@ final class InvoicePaidHandler implements WebhookHandler
         $interval = $this->interval($invoice);
         $end = Carbon::createFromTimestampUTC($invoice->periodEnd);
 
-        $account->subscription_interval = $interval->value;
+        // Intervalas keičiamas tik tada, kai šis laikotarpis stumia planą: vėlai atėjęs senas mėnesinis nepaverčia metinio mėnesiniu.
+        if ($account->plan_until === null || $end->greaterThan($account->plan_until)) {
+            $account->subscription_interval = $interval->value;
+        }
+
         $this->movePlan($account, $end);
         $account->save();
 
