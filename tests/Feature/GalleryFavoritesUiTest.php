@@ -203,6 +203,8 @@ class GalleryFavoritesUiTest extends TestCase
             $this->assertStringNotContainsString('favorites-dialog', $html);
             $this->assertStringNotContainsString('js/favorites.js', $html);
             $this->assertStringNotContainsString('favorites-filter', $html);
+            $this->assertStringNotContainsString('favorites-submit', $html);
+            $this->assertStringNotContainsString('favorites-list', $html);
         }
     }
 

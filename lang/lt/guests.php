@@ -57,5 +57,12 @@ return [
         'filter' => 'Pažymėtos (:count)', // RU: Отмеченные (:count)
         'filter_empty' => 'Pažymėtų nuotraukų nėra.', // RU: Отмеченных фото нет.
         'filter_show_all' => 'Rodyti visas', // RU: Показать все
+        'counter' => ':count / :limit', // RU: :count / :limit
+        'submit' => 'Pateikti', // RU: Отправить
+        'submitted' => 'Atranka pateikta. Pakeisti galima, kai fotografas leis.', // RU: Выбор отправлен. Изменить можно, когда фотограф разрешит.
+        'submitted_short' => 'Pateikta', // RU: Отправлено
+        'submit_title' => 'Pateikti atranką?', // RU: Отправить выбор?
+        'submit_lead' => 'Pažymėta :count iš :limit. Pateikus sąrašas bus užrakintas, kol fotografas leis keisti.', // RU: Отмечено :count из :limit. После отправки список будет закрыт, пока фотограф не разрешит изменения.
+        'submit_confirm' => 'Taip, pateikti', // RU: Да, отправить
     ],
 ];
