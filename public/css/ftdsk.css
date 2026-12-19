@@ -911,3 +911,5 @@ a {
 .favorites__status { margin: 0; color: var(--color-error); }
 .viewer .favorites__status { color: var(--color-bg); }
 .favorites__email { overflow-wrap: anywhere; text-align: left; }
+.favorites__empty { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
+.favorites__empty p { margin: 0; }
