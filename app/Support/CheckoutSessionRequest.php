@@ -18,6 +18,7 @@ final readonly class CheckoutSessionRequest
         public string $successUrl,
         public string $cancelUrl,
         public Carbon $expiresAt,
+        public string $locale,
         public ?string $customerId = null,
         public ?string $email = null,
         public ?Carbon $trialEnd = null,
@@ -48,7 +49,7 @@ final readonly class CheckoutSessionRequest
             'success_url' => $this->successUrl,
             'cancel_url' => $this->cancelUrl,
             'expires_at' => $this->expiresAt->getTimestamp(),
-            'locale' => 'lt',
+            'locale' => $this->locale,
             'subscription_data' => $subscription,
         ];
 

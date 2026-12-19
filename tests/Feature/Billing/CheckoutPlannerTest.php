@@ -8,6 +8,7 @@ use App\Exceptions\PurchaseNotAvailable;
 use App\Models\Account;
 use App\Services\CheckoutPlanner;
 use App\Support\CheckoutSessionRequest;
+use App\Support\Locales;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 use Tests\TestCase;
@@ -66,6 +67,7 @@ class CheckoutPlannerTest extends TestCase
         $this->assertSame(Carbon::now()->addMinutes(60)->getTimestamp(), $params['expires_at']);
         $this->assertSame(self::SUCCESS, $params['success_url']);
         $this->assertSame(self::CANCEL, $params['cancel_url']);
+        $this->assertSame(Locales::default(), $params['locale']);
         $this->assertSame('01HACCOUNT', $params['client_reference_id']);
         $this->assertSame(['account_id' => '01HACCOUNT'], $params['subscription_data']['metadata']);
     }

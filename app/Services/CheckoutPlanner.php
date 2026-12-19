@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PurchaseNotAvailable;
 use App\Models\Account;
 use App\Support\CheckoutSessionRequest;
+use App\Support\Locales;
 use App\Support\PurchaseWindow;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -41,6 +42,7 @@ final class CheckoutPlanner
             successUrl: $successUrl,
             cancelUrl: $cancelUrl,
             expiresAt: Carbon::now()->addMinutes((int) config('ftdsk.billing.checkout_session_minutes')),
+            locale: Locales::ofAccount($account) ?? Locales::default(),
             customerId: $account->stripe_customer_id,
             email: $account->email,
             trialEnd: $start->trialEnd,
