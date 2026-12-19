@@ -48,6 +48,16 @@ class BillingSchemaTest extends TestCase
         $this->assertFalse(Schema::hasColumn('invoices', 'updated_at'), 'Išduotas dokumentas nesikeičia: updated_at nėra.');
     }
 
+    public function test_the_invoice_lookup_indexes_exist(): void
+    {
+        $indexes = collect(Schema::getIndexes('invoices'));
+        $columns = fn (array $on): bool => $indexes->contains(fn (array $index): bool => $index['columns'] === $on);
+
+        $this->assertTrue($columns(['account_id', 'issued_at']), 'Kabinetas ir CSV ieško pagal paskyrą ir datą.');
+        $this->assertTrue($columns(['issued_at']), 'Mėnesio CSV ieško pagal datą.');
+        $this->assertTrue($columns(['kind', 'series', 'number']));
+    }
+
     public function test_no_card_data_has_a_column(): void
     {
         foreach (['billing_profiles', 'invoices', 'stripe_events'] as $table) {
