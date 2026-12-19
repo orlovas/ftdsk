@@ -2,7 +2,10 @@
 
 use App\Media\GifHandler;
 use App\Media\ImageHandler;
+use App\Services\Billing\DisputeHandler;
 use App\Services\Billing\InvoicePaidHandler;
+use App\Services\Billing\InvoicePaymentFailedHandler;
+use App\Services\Billing\SubscriptionHandler;
 
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
@@ -885,7 +888,15 @@ return [
         // Stripe įvykio tipas => apdorotojo klasė (WebhookHandler). Nežinomi tipai tik užrašomi.
         'webhook_handlers' => [
             'invoice.paid' => InvoicePaidHandler::class,
+            'invoice.payment_failed' => InvoicePaymentFailedHandler::class,
+            'customer.subscription.created' => SubscriptionHandler::class,
+            'customer.subscription.updated' => SubscriptionHandler::class,
+            'customer.subscription.deleted' => SubscriptionHandler::class,
+            'charge.dispute.created' => DisputeHandler::class,
+            'charge.dispute.closed' => DisputeHandler::class,
         ],
+        // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).
+        'grace_days' => 15,
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).

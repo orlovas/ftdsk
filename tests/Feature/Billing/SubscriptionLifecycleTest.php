@@ -296,6 +296,10 @@ class SubscriptionLifecycleTest extends TestCase
             'billing_reason' => $reason,
             'attempt_count' => $attempt,
             'parent' => ['subscription_details' => ['subscription' => $subscription]],
+            'lines' => ['data' => [['period' => [
+                'start' => Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp(),
+                'end' => Carbon::parse('2027-05-11 23:59:59', 'UTC')->getTimestamp(),
+            ]]]],
         ], $eventId);
     }
 
