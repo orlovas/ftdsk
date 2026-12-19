@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\BillingProfile;
 use App\Models\Invoice;
 use App\Models\StripeEvent;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -129,7 +130,7 @@ class BillingSchemaTest extends TestCase
         $invoice = InvoiceFixtures::invoice();
         InvoiceFixtures::invoice(null, ['kind' => 'credit_note', 'series' => 'FTDK', 'credits_invoice_id' => $invoice->id, 'stripe_invoice_id' => null]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         DB::table('invoices')->where('id', $invoice->id)->delete();
     }
 

@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Services\DocumentNumbers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use RuntimeException;
 use Tests\Support\InvoiceFixtures;
 use Tests\TestCase;
@@ -127,7 +128,7 @@ class DocumentNumbersTest extends TestCase
 
     public function test_an_empty_series_is_refused(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         app(DocumentNumbers::class)->next('');
     }
 }
