@@ -14,6 +14,11 @@
         input: $('favorites-email-input'), dialogError: $('favorites-dialog-error'), cancel: $('favorites-dialog-cancel'),
         emailBtn: $('favorites-email'), bar: $('favorites-bar'), status: $('favorites-status'), reload: $('favorites-reload'),
         filter: $('favorites-filter'), filterEmpty: $('favorites-filter-empty'), filterReset: $('favorites-filter-reset'),
+        list: $('favorites-list'), instruction: $('favorites-instruction'), counter: $('favorites-counter'),
+        submitted: $('favorites-submitted'), submitOpen: $('favorites-submit'),
+        submitDialog: $('favorites-submit-dialog'), submitForm: $('favorites-submit-form'),
+        submitLead: $('favorites-submit-lead'),
+        submitConfirm: $('favorites-submit-confirm'), submitCancel: $('favorites-submit-cancel'),
         hearts: Array.prototype.slice.call(document.querySelectorAll('[data-heart]')),
         grids: Array.prototype.slice.call(document.querySelectorAll('.grid[data-section]')),
         sectionLinks: Array.prototype.slice.call(document.querySelectorAll('.gallery__sections a[href^="#"]')),
@@ -21,8 +26,8 @@
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, stateSeq = 0, filterOnly = false;
-    var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null;
+    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false;
+    var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
 
     function request(method, url, body) {
         var headers = { Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf };
@@ -119,14 +124,58 @@
         }
     }
 
-    function syncMark(id, marked) {
+    function isListLocked() {
+        return !!(state && state.list && state.list.submitted);
+    }
+
+    function renderList() {
+        var list = !unavailable && state ? state.list : null;
+        if (!list) {
+            if (el.list) el.list.hidden = true;
+            if (el.instruction) el.instruction.hidden = true;
+            if (el.counter) el.counter.hidden = true;
+            if (el.submitted) el.submitted.hidden = true;
+            if (el.submitOpen) el.submitOpen.hidden = true;
+            if (el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
+            el.hearts.forEach(function (btn) { btn.disabled = false; });
+            return;
+        }
+        var locked = !!list.submitted;
+        if (el.list) el.list.hidden = false;
+        if (el.instruction) {
+            var note = list.instruction || '';
+            el.instruction.textContent = note;
+            el.instruction.hidden = !note;
+        }
+        if (el.counter) {
+            el.counter.textContent = texts.counter.replace(':count', String(list.count)).replace(':limit', String(list.limit));
+            el.counter.hidden = false;
+        }
+        if (el.submitted) {
+            el.submitted.textContent = el.list ? texts.submitted : texts.submitted_short;
+            el.submitted.hidden = !locked;
+        }
+        if (el.submitOpen) el.submitOpen.hidden = locked;
+        if (locked && el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
+        el.hearts.forEach(function (btn) { btn.disabled = locked; });
+    }
+
+    function syncMark(id, marked, count, limit) {
         if (state && Array.isArray(state.marks)) {
             var idx = state.marks.indexOf(id);
             if (marked && idx === -1) state.marks.push(id);
             else if (!marked && idx !== -1) state.marks.splice(idx, 1);
         }
+        if (state && state.list) {
+            if (limit === null) state.list = null;
+            else {
+                if (typeof count === 'number') state.list.count = count;
+                if (typeof limit === 'number') state.list.limit = limit;
+            }
+        }
         setHeartState(id, marked);
         renderFilter(marksMap());
+        renderList();
     }
 
     function render() {
@@ -135,6 +184,7 @@
             el.hearts.forEach(function (btn) { btn.hidden = true; });
             el.emailBtn.hidden = true;
             renderFilter(Object.create(null));
+            renderList();
             return;
         }
         if (!state) return;
@@ -150,6 +200,7 @@
             el.emailBtn.hidden = true;
         }
         renderFilter(marked);
+        renderList();
     }
 
     function openDialog(retry, trigger, leadText, resolve) {
@@ -170,19 +221,24 @@
     function handleError(res, retry, trigger, fromState) {
         var data = res.data || {}, err = data.error || '', msg = data.message || '';
         if (res.status === 451) return window.location.reload();
-        if (res.status === 419) { if (el.dialog.open) el.dialog.close('cancel'); return setStatus(texts.expired, true); }
+        if (res.status === 419) {
+            if (el.dialog.open) el.dialog.close('cancel');
+            if (el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
+            return setStatus(texts.expired, true);
+        }
         if (res.status === 404) { showError(texts.gone); if (!fromState) loadState(false); return; }
         if (res.status === 429) {
             var sec = parseInt(res.retryAfter, 10);
             return showError((err ? msg : texts.wait.replace(':seconds', String(sec > 0 ? sec : 60))) || texts.failed);
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
-            if (state) { filterOnly = false; state.guest = null; state.marks = []; render(); }
+            if (state) { filterOnly = false; state.guest = null; state.marks = []; state.list = null; render(); }
             return openDialog(retry, trigger, null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
             unavailable = true;
             if (el.dialog.open) el.dialog.close('cancel');
+            if (el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
             render();
             return setStatus(msg || texts.failed, false);
         }
@@ -213,7 +269,7 @@
 
     function applyMark(btn, targetMarked) {
         var id = btn.getAttribute('data-heart');
-        if (!id || inFlight[id] || unavailable) return;
+        if (!id || inFlight[id] || unavailable || isListLocked()) return;
         var wasMarked = btn.getAttribute('aria-pressed') === 'true';
         inFlight[id] = true;
         setHeartState(id, targetMarked);
@@ -222,7 +278,7 @@
             delete inFlight[id];
             if (res.ok && res.data) {
                 stateSeq += 1;
-                return syncMark(id, !!res.data.marked);
+                return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
             }
             setHeartState(id, wasMarked);
             handleError(res, function () { applyMark(btn, targetMarked); }, btn);
@@ -272,14 +328,66 @@
         });
     });
 
-    el.dialog.addEventListener('keydown', function (e) {
+    function trapTab(dialog, e) {
         if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
-        var items = Array.prototype.filter.call(el.dialog.querySelectorAll('input:not([type="hidden"]), button'), function (n) { return !n.hidden && !n.disabled; });
+        var items = Array.prototype.filter.call(dialog.querySelectorAll('input:not([type="hidden"]), button'), function (n) { return !n.hidden && !n.disabled; });
         if (!items.length) return;
         var first = items[0], last = items[items.length - 1];
-        if (e.shiftKey && (e.target === first || e.target === el.dialog)) { e.preventDefault(); last.focus(); }
+        if (e.shiftKey && (e.target === first || e.target === dialog)) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
-    });
+    }
+
+    if (el.submitOpen && el.submitDialog) {
+        el.submitOpen.addEventListener('click', function () {
+            if (unavailable || !state || !state.list || state.list.submitted) return;
+            submitLastFocus = el.submitOpen;
+            el.submitDialog.returnValue = '';
+            el.submitLead.textContent = texts.submit_lead
+                .replace(':count', String(state.list.count))
+                .replace(':limit', String(state.list.limit));
+            if (el.submitConfirm) el.submitConfirm.disabled = sendingSubmit;
+            if (!el.submitDialog.open) el.submitDialog.showModal();
+            if (el.submitCancel) el.submitCancel.focus();
+        });
+        el.submitCancel.addEventListener('click', function () { el.submitDialog.close('cancel'); });
+        el.submitDialog.addEventListener('keydown', function (e) { trapTab(el.submitDialog, e); });
+        el.submitDialog.addEventListener('close', function () {
+            var target = submitLastFocus;
+            submitLastFocus = null;
+            if (target && !target.hidden && !target.disabled && target.isConnected) target.focus();
+        });
+        el.submitForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (sendingSubmit) return;
+            sendingSubmit = true;
+            var seq = ++stateSeq;
+            if (el.submitConfirm) el.submitConfirm.disabled = true;
+            request('POST', config.urls.submit).then(function (res) {
+                sendingSubmit = false;
+                if (el.submitConfirm) el.submitConfirm.disabled = false;
+                if (seq !== stateSeq) return;
+                submitLastFocus = null;
+                if (res.ok && res.data) {
+                    state = res.data;
+                    setStatus('', false);
+                    render();
+                    if (el.submitDialog.open) el.submitDialog.close('submitted');
+                    var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
+                    if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+                    else if (nextFocus) nextFocus.focus();
+                    return;
+                }
+                if (el.submitDialog.open) el.submitDialog.close('cancel');
+                handleError(res, null, null);
+                if (!el.dialog.open) {
+                    if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
+                    else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+                }
+            });
+        });
+    }
+
+    el.dialog.addEventListener('keydown', function (e) { trapTab(el.dialog, e); });
 
     el.dialog.addEventListener('close', function () {
         var saved = el.dialog.returnValue === 'saved';
@@ -290,7 +398,7 @@
         if (action) action();
     });
     document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && !el.dialog.open) loadState(false);
+        if (!document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
     });
     window.ftdskFavorites = {
         askEmail: function (leadText) {

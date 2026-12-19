@@ -38,6 +38,14 @@
 
             @if ($favorites !== null)
                 @include('gallery.partials.favorites-bar')
+                <div class="favorites__list" id="favorites-list" hidden>
+                    <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
+                    <div class="favorites__list-actions">
+                        <span class="favorites__counter" id="favorites-counter"></span>
+                        <p class="favorites__submitted muted" id="favorites-submitted" role="status" hidden>{{ __('guests.gallery.submitted') }}</p>
+                        <button class="button" type="button" id="favorites-submit" hidden>{{ __('guests.gallery.submit') }}</button>
+                    </div>
+                </div>
                 <div class="favorites__empty" id="favorites-filter-empty" hidden>
                     <p class="muted" role="status">{{ __('guests.gallery.filter_empty') }}</p>
                     <button class="link link--button" type="button" id="favorites-filter-reset">{{ __('guests.gallery.filter_show_all') }}</button>
