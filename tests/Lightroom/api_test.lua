@@ -290,6 +290,37 @@ local tests = {
             T.assertNotContains(err.message, 'tok-1.2%')
         end,
     },
+    {
+        name = 'validates section names and calls section, order, rename, delete endpoints',
+        fn = function()
+            local ok100 = string.rep('ą', 100)
+            T.assertEqual(Api.validateSectionName('  ' .. ok100 .. '  '), ok100)
+            for _, bad in ipairs({ '', '   ', '.', '..', 'a/b', 'a\\b', 'a\001b', string.rep('ą', 101) }) do
+                local v, verr = Api.validateSectionName(bad)
+                T.assertNil(v)
+                T.assertNotNil(verr)
+            end
+            local client, calls = makeMockClient({
+                request = function(idx, method, url, _, body)
+                    if idx == 1 then T.assertEqual(method, 'GET'); T.assertEqual(url:match('/albums/alb1$'), '/albums/alb1'); return '{"id":"alb1"}', { status = 200 } end
+                    if idx == 2 then T.assertEqual(method, 'PATCH'); T.assertEqual(Json.decode(body).title, 'New Title'); return '{"id":"alb1"}', { status = 200 } end
+                    if idx == 3 then T.assertEqual(method, 'POST'); T.assertEqual(Json.decode(body).name, 'Vakaras'); return '{"sections":["Vakaras"]}', { status = 201 } end
+                    if idx == 4 then T.assertEqual(method, 'PATCH'); T.assertEqual(Json.decode(body).to, 'Rytas'); return '{"sections":["Rytas"]}', { status = 200 } end
+                    if idx == 5 then T.assertEqual(method, 'PUT'); T.assertEqual(Json.decode(body).names[1], 'Rytas'); return '{"sections":["Rytas"]}', { status = 200 } end
+                    if idx == 6 then T.assertEqual(method, 'PUT'); T.assertEqual(Json.decode(body).photo_ids[1], '01P'); return '{"photo_ids":["01P"]}', { status = 200 } end
+                    T.assertEqual(method, 'DELETE'); T.assertEqual(url:match('/photos/01P$'), '/photos/01P'); return '{"deleted":true}', { status = 200 }
+                end,
+            })
+            T.assertEqual(client:getAlbum('alb1').id, 'alb1')
+            T.assertEqual(client:renameAlbum('alb1', 'New Title').id, 'alb1')
+            T.assertEqual(client:createSection('alb1', 'Vakaras').sections[1], 'Vakaras')
+            T.assertEqual(client:renameSection('alb1', 'Vakaras', 'Rytas').sections[1], 'Rytas')
+            T.assertEqual(client:reorderSections('alb1', { 'Rytas' }).sections[1], 'Rytas')
+            T.assertEqual(client:reorderPhotos('alb1', { '01P' }).photo_ids[1], '01P')
+            T.assertEqual(client:deletePhoto('alb1', '01P').deleted, true)
+            T.assertEqual(#calls, 7)
+        end,
+    },
 }
 
 return T.runSuite('FtdskApi', tests)

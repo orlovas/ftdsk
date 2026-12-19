@@ -11,6 +11,16 @@ function M.normalizeBaseUrl(url)
     return s .. '/api/v1'
 end
 
+function M.validateSectionName(name)
+    local s = tostring(name or ''):match('^%s*(.-)%s*$')
+    if s == '' or s == '.' or s == '..' or s:find('[%z\001-\031\127/\\]') then
+        return nil, 'Invalid section name (cannot be empty, ".", "..", or contain "/" or "\\").'
+    end
+    local _, chars = s:gsub('[^\128-\191]', '')
+    if chars > 100 then return nil, 'Section name must be at most 100 characters.' end
+    return s
+end
+
 local function parseVersion(v)
     local a, b, c = tostring(v or ''):match('^(%d+)%.(%d+)%.(%d+)')
     if not a then return nil end
@@ -129,6 +139,15 @@ function M.new(opts)
     function client:me() return requestJson('GET', '/me') end
     function client:listAlbums() return requestJson('GET', '/albums') end
     function client:createAlbum(title) return requestJson('POST', '/albums', { title = title }) end
+    function client:getAlbum(albumId) return requestJson('GET', '/albums/' .. albumId) end
+    function client:renameAlbum(albumId, title) return requestJson('PATCH', '/albums/' .. albumId, { title = title }) end
+    function client:createSection(albumId, name) return requestJson('POST', '/albums/' .. albumId .. '/sections', { name = name }) end
+    function client:renameSection(albumId, fromName, toName)
+        return requestJson('PATCH', '/albums/' .. albumId .. '/sections', { from = fromName, to = toName })
+    end
+    function client:reorderSections(albumId, names) return requestJson('PUT', '/albums/' .. albumId .. '/sections/order', { names = names }) end
+    function client:reorderPhotos(albumId, photoIds) return requestJson('PUT', '/albums/' .. albumId .. '/order', { photo_ids = photoIds }) end
+    function client:deletePhoto(albumId, photoId) return requestJson('DELETE', '/albums/' .. albumId .. '/photos/' .. photoId) end
 
     function client:uploadPhoto(albumId, photoOpts)
         local replaceId = photoOpts.replace_photo_id
