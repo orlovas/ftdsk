@@ -406,8 +406,9 @@
         catch (e) { return false; }
     }
 
+    var tracksState = config.page === 'grid' || config.page === 'photo';
     document.addEventListener('visibilitychange', function () {
-        if (config.page !== 'raw' && !document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
+        if (tracksState && !document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
     });
     window.ftdskFavorites = {
         askEmail: function (leadText) {
@@ -419,6 +420,6 @@
         if (afterEmail) {
             openDialog(function () { window.location.assign(afterEmail); }, null, texts.download_email_lead, null);
         }
-        loadState(!afterEmail);
+        if (tracksState) loadState(!afterEmail);
     }
 })();

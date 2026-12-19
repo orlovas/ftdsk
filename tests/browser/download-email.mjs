@@ -105,6 +105,7 @@ function startServer() {
             return sendJson(200, { guest: { email: mock.guest }, ask: 'download', marks: [], list: null });
         }
         if (p === '/g/zip') return sendHtml('<!doctype html><html><body>ZIP OK</body></html>');
+        if (p === '/g/raw') return sendHtml('<!doctype html><html><body>RAW OK</body></html>');
         if (p === '/g/p1/download') {
             mock.downloadHits += 1;
             if (!mock.guest) return sendJson(403, { error: 'download_email_required', message: 'Reikia adreso.' });
@@ -121,6 +122,12 @@ function startServer() {
             return sendHtml(`<!doctype html><html lang="lt"><head><meta charset="utf-8"><link rel="stylesheet" href="/css/ftdsk.css"></head><body>
                 <button class="link link--button" type="button" id="favorites-email" hidden></button>
                 ${favoritesDialog(baseConfig('grid', after))}</body></html>`);
+        }
+        if (p === '/empty') {
+            const after = url.searchParams.get('after');
+            return sendHtml(`<!doctype html><html lang="lt"><head><meta charset="utf-8"><link rel="stylesheet" href="/css/ftdsk.css"></head><body>
+                <main class="gallery__empty"><h1 class="title">Galerija</h1></main>
+                ${favoritesDialog(baseConfig('empty', after))}</body></html>`);
         }
         if (p === '/photo') {
             const photoCfg = { saving: 'Ruošiama…', ready: 'Dar kartą', retryAfterMs: 4000, lockMs: 1500 };
@@ -207,6 +214,15 @@ export async function downloadEmailChecks(browser) {
             await page.keyboard.press('Enter');
             await page.waitForFunction(() => location.pathname === '/g/zip');
             assert(new URL(page.url()).search === '?size=web', `query turi išlikti: ${page.url()}`, problems);
+
+            // Tuščia galerija ($cover === null, page: empty) be #favorites-email ir širdelių.
+            mock.reset();
+            await page.goto(`${baseUrl}/empty?after=${encodeURIComponent('/g/raw')}`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => location.pathname === '/g/raw');
         });
 
         await run('photo.js: 403 download_email_required paklausia ir pakartoja', async (page, problems) => {

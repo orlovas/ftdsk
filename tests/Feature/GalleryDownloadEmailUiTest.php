@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Enums\GuestEmailAsk;
 use App\Enums\Plan;
 use App\Http\GuestLocale;
+use App\Models\Photo;
 use App\Services\RawTransitions;
 use App\Support\Locales;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -124,6 +125,56 @@ class GalleryDownloadEmailUiTest extends TestCase
         $config = $this->extractJsonScript($html, 'favorites-config');
         $this->assertSame('photo', $config['page']);
         $this->assertNull($config['afterEmail']);
+    }
+
+    public function test_empty_gallery_with_raw_files_renders_email_dialog_and_flash_after_email(): void
+    {
+        Photo::query()->update(['deleted_at' => now()]);
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $this->album->forceFill([
+            'raw_for_guests' => true,
+            'guest_email_ask' => GuestEmailAsk::Download,
+            'access_mode' => AccessMode::Password,
+            'password_hash' => Hash::make('slaptas'),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
+        $raws = app(RawTransitions::class);
+        $raw = $raws->startUpload($this->album, 'IMG_1.CR3', 500, now()->addHour());
+        $this->originals->put($raw->original_key, 500);
+        $raws->markVerified($raws->confirmUpload($raw), str_repeat('a', 64));
+
+        $rawPath = '/jonas/'.$this->album->slug.'/raw';
+        $redirect = $this->get(route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]))
+            ->assertRedirect($this->urlOf($this->album))
+            ->assertSessionHas('guest_email_required', $rawPath);
+
+        $response = $this->get((string) $redirect->headers->get('Location'))->assertOk();
+        $html = $response->getContent();
+
+        $response->assertSee('gallery__empty', false)
+            ->assertSee('id="favorites-dialog"', false)
+            ->assertSee('id="favorites-bar"', false)
+            ->assertSee('js/favorites.js', false)
+            ->assertDontSee('id="favorites-submit-dialog"', false);
+
+        $config = $this->extractJsonScript($html, 'favorites-config');
+        $this->assertSame('empty', $config['page']);
+        $this->assertSame($rawPath, $config['afterEmail']);
+        $this->assertHasNoInlineScripts($html);
+        $this->assertSame(0, preg_match('/\bid="favorites-[^"]*"[^>]*\sstyle=/', $html));
+    }
+
+    public function test_empty_gallery_without_flash_omits_favorites_markup_even_in_entry_mode(): void
+    {
+        Photo::query()->update(['deleted_at' => now()]);
+        $this->album->forceFill(['guest_email_ask' => GuestEmailAsk::Entry])->save();
+
+        $this->get($this->urlOf($this->album))
+            ->assertOk()
+            ->assertSee('gallery__empty', false)
+            ->assertDontSee('favorites-dialog', false)
+            ->assertDontSee('favorites-bar', false)
+            ->assertDontSee('js/favorites.js', false);
     }
 
     public function test_guest_locale_switches_download_email_lead(): void
