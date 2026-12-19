@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\Plan;
 use App\Exceptions\InvoiceIsImmutable;
+use App\Models\Account;
 use App\Models\Invoice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -223,7 +225,9 @@ class InvoiceImmutabilityTest extends TestCase
 
     public function test_the_period_and_the_links_cannot_be_edited(): void
     {
-        $invoice = InvoiceFixtures::invoice();
+        $account = new Account(['plan' => Plan::Plus]);
+        $account->save();
+        $invoice = InvoiceFixtures::invoice($account);
 
         foreach (['service_from' => '2027-01-01', 'service_to' => '2027-12-31', 'credits_invoice_id' => $invoice->id, 'account_id' => null, 'buyer_email' => 'kitas@example.test', 'stripe_invoice_id' => 'in_other'] as $column => $value) {
             $fresh = Invoice::query()->findOrFail($invoice->id);
