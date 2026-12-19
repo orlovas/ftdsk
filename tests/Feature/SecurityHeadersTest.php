@@ -101,7 +101,10 @@ class SecurityHeadersTest extends TestCase
         $this->assertSame("'self' data: https://ftdsk.b-cdn.net", $directives['img-src']);
         $this->assertSame("'self' https://s3.waw.io.cloud.ovh.net", $directives['connect-src']);
 
-        foreach (array_diff_key($directives, ['img-src' => 1, 'connect-src' => 1]) as $directive => $sources) {
+        // form-action – vienintelė vieta su fiksuotu svetimu adresu: Stripe Checkout (D-484); jis nuo konfigūracijos nepriklauso.
+        $this->assertSame("'self' https://checkout.stripe.com", $directives['form-action']);
+
+        foreach (array_diff_key($directives, ['img-src' => 1, 'connect-src' => 1, 'form-action' => 1]) as $directive => $sources) {
             $this->assertStringNotContainsString('http', $sources, $directive);
         }
     }
