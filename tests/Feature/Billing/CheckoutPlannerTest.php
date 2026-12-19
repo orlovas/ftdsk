@@ -98,7 +98,7 @@ class CheckoutPlannerTest extends TestCase
         $account = $this->account(Plan::Plus, $until);
 
         $first = $this->plan($account)->toStripeParameters();
-        Carbon::setTestNow(Carbon::now()->addHours(10));
+        Carbon::setTestNow(Carbon::now()->addHours(12));
         $second = $this->plan($account)->toStripeParameters();
 
         $this->assertArrayHasKey('trial_end', $first['subscription_data']);
