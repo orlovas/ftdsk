@@ -48,11 +48,30 @@ class GalleryDownloadEmailUiTest extends TestCase
 
         $this->assertSame('/jonas/'.$this->album->slug.'/zip?size=web', $config['afterEmail']);
         $this->assertSame(__('guests.gallery.download_email_lead'), $config['texts']['download_email_lead']);
+        $this->assertHasNoInlineScripts($html);
+        $this->assertSame(0, preg_match('/\bid="favorites-[^"]*"[^>]*\sstyle=/', $html));
     }
 
     public function test_download_ask_offered_is_enabled_in_config(): void
     {
         $this->assertTrue(config('ftdsk.favorites.download_ask_offered'));
+    }
+
+    public function test_photographer_can_choose_download_mode_by_default_and_sees_it_on_guests_page(): void
+    {
+        $this->album->forceFill(['guest_email_ask' => GuestEmailAsk::Action])->save();
+
+        $this->asDevice($this->ownerDevice)
+            ->post(route('app.albums.guests.ask', ['album' => $this->album->id]), ['ask' => 'download'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(GuestEmailAsk::Download, $this->album->refresh()->guest_email_ask);
+
+        $this->asDevice($this->ownerDevice)
+            ->get(route('app.albums.guests', ['album' => $this->album->id]))
+            ->assertOk()
+            ->assertSee(__('guests.ask.download'))
+            ->assertSee('value="download" checked', false);
     }
 
     public function test_guest_raw_page_includes_favorites_dialog_and_script(): void
@@ -85,6 +104,26 @@ class GalleryDownloadEmailUiTest extends TestCase
         $this->assertSame('raw', $config['page']);
         $this->assertSame('download', $config['ask']);
         $this->assertNull($config['afterEmail']);
+        $this->assertStringEndsWith('/favorites', $config['urls']['state']);
+        $this->assertStringEndsWith('/favorites/guest', $config['urls']['guest']);
+        $this->assertStringEndsWith('/favorites/submit', $config['urls']['submit']);
+        $this->assertStringEndsWith('/favorites/{photo}', $config['urls']['mark']);
+        $this->assertHasNoInlineScripts($html);
+        $this->assertSame(0, preg_match('/\bid="favorites-[^"]*"[^>]*\sstyle=/', $html));
+    }
+
+    public function test_photo_page_ignores_flash_after_email(): void
+    {
+        $photo = $this->album->photos()->firstOrFail();
+
+        $html = $this->withSession(['guest_email_required' => '/jonas/'.$this->album->slug.'/zip'])
+            ->get($this->photoUrlOf($photo))
+            ->assertOk()
+            ->getContent();
+
+        $config = $this->extractJsonScript($html, 'favorites-config');
+        $this->assertSame('photo', $config['page']);
+        $this->assertNull($config['afterEmail']);
     }
 
     public function test_guest_locale_switches_download_email_lead(): void
@@ -113,5 +152,16 @@ class GalleryDownloadEmailUiTest extends TestCase
         $this->assertIsArray($decoded);
 
         return $decoded;
+    }
+
+    private function assertHasNoInlineScripts(string $html): void
+    {
+        preg_match_all('/<script\b([^>]*)>/i', $html, $matches);
+        foreach ($matches[1] as $attrs) {
+            if (preg_match('/\bsrc\s*=/i', $attrs) === 1) {
+                continue;
+            }
+            $this->assertMatchesRegularExpression('/\btype\s*=\s*"application\/json"/i', $attrs, 'Unexpected inline script without application/json.');
+        }
     }
 }

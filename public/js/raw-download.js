@@ -419,8 +419,16 @@
         }
     }
 
-    el.start.hidden = false;
-    el.start.addEventListener('click', run);
+    function enableStart() {
+        el.start.hidden = false;
+        el.start.addEventListener('click', run);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', enableStart);
+    } else {
+        enableStart();
+    }
     window.addEventListener('beforeunload', function (event) {
         if (working) {
             event.preventDefault();

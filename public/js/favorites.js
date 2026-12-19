@@ -235,7 +235,7 @@
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
             if (state) { filterOnly = false; state.guest = null; state.marks = []; state.list = null; render(); }
-            return openDialog(retry, trigger, null, null);
+            return openDialog(retry, trigger, err === 'download_email_required' ? (msg || null) : null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
             unavailable = true;
@@ -400,7 +400,10 @@
         if (action) action();
     });
     function isSafeLocalPath(path) {
-        return typeof path === 'string' && path.indexOf('/') === 0 && path.indexOf('//') !== 0;
+        if (typeof path !== 'string' || path.indexOf('/') !== 0 || path.indexOf('//') === 0) return false;
+        if (/[\\\u0000-\u001f\u007f]/.test(path)) return false;
+        try { return new URL(path, window.location.origin).origin === window.location.origin; }
+        catch (e) { return false; }
     }
 
     document.addEventListener('visibilitychange', function () {

@@ -53,7 +53,7 @@
     }
 
     // Serveris išduoda naują 15 min. nuorodą, paskui failas parsiunčiamas tiesiai iš saugyklos (jai reikia CORS GET).
-    function fetchFile(retried) {
+    function fetchFile(retried, owner) {
         var signal = aborter ? aborter.signal : undefined;
 
         return fetch(link.href, { headers: { Accept: 'application/json' }, signal: signal })
@@ -62,11 +62,11 @@
                     return response.json().catch(function () { return null; }).then(function (data) {
                         if (data && data.error === 'download_email_required') {
                             return window.ftdskFavorites.askEmail(data.message || null).then(function (saved) {
-                                if (!saved) {
-                                    throw { cancelled: true };
+                                if (!saved || turn !== owner) {
+                                    throw Object.assign(new Error('Email cancelled'), { cancelled: true });
                                 }
 
-                                return fetchFile(true);
+                                return fetchFile(true, owner);
                             });
                         }
 
@@ -186,7 +186,7 @@
         fetchStartedAt = clickedAt;
         aborter = window.AbortController ? new window.AbortController() : null;
         link.textContent = config.saving;
-        fetchFile(false).then(function (fetched) {
+        fetchFile(false, owner).then(function (fetched) {
             if (turn === owner) {
                 link.textContent = label;
                 offer(fetched, owner, clickedAt, true);
