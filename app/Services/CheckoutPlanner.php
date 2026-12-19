@@ -23,9 +23,14 @@ final class CheckoutPlanner
     /** Prenumeratos būsenos, kai naujos pirkti negalima: senoji dar gyva arba laukia apmokėjimo. */
     private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'incomplete'];
 
+    public static function hasLiveSubscription(Account $account): bool
+    {
+        return $account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true);
+    }
+
     public function plan(Account $account, BillingInterval $interval, string $successUrl, string $cancelUrl): CheckoutSessionRequest
     {
-        if ($account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true)) {
+        if (self::hasLiveSubscription($account)) {
             throw new PurchaseNotAvailable('The account already has a subscription.');
         }
 

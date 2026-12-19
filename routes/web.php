@@ -9,6 +9,7 @@ use App\Http\Controllers\AlbumDetailsController;
 use App\Http\Controllers\AlbumGuestsController;
 use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\AlbumPhotosController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\FavoritesController;
@@ -162,6 +163,11 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/lightroom', [LightroomController::class, 'index'])->name('app.lightroom');
     Route::post('/lightroom/tokens', [LightroomController::class, 'store'])->name('app.lightroom.tokens.store');
     Route::post('/lightroom/tokens/{token}/revoke', [LightroomController::class, 'revoke'])->name('app.lightroom.tokens.revoke');
+
+    // ftdsk+ pirkimas (B4, B10): forma, Checkout Session, grįžimas iš Stripe. Planą keičia tik Stripe vebhukas.
+    Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');
+    Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('app.billing.checkout');
+    Route::get('/billing/return', [BillingController::class, 'returned'])->name('app.billing.return');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');

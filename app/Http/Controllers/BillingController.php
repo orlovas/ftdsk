@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\BillingInterval;
+use App\Exceptions\PaymentGatewayFailed;
+use App\Exceptions\PurchaseNotAvailable;
+use App\Http\CurrentDevice;
+use App\Models\BillingProfile;
+use App\Services\BillingProfileSaver;
+use App\Services\CheckoutPlanner;
+use App\Services\PaymentGateway;
+use App\Support\Locales;
+use App\Support\PurchaseStart;
+use App\Support\PurchaseWindow;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Number;
+use Illuminate\Validation\ValidationException;
+use Locale;
+
+/**
+ * „Rinktis ftdsk+“ kabinete (B4, B10, D-479, D-483): pirkėjo forma, Checkout Session sukūrimas ir grįžimas iš Stripe.
+ * Planas čia nekeičiamas niekada: plan_until rašo tik Stripe vebhukas apmokėjus (docs/billing.md).
+ */
+class BillingController extends Controller
+{
+    private const array FORM_FIELDS = ['buyer_type', 'name', 'country', 'company_code', 'vat_code', 'address', 'terms', 'immediate_start'];
+
+    public function show(Request $request): View
+    {
+        $account = CurrentDevice::of($request)->account;
+        $start = PurchaseWindow::forAccount($account);
+        $subscribed = CheckoutPlanner::hasLiveSubscription($account);
+        $locale = app()->getLocale();
+
+        $rows = [];
+        foreach (BillingInterval::cases() as $interval) {
+            $amount = $this->money($interval, $locale);
+            $rows[] = [
+                'interval' => $interval,
+                'label' => __('billing.interval.'.$interval->value, ['price' => $amount]),
+                'window' => $this->windowText($start, $amount, $locale),
+            ];
+        }
+
+        return view('app.billing', [
+            'rows' => $rows,
+            'form' => $start->available && ! $subscribed,
+            'subscribed' => $subscribed,
+            'opens' => $start->opensAt === null ? null : __('billing.window.opens_at', [
+                'date' => $this->date($start->opensAt, $locale),
+                'days' => (int) config('ftdsk.billing.window_days'),
+            ]),
+            'profile' => BillingProfile::query()->find($account->id),
+            'countries' => $this->countries($locale),
+        ]);
+    }
+
+    /**
+     * Langas skaičiuojamas iš naujo čia, ne tik rodant formą: ji galėjo stovėti atvira, o riba tuo tarpu nusitraukti (D-483).
+     * Profilis rašomas prieš Stripe iškvietimą: sutikimo įrašas lieka, o nepavykus galima bandyti dar kartą.
+     */
+    public function checkout(Request $request, CheckoutPlanner $planner, BillingProfileSaver $profiles, PaymentGateway $gateway): RedirectResponse
+    {
+        $account = CurrentDevice::of($request)->account;
+        $interval = BillingInterval::tryFrom((string) $request->input('interval'));
+
+        if ($interval === null) {
+            throw ValidationException::withMessages(['interval' => __('billing.error.invalid')]);
+        }
+
+        try {
+            $session = $planner->plan($account, $interval, route('app.billing.return'), route('app.billing'));
+        } catch (PurchaseNotAvailable) {
+            return redirect()->route('app.billing')->withErrors(['purchase' => __('billing.error.unavailable')]);
+        }
+
+        $profiles->save($account, $request->only(self::FORM_FIELDS));
+
+        try {
+            $redirect = $gateway->createCheckoutSession($session);
+        } catch (PaymentGatewayFailed $e) {
+            report($e);
+
+            return redirect()->route('app.billing')->withInput()->withErrors(['gateway' => __('billing.error.gateway')]);
+        }
+
+        return redirect()->away($redirect->url);
+    }
+
+    /** Pirkėjas grįžo iš Stripe: tik „laukiame patvirtinimo“. Apmokėjimą patvirtina vebhukas, ne šis puslapis. */
+    public function returned(): View
+    {
+        return view('app.billing-return');
+    }
+
+    private function windowText(PurchaseStart $start, string $amount, string $locale): string
+    {
+        return match (true) {
+            $start->billingAnchor !== null => __('billing.window.anchored', ['amount' => $amount, 'date' => $this->date($start->billingAnchor, $locale)]),
+            $start->trialEnd !== null => __('billing.window.trial', ['amount' => $amount, 'date' => $this->date($start->trialEnd, $locale)]),
+            default => __('billing.window.charge_now', ['amount' => $amount]),
+        };
+    }
+
+    /** Data žmogui – plan_until data (D-486), kaip AccountTerms::date, ne Vilniaus laiku. */
+    private function date(Carbon $at, string $locale): string
+    {
+        return $at->copy()->utc()->locale($locale)->isoFormat(Locales::dateFormat($locale));
+    }
+
+    /** Sąrašo kaina (D-269: pakviestiems ta pati 19,90 € ir 199 €), eurais pagal kalbą kaip pradiniame puslapyje. */
+    private function money(BillingInterval $interval, string $locale): string
+    {
+        $cents = (int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents');
+
+        return (string) Number::currency($cents / 100, 'EUR', $locale, $cents % 100 === 0 ? 0 : 2);
+    }
+
+    /**
+     * @return array<string, string> šalies kodas => pavadinimas sąsajos kalba
+     */
+    private function countries(string $locale): array
+    {
+        $names = [];
+        foreach ((array) config('ftdsk.billing.countries') as $code) {
+            $names[(string) $code] = (string) Locale::getDisplayRegion('-'.$code, $locale);
+        }
+
+        return $names;
+    }
+}

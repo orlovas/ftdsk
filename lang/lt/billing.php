@@ -20,10 +20,8 @@ return [
         'company_no_withdrawal' => 'Perkant kaip įmonei ar individualiai veiklai, 14 dienų atsisakymo teisė netaikoma.',
     ],
     'field' => [
-        // RU: «Имя и фамилия»
-        'name' => 'Vardas ir pavardė',
-        // RU: «Название фирмы или деятельности»
-        'company_name' => 'Įmonės ar veiklos pavadinimas',
+        // RU: «Имя и фамилия или название фирмы»
+        'name' => 'Vardas ir pavardė arba įmonės pavadinimas',
         // RU: «Код фирмы или индивидуальной деятельности»
         'company_code' => 'Įmonės ar individualios veiklos kodas',
         // RU: «Код плательщика НДС (PVM), если есть»
@@ -53,6 +51,24 @@ return [
     ],
     // RU: «Перейти к оплате»
     'submit' => 'Pereiti prie mokėjimo',
+    // RU: «Тариф»
+    'plan' => 'Planas',
+    // RU: «условия»
+    'terms_link' => '(sąlygos)',
+    // RU: «У тебя уже оформлена подписка на ftdsk+. Управление картой и отменой появится в кабинете позже.»
+    'subscribed' => 'Prenumerata ftdsk+ jau aktyvi. Kortelės ir atšaukimo valdymas kabinete atsiras vėliau.',
+    // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
+    'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
+    'buyer' => [
+        // RU: «Кто покупает»
+        'legend' => 'Pirkėjas',
+    ],
+    'return' => [
+        // RU: «Ждём подтверждения оплаты от платёжной системы. Когда оно придёт, ftdsk+ включится сам; страницу можно закрыть.»
+        'waiting' => 'Laukiame mokėjimo patvirtinimo iš mokėjimų sistemos. Kai jis ateis, ftdsk+ įsijungs pats; puslapį gali uždaryti.',
+        // RU: «К галереям»
+        'back' => 'Į galerijas',
+    ],
     'error' => [
         // RU: «Заполни это поле.»
         'required' => 'Užpildyk šį laukelį.',
@@ -62,5 +78,9 @@ return [
         'terms' => 'Reikia sutikti su sąlygomis ir privatumo politika.',
         // RU: «Отметка нужна, чтобы начать оказывать услугу сразу.»
         'immediate_start' => 'Šios žymos reikia, kad paslaugą pradėtume teikti iš karto.',
+        // RU: «Сейчас купить ftdsk+ нельзя. Проверь, что написано ниже.»
+        'unavailable' => 'Dabar ftdsk+ nusipirkti negalima. Pažiūrėk, kas parašyta žemiau.',
+        // RU: «Не удалось открыть страницу оплаты. Ничего не списано, попробуй ещё раз чуть позже.»
+        'gateway' => 'Nepavyko atidaryti mokėjimo puslapio. Nieko nenuskaičiuota, pabandyk dar kartą šiek tiek vėliau.',
     ],
 ];
