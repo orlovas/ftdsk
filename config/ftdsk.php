@@ -872,6 +872,13 @@ return [
         'invoice' => ['series' => 'FTD'],
         'credit_note' => ['series' => 'FTDK'],
         'number_digits' => 6,
+        // Šalys, kurių pirkėjams parduodame (B11, D-460): ES pridedama čia po Q-086.
+        'countries' => ['LT'],
+        // Stripe Price id iš aplinkos (test režimas – test id; raktų čia nėra). „invited“ – D-269 kaina pakviestiems.
+        'prices' => [
+            'month' => ['normal' => env('STRIPE_PRICE_MONTH'), 'invited' => env('STRIPE_PRICE_MONTH_INVITED')],
+            'year' => ['normal' => env('STRIPE_PRICE_YEAR'), 'invited' => env('STRIPE_PRICE_YEAR_INVITED')],
+        ],
     ],
 
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.

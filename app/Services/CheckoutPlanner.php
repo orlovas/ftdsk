@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\BillingInterval;
+use App\Exceptions\PurchaseNotAvailable;
+use App\Models\Account;
+use App\Support\CheckoutSessionRequest;
+use App\Support\Locales;
+use App\Support\PurchaseWindow;
+use Illuminate\Support\Carbon;
+use RuntimeException;
+
+/**
+ * Iš paskyros ir pasirinkto intervalo – Checkout Session užklausa (B10, D-269, D-483). Langas skaičiuojamas čia, sesijos
+ * kūrimo akimirką, o ne rodant formą: forma galėjo stovėti atvira ir riba (48 val.) jau nusitraukti.
+ *
+ * Kaina: pakviestiems, kol galioja price_locked_until (imtinai paskutinė diena), – atskiras Price (D-269), kitiems –
+ * įprastas. Price id – tik iš aplinkos (config ftdsk.billing.prices).
+ */
+final class CheckoutPlanner
+{
+    /** Prenumeratos būsenos, kai naujos pirkti negalima: senoji dar gyva arba laukia apmokėjimo. */
+    private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'incomplete'];
+
+    public function plan(Account $account, BillingInterval $interval, string $successUrl, string $cancelUrl): CheckoutSessionRequest
+    {
+        if ($account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true)) {
+            throw new PurchaseNotAvailable('The account already has a subscription.');
+        }
+
+        $start = PurchaseWindow::forAccount($account);
+
+        if (! $start->available) {
+            throw new PurchaseNotAvailable('The purchase is not open for this account.');
+        }
+
+        return new CheckoutSessionRequest(
+            accountId: (string) $account->id,
+            interval: $interval,
+            priceId: $this->priceId($account, $interval),
+            successUrl: $successUrl,
+            cancelUrl: $cancelUrl,
+            expiresAt: Carbon::now()->addMinutes((int) config('ftdsk.billing.checkout_session_minutes')),
+            locale: Locales::ofAccount($account) ?? Locales::default(),
+            customerId: $account->stripe_customer_id,
+            email: $account->email,
+            trialEnd: $start->trialEnd,
+            billingAnchor: $start->billingAnchor,
+        );
+    }
+
+    private function priceId(Account $account, BillingInterval $interval): string
+    {
+        $locked = $account->price_locked_until !== null && ! $account->price_locked_until->copy()->endOfDay()->isPast();
+        $key = $interval->value.'/'.($locked ? 'invited' : 'normal');
+        $priceId = config('ftdsk.billing.prices.'.str_replace('/', '.', $key));
+
+        if (! is_string($priceId) || $priceId === '') {
+            throw new RuntimeException("Stripe price id is not configured: {$key}.");
+        }
+
+        return $priceId;
+    }
+}
