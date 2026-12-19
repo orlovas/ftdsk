@@ -1,0 +1,287 @@
+<?php
+
+namespace Tests\Feature\Billing;
+
+use App\Enums\Plan;
+use App\Models\Account;
+use App\Models\BillingProfile;
+use App\Models\Invoice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\SendsStripeEvents;
+use Tests\TestCase;
+
+/**
+ * invoice.paid (D-459, D-483, docs/billing.md): plan_until = apmokėto laikotarpio pabaiga ir mūsų sąskaita, vienas kartą.
+ * Nulinė sąskaita plano nejudina ir dokumento nekuria. Įvykių tvarka nesvarbi. Stripe nekviečiamas; laikas sustabdytas.
+ */
+class InvoicePaidTest extends TestCase
+{
+    use RefreshDatabase;
+    use SendsStripeEvents;
+
+    private const string NOW = '2027-03-12 09:00:00';
+
+    private Account $account;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow(self::NOW);
+        $this->useWebhookSecret();
+        config([
+            'ftdsk.billing.prices' => [
+                'month' => ['normal' => 'price_m', 'invited' => 'price_m_inv'],
+                'year' => ['normal' => 'price_y', 'invited' => 'price_y_inv'],
+            ],
+        ]);
+
+        $this->account = $this->accountOf($this->signIn());
+        $this->account->forceFill(['email' => 'photo@example.test', 'stripe_customer_id' => 'cus_1', 'stripe_subscription_id' => 'sub_1'])->save();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_a_paid_invoice_moves_plan_until_to_the_end_of_the_paid_period_and_issues_one_document(): void
+    {
+        $this->profile();
+
+        $this->paid('in_1', start: '2027-03-11 23:59:59', end: '2027-04-11 23:59:59', price: 'price_m')->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame(Plan::Plus, $account->plan);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->plan_until);
+        $this->assertSame('month', $account->subscription_interval);
+
+        $invoice = Invoice::query()->sole();
+        $this->assertSame('invoice', $invoice->kind->value);
+        $this->assertSame('FTD', $invoice->series);
+        $this->assertSame(1, $invoice->number);
+        $this->assertSame('FTD-000001', $invoice->full_number);
+        $this->assertSame($this->account->id, $invoice->account_id);
+        $this->assertSame('in_1', $invoice->stripe_invoice_id);
+        $this->assertSame('ch_1', $invoice->stripe_charge_id);
+        $this->assertSame('month', $invoice->interval->value);
+        $this->assertSame('2027-03-12', $invoice->service_from->toDateString());
+        $this->assertSame('2027-04-11', $invoice->service_to->toDateString());
+        $this->assertSame([1990, 0, 0, 1990], [$invoice->amount_net, $invoice->vat_rate_bp, $invoice->vat_amount, $invoice->amount_gross]);
+        $this->assertSame('EUR', $invoice->currency);
+        $this->assertEquals(Carbon::now(), $invoice->issued_at);
+    }
+
+    public function test_the_document_carries_a_copy_of_the_buyer_details_and_later_edits_do_not_touch_it(): void
+    {
+        $this->profile(['buyer_type' => 'company', 'name' => 'UAB Pavyzdys', 'company_code' => '123456789', 'vat_code' => 'LT123456789', 'address' => 'Gedimino pr. 1, Vilnius']);
+
+        $this->paid('in_1')->assertOk();
+
+        BillingProfile::query()->whereKey($this->account->id)->update(['name' => 'Pakeista']);
+
+        $invoice = Invoice::query()->sole();
+        $this->assertSame('company', $invoice->buyer_type->value);
+        $this->assertSame('UAB Pavyzdys', $invoice->buyer_name);
+        $this->assertSame('123456789', $invoice->buyer_company_code);
+        $this->assertSame('LT123456789', $invoice->buyer_vat_code);
+        $this->assertSame('Gedimino pr. 1, Vilnius', $invoice->buyer_address);
+        $this->assertSame('LT', $invoice->buyer_country);
+        $this->assertSame('photo@example.test', $invoice->buyer_email);
+    }
+
+    public function test_the_yearly_price_makes_a_yearly_document(): void
+    {
+        $this->profile();
+
+        $this->paid('in_y', start: '2027-03-11 23:59:59', end: '2028-03-11 23:59:59', price: 'price_y_inv', amount: 19900)->assertOk();
+
+        $invoice = Invoice::query()->sole();
+        $this->assertSame('year', $invoice->interval->value);
+        $this->assertSame(19900, $invoice->amount_gross);
+        $this->assertSame('year', $this->fresh()->subscription_interval);
+    }
+
+    public function test_the_same_invoice_in_another_event_gives_no_second_document_and_no_second_shift(): void
+    {
+        $this->profile();
+
+        $this->paid('in_1', eventId: 'evt_a')->assertOk();
+        $until = $this->fresh()->plan_until;
+
+        $this->paid('in_1', eventId: 'evt_b')->assertOk();
+
+        $this->assertSame(1, Invoice::query()->count());
+        $this->assertEquals($until, $this->fresh()->plan_until);
+    }
+
+    public function test_the_same_event_twice_changes_nothing_the_second_time(): void
+    {
+        $this->profile();
+
+        $this->paid('in_1', eventId: 'evt_a')->assertOk();
+        $this->paid('in_1', eventId: 'evt_a')->assertOk();
+
+        $this->assertSame(1, Invoice::query()->count());
+    }
+
+    public function test_a_zero_invoice_moves_nothing_and_issues_nothing(): void
+    {
+        $this->profile();
+        $this->account->forceFill(['plan' => Plan::Plus, 'plan_until' => Carbon::parse('2027-03-20 23:59:59')])->save();
+
+        $this->paid('in_0', start: '2027-03-20 23:59:59', end: '2027-04-20 23:59:59', amount: 0)->assertOk();
+
+        $this->assertEquals(Carbon::parse('2027-03-20 23:59:59', 'UTC'), $this->fresh()->plan_until);
+        $this->assertSame(0, Invoice::query()->count());
+    }
+
+    public function test_two_periods_in_either_order_end_in_the_same_place_and_both_get_a_document(): void
+    {
+        $this->profile();
+        $first = ['start' => '2027-03-11 23:59:59', 'end' => '2027-04-11 23:59:59'];
+        $second = ['start' => '2027-04-11 23:59:59', 'end' => '2027-05-11 23:59:59'];
+
+        $this->paid('in_2', ...$second)->assertOk();
+        $this->paid('in_1', ...$first)->assertOk();
+
+        $this->assertEquals(Carbon::parse('2027-05-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+        $this->assertSame(2, Invoice::query()->count());
+    }
+
+    public function test_a_payment_for_a_forgotten_older_period_does_not_pull_plan_until_back(): void
+    {
+        $this->profile();
+        $this->account->forceFill(['plan' => Plan::Plus, 'plan_until' => Carbon::parse('2027-06-11 23:59:59')])->save();
+
+        $this->paid('in_old', start: '2027-03-11 23:59:59', end: '2027-04-11 23:59:59')->assertOk();
+
+        $this->assertEquals(Carbon::parse('2027-06-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_free_account_that_pays_becomes_plus_and_loses_the_raw_erase_date(): void
+    {
+        $this->profile();
+        $this->account->forceFill(['plan' => Plan::Free, 'plan_until' => null, 'raw_erase_after' => Carbon::now()->addDays(10)])->save();
+
+        $this->paid('in_1', start: '2027-03-12 09:00:00', end: '2027-04-12 09:00:00')->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame(Plan::Plus, $account->plan);
+        $this->assertNull($account->raw_erase_after);
+    }
+
+    public function test_an_invoice_of_another_subscription_of_the_same_account_issues_nothing_and_moves_nothing(): void
+    {
+        $this->profile();
+
+        $this->paid('in_dup', subscription: 'sub_other')->assertOk();
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertNull($this->fresh()->plan_until);
+        $this->assertSame('sub_1', $this->fresh()->stripe_subscription_id);
+    }
+
+    public function test_an_account_found_by_the_metadata_gets_its_stripe_ids_filled_in(): void
+    {
+        $this->profile();
+        $this->account->forceFill(['stripe_customer_id' => null, 'stripe_subscription_id' => null])->save();
+
+        $this->paid('in_1', customer: 'cus_new', subscription: 'sub_new', metadataAccount: $this->account->id)->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame('cus_new', $account->stripe_customer_id);
+        $this->assertSame('sub_new', $account->stripe_subscription_id);
+        $this->assertSame(1, Invoice::query()->count());
+    }
+
+    public function test_an_invoice_nobody_owns_and_a_one_off_invoice_are_ignored(): void
+    {
+        $this->paid('in_x', customer: 'cus_unknown', subscription: 'sub_unknown')->assertOk();
+        $this->stripeEvent('invoice.paid', ['id' => 'in_one_off', 'customer' => 'cus_1', 'amount_paid' => 500, 'currency' => 'eur', 'lines' => ['data' => []]])->assertOk();
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertNull($this->fresh()->plan_until);
+    }
+
+    public function test_the_document_numbers_run_one_after_another(): void
+    {
+        $this->profile();
+
+        $this->paid('in_1')->assertOk();
+        $this->paid('in_2', start: '2027-04-11 23:59:59', end: '2027-05-11 23:59:59')->assertOk();
+
+        $this->assertSame([1, 2], Invoice::query()->orderBy('number')->pluck('number')->all());
+    }
+
+    public function test_without_a_profile_the_document_uses_the_account_details_and_the_plan_still_moves(): void
+    {
+        // Profilio nėra → naudojami paskyros duomenys, o ne klaida, kuri paliktų sumokėtą paskyrą be plano.
+
+        $this->paid('in_1')->assertOk();
+
+        $invoice = Invoice::query()->sole();
+        $this->assertSame('person', $invoice->buyer_type->value);
+        $this->assertSame('photo@example.test', $invoice->buyer_name);
+        $this->assertSame(Plan::Plus, $this->fresh()->plan);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function profile(array $overrides = []): void
+    {
+        $profile = new BillingProfile;
+        $profile->forceFill(array_merge(['account_id' => $this->account->id, 'buyer_type' => 'person', 'name' => 'Jonas Jonaitis', 'country' => 'LT'], $overrides))->save();
+    }
+
+    private function fresh(): Account
+    {
+        return Account::query()->findOrFail($this->account->id);
+    }
+
+    /**
+     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    private function paid(
+        string $invoice,
+        string $start = '2027-03-11 23:59:59',
+        string $end = '2027-04-11 23:59:59',
+        string $price = 'price_m',
+        int $amount = 1990,
+        string $customer = 'cus_1',
+        string $subscription = 'sub_1',
+        ?string $metadataAccount = null,
+        ?string $eventId = null,
+    ) {
+        $object = [
+            'id' => $invoice,
+            'customer' => $customer,
+            'customer_email' => 'photo@example.test',
+            'amount_paid' => $amount,
+            'currency' => 'eur',
+            'billing_reason' => 'subscription_cycle',
+            'charge' => 'ch_1',
+            'parent' => [
+                'type' => 'subscription_details',
+                'subscription_details' => [
+                    'subscription' => $subscription,
+                    'metadata' => $metadataAccount === null ? [] : ['account_id' => $metadataAccount],
+                ],
+            ],
+            'lines' => ['data' => [[
+                'period' => [
+                    'start' => Carbon::parse($start, 'UTC')->getTimestamp(),
+                    'end' => Carbon::parse($end, 'UTC')->getTimestamp(),
+                ],
+                'pricing' => ['price_details' => ['price' => $price]],
+            ]]],
+        ];
+
+        return $this->stripeEvent('invoice.paid', $object, $eventId);
+    }
+}
