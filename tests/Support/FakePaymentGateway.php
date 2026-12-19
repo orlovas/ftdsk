@@ -3,9 +3,12 @@
 namespace Tests\Support;
 
 use App\Exceptions\PaymentGatewayFailed;
+use App\Enums\BillingInterval;
 use App\Services\PaymentGateway;
+use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\SubscriptionDetails;
 
 /**
  * Mokėjimų šliuzas testams: tikras Stripe nekviečiamas (tinklas uždarytas). Užklausos renkamos atmintyje, atsakymas –
@@ -78,5 +81,78 @@ final class FakePaymentGateway implements PaymentGateway
         }
 
         return $refunded;
+    }
+
+    /** @var list<array{string, bool}> prenumeratos id ir ar atšaukta iškart (false – laikotarpio pabaigoje) */
+    public array $cancellations = [];
+
+    /** @var list<string> */
+    public array $resumed = [];
+
+    /** @var list<CardUpdateRequest> */
+    public array $cardSessions = [];
+
+    /** @var list<array{string, string, string}> SetupIntent, klientas, prenumerata */
+    public array $newCards = [];
+
+    /** @var list<array{string, string, string}> prenumerata, Price, intervalas */
+    public array $scheduled = [];
+
+    /** @var list<string> */
+    public array $reverted = [];
+
+    /** @var array<string, SubscriptionDetails> */
+    public array $details = [];
+
+    public function subscriptionDetails(string $subscriptionId): SubscriptionDetails
+    {
+        $this->failIfTold();
+
+        return $this->details[$subscriptionId] ?? new SubscriptionDetails;
+    }
+
+    public function cancelSubscription(string $subscriptionId, bool $immediately): void
+    {
+        $this->failIfTold();
+        $this->cancellations[] = [$subscriptionId, $immediately];
+    }
+
+    public function resumeSubscription(string $subscriptionId): void
+    {
+        $this->failIfTold();
+        $this->resumed[] = $subscriptionId;
+    }
+
+    public function createCardUpdateSession(CardUpdateRequest $request): CheckoutRedirect
+    {
+        $this->failIfTold();
+        $this->cardSessions[] = $request;
+
+        return new CheckoutRedirect('cs_test_card', self::URL);
+    }
+
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void
+    {
+        $this->failIfTold();
+        $this->newCards[] = [$setupIntentId, $customerId, $subscriptionId];
+    }
+
+    public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void
+    {
+        $this->failIfTold();
+        $this->scheduled[] = [$subscriptionId, $priceId, $interval->value];
+    }
+
+    public function revertIntervalChange(string $subscriptionId): void
+    {
+        $this->failIfTold();
+        $this->reverted[] = $subscriptionId;
+    }
+
+    private function failIfTold(): void
+    {
+        if ($this->fails) {
+            throw new PaymentGatewayFailed('The fake gateway was told to fail.');
+        }
     }
 }
