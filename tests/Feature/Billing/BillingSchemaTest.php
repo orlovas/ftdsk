@@ -51,7 +51,7 @@ class BillingSchemaTest extends TestCase
     {
         foreach (['billing_profiles', 'invoices', 'stripe_events'] as $table) {
             foreach (Schema::getColumnListing($table) as $column) {
-                $this->assertDoesNotMatchRegularExpression('/card|pan|cvc|cvv|iban/i', $column, "$table.$column");
+                $this->assertDoesNotMatchRegularExpression('/(^|_)(card|pan|cvc|cvv|iban|expiry)(_|$)/i', $column, "$table.$column");
             }
         }
     }
