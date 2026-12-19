@@ -13,8 +13,17 @@
 @section('content')
     <header class="bar">
         <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
-        <span>{{ __('ftdsk.gallery.position', ['number' => \Illuminate\Support\Number::format($number), 'count' => \Illuminate\Support\Number::format($count)]) }}</span>
+        <span class="viewer__meta">
+            <span>{{ __('ftdsk.gallery.position', ['number' => \Illuminate\Support\Number::format($number), 'count' => \Illuminate\Support\Number::format($count)]) }}</span>
+            @if ($favorites !== null)
+                <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                @include('gallery.partials.heart', ['photoId' => $tile['id'], 'photoNumber' => $number])
+            @endif
+        </span>
     </header>
+    @if ($favorites !== null)
+        @include('gallery.partials.favorites-bar')
+    @endif
 
     <main class="viewer__frame">
         <img class="viewer__image" src="{{ $tile['view'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" style="{{ $tile['style'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($number)]) }}">
@@ -42,6 +51,9 @@
         @include('gallery.partials.report-link')
     </footer>
 
+    @if ($favorites !== null)
+        @include('gallery.partials.favorites', ['page' => 'photo'])
+    @endif
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
