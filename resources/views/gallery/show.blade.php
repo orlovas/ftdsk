@@ -4,14 +4,23 @@
 
 @section('content')
     @if ($cover === null)
+        @php
+            $emptyNeedsEmail = $favorites !== null && is_string(session('guest_email_required'));
+        @endphp
         <main class="gallery__empty">
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
+            @if ($emptyNeedsEmail)
+                @include('gallery.partials.favorites-bar')
+            @endif
             @include('gallery.partials.report-link')
         </main>
         <footer class="gallery__footer">
             @include('gallery.partials.locale')
         </footer>
+        @if ($emptyNeedsEmail)
+            @include('gallery.partials.favorites', ['page' => 'empty'])
+        @endif
     @else
         <header class="cover" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
