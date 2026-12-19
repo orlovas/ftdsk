@@ -70,6 +70,21 @@ class DuplicateSubscriptionTest extends TestCase
         $this->assertStringContainsString('sub_2', $this->channel()->messages[0]);
     }
 
+    public function test_an_event_without_a_creation_time_cancels_and_refunds_nothing(): void
+    {
+        $this->stripeEvent('customer.subscription.created', [
+            'id' => 'sub_2',
+            'object' => 'subscription',
+            'customer' => 'cus_1',
+            'status' => 'trialing',
+            'metadata' => ['account_id' => $this->account->id],
+        ])->assertOk();
+
+        $this->assertSame([], $this->gateway->cancelledDuplicates);
+        $this->assertSame('sub_1', $this->fresh()->stripe_subscription_id);
+        $this->assertSame([], $this->channel()->messages);
+    }
+
     public function test_the_extra_subscription_is_refunded_when_it_was_charged_and_the_operator_is_told(): void
     {
         $this->gateway->chargedSubscriptions[] = 'sub_2';
