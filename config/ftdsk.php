@@ -860,6 +860,11 @@ return [
 
     // ftdsk+ mokėjimas per Stripe (D-458, B10). docs/billing.md.
     'billing' => [
+        // Pirkimas atidarytas žmonėms (D-492): išjungta, kol Sergej neįjungia FTDSK_BILLING_ENABLED, t. y. kol neįdėtas
+        // billing-cabinet su veikiančiu atšaukimo mygtuku. /app/billing* tada atsako 404; vebhukas nuo vėliavos nepriklauso.
+        'enabled' => (bool) env('FTDSK_BILLING_ENABLED', false),
+        // Stripe Checkout adresas vienoje vietoje: iš čia skaito CSP form-action (D-484) ir šliuzo grąžinto adreso patikra.
+        'checkout_host' => 'https://checkout.stripe.com',
         // „Rinktis ftdsk+“ atsiranda tiek dienų prieš plan_until (B10); anksčiau mygtuko nėra.
         'window_days' => 30,
         // Stripe Checkout: subscription_data.trial_end turi būti bent tiek valandų į priekį (Stripe API, 2026-12-18).

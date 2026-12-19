@@ -35,6 +35,7 @@ class BillingCheckoutTest extends TestCase
 
         Carbon::setTestNow(self::NOW);
         config([
+            'ftdsk.billing.enabled' => true,
             'ftdsk.billing.countries' => ['LT'],
             'ftdsk.billing.terms_version' => '2027-03-01',
             'ftdsk.billing.prices' => [

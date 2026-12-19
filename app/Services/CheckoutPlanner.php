@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
 final class CheckoutPlanner
 {
     /** Prenumeratos būsenos, kai naujos pirkti negalima: senoji dar gyva arba laukia apmokėjimo. */
-    private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'incomplete'];
+    private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete'];
 
     public static function hasLiveSubscription(Account $account): bool
     {

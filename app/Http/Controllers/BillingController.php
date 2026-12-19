@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Exceptions\PurchaseNotAvailable;
 use App\Http\CurrentDevice;
+use App\Http\Middleware\EnsureBillingEnabled;
 use App\Models\BillingProfile;
 use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
@@ -17,6 +18,7 @@ use App\Support\PurchaseWindow;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Locale;
@@ -25,9 +27,19 @@ use Locale;
  * „Rinktis ftdsk+“ kabinete (B4, B10, D-479, D-483): pirkėjo forma, Checkout Session sukūrimas ir grįžimas iš Stripe.
  * Planas čia nekeičiamas niekada: plan_until rašo tik Stripe vebhukas apmokėjus (docs/billing.md).
  */
-class BillingController extends Controller
+class BillingController extends Controller implements HasMiddleware
 {
     private const array FORM_FIELDS = ['buyer_type', 'name', 'country', 'company_code', 'vat_code', 'address', 'terms', 'immediate_start'];
+
+    /**
+     * Vėliava D-492: išjungus, visi pirkimo ekranai – 404. Čia, ne routes/web.php: raudonos zonos failo liesti nereikia.
+     *
+     * @return list<string>
+     */
+    public static function middleware(): array
+    {
+        return [EnsureBillingEnabled::class];
+    }
 
     public function show(Request $request): View
     {
