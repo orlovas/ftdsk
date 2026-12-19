@@ -160,9 +160,12 @@ class StripeWebhookTest extends TestCase
 
         $this->send($body, $this->header($body))->assertOk();
         $this->assertSame([], RecordingHandler::$seen);
-        $this->assertNotNull(StripeEvent::query()->findOrFail('evt_live')->processed_at);
+        $this->assertNull(StripeEvent::query()->findOrFail('evt_live')->processed_at);
 
         config(['ftdsk.billing.allow_live_events' => true]);
+        $this->send($body, $this->header($body))->assertOk();
+        $this->assertSame(['evt_live:live'], RecordingHandler::$seen);
+        RecordingHandler::$seen = [];
         $other = $this->body('evt_live2', 'invoice.paid', ['marker' => 'live2'], live: true);
         $this->send($other, $this->header($other))->assertOk();
         $this->assertSame(['evt_live2:live2'], RecordingHandler::$seen);
