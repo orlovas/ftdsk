@@ -10,6 +10,7 @@ use App\Services\PaymentGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\FakeAlertChannel;
 use Tests\Support\FakePaymentGateway;
 use Tests\Support\SendsStripeEvents;
@@ -283,7 +284,7 @@ class SubscriptionLifecycleTest extends TestCase
     }
 
     /**
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     private function failed(string $invoice, int $attempt, string $reason = 'subscription_cycle', string $subscription = 'sub_1', ?string $eventId = null): TestResponse
     {
@@ -304,7 +305,7 @@ class SubscriptionLifecycleTest extends TestCase
     }
 
     /**
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     private function subscriptionEvent(string $type, string $subscription = 'sub_1', string $status = 'active', bool $cancelAtPeriodEnd = false, ?int $cancelAt = null, ?string $reason = null, ?string $metadataAccount = null): TestResponse
     {
@@ -322,7 +323,7 @@ class SubscriptionLifecycleTest extends TestCase
     }
 
     /**
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     private function dispute(string $type, string $status, string $charge = 'ch_1'): TestResponse
     {
