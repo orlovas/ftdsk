@@ -29,6 +29,13 @@ const TEXTS = {
     filter: 'Pažymėtos (:count)',
     filter_empty: 'Pažymėtų nuotraukų nėra.',
     filter_show_all: 'Rodyti visas',
+    counter: ':count / :limit',
+    submit: 'Pateikti',
+    submitted: 'Atranka pateikta.',
+    submitted_short: 'Pateikta',
+    submit_title: 'Pateikti atranką?',
+    submit_lead: 'Pažymėta :count iš :limit.',
+    submit_confirm: 'Taip, pateikti',
 };
 
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
@@ -48,6 +55,18 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
     };
 
     const head = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>`;
+    const submitDialog = page === 'grid' ? `
+        <dialog class="dialog" id="favorites-submit-dialog" aria-labelledby="favorites-submit-title" aria-describedby="favorites-submit-lead">
+            <form class="dialog__body" id="favorites-submit-form" method="post" action="/g/favorites/submit">
+                <input type="hidden" name="_token" value="test-csrf">
+                <h2 class="title" id="favorites-submit-title">${TEXTS.submit_title}</h2>
+                <p class="muted" id="favorites-submit-lead"></p>
+                <div class="actions">
+                    <button class="button" type="submit" id="favorites-submit-confirm">${TEXTS.submit_confirm}</button>
+                    <button class="link link--button" type="button" id="favorites-submit-cancel" value="cancel">${TEXTS.cancel}</button>
+                </div>
+            </form>
+        </dialog>` : '';
     const dialog = `
         <dialog class="dialog" id="favorites-dialog" aria-labelledby="favorites-dialog-title">
             <form class="dialog__body" id="favorites-form" method="post" action="/g/favorites/guest">
@@ -64,7 +83,7 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
                     <button class="link link--button" type="button" id="favorites-dialog-cancel" value="cancel">${TEXTS.cancel}</button>
                 </div>
             </form>
-        </dialog>
+        </dialog>${submitDialog}
         <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script>
         <script src="/js/favorites.js" defer></script>`;
 
@@ -74,7 +93,9 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
                 <a class="link" href="/g">Atgal</a>
                 <span class="viewer__meta">
                     <span>1 / 2</span>
-                    <button class="link link--button" type="button" id="favorites-email" hidden></button>
+                    <span class="favorites__counter" id="favorites-counter" hidden></span>
+                    <span class="favorites__submitted" id="favorites-submitted" role="status" hidden>${TEXTS.submitted_short}</span>
+                    <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
                     <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
                 </span>
             </header>
@@ -97,6 +118,14 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
         <div class="favorites__bar" id="favorites-bar" hidden>
             <p class="favorites__status" id="favorites-status" role="status" hidden></p>
             <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
+        </div>
+        <div class="favorites__list" id="favorites-list" hidden>
+            <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
+            <div class="favorites__list-actions">
+                <span class="favorites__counter" id="favorites-counter"></span>
+                <p class="favorites__submitted muted" id="favorites-submitted" role="status" hidden>${TEXTS.submitted}</p>
+                <button class="button" type="button" id="favorites-submit" hidden>${TEXTS.submit}</button>
+            </div>
         </div>
         <div class="favorites__empty" id="favorites-filter-empty" hidden>
             <p class="muted" role="status">${TEXTS.filter_empty}</p>
@@ -128,26 +157,31 @@ function startServer() {
     const mock = {
         ask: 'action',
         guest: null,
+        list: null,
         marksByEmail: { 'ona@example.test': [], 'petras@example.test': ['p2'] },
         stateRequests: 0,
         nextMarkError: null,
         nextGuestError: null,
         nextStateError: null,
+        nextSubmitError: null,
         reset(opts = {}) {
             this.ask = opts.ask || 'action';
             this.guest = opts.guest || null;
+            this.list = opts.list || null;
             this.marksByEmail = { 'ona@example.test': [], 'petras@example.test': ['p2'] };
             this.stateRequests = 0;
             this.nextMarkError = null;
             this.nextGuestError = null;
             this.nextStateError = null;
+            this.nextSubmitError = null;
         },
         statePayload() {
+            const marks = this.guest ? [...(this.marksByEmail[this.guest] || [])] : [];
             return {
                 guest: this.guest ? { email: this.guest } : null,
                 ask: this.ask,
-                marks: this.guest ? [...(this.marksByEmail[this.guest] || [])] : [],
-                list: null,
+                marks,
+                list: this.list ? { ...this.list, count: marks.length } : null,
             };
         },
     };
@@ -213,6 +247,21 @@ function startServer() {
             mock.marksByEmail[email] = mock.marksByEmail[email] || [];
             return sendJson(res, 200, mock.statePayload());
         }
+        if (pathname === '/g/favorites/submit' && req.method === 'POST') {
+            if (mock.nextSubmitError) {
+                const err = mock.nextSubmitError;
+                mock.nextSubmitError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            if (!mock.guest) return sendJson(res, 403, { error: 'email_required', message: 'Įrašyk el. paštą.' });
+            if (!mock.list) return sendJson(res, 409, { error: 'no_list', message: 'Atrankos nėra.' });
+            if (mock.list.submitted) return sendJson(res, 409, { error: 'list_submitted', message: 'Atranka pateikta.' });
+            const marks = mock.marksByEmail[mock.guest] || [];
+            if (marks.length === 0) return sendJson(res, 422, { error: 'nothing_marked', message: 'Nieko nepažymėta.' });
+            if (marks.length > mock.list.limit) return sendJson(res, 409, { error: 'limit_reached', message: 'Per daug nuotraukų.' });
+            mock.list.submitted = true;
+            return sendJson(res, 200, mock.statePayload());
+        }
         const markMatch = pathname.match(/^\/g\/favorites\/([^/]+)$/);
         if (markMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
             if (mock.nextMarkError) {
@@ -231,7 +280,7 @@ function startServer() {
                 if (idx !== -1) marks.splice(idx, 1);
             }
             mock.marksByEmail[mock.guest] = marks;
-            return sendJson(res, 200, { marked: req.method === 'PUT', count: marks.length, limit: null });
+            return sendJson(res, 200, { marked: req.method === 'PUT', count: marks.length, limit: mock.list ? mock.list.limit : null });
         }
 
         res.writeHead(404);
@@ -570,6 +619,107 @@ export async function favoritesChecks(browser) {
                 navHidden: document.querySelector('.gallery__sections').hidden,
             }));
             assert(unavailFilter.filterHidden && !unavailFilter.p2Hidden && !unavailFilter.secBHidden && !unavailFilter.navHidden, `favorites_unavailable turi atstatyti filtrą: ${JSON.stringify(unavailFilter)}`, problems);
+        });
+
+        failed += await runGroup(browser, '„pasirinkite N“: instrukcija, skaitiklis, Pateikti, užrakinimas ir atidarymas', async (page, problems) => {
+            mock.reset({ ask: 'action', guest: 'ona@example.test', list: null });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+            assert(await page.evaluate(() => document.getElementById('favorites-list').hidden), 'be list panelė turi būti paslėpta', problems);
+
+            mock.reset({ ask: 'action', guest: 'ona@example.test', list: { limit: 1, instruction: 'Albumui', submitted: false } });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-list:not([hidden])');
+            const initial = await page.evaluate(() => ({
+                instruction: document.getElementById('favorites-instruction').textContent,
+                counter: document.getElementById('favorites-counter').textContent,
+                submitHidden: document.getElementById('favorites-submit').hidden,
+                submittedHidden: document.getElementById('favorites-submitted').hidden,
+            }));
+            assert(initial.instruction === 'Albumui' && initial.counter === '0 / 1' && !initial.submitHidden && initial.submittedHidden, `pradinė atrankos būsena: ${JSON.stringify(initial)}`, problems);
+
+            // nothing_marked: patvirtinus su 0 žymų, dialogas uždaromas ir rodomas serverio tekstas.
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            assert(await page.evaluate(() => document.getElementById('favorites-submit-lead').textContent.includes('0') && document.getElementById('favorites-submit-lead').textContent.includes('1') && document.activeElement?.id === 'favorites-submit-cancel'), 'patvirtinimo dialogas turi rodyti skaičius ir fokusuoti Atšaukti', problems);
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => !document.getElementById('favorites-submit-dialog').open && document.getElementById('favorites-status').textContent.includes('Nieko nepažymėta'));
+
+            // Pažymėjus p1 -> 1 / 1; nuėmus -> 0 / 1; vėl pažymėjus -> 1 / 1.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '1 / 1');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '0 / 1');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '1 / 1');
+
+            // Antras (limit_reached) -> klaida, skaitiklis lieka 1 / 1, p2 atsistato į false.
+            mock.nextMarkError = { status: 409, body: { error: 'limit_reached', message: 'Pasiekta riba.' } };
+            await page.click('[data-heart="p2"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Pasiekta riba'));
+            const afterLimit = await page.evaluate(() => ({
+                counter: document.getElementById('favorites-counter').textContent,
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+            }));
+            assert(afterLimit.counter === '1 / 1' && afterLimit.p2 === 'false', `po limit_reached turi atsistatyti: ${JSON.stringify(afterLimit)}`, problems);
+
+            // Patvirtinimo langas: Tab ciklas, Atšaukti ir Esc uždaro bei grąžina fokusą ant „Pateikti“.
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-submit-dialog')), 'Tab neturi išeiti iš patvirtinimo lango', problems);
+            await page.click('#favorites-submit-cancel');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-submit-dialog').open && document.activeElement?.id === 'favorites-submit'), 'Atšaukti turi uždaryti langą ir grąžinti fokusą', problems);
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-submit-dialog').open && document.activeElement?.id === 'favorites-submit'), 'Esc turi uždaryti langą ir grąžinti fokusą', problems);
+
+            // 409 list_submitted pateikiant ir sėkmingas pateikimas (išvalo statusą, fokusas ne body).
+            mock.nextSubmitError = { status: 409, body: { error: 'list_submitted', message: 'Atranka pateikta.' } };
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Atranka pateikta'));
+
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => !document.getElementById('favorites-submitted').hidden);
+            const submitted = await page.evaluate(() => ({
+                submitHidden: document.getElementById('favorites-submit').hidden,
+                statusHidden: document.getElementById('favorites-status').hidden,
+                p1Disabled: document.querySelector('[data-heart="p1"]').disabled,
+                focusNotBody: document.activeElement && document.activeElement !== document.body,
+            }));
+            assert(submitted.submitHidden && submitted.statusHidden && submitted.p1Disabled && submitted.focusNotBody, `po pateikimo būsena ir fokusas: ${JSON.stringify(submitted)}`, problems);
+
+            // „Leisti keisti“ tinklelyje atrakina širdeles ir vėl parodo „Pateikti“.
+            mock.list.submitted = false;
+            mock.list.instruction = null;
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => !document.getElementById('favorites-submit').hidden && !document.querySelector('[data-heart="p1"]').disabled && document.getElementById('favorites-instruction').hidden);
+
+            // Nuotraukos puslapis rodo skaitiklį ir užrakintą būseną.
+            mock.list.submitted = true;
+            await page.goto(`${baseUrl}/photo`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-counter:not([hidden])');
+            const photoList = await page.evaluate(() => ({
+                counter: document.getElementById('favorites-counter').textContent,
+                submittedText: document.getElementById('favorites-submitted').textContent,
+                submittedHidden: document.getElementById('favorites-submitted').hidden,
+                heartDisabled: document.querySelector('[data-heart="p1"]').disabled,
+            }));
+            assert(photoList.counter === '1 / 1' && !photoList.submittedHidden && photoList.submittedText === TEXTS.submitted_short && photoList.heartDisabled, `nuotraukos puslapis pateiktoje atrankoje: ${JSON.stringify(photoList)}`, problems);
+
+            // „Leisti keisti“ (submitted: false per visibilitychange) atrakina širdeles ir /photo.
+            mock.list.submitted = false;
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').disabled === false && document.getElementById('favorites-submitted').hidden);
         });
     } finally {
         await new Promise((resolve) => server.close(resolve));

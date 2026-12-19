@@ -52,6 +52,7 @@
     --cover-current: 160px;
     --choice-size: 20px;
     --heart-icon: 22px;
+    --heart-disabled-opacity: 0.5;
     /* Galerijos eilės aukštis prieš ištempiant. Telefone žemesnis: į eilę telpa trys vertikalūs kadrai, o vertikalus
        šalia horizontalaus nelieka vienas ir neišsitempia per visą ekraną (D-121). */
     --grid-row: clamp(110px, 34vw, 230px);
@@ -913,3 +914,8 @@ a {
 .favorites__email { overflow-wrap: anywhere; text-align: left; }
 .favorites__empty { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
 .favorites__empty p { margin: 0; }
+.favorites__list { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3); border: var(--line) solid var(--color-line); }
+.favorites__list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.favorites__instruction, .favorites__submitted { margin: 0; }
+.favorites__counter { font-weight: 600; }
+.heart:disabled { opacity: var(--heart-disabled-opacity); cursor: not-allowed; }
