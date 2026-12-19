@@ -6,6 +6,7 @@ use App\Exceptions\PaymentGatewayFailed;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\ExceptionInterface;
 use Stripe\StripeClient;
 
 /**
@@ -29,14 +30,23 @@ final class StripePaymentGateway implements PaymentGateway
             $session = (new StripeClient($this->secret))->checkout->sessions->create($request->toStripeParameters());
         } catch (ApiErrorException $e) {
             throw new PaymentGatewayFailed('Stripe did not create the Checkout Session (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
+        } catch (ExceptionInterface) {
+            throw new PaymentGatewayFailed('The Stripe SDK refused the Checkout Session request.');
         }
 
-        $url = $session->url;
+        return self::redirectFrom((string) $session->id, $session->url);
+    }
 
+    /**
+     * Vienintelė apsauga nuo atviro nukreipimo (redirect()->away imama iš šliuzo): adresas privalo būti Stripe Checkout, https.
+     * Atskira funkcija, kad ją galima patikrinti be Stripe.
+     */
+    public static function redirectFrom(string $sessionId, mixed $url): CheckoutRedirect
+    {
         if (! is_string($url) || ! str_starts_with($url, self::CHECKOUT_HOST_PREFIX)) {
             throw new PaymentGatewayFailed('Stripe returned a Checkout Session without a Checkout address.');
         }
 
-        return new CheckoutRedirect((string) $session->id, $url);
+        return new CheckoutRedirect($sessionId, $url);
     }
 }
