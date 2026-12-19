@@ -32,6 +32,7 @@ final class FakeAlertChannel implements AlertChannel
         'admins' => ['email'],
         'content_reports' => ['url', 'explanation', 'reporter_name', 'reporter_email'],
         'email_change_requests' => ['new_email'],
+        'billing_profiles' => ['name', 'company_code', 'vat_code', 'address'],
     ];
 
     /** Trumpesnės reikšmės (pvz., „ab“) sutaptų su bet kuo ir nieko nepasakytų. */
