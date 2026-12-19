@@ -186,15 +186,13 @@ export async function downloadEmailChecks(browser) {
     }
 
     try {
-        await run('flash kelias, guests_full ir saugi patikra (// ir https atmetami)', async (page, problems) => {
+        await run('flash kelias, guests_full ir saugi patikra (//, https, \\ ir valdymo ženklai atmetami)', async (page, problems) => {
             mock.reset();
-            await page.goto(`${baseUrl}/grid?after=${encodeURIComponent('//evil.test/steal')}`, { waitUntil: 'load' });
-            await flush(page);
-            assert(await page.evaluate(() => !document.getElementById('favorites-dialog').open), '// kelias neturi atidaryti dialogo', problems);
-
-            await page.goto(`${baseUrl}/grid?after=${encodeURIComponent('https://evil.test/steal')}`, { waitUntil: 'load' });
-            await flush(page);
-            assert(await page.evaluate(() => !document.getElementById('favorites-dialog').open), 'https kelias neturi atidaryti dialogo', problems);
+            for (const bad of ['//evil.test/steal', 'https://evil.test/steal', '/\\evil.test/steal', '/\t/evil.test', '/\n/evil.test']) {
+                await page.goto(`${baseUrl}/grid?after=${encodeURIComponent(bad)}`, { waitUntil: 'load' });
+                await flush(page);
+                assert(await page.evaluate(() => !document.getElementById('favorites-dialog').open), `nesaugus kelias neturi atidaryti dialogo: ${JSON.stringify(bad)}`, problems);
+            }
 
             mock.guestsFull = true;
             await page.goto(`${baseUrl}/grid?after=${encodeURIComponent('/g/zip?size=web')}`, { waitUntil: 'load' });
@@ -220,26 +218,53 @@ export async function downloadEmailChecks(browser) {
                 navigator.share = async () => { window.sharedFiles += 1; };
             });
             await page.goto(`${baseUrl}/photo`, { waitUntil: 'load' });
+            // Atšaukus langą mygtukas atsistato, pakartotinis paspaudimas veikia.
+            await page.click('#photo-save');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => document.getElementById('photo-save').textContent === 'Išsaugoti' && location.pathname === '/photo'), 'atšaukus photo dialogą neturi atsisiųsti', problems);
+
             await page.click('#photo-save');
             await page.waitForSelector('#favorites-dialog[open]');
             await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
             await page.focus('#favorites-email-input');
             await page.keyboard.press('Enter');
             await page.waitForFunction(() => window.sharedFiles === 1);
-            assert(mock.downloadHits === 2, `turi pakartoti atsisiuntimo užklausą (buvo ${mock.downloadHits})`, problems);
+            assert(mock.downloadHits === 3, `turi pakartoti atsisiuntimo užklausą (buvo ${mock.downloadHits})`, problems);
         });
 
-        await run('raw-download.js: 403 download_email_required paklausia ir pakartoja', async (page, problems) => {
+        await run('raw-download.js: atšaukimas, 403 download_email_required pakartojimas ir apsauga nuo ciklo', async (page, problems) => {
             mock.reset();
             await page.evaluateOnNewDocument(() => { window.showDirectoryPicker = async () => ({}); });
             await page.goto(`${baseUrl}/raw`, { waitUntil: 'load' });
+            await page.click('#raw-download-start');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => document.getElementById('raw-download-status').textContent === '' && !document.getElementById('raw-download-start').hidden), 'atšaukus RAW dialogą statusas tuščias ir mygtukas matomas', problems);
+
             await page.click('#raw-download-start');
             await page.waitForSelector('#favorites-dialog[open]');
             await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
             await page.focus('#favorites-email-input');
             await page.keyboard.press('Enter');
             await page.waitForFunction(() => document.getElementById('raw-download-status').textContent === 'Tuščia');
-            assert(mock.rawFilesHits === 2, `turi pakartoti RAW sąrašo užklausą (buvo ${mock.rawFilesHits})`, problems);
+            assert(mock.rawFilesHits === 3, `turi pakartoti RAW sąrašo užklausą (buvo ${mock.rawFilesHits})`, problems);
+
+            // Pakartotinis 403 download_email_required nesuka ciklo (askedEmail = true).
+            mock.guest = null;
+            const beforeLoop = mock.rawFilesHits;
+            await page.click('#raw-download-start');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => {
+                window.ftdskFavorites.askEmail = async () => true;
+            });
+            await page.keyboard.press('Escape');
+            await flush(page);
+            await page.click('#raw-download-start');
+            await page.waitForFunction(() => document.getElementById('raw-download-status').textContent === 'Klaida');
+            assert(mock.rawFilesHits === beforeLoop + 3, `pakartotinis 403 neturi sukti ciklo (buvo ${beforeLoop}, tapo ${mock.rawFilesHits})`, problems);
         });
     } finally {
         await new Promise((r) => server.close(r));
