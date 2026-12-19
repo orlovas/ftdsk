@@ -437,6 +437,8 @@ return [
         'upload_links_per_minute' => 60,
         // Pirkimo formos pateikimai vienai paskyrai (ftdsk+, Checkout Session kūrimas).
         'billing_checkout_per_minute' => 10,
+        // Stripe vebhukas: viena riba tinklui (Stripe siunčia iš nedaugelio adresų); virš ribos – 429 ir Stripe pakartoja.
+        'stripe_webhook_per_minute' => 300,
         // Lightroom API: įkeliant nuotrauką – dvi užklausos. Tinklo riba didesnė: už vieno adreso gali būti keli fotografai.
         'api_per_token_per_minute' => 300,
         'api_per_network_per_minute' => 600,
@@ -873,6 +875,14 @@ return [
         'checkout_session_minutes' => 60,
         // Stripe-Signature laiko riba abiem kryptimis (Stripe bibliotekų numatytoji – 5 min.).
         'webhook_tolerance_seconds' => 300,
+        // Stripe vebhuko paslaptis (whsec_…, test režimas). Tik iš aplinkos; skaito tik StripeWebhookController.
+        'stripe_webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        // Didžiausias vebhuko kūnas baitais: Stripe įvykiai ~ keli KB, didesnis – ne Stripe (413 prieš bet kokį darbą).
+        'webhook_max_bytes' => 262144,
+        // Gyvo režimo (livemode=true) įvykiai nevykdomi, kol Sergej sąmoningai neįjungs (kol kas tik test režimas).
+        'allow_live_events' => (bool) env('STRIPE_ALLOW_LIVE_EVENTS', false),
+        // Stripe įvykio tipas => apdorotojo klasė (WebhookHandler). Nežinomi tipai tik užrašomi.
+        'webhook_handlers' => [],
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).
