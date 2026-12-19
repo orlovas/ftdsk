@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * - trialEnd: kortelė įvedama dabar, pirmi pinigai nuskaičiuojami šią dieną (Stripe trial_end = plan_until).
  * - billingAnchor: plan_until per arti Stripe trial_end minimumo – nieko nenuskaičiuojama dabar, Stripe billing_cycle_anchor =
  *   plan_until, proration_behavior=none (D-483): pirmas mokestis ir sąskaita atsiranda plan_until momentu.
- * Abu null ir available – mokama iš karto, laikotarpis nuo dabar.
+ * trialEnd, billingAnchor ir opensAt null, o available – mokama iš karto, laikotarpis nuo dabar.
  */
 final readonly class PurchaseStart
 {

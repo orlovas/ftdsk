@@ -46,8 +46,8 @@ return [
         'opens_at' => 'Mygtukas „Rinktis ftdsk+“ atsiras :date, likus :days d. iki dabartinio ftdsk+ pabaigos.',
         // RU: «Карту вводишь сейчас, :amount спишем :date, когда закончится текущий ftdsk+. До этого можно отменить, ничего не платя.»
         'trial' => 'Kortelę įvesi dabar, o :amount nuskaičiuosime :date, kai baigsis dabartinis ftdsk+. Iki tol gali atšaukti nieko nemokėdamas.',
-        // RU: «:amount спишем сразу; оплаченный период начнётся :date.»
-        'charge_now_from' => ':amount nuskaičiuosime iš karto; apmokėtas laikotarpis prasidės :date.',
+        // RU: «Карту вводишь сейчас, ничего не спишем. :amount спишем :date, когда закончится текущий ftdsk+.»
+        'anchored' => 'Kortelę įvesi dabar, nieko nenuskaičiuosime. :amount nuskaičiuosime :date, kai baigsis dabartinis ftdsk+.',
         // RU: «:amount спишем сразу.»
         'charge_now' => ':amount nuskaičiuosime iš karto.',
     ],

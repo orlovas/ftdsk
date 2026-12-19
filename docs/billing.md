@@ -129,6 +129,11 @@
   которых есть активированное приглашение с ftdsk+ (`invites.plan = plus` и хотя бы одна запись в `device_sessions` с
   этим `invite_id`; бета-тестеры включены), и `InviteActivator` — при активации нового приглашения с ftdsk+, если даты
   ещё нет. Дата в `config('ftdsk.billing.price_locked_until')`; уже стоящая дата не меняется.
+- **D-483** — окно покупки: если до `plan_until` меньше 48 ч + 60 мин (минимум Stripe для `trial_end` + жизнь сессии),
+  Checkout создаётся с `billing_cycle_anchor = plan_until` и `proration_behavior=none`: сейчас ничего не списывается,
+  первый платёж и счёт — в момент `plan_until`. Нулевой `invoice.paid` (если придёт) `plan_until` не двигает и документа не создаёт.
+- **D-487** — красная зона до 21 файла; в неё добавлен `app/Support/StripeSignature.php` (проверка подписи вебхука).
+- **D-488** — `lang/en/billing.php` пустой, `billing.*` в `tests/Feature/Lang/untranslated.php`; английские тексты пишет G.
 
 ## Как это устроено в коде
 

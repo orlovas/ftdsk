@@ -17,7 +17,8 @@ use Illuminate\Support\Carbon;
  * - Lange: kortelė dabar, pinigai plan_until dieną (Stripe trial_end). Stripe Checkout reikalauja trial_end bent
  *   trial_end_min_hours į priekį; sesija gyvena checkout_session_minutes, todėl tiek pridedama atsargai.
  * - Arčiau nei tas minimumas – nieko nenuskaičiuojama dabar: billing_cycle_anchor = plan_until, proration_behavior=none
- *   (D-483); Stripe šiuo atveju sąskaitos nekuria iki pirmo mokamo laikotarpio.
+ *   (D-483); pagal Stripe dokumentaciją (patikrinta 2026-12-18)
+ *   sąskaita nekuriama iki pirmo mokamo laikotarpio. Jei vis tiek ateitų 0 € invoice.paid, vebhukas plan_until nejudina.
  *
  * Ar paskyra jau turi aktyvią prenumeratą, čia nesprendžiama: tai stulpelis iš billing-schema (laukia „taip“).
  */
