@@ -9,13 +9,13 @@ use RecursiveIteratorIterator;
 
 /**
  * Išduota sąskaita nesikeičia ir netrinama (D-276, D-480): modelis tai užtikrina per performUpdate / performDeleteOnModel, o čia
- * tikrinama, kad niekas to neapeitų užklausa ar DB::table. Naujas testas; esami nekeičiami (15 taisyklė).
+ * tikrinama, kad niekas to neapeitų tipiškomis užklausomis (Invoice::…->update, ->invoices()->update, increment/decrement, DB::table). Kintamajame laikoma užklausa neaptinkama – taisyklė gaudo tipines formas, ne visas. Naujas testas; esami nekeičiami (15 taisyklė).
  */
 class InvoiceImmutableTest extends TestCase
 {
     private const MODEL = 'app/Models/Invoice.php';
 
-    private const BYPASS = '/\bInvoice::(withoutEvents|destroy|truncate|upsert|insert|insertOrIgnore)\(|\bInvoice::[a-zA-Z]+\([^;]*?\)\s*->(update|delete|forceDelete|upsert|insert|increment|decrement)\(|table\(\s*[\'"]invoices[\'"]/s';
+    private const BYPASS = '/\bInvoice::(withoutEvents|destroy|truncate|upsert|insert|insertOrIgnore)\(|->(invoices\(\)|newQuery\(\))\s*->(update|delete|forceDelete|upsert|insert|increment|decrement)\(|\bInvoice::[a-zA-Z]+\([^;]*?\)\s*->(update|delete|forceDelete|upsert|insert|increment|decrement)\(|\$[a-zA-Z]*[iI]nvoice->(increment|decrement)(Quietly)?\(|table\(\s*[\'"]invoices[\'"]/s';
 
     public function test_the_model_guards_updates_and_deletes_itself(): void
     {
@@ -50,6 +50,9 @@ class InvoiceImmutableTest extends TestCase
             'Invoice::withoutEvents(fn () => $x);',
             "DB::table('invoices')->delete();",
             'Invoice::truncate();',
+            '$account->invoices()->update(["amount_net" => 1]);',
+            '$invoice->increment("amount_net", 5);',
+            '$x->newQuery()->delete();',
         ] as $line) {
             $this->assertSame(1, preg_match(self::BYPASS, $line), $line);
         }

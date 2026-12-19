@@ -85,7 +85,8 @@ class Invoice extends Model
     /**
      * Vienintelis leidžiamas pakeitimas: abu PDF stulpeliai kartu iš null į reikšmę. UPDATE turi sąlygą „pdf_path dar null“,
      * todėl du procesai vienu metu negali vienas kito PDF perrašyti. save() ir saveQuietly() eina per čia; masinius
-     * update()/delete() per užklausą ir DB::table('invoices') tikrina tests/Architecture/InvoiceImmutableTest.
+     * update()/delete() per užklausą ir DB::table('invoices') tikrina tests/Architecture/InvoiceImmutableTest (tipines formas).
+     * Pastaba: modelio įvykiai updating/updated čia nesiunčiami; stebėtojo (observer) ant Invoice nedėkite.
      *
      * @param  Builder<static>  $query
      *
@@ -106,7 +107,7 @@ class Invoice extends Model
         }
 
         if ($this->setKeysForSaveQuery($query)->whereNull('pdf_path')->update($this->getDirty()) !== 1) {
-            throw new InvoiceIsImmutable('The PDF of this invoice is already attached.');
+            throw new InvoiceIsImmutable('The PDF of this invoice is already attached (or the invoice no longer exists).');
         }
 
         $this->syncChanges();
@@ -139,7 +140,7 @@ class Invoice extends Model
         }
 
         if ($this->pdf_path !== null || $this->pdf_sha256 !== null) {
-            throw new InvoiceIsImmutable('The PDF of this invoice is already attached.');
+            throw new InvoiceIsImmutable('The PDF of this invoice is already attached (or the invoice no longer exists).');
         }
 
         $this->pdf_path = $path;
