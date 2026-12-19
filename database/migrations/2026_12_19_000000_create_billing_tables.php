@@ -75,6 +75,10 @@ return new class extends Migration
             $table->index(['account_id', 'issued_at']);
             $table->index('issued_at');
             $table->foreign('account_id')->references('id')->on('accounts')->nullOnDelete();
+        });
+
+        // Atskirai: PostgreSQL neleidžia savęs nurodančio rakto, kol pirminis raktas dar nesukurtas.
+        Schema::table('invoices', function (Blueprint $table) {
             $table->foreign('credits_invoice_id')->references('id')->on('invoices')->restrictOnDelete();
         });
 
