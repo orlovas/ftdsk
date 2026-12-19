@@ -81,4 +81,23 @@ return [
         // RU: «Не удалось открыть страницу оплаты. Ничего не списано, попробуй ещё раз чуть позже.»
         'gateway' => 'Nepavyko atidaryti mokėjimo puslapio. Nieko nenuskaičiuota, pabandyk dar kartą šiek tiek vėliau.',
     ],
+    // Laiškai apie mokėjimą (D-292, D-485). Tekstai – juodraštis (Q-055).
+    'mail' => [
+        'payment_failed' => [
+            // RU: «Не удалось списать оплату за ftdsk+»
+            'subject' => 'Nepavyko nuskaičiuoti mokesčio už ftdsk+',
+            // RU: «Не удалось списать оплату за ftdsk+. Твой ftdsk+ пока действует до :date.»
+            'lead' => 'Nepavyko nuskaičiuoti mokesčio už ftdsk+. Tavo ftdsk+ dar galioja iki :date.',
+            // RU: «Платёж попробуем повторить. Чтобы не прерывалось, обнови карту в кабинете, раздел ftdsk+. Если ничего не изменится, после :date план станет бесплатным; фотографии и галереи остаются.»
+            'how' => 'Mokėjimą bandysime pakartoti. Kad nenutrūktų, atnaujink kortelę kabinete, skiltyje ftdsk+. Jei niekas nepasikeis, po :date planas taps nemokamas; nuotraukos ir galerijos lieka.',
+        ],
+        'renewal' => [
+            // RU: «ftdsk+ скоро продлится на год»
+            'subject' => 'ftdsk+ netrukus pratęsiamas metams',
+            // RU: «Твой ftdsk+ будет продлён на год :date.»
+            'lead' => 'Tavo ftdsk+ bus pratęstas metams :date.',
+            // RU: «При продлении с карты спишется годовая цена. Если продлевать не хочешь, отмени в кабинете, раздел ftdsk+, «Atšaukti ftdsk+»: до :date всё работает как обычно.»
+            'how' => 'Pratęsiant nuo kortelės bus nuskaičiuota metinė kaina. Jei pratęsti nenori, atšauk kabinete, skiltyje ftdsk+, „Atšaukti ftdsk+“: iki :date viskas veiks kaip įprastai.',
+        ],
+    ],
 ];
