@@ -38,3 +38,7 @@ cd tests/browser && npm ci && node grid.mjs
 ## Skaidrių peržiūra
 
 `slideshow.mjs` tikrina tikrą `public/js/slideshow.js` naršyklėje (Wake Lock gyvavimo ciklas ir 1 kadro atvejis, `Space` ant mygtukų ir `Alt`/`Meta`+rodyklės, `inert` + `Tab` ciklas ir fokusas po `exitFullscreen()`, istorijos žetonas ir „Atgal“ po perkrovimo / „Pirmyn“ / greito uždarymo-atidarymo). Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node slideshow.mjs`).
+
+## Širdelės ir el. paštas
+
+`favorites.mjs` tikrina tikrą `public/js/favorites.js` ir `public/css/ftdsk.css` naršyklėje su CSP antrašte (`action` ir `entry` režimai, fokusas po `Esc`, `Tab` riba modale, `invalid_email`, adreso keitimas, `419`, `429` su `Retry-After`, `404`, `guests_full`, `favorites_unavailable`, 44 px paspaudimo tikslas 390 px ekrane). Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node favorites.mjs`).

@@ -29,8 +29,15 @@
                     @if ($zip !== null)
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
+                    @if ($favorites !== null)
+                        <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                    @endif
                 </div>
             </div>
+
+            @if ($favorites !== null)
+                @include('gallery.partials.favorites-bar')
+            @endif
 
             @if ($anchors !== [])
                 <nav class="gallery__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
@@ -55,6 +62,9 @@
                                 <i class="grid__ratio"></i>
                                 <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($index + 1)]) }}" loading="lazy">
                             </a>
+                            @if ($favorites !== null)
+                                @include('gallery.partials.heart', ['photoId' => $tile['id'], 'photoNumber' => $index + 1])
+                            @endif
                         </li>
                     @endforeach
                 </ul>
@@ -133,5 +143,8 @@
         @endphp
         <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
         <script src="{{ asset('js/slideshow.js') }}" defer></script>
+        @if ($favorites !== null)
+            @include('gallery.partials.favorites', ['page' => 'grid'])
+        @endif
     @endif
 @endsection

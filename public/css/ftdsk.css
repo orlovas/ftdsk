@@ -21,6 +21,7 @@
     --color-dark: #0b0b0b;
     --color-viewer: #000000;
     --color-error: #b3261e;
+    --color-heart: #ef4444;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-display: 'Archivo', system-ui, sans-serif;
@@ -50,6 +51,7 @@
     --cover-small: 48px;
     --cover-current: 160px;
     --choice-size: 20px;
+    --heart-icon: 22px;
     /* Galerijos eilės aukštis prieš ištempiant. Telefone žemesnis: į eilę telpa trys vertikalūs kadrai, o vertikalus
        šalia horizontalaus nelieka vienas ir neišsitempia per visą ekraną (D-121). */
     --grid-row: clamp(110px, 34vw, 230px);
@@ -251,6 +253,8 @@ a {
     gap: var(--space-3);
     justify-items: start;
 }
+
+.dialog__body > * { margin: 0; }
 
 .link--button {
     padding: 0;
@@ -893,3 +897,17 @@ a {
 @media (prefers-reduced-motion: reduce) {
     :root { --slideshow-fade: 0ms; }
 }
+
+/* Svečio širdelės galerijoje (docs/favorites.md). */
+.heart { min-width: var(--touch-min); min-height: var(--touch-min); padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--color-bg); cursor: pointer; }
+.grid__item .heart { position: absolute; top: var(--space-1); right: var(--space-1); z-index: 2; background: var(--landing-overlay-scrim); }
+.heart__icon { width: var(--heart-icon); height: var(--heart-icon); fill: none; stroke: currentColor; stroke-width: var(--line-strong); }
+.heart[aria-pressed='true'] .heart__icon { fill: var(--color-heart); stroke: var(--color-heart); }
+.heart:focus-visible { outline: var(--line-strong) solid var(--color-text); outline-offset: var(--space-1); }
+.viewer .heart:focus-visible { outline-color: var(--color-bg); }
+.viewer__meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.favorites__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.viewer .favorites__bar { padding: 0 var(--space-4); margin-bottom: 0; }
+.favorites__status { margin: 0; color: var(--color-error); }
+.viewer .favorites__status { color: var(--color-bg); }
+.favorites__email { overflow-wrap: anywhere; text-align: left; }

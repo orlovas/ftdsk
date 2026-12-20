@@ -40,4 +40,18 @@ return [
         'download' => 'Before any download (and when they first mark a photo)',
         'save' => 'Save',
     ],
+    'gallery' => [
+        'mark' => 'Mark photo :number',
+        'email_title' => 'Your email',
+        'email_lead' => 'Enter your email to save your chosen photos. We do not verify the address — entering the same address on another device opens the same list.',
+        'email_label' => 'Email',
+        'save' => 'Save',
+        'cancel' => 'Cancel',
+        'change' => ':email · Change',
+        'gone' => 'This photo is no longer available or was replaced. The list has been refreshed.',
+        'expired' => 'This page has expired. Reload it to continue marking photos.',
+        'reload' => 'Reload page',
+        'wait' => 'Too many requests. Wait :seconds s and try again.',
+        'failed' => 'Could not save. Please try again.',
+    ],
 ];
