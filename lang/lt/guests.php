@@ -54,5 +54,8 @@ return [
         'reload' => 'Atnaujinti puslapį', // RU: Обновить страницу
         'wait' => 'Per daug užklausų. Palauk :seconds s ir bandyk dar kartą.', // RU: Слишком много запросов. Подожди :seconds с и попробуй снова.
         'failed' => 'Nepavyko išsaugoti. Bandyk dar kartą.', // RU: Не удалось сохранить. Попробуй ещё раз.
+        'filter' => 'Pažymėtos (:count)', // RU: Отмеченные (:count)
+        'filter_empty' => 'Pažymėtų nuotraukų nėra.', // RU: Отмеченных фото нет.
+        'filter_show_all' => 'Rodyti visas', // RU: Показать все
     ],
 ];

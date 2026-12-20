@@ -30,6 +30,7 @@
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
                     @if ($favorites !== null)
+                        <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
                         <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
                     @endif
                 </div>
@@ -37,6 +38,10 @@
 
             @if ($favorites !== null)
                 @include('gallery.partials.favorites-bar')
+                <div class="favorites__empty" id="favorites-filter-empty" hidden>
+                    <p class="muted" role="status">{{ __('guests.gallery.filter_empty') }}</p>
+                    <button class="link link--button" type="button" id="favorites-filter-reset">{{ __('guests.gallery.filter_show_all') }}</button>
+                </div>
             @endif
 
             @if ($anchors !== [])
