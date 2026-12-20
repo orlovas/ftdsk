@@ -182,7 +182,7 @@
         if (unavailable) {
             filterOnly = false;
             el.hearts.forEach(function (btn) { btn.hidden = true; });
-            el.emailBtn.hidden = true;
+            if (el.emailBtn) el.emailBtn.hidden = true;
             renderFilter(Object.create(null));
             renderList();
             return;
@@ -193,11 +193,13 @@
             btn.hidden = false;
             applyHeartElement(btn, !!marked[btn.getAttribute('data-heart')]);
         });
-        if (state.guest && state.guest.email) {
-            el.emailBtn.textContent = texts.change.replace(':email', state.guest.email);
-            el.emailBtn.hidden = false;
-        } else {
-            el.emailBtn.hidden = true;
+        if (el.emailBtn) {
+            if (state.guest && state.guest.email) {
+                el.emailBtn.textContent = texts.change.replace(':email', state.guest.email);
+                el.emailBtn.hidden = false;
+            } else {
+                el.emailBtn.hidden = true;
+            }
         }
         renderFilter(marked);
         renderList();
@@ -233,7 +235,7 @@
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
             if (state) { filterOnly = false; state.guest = null; state.marks = []; state.list = null; render(); }
-            return openDialog(retry, trigger, null, null);
+            return openDialog(retry, trigger, err === 'download_email_required' ? (msg || null) : null, null);
         }
         if (res.status === 403 && err === 'favorites_unavailable') {
             unavailable = true;
@@ -289,7 +291,7 @@
         var btn = e.target.closest ? e.target.closest('[data-heart]') : null;
         if (btn) applyMark(btn, btn.getAttribute('aria-pressed') !== 'true');
     });
-    el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
+    if (el.emailBtn) el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
     if (el.filter) el.filter.addEventListener('click', function () { filterOnly = !filterOnly; render(); });
     if (el.filterReset) el.filterReset.addEventListener('click', function () {
         filterOnly = false;
@@ -397,13 +399,27 @@
         if (resolve) resolve(saved);
         if (action) action();
     });
+    function isSafeLocalPath(path) {
+        if (typeof path !== 'string' || path.indexOf('/') !== 0 || path.indexOf('//') === 0) return false;
+        if (/[\\\u0000-\u001f\u007f]/.test(path)) return false;
+        try { return new URL(path, window.location.origin).origin === window.location.origin; }
+        catch (e) { return false; }
+    }
+
+    var tracksState = config.page === 'grid' || config.page === 'photo';
     document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
+        if (tracksState && !document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
     });
     window.ftdskFavorites = {
         askEmail: function (leadText) {
             return new Promise(function (resolve) { openDialog(null, document.activeElement, leadText, resolve); });
         },
     };
-    loadState(true);
+    if (config.page !== 'raw') {
+        var afterEmail = isSafeLocalPath(config.afterEmail) ? config.afterEmail : null;
+        if (afterEmail) {
+            openDialog(function () { window.location.assign(afterEmail); }, null, texts.download_email_lead, null);
+        }
+        if (tracksState) loadState(!afterEmail);
+    }
 })();
