@@ -16,6 +16,8 @@
         <span class="viewer__meta">
             <span>{{ __('ftdsk.gallery.position', ['number' => \Illuminate\Support\Number::format($number), 'count' => \Illuminate\Support\Number::format($count)]) }}</span>
             @if ($favorites !== null)
+                <span class="favorites__counter" id="favorites-counter" hidden></span>
+                <span class="favorites__submitted" id="favorites-submitted" role="status" hidden>{{ __('guests.gallery.submitted_short') }}</span>
                 <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
                 @include('gallery.partials.heart', ['photoId' => $tile['id'], 'photoNumber' => $number])
             @endif

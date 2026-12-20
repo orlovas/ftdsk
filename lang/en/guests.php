@@ -56,5 +56,12 @@ return [
         'filter' => 'Marked (:count)',
         'filter_empty' => 'No marked photos.',
         'filter_show_all' => 'Show all',
+        'counter' => ':count / :limit',
+        'submit' => 'Submit',
+        'submitted' => 'Selection submitted. Changes are possible once the photographer allows them.',
+        'submitted_short' => 'Submitted',
+        'submit_title' => 'Submit selection?',
+        'submit_lead' => 'Marked :count of :limit. Once submitted, the list is locked until the photographer allows changes.',
+        'submit_confirm' => 'Yes, submit',
     ],
 ];
