@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ZipPartState;
 use App\Enums\ZipVariant;
+use App\Jobs\SendExportReady;
 use App\Models\AccountExport;
 use App\Models\Album;
 use App\Models\ZipPart;
@@ -17,7 +18,7 @@ use RuntimeException;
 
 /**
  * Paruošia laukiantį eksportą (D-450): ZIP dalys – tos pačios, kurias gauna svečiai. Jas stato ftdsk:reconcile-zips,
- * todėl čia tik laukiama, kol paruoštos visų albumų; tada įrašomas duomenų failas.
+ * todėl čia tik laukiama, kol paruoštos visų albumų; tada įrašomas duomenų failas ir fotografui siunčiamas laiškas.
  */
 final class ExportPreparer
 {
@@ -62,6 +63,9 @@ final class ExportPreparer
                     'ready_at' => $now,
                     'expires_at' => $now->copy()->addDays((int) config('ftdsk.export.link_days')),
                 ])->save();
+
+                // Toje pačioje transakcijoje (eilė – duomenų bazėje): „paruošta“ be laiško fotografas nesužinotų.
+                SendExportReady::dispatch($locked->id);
             }
 
             return true;

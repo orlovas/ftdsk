@@ -62,6 +62,21 @@ final class AccountExports
         return $next?->isFuture() === true ? $next : null;
     }
 
+    /**
+     * Ką fotografas dabar gali siųstis: naujausias paruoštas ir dar galiojantis. Vėlesnis laukiantis prašymas (fotografo ar
+     * operatoriaus) jo neužstoja: pažadėtos 7 dienos lieka.
+     */
+    public function available(Account $account): ?AccountExport
+    {
+        return AccountExport::query()->where('account_id', $account->id)->whereNotNull('ready_at')
+            ->where('expires_at', '>', Carbon::now())->latest('ready_at')->first();
+    }
+
+    public function pending(Account $account): bool
+    {
+        return AccountExport::query()->where('account_id', $account->id)->whereNull('ready_at')->exists();
+    }
+
     /** Paskutinis prašymas operatoriaus ekranui; ką gali atsisiųsti fotografas – ne iš čia. */
     public function latest(Account $account): ?AccountExport
     {
