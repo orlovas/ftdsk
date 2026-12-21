@@ -2,6 +2,7 @@
 
 use App\Media\GifHandler;
 use App\Media\ImageHandler;
+use App\Services\Billing\InvoicePaidHandler;
 
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
 $maxDevices = 3;
@@ -882,7 +883,9 @@ return [
         // Gyvo režimo (livemode=true) įvykiai nevykdomi, kol Sergej sąmoningai neįjungs (kol kas tik test režimas).
         'allow_live_events' => (bool) env('STRIPE_ALLOW_LIVE_EVENTS', false),
         // Stripe įvykio tipas => apdorotojo klasė (WebhookHandler). Nežinomi tipai tik užrašomi.
-        'webhook_handlers' => [],
+        'webhook_handlers' => [
+            'invoice.paid' => InvoicePaidHandler::class,
+        ],
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).

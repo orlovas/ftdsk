@@ -18,6 +18,7 @@ class BillingRedZoneTest extends TestCase
     {
         return [
             'webhook controller' => ['app/Http/Controllers/StripeWebhookController.php'],
+            'invoice issuing' => ['app/Services/InvoiceIssuer.php'],
         ];
     }
 
