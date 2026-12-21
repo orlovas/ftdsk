@@ -24,7 +24,7 @@ class AccountLimitsTest extends TestCase
     public function test_a_plain_account_gets_its_tariffs_numbers(): void
     {
         config(['ftdsk.quota.free_bytes' => 100 * self::MB, 'ftdsk.quota.free_tolerance_bytes' => 10 * self::MB]);
-        config(['ftdsk.upload.max_file_bytes' => 7 * self::MB, 'ftdsk.device.max_per_account' => 4]);
+        config(['ftdsk.upload.max_file_bytes' => 7 * self::MB, 'ftdsk.device.max_per_account' => 4, 'ftdsk.device.max_per_account_plus' => 40]);
 
         $free = Limits::for($this->account(Plan::Free));
         $plus = Limits::for($this->account(Plan::Plus));
@@ -35,8 +35,10 @@ class AccountLimitsTest extends TestCase
         $this->assertNull($plus->quotaShownBytes());
         foreach ([$free, $plus] as $limits) {
             $this->assertSame(7 * self::MB, $limits->maxFileBytes());
-            $this->assertSame(4, $limits->maxDevices());
         }
+        // D-299: Free – iki 3 (čia 4), ftdsk+ – „neribojamas“ su technine riba (Sergej, 2026-12-21).
+        $this->assertSame(4, $free->maxDevices());
+        $this->assertSame(40, $plus->maxDevices());
     }
 
     public function test_for_plan_matches_a_plain_account_of_that_plan(): void

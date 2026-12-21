@@ -9,7 +9,7 @@ use App\Models\Account;
  * Vienintelė vieta, kuri sako, kiek paskyra gali (D-326): originalų apimtis, vieno failo dydis, įrenginių skaičius,
  * RAW apimtis (D-352).
  *
- * Tarifo skaičiai – `config/ftdsk.php` (quota, upload.max_file_bytes, device.max_per_account, raw.quota_bytes). Paskyros
+ * Tarifo skaičiai – `config/ftdsk.php` (quota, upload.max_file_bytes, device.max_per_account ir max_per_account_plus, raw.quota_bytes). Paskyros
  * stulpelis (`quota_bytes`, `max_file_bytes`, `max_devices`, `raw_quota_bytes`), jei užpildytas, tarifo skaičių pakeičia: operatorius gali sutarti kitaip
  * su konkrečiu fotografu, nekeisdamas tarifo visiems. Stulpelio reikšmė – tiksli: ir tikrinama, ir rodoma.
  *
@@ -56,7 +56,7 @@ final class Limits
             $plan === Plan::Free ? $free + (int) config('ftdsk.quota.free_tolerance_bytes') : null,
             $plan === Plan::Free ? $free : null,
             (int) config('ftdsk.upload.max_file_bytes'),
-            (int) config('ftdsk.device.max_per_account'),
+            (int) config($plan === Plan::Plus ? 'ftdsk.device.max_per_account_plus' : 'ftdsk.device.max_per_account'),
             $plan === Plan::Plus ? $rawQuota : 0,
             $rawQuota,
         );
