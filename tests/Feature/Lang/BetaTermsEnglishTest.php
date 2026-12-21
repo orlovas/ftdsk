@@ -2,24 +2,21 @@
 
 namespace Tests\Feature\Lang;
 
-use Illuminate\Support\Facades\App;
 use Tests\TestCase;
 
 /**
- * D-331 (LOC5): /salygos anglų kalba. Maršrutas kalbos dar nesirenka (užduotis C), todėl kalba nustatoma teste aiškiai.
+ * D-331 (LOC5): /salygos anglų kalba. Kalbą renkasi maršrutas (SetLocale, kaip svečiui), todėl testas siunčia Accept-Language.
  */
 class BetaTermsEnglishTest extends TestCase
 {
     public function test_the_english_terms_page_has_the_translation_notice_and_every_section(): void
     {
-        App::setLocale('en');
-
-        $response = $this->get('/salygos')
+        $response = $this->withHeader('Accept-Language', 'en')->get('/salygos')
             ->assertOk()
             ->assertSeeText('ftdsk beta terms')
             ->assertSeeText('This is a translation. If the English and Lithuanian texts differ, the Lithuanian text applies.');
 
-        $sections = (array) __('ftdsk.beta_terms.sections');
+        $sections = (array) trans('ftdsk.beta_terms.sections', [], 'en');
         $this->assertCount(9, $sections);
 
         foreach ($sections as $section) {
@@ -29,9 +26,7 @@ class BetaTermsEnglishTest extends TestCase
 
     public function test_the_lithuanian_terms_page_has_no_translation_notice(): void
     {
-        App::setLocale('lt');
-
-        $this->get('/salygos')
+        $this->withHeader('Accept-Language', 'lt')->get('/salygos')
             ->assertOk()
             ->assertDontSeeText('This is a translation')
             ->assertSeeText('ftdsk beta sąlygos');

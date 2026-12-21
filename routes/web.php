@@ -48,8 +48,14 @@ foreach (Locales::all() as $locale) {
         ->middleware(SetLocale::class)
         ->name(Locales::homeRoute($locale));
 }
-// Trumpas beta sąlygų tekstas vietoj pilnų taisyklių ir DPA (D-111). Vienos dalies adresas su galerija nesikerta.
-Route::get('/salygos', [LegalController::class, 'betaTerms'])->name('beta.terms');
+// Teisiniai puslapiai (24-LEGAL-PROD.md): sąlygos, jų priedas DPA, privatumo politika, subtvarkytojai. Vieši, kalba – kaip
+// svečio (D-331). Pirmi segmentai „salygos“, „privatumas“, „subtvarkytojai“ rezervuoti, todėl su galerijomis nesikerta.
+Route::middleware(SetLocale::class)->group(function () {
+    Route::get('/salygos', [LegalController::class, 'terms'])->name('legal.terms');
+    Route::get('/salygos/duomenu-tvarkymas', [LegalController::class, 'dpa'])->name('legal.dpa');
+    Route::get('/privatumas', [LegalController::class, 'privacy'])->name('legal.privacy');
+    Route::get('/subtvarkytojai', [LegalController::class, 'subprocessors'])->name('legal.subprocessors');
+});
 // Pranešimas apie neteisėtą turinį (DSA 16 str., D-273, D-320). Riba vienam tinklui – throttle:reports (AppServiceProvider).
 Route::middleware(SetLocale::class)->group(function () {
     Route::get('/pranesti', [ReportController::class, 'create'])->name('report');

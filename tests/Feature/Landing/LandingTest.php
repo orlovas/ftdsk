@@ -54,10 +54,10 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('beta.terms').'">'.__('landing.footer.terms', [], 'lt').'</a>',
+                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'lt').'</a>',
                 __('landing.hero.lead', [], 'lt'),
                 '<footer',
-                'href="'.route('beta.terms').'"',
+                'href="'.route('legal.terms').'"',
                 '</footer>',
             ], false)
             ->assertSee('href="'.route('home.en').'"', false)
@@ -94,10 +94,10 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('beta.terms').'">'.__('landing.footer.terms', [], 'en').'</a>',
+                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'en').'</a>',
                 __('landing.hero.lead', [], 'en'),
                 '<footer',
-                'href="'.route('beta.terms').'"',
+                'href="'.route('legal.terms').'"',
                 '</footer>',
             ], false)
             ->assertSee('href="'.route('home').'"', false)
@@ -334,9 +334,9 @@ class LandingTest extends TestCase
             $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
             $this->assertDoesNotMatchRegularExpression('/lightroom/i', $pricingSection[0]);
 
-            // „Rinktis ftdsk+“ → mailto su tema.
-            $this->assertStringContainsString('href="mailto:hello@jodians.com?subject=ftdsk%2B"', $html);
-            $this->assertStringContainsString($expected['plus_cta'], $html);
+            // „Rinktis ftdsk+“: kol pirkimas išjungtas (numatyta), mygtuko nėra ir į paštą jis nebeveda (Sergej, 2026-12-21).
+            $this->assertStringNotContainsString('subject=ftdsk%2B', $html);
+            $this->assertStringNotContainsString($expected['plus_cta'], $html);
 
             // Tušti rekvizitai neišvedami.
             $this->assertStringNotContainsString($expected['code_prefix'], $html);
@@ -389,7 +389,7 @@ class LandingTest extends TestCase
             ->assertSee('href="tel:+37060012345"', false);
     }
 
-    public function test_empty_contact_email_hides_plus_button_and_blocks_boot_when_landing_enabled(): void
+    public function test_the_plus_button_follows_billing_and_an_empty_contact_email_blocks_boot(): void
     {
         foreach ([null, '', '   '] as $emptyEmail) {
             config([
@@ -421,14 +421,23 @@ class LandingTest extends TestCase
             $this->assertSame(1, substr_count($customPricing[0], 'landing-plan__cta'));
         }
 
-        // Kai el. paštas užduotas – mygtukas rodomas ir veda į mailto:.
+        // Mygtukas priklauso nuo pirkimo, ne nuo el. pašto (Sergej, 2026-12-21): išjungtas – nėra; įjungtas – svečiui
+        // registracija, prisijungusiam įrenginiui – pirkimo ekranas.
         config([
             'ftdsk.landing.enabled' => true,
             'ftdsk.landing.contact_email' => 'hello@jodians.com',
+            'ftdsk.billing.enabled' => false,
         ]);
+        $this->get('/')->assertOk()->assertDontSee(__('landing.pricing.plus.cta', [], 'lt'));
+
+        config(['ftdsk.billing.enabled' => true]);
         $this->get('/')
             ->assertOk()
-            ->assertSee('href="mailto:hello@jodians.com?subject=ftdsk%2B" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.pricing.plus.cta', [], 'lt').'</a>', false);
+            ->assertSee('href="'.route('register').'" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.pricing.plus.cta', [], 'lt').'</a>', false);
+        $this->asDevice($this->signIn())->get('/')
+            ->assertOk()
+            ->assertSee('href="'.route('app.billing').'" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.pricing.plus.cta', [], 'lt').'</a>', false);
+        config(['ftdsk.billing.enabled' => false]);
 
         // Konfigūracijos patikra paleidžiant programą (D-322).
         foreach ([null, '', '   '] as $emptyEmail) {

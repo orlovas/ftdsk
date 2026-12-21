@@ -16,7 +16,7 @@
     <main class="landing-main">
         <section class="landing-wrap landing-hero">
             <h1 class="display-font landing-hero__title">{{ __('landing.hero.title_line_1') }}<br>{{ __('landing.hero.title_line_2', ['price' => $priceMonthly]) }}</h1>
-            <p class="landing-hero__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a></p>
+            <p class="landing-hero__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}">{{ __('landing.footer.terms') }}</a></p>
             <div class="landing-hero__row">
                 <p class="landing-hero__lead">{{ __('landing.hero.lead') }}</p>
                 <div class="landing-hero__actions">
@@ -274,7 +274,7 @@
                     <ul class="landing-plan__list">
                         <li>
                             <strong>{{ __('landing.pricing.plus.unlimited') }}</strong>
-                            <span class="landing-plan__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a></span>
+                            <span class="landing-plan__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}">{{ __('landing.footer.terms') }}</a></span>
                         </li>
                         <li>{{ __('landing.pricing.plus.includes_free') }}</li>
                     </ul>
@@ -334,7 +334,7 @@
             @endif
 
             <div class="landing-footer__col">
-                <a href="{{ route('beta.terms') }}">{{ __('landing.footer.terms') }}</a>
+                <a href="{{ route('legal.terms') }}">{{ __('landing.footer.terms') }}</a>
                 @if ($reportUrl !== null)
                     <a href="{{ $reportUrl }}">{{ __('landing.footer.report') }}</a>
                 @endif

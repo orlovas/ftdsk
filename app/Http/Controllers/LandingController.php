@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Plan;
+use App\Http\DeviceCookie;
 use App\Support\Euro;
 use App\Support\Limits;
 use App\Support\Locales;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Number;
 
@@ -88,7 +90,7 @@ final class LandingController extends Controller
         ['name' => 'cliff', 'ratio' => '1.5', 'favorite' => false],
     ];
 
-    public function show(string $locale): View
+    public function show(Request $request, string $locale): View
     {
         if (! config('ftdsk.landing.enabled')) {
             // Kol pradinis puslapis neįjungtas, yra tik numatytosios kalbos senas puslapis.
@@ -161,7 +163,7 @@ final class LandingController extends Controller
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
             'signupUrl' => $signupUrl,
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
-            'plusUrl' => $contactEmail !== null ? 'mailto:'.$contactEmail.'?subject=ftdsk%2B' : null,
+            'plusUrl' => $this->plusUrl($request),
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
             'contactName' => $this->nonEmpty(config('ftdsk.landing.contact_name')),
@@ -208,5 +210,18 @@ final class LandingController extends Controller
         $trimmed = trim($value);
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * „Rinktis ftdsk+“ (Sergej, 2026-12-21): kol pirkimas išjungtas (FTDSK_BILLING_ENABLED, D-492) – mygtuko nėra;
+     * prisijungusiam įrenginiui – pirkimo ekranas, kitiems – registracija.
+     */
+    private function plusUrl(Request $request): ?string
+    {
+        if (! config('ftdsk.billing.enabled')) {
+            return null;
+        }
+
+        return DeviceCookie::device($request) !== null ? route('app.billing') : route('register');
     }
 }

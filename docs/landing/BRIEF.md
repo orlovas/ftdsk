@@ -57,7 +57,7 @@
 - Убрать RAW: пункт «RAW kopija 6 mėnesius» из сетки ftdsk+ и из списка тарифа.
 - Убрать «Be ftdsk ženklo» из сетки ftdsk+, из списка тарифа ftdsk+ и строку «Galerijoje matomas ftdsk ženklas» из Free.
 - Сетка «Ką gaunate su ftdsk+» становится 2×2 и переименовывается в «Ką gaunate su ftdsk» (поддомен, неизменные оригиналы и два языка есть у всех планов, D-281): Savas adresas, Įkėlimas iš Lightroom, Originalai nekeičiami, Lietuviškai ir angliškai. У плитки Lightroom — пометка «ftdsk+ · netrukus» (D-279): Lightroom будет к марту 2027 и не подаётся как причина платить.
-- Строка у «Neribota vieta» (D-291): на первом экране под заголовком и в таблице цены ftdsk+ рядом с «Neribota vieta nuotraukoms» — уточнение «nuotraukoms, kurias perduodate klientams» (черновик, смысл не менять) со ссылкой на правила: пока ToS нет — на `route('beta.terms')`. Сам заголовок H1 не меняется.
+- Строка у «Neribota vieta» (D-291): на первом экране под заголовком и в таблице цены ftdsk+ рядом с «Neribota vieta nuotraukoms» — уточнение «nuotraukoms, kurias perduodate klientams» (черновик, смысл не менять) со ссылкой на правила: пока ToS нет — на `route('legal.terms')`. Сам заголовок H1 не меняется.
 - Таблица цены Free: «Galerijos adresas vardas.ftd.sk» вместо «Galerijos adresas ftd.sk» (D-281).
 - Таблица цены ftdsk+: только «Neribota vieta nuotraukoms» и «Viskas, kas yra nemokamame plane». Без поддомена (он теперь у всех) и без Lightroom (он «netrukus»).
 - Новая секция доверия (D-070, D-098) — между блоком с телефоном и «Kainos», в виде списка как в чёрном блоке, но на белом (верхние линии `--color-line`). Четыре строки, текст — черновик, смысл не менять:
@@ -65,7 +65,7 @@
   2. Только ЕС: оригиналы хранятся в ЕС — OVH (Варшава, Польша) и Hetzner (Германия). Формулировка именно про оригиналы, не «все данные».
   3. Ваши оригиналы: файлы не изменяются, все альбомы выгружаются одной кнопкой; если сервис закроется — 90 дней на скачивание (D-069).
   4. Литовская компания: `LANDING_COMPANY_NAME`, код `LANDING_COMPANY_CODE`, `LANDING_CONTACT_NAME`, `LANDING_CONTACT_PHONE` (правило 7), счёт на литовском.
-- Подвал: `security@ftd.sk` заменить на `LANDING_CONTACT_EMAIL` (на ftd.sk почта не принимается). «Taisyklės» → `route('beta.terms')`. «Privatumas» не выводить, пока нет страницы. «Pranešti» (форма жалоб по DSA, D-273) → `route('report')`, выводить только если такой маршрут существует (`Route::has('report')`); форму делает основная модель, не лендинг.
+- Подвал: `security@ftd.sk` заменить на `LANDING_CONTACT_EMAIL` (на ftd.sk почта не принимается). «Taisyklės» → `route('legal.terms')`. «Privatumas» не выводить, пока нет страницы. «Pranešti» (форма жалоб по DSA, D-273) → `route('report')`, выводить только если такой маршрут существует (`Route::has('report')`); форму делает основная модель, не лендинг.
 - Ссылка `EN` в шапке ведёт на `/en`, на английской версии — `LT` на `/`. «Prisijungti» → `route('login')`.
 - Остальное — как в макете, включая избранное, слайдшоу, PIN, поддомен, Lightroom, зачёт Pixieset/Pic-Time и бесплатный ftdsk+ до 31.03.2028 (раздел 7, решение Sergej).
 
