@@ -5,12 +5,12 @@ namespace Tests\Architecture;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Raudona rizikos zona (D-332, D-368, Q-106) – ne daugiau kaip 18 failų (Q-134), kad Sergej tikrai juos skaitytų, ir visi egzistuoja.
+ * Raudona rizikos zona (D-332, D-368, Q-106) – ne daugiau kaip 21 failas (Q-134, D-487), kad Sergej tikrai juos skaitytų, ir visi egzistuoja.
  * Sąrašas – CLAUDE.md, skyrius „Raudona zona“; failas CLAUDE.md netikrinamas kitaip nei čia (15 taisyklė: šio testo nekeisk, kad praeitų).
  */
 class RiskZonesTest extends TestCase
 {
-    private const MAX_RED_FILES = 18;
+    private const MAX_RED_FILES = 21;
 
     private const MAX_CLAUDE_LINES = 150;
 

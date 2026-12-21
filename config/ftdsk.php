@@ -856,8 +856,16 @@ return [
         'expire_at' => '03:40',
     ],
 
-    // ftdsk+ mokėjimas ir sąskaitos (D-458, D-478). docs/billing.md.
+    // ftdsk+ mokėjimas per Stripe (D-458, B10). docs/billing.md.
     'billing' => [
+        // „Rinktis ftdsk+“ atsiranda tiek dienų prieš plan_until (B10); anksčiau mygtuko nėra.
+        'window_days' => 30,
+        // Stripe Checkout: subscription_data.trial_end turi būti bent tiek valandų į priekį (Stripe API, 2026-12-18).
+        'trial_end_min_hours' => 48,
+        // Checkout sesijos expires_at (Stripe leidžia 30 min.–24 val.); tiek pridedama prie trial_end minimumo atsargai.
+        'checkout_session_minutes' => 60,
+        // Stripe-Signature laiko riba abiem kryptimis (Stripe bibliotekų numatytoji – 5 min.).
+        'webhook_tolerance_seconds' => 300,
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).
