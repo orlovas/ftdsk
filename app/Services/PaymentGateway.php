@@ -16,4 +16,11 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function createCheckoutSession(CheckoutSessionRequest $request): CheckoutRedirect;
+
+    /**
+     * Stripe kliento id, kuriam priklauso mokėjimas (ginčo įvykis neturi kliento). Null – mokėjimas be kliento.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function customerOfCharge(string $chargeId): ?string;
 }
