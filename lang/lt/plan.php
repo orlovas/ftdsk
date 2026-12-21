@@ -9,6 +9,14 @@ return [
         'lead' => 'Tavo ftdsk+ galioja iki :date.',
         // RU: «После этой даты новые файлы грузятся по лимитам бесплатного плана; уже загруженные остаются видимыми.»
         'after' => 'Po šios datos nauji failai bus keliami pagal nemokamo plano ribas: iki :quota originalų ir iki :mb MB vienam failui. Jau įkeltos nuotraukos lieka matomos.',
+        // RU: «ftdsk+ закончился»
+        'subject_ended' => 'ftdsk+ baigėsi',
+        // RU: «Твой ftdsk+ закончился :date.»
+        'lead_ended' => 'Tavo ftdsk+ baigėsi :date.',
+        // RU: «Теперь новые файлы грузятся по лимитам бесплатного плана…; уже загруженные остаются видимыми.»
+        'after_ended' => 'Dabar nauji failai keliami pagal nemokamo plano ribas: iki :quota originalų ir iki :mb MB vienam failui. Jau įkeltos nuotraukos lieka matomos.',
+        // RU: «Продолжить ftdsk+: :url»
+        'pay' => 'Tęsti ftdsk+: :url',
         // RU: «Если хочешь продолжить или есть вопросы, напиши на :email.»
         'contact' => 'Jei nori tęsti ar turi klausimų, parašyk: :email',
         // RU: «RAW-файлы из этих галерей будем хранить ещё :days дн. после окончания плана, потом удалим. Скачай их:»
