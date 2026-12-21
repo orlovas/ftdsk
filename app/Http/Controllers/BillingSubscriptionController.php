@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Exceptions\SubscriptionActionNotAvailable;
+use App\Exceptions\WithdrawalAmountChanged;
 use App\Http\CurrentDevice;
 use App\Http\Middleware\EnsureBillingEnabled;
 use App\Services\Billing\SubscriptionManager;
+use App\Services\Billing\Withdrawal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -15,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Prenumeratos veiksmai kabinete (billing-cabinet): atšaukti, tęsti, keisti kortelę, mėnuo ↔ metai. Visa logika – SubscriptionManager;
- * čia tik užklausa, atsakymas ir klaidos. Už tos pačios vėliavos kaip pirkimas (D-492). Planas čia nekeičiamas niekada.
+ * čia tik užklausa, atsakymas ir klaidos. Už tos pačios vėliavos kaip pirkimas (D-492). Planą keičia tik withdraw().
  */
 class BillingSubscriptionController extends Controller implements HasMiddleware
 {
@@ -30,6 +32,19 @@ class BillingSubscriptionController extends Controller implements HasMiddleware
     public function cancel(Request $request, SubscriptionManager $manager): RedirectResponse
     {
         return $this->act($request, 'cancelled', fn () => $manager->cancel(CurrentDevice::of($request)->account));
+    }
+
+    /** Vartotojo atsisakymas per 14 dienų (ToS 12): vienintelis kabineto veiksmas, kuris baigia planą iš karto. */
+    public function withdraw(Request $request, Withdrawal $withdrawal): RedirectResponse
+    {
+        try {
+            return $this->act($request, 'withdrawn', fn () => $withdrawal->withdraw(
+                CurrentDevice::of($request)->account,
+                $request->has('refund') ? $request->integer('refund') : null,
+            ));
+        } catch (WithdrawalAmountChanged) {
+            return redirect()->route('app.billing')->withErrors(['subscription' => __('billing.sub.error.amount_changed')]);
+        }
     }
 
     public function resume(Request $request, SubscriptionManager $manager): RedirectResponse
