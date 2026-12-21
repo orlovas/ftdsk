@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
+use App\Services\Billing\StripeInvoice;
 use App\Services\Billing\SubscriptionHandler;
+use App\Services\Billing\WebhookEvent;
 use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\FirstPayment;
 use App\Support\StripeRefund;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
@@ -25,6 +28,12 @@ use Throwable;
  */
 final class StripePaymentGateway implements PaymentGateway
 {
+    /** Grąžinimo metaduomenų raktas: kurios prenumeratos vartotojas atsisakė. */
+    private const string WITHDRAWN = 'withdrawn_subscription';
+
+    /** Grąžinimo būsenos, kai pinigai klientui nenuėjo. */
+    private const array LOST = ['failed', 'canceled'];
+
     public function __construct(private readonly string $secret) {}
 
     public function isLive(): bool
@@ -129,7 +138,7 @@ final class StripePaymentGateway implements PaymentGateway
             $amount = Arr::get($refund, 'amount');
             $currency = Arr::get($refund, 'currency');
 
-            if (in_array(Arr::get($refund, 'status'), ['failed', 'canceled'], true)) {
+            if (in_array(Arr::get($refund, 'status'), self::LOST, true)) {
                 continue;
             }
 
@@ -138,10 +147,99 @@ final class StripePaymentGateway implements PaymentGateway
                 throw new PaymentGatewayFailed('Stripe returned a refund without an id, amount or currency.');
             }
 
-            $valid[] = new StripeRefund($id, $amount, strtoupper($currency));
+            $withdrawn = Arr::get($refund, 'metadata.'.self::WITHDRAWN);
+            $valid[] = new StripeRefund($id, $amount, strtoupper($currency), is_string($withdrawn) && $withdrawn !== '' ? $withdrawn : null);
         }
 
         return new ChargeRefunds(is_string($invoice) && $invoice !== '' ? $invoice : null, $valid);
+    }
+
+    public function firstPayment(string $subscriptionId): ?FirstPayment
+    {
+        /** @var list<array<string, mixed>> $invoices */
+        $invoices = $this->stripe('return the invoices of the subscription', function (StripeClient $client) use ($subscriptionId): array {
+            $paid = [];
+
+            foreach ($client->invoices->all(['subscription' => $subscriptionId, 'status' => 'paid', 'limit' => 100])->autoPagingIterator() as $invoice) {
+                $paid[] = $invoice->toArray();
+            }
+
+            return $paid;
+        });
+
+        return self::earliestPayment($invoices);
+    }
+
+    /**
+     * Atskira funkcija, kad ją galima patikrinti be Stripe.
+     *
+     * @param  list<array<string, mixed>>  $invoices
+     */
+    public static function earliestPayment(array $invoices): ?FirstPayment
+    {
+        $first = null;
+
+        foreach ($invoices as $data) {
+            $invoice = StripeInvoice::fromEvent(new WebhookEvent('-', 'invoice', 0, false, $data));
+
+            if ($invoice === null || $invoice->amountPaid <= 0) {
+                continue;
+            }
+
+            $paidAt = Arr::get($data, 'status_transitions.paid_at');
+
+            if (! is_int($paidAt) || $invoice->periodStart === null || $invoice->periodEnd === null) {
+                throw new PaymentGatewayFailed('Stripe returned a paid invoice without its payment time or period.');
+            }
+
+            if ($first === null || $paidAt < $first->paidAt) {
+                $first = new FirstPayment($invoice->id, $invoice->amountPaid, $paidAt, $invoice->periodStart, $invoice->periodEnd);
+            }
+        }
+
+        return $first;
+    }
+
+    public function refundWithdrawal(string $stripeInvoiceId, int $amountCents, string $subscriptionId): void
+    {
+        $this->stripe('refund the withdrawal', function (StripeClient $client) use ($stripeInvoiceId, $amountCents, $subscriptionId): void {
+            $payment = $client->invoicePayments->all(['invoice' => $stripeInvoiceId, 'status' => 'paid', 'limit' => 1])->toArray();
+            $reference = array_filter([
+                'payment_intent' => Arr::get($payment, 'data.0.payment.payment_intent'),
+                'charge' => Arr::get($payment, 'data.0.payment.charge'),
+            ], is_string(...));
+
+            if ($reference === []) {
+                throw new PaymentGatewayFailed('Stripe has no payment to refund for the invoice.');
+            }
+
+            $reference = array_slice($reference, 0, 1);
+
+            $lost = 0;
+
+            foreach ($client->refunds->all($reference + ['limit' => 100])->autoPagingIterator() as $refund) {
+                if (($refund->metadata[self::WITHDRAWN] ?? null) !== $subscriptionId) {
+                    continue;
+                }
+
+                if (! in_array($refund->status, self::LOST, true)) {
+                    return;
+                }
+
+                $lost++;
+            }
+
+            // Nepavykęs grąžinimas skaičiuojamas rakte: su tuo pačiu raktu Stripe grąžintų tą patį nepavykusį atsakymą.
+            $created = $client->refunds->create($reference + [
+                'amount' => $amountCents,
+                'reason' => 'requested_by_customer',
+                'metadata' => [self::WITHDRAWN => $subscriptionId],
+            ], ['idempotency_key' => 'ftdsk-withdrawal-'.$stripeInvoiceId.'-'.$amountCents.'-'.$lost]);
+
+            if (in_array($created->status, self::LOST, true)) {
+                throw new PaymentGatewayFailed('Stripe could not refund the withdrawal.');
+            }
+        });
     }
 
     public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot

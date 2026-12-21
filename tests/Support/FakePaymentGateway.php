@@ -9,6 +9,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\FirstPayment;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
 
@@ -128,6 +129,33 @@ final class FakePaymentGateway implements PaymentGateway
         return $this->chargeRefunds[$chargeId] ?? new ChargeRefunds;
     }
 
+    /** @var array<string, FirstPayment> prenumeratos id → pirmas mokėjimas */
+    public array $firstPayments = [];
+
+    /** @var list<array{string, int, string}> Stripe sąskaita, centai, prenumerata */
+    public array $withdrawalRefunds = [];
+
+    public function firstPayment(string $subscriptionId): ?FirstPayment
+    {
+        $this->failIfTold();
+        $this->order[] = 'firstPayment:'.$subscriptionId;
+
+        return $this->firstPayments[$subscriptionId] ?? null;
+    }
+
+    public function refundWithdrawal(string $stripeInvoiceId, int $amountCents, string $subscriptionId): void
+    {
+        $this->failIfTold();
+        $this->order[] = 'refund:'.$subscriptionId;
+
+        // Kaip tikrasis: už tos pačios prenumeratos atsisakymą antrą kartą negrąžinama.
+        if (! in_array($subscriptionId, array_column($this->withdrawalRefunds, 2), true)) {
+            $this->withdrawalRefunds[] = [$stripeInvoiceId, $amountCents, $subscriptionId];
+        }
+    }
+
+    public bool $cancelFails = false;
+
     public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot
     {
         if ($this->fails) {
@@ -187,6 +215,11 @@ final class FakePaymentGateway implements PaymentGateway
     public function cancelSubscription(string $subscriptionId, bool $immediately): void
     {
         $this->failIfTold();
+
+        if ($this->cancelFails) {
+            throw new PaymentGatewayFailed('The fake gateway was told to fail the cancellation.');
+        }
+
         $this->cancellations[] = [$subscriptionId, $immediately];
         $this->order[] = 'cancel:'.$subscriptionId.':'.($immediately ? 'now' : 'end');
     }
