@@ -861,7 +861,9 @@ return [
 
     'plan' => [
         'default_until' => $planUntil,
-        'notice_days' => [30, 7, 1],
+        // D-456: likus 30 ir 7 dienoms – iš ftdsk:expire-plans pagal datą; pabaigos dieną – kai komanda perkelia paskyrą į Free.
+        'notice_days' => [30, 7],
+        'notice_on_end' => true,
         'expire_at' => '03:40',
     ],
 

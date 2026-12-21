@@ -6,7 +6,7 @@ use App\Services\PlanExpirer;
 use Illuminate\Console\Command;
 
 /**
- * Kasdien (D-327): pasibaigusį ftdsk+ perkelia į Free ir siunčia laiškus prieš pabaigą (30, 7 ir 1 diena).
+ * Kasdien (D-327): pasibaigusį ftdsk+ perkelia į Free ir siunčia laiškus prieš pabaigą (30 ir 7 dienos) ir pabaigos dieną (D-456).
  */
 class ExpirePlans extends Command
 {

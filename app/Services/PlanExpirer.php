@@ -56,6 +56,7 @@ final class PlanExpirer
 
                     $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
                     $expired++;
+                    $this->queueEndNotice($account);
                 });
             });
 
@@ -111,6 +112,22 @@ final class PlanExpirer
         }
 
         return $queued;
+    }
+
+    /**
+     * Laiškas pabaigos dieną (D-456): kai paskyra ką tik perkelta į Free. Tas pats raktas kaip notify(), todėl dubliai
+     * neišeina; užduotis pastatoma po transakcijos, kad nematytų dar Plus paskyros.
+     */
+    private function queueEndNotice(Account $account): void
+    {
+        if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null) {
+            return;
+        }
+
+        $key = 'plan-notice:'.$account->id.':'.$account->plan_until->format('Y-m-d').':0';
+        if (Cache::add($key, true, Carbon::now()->addDays(3))) {
+            SendPlanNotice::dispatch($account->id, 0)->afterCommit();
+        }
     }
 
     private function notifyRawErasing(): int

@@ -7,7 +7,8 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Laiškas, kad netrukus baigiasi ftdsk+ (D-327). Tik tekstas, be nuorodų ir sekimo. Tekstas – juodraštis (Q-055).
+ * Laiškas, kad netrukus baigiasi ar šiandien baigėsi ftdsk+ (D-327, D-456). Tik tekstas, be sekimo; vienintelė nuoroda –
+ * į pirkimą, kai jis įjungtas (D-464). Tekstas – juodraštis (Q-055).
  */
 final class PlanEnding extends Mailable
 {
@@ -20,11 +21,14 @@ final class PlanEnding extends Mailable
         /** @var list<string> galerijos su RAW (D-373) */
         public readonly array $rawAlbums = [],
         public readonly int $rawDays = 0,
+        public readonly ?string $billingUrl = null,
     ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('plan.mail.subject', ['days' => $this->days]));
+        return new Envelope(subject: $this->days === 0
+            ? __('plan.mail.subject_ended')
+            : __('plan.mail.subject', ['days' => $this->days]));
     }
 
     public function content(): Content

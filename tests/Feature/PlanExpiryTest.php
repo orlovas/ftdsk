@@ -172,25 +172,64 @@ class PlanExpiryTest extends TestCase
 
     // ------------------------------------------------------------ laiškai
 
-    public function test_notices_are_queued_for_thirty_seven_and_one_days_before_the_end_and_only_once(): void
+    public function test_notices_are_queued_for_thirty_and_seven_days_before_the_end_and_only_once(): void
     {
         Queue::fake();
         $d30 = $this->plus('trisdesimt', Carbon::now()->addDays(30));
         $d7 = $this->plus('septynios', Carbon::now()->addDays(7));
-        $d1 = $this->plus('viena', Carbon::now()->addDays(1));
+        $this->plus('viena', Carbon::now()->addDays(1));
         $this->plus('dvidesimt-devynios', Carbon::now()->addDays(29));
         $this->plus('be-galo', null);
         $noEmail = $this->plus('be-pasto', Carbon::now()->addDays(7));
         $noEmail->forceFill(['email' => null])->save();
         $this->free('nemokamas', Carbon::now()->addDays(7));
 
-        $this->assertSame(3, app(PlanExpirer::class)->notify());
+        // D-456: likus 30 ir 7 dienoms; „likus 1 dienai“ nebėra – vietoj jo laiškas pabaigos dieną.
+        $this->assertSame(2, app(PlanExpirer::class)->notify());
         $this->assertSame(0, app(PlanExpirer::class)->notify(), 'Antras paleidimas tą pačią dieną nieko nesiunčia.');
 
-        Queue::assertPushed(SendPlanNotice::class, 3);
+        Queue::assertPushed(SendPlanNotice::class, 2);
         Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d30->id && $job->days === 30);
         Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d7->id && $job->days === 7);
-        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job) => $job->accountId === $d1->id && $job->days === 1);
+    }
+
+    public function test_the_end_notice_goes_out_once_when_the_plan_moves_to_free_and_leads_to_the_purchase(): void
+    {
+        Mail::fake();
+        config(['ftdsk.billing.enabled' => true]);
+        $ended = $this->plus('baigesi-siandien', Carbon::now()->subHour());
+        $noEmail = $this->plus('be-pasto-baigesi', Carbon::now()->subHour());
+        $noEmail->forceFill(['email' => null])->save();
+
+        $this->assertSame(2, app(PlanExpirer::class)->expire());
+        $this->assertSame(0, app(PlanExpirer::class)->expire());
+
+        Mail::assertSent(PlanEnding::class, 1);
+        Mail::assertSent(PlanEnding::class, function (PlanEnding $mail) use ($ended): bool {
+            return $mail->hasTo($ended->email) && $mail->days === 0 && $mail->billingUrl === route('app.billing')
+                && $mail->envelope()->subject === __('plan.mail.subject_ended');
+        });
+    }
+
+    public function test_without_the_purchase_the_letters_name_the_contact_address(): void
+    {
+        Mail::fake();
+        config(['ftdsk.billing.enabled' => false]);
+        $this->plus('baigesi-be-pirkimo', Carbon::now()->subHour());
+
+        app(PlanExpirer::class)->expire();
+
+        Mail::assertSent(PlanEnding::class, fn (PlanEnding $mail): bool => $mail->billingUrl === null && $mail->contactEmail !== null);
+    }
+
+    public function test_the_end_notice_is_not_sent_when_the_plan_came_back_meanwhile(): void
+    {
+        Mail::fake();
+        $account = $this->plus('grizo', Carbon::now()->addMonth());
+
+        (new SendPlanNotice($account->id, 0))->handle();
+
+        Mail::assertNothingSent();
     }
 
     public function test_the_job_carries_only_ids_and_the_mail_goes_to_the_saved_address(): void
