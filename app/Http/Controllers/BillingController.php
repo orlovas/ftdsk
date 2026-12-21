@@ -7,6 +7,7 @@ use App\Exceptions\PaymentGatewayFailed;
 use App\Exceptions\PurchaseNotAvailable;
 use App\Http\CurrentDevice;
 use App\Http\Middleware\EnsureBillingEnabled;
+use App\Models\Account;
 use App\Models\BillingProfile;
 use App\Services\Billing\SubscriptionOverview;
 use App\Services\BillingProfileSaver;
@@ -42,11 +43,13 @@ class BillingController extends Controller implements HasMiddleware
         return [EnsureBillingEnabled::class];
     }
 
-    public function show(Request $request, SubscriptionOverview $overview): View
+    public function show(Request $request, SubscriptionOverview $overview, CheckoutPlanner $planner): View
     {
         $account = CurrentDevice::of($request)->account;
         $start = PurchaseWindow::forAccount($account);
         $subscribed = CheckoutPlanner::hasLiveSubscription($account);
+        $disputed = $account->payment_disputed_at !== null;
+        $termsBlocked = $planner->termsBlocked();
         $incomplete = $subscribed && $account->subscription_status === 'incomplete';
         $locale = app()->getLocale();
 
@@ -62,8 +65,10 @@ class BillingController extends Controller implements HasMiddleware
 
         return view('app.billing', [
             'rows' => $rows,
-            'form' => $start->available && ! $subscribed,
+            'form' => $start->available && ! $subscribed && ! $disputed && ! $termsBlocked,
             'subscribed' => $subscribed,
+            'disputed' => $disputed,
+            'termsBlocked' => $termsBlocked,
             'incomplete' => $incomplete,
             'sub' => $subscribed && ! $incomplete && $account->stripe_subscription_id !== null ? $overview->for($account, $locale) : null,
             'opens' => $start->opensAt === null ? null : __('billing.window.opens_at', [
@@ -100,7 +105,17 @@ class BillingController extends Controller implements HasMiddleware
         $profiles->save($account, $request->only(self::FORM_FIELDS));
 
         try {
-            $redirect = $gateway->createCheckoutSession($session);
+            $customerId = $account->stripe_customer_id;
+
+            if ($customerId === null) {
+                $created = $gateway->ensureCustomer((string) $account->id, $account->email);
+                Account::query()->whereKey($account->id)->whereNull('stripe_customer_id')->update(['stripe_customer_id' => $created]);
+                $stored = Account::query()->whereKey($account->id)->value('stripe_customer_id');
+                $customerId = is_string($stored) && $stored !== '' ? $stored : $created;
+            }
+
+            $gateway->expireOpenCheckoutSessions($customerId);
+            $redirect = $gateway->createCheckoutSession($session->withCustomer($customerId));
         } catch (PaymentGatewayFailed $e) {
             return $this->gatewayFailed($e);
         }

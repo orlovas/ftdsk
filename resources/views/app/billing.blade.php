@@ -16,14 +16,22 @@
         @enderror
     @endforeach
 
+    @if ($disputed)
+        <p>{{ __('billing.disputed') }}</p>
+    @endif
+
     @if ($sub !== null)
         @include('app._billing-subscription')
     @elseif ($incomplete)
         <p>{{ __('billing.incomplete') }}</p>
     @elseif ($subscribed)
         <p>{{ __('billing.subscribed') }}</p>
+    @elseif ($termsBlocked)
+        <p>{{ __('billing.unavailable_now') }}</p>
     @elseif (! $form)
-        <p>{{ $opens ?? __('billing.not_needed') }}</p>
+        @if (! $disputed)
+            <p>{{ $opens ?? __('billing.not_needed') }}</p>
+        @endif
     @else
         <p class="muted">{{ __('billing.only_lithuania') }}</p>
 

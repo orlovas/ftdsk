@@ -7,10 +7,13 @@ use App\Enums\Plan;
 use App\Exceptions\PurchaseNotAvailable;
 use App\Models\Account;
 use App\Services\CheckoutPlanner;
+use App\Services\PaymentGateway;
 use App\Support\CheckoutSessionRequest;
 use App\Support\Locales;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Tests\Support\FakePaymentGateway;
 use Tests\TestCase;
 
 /**
@@ -105,6 +108,65 @@ class CheckoutPlannerTest extends TestCase
 
         $this->assertArrayHasKey('trial_end', $first['subscription_data']);
         $this->assertArrayHasKey('billing_cycle_anchor', $second['subscription_data']);
+    }
+
+    public function test_a_dispute_mark_refuses_checkout(): void
+    {
+        $account = $this->account(Plan::Free, null);
+        $account->payment_disputed_at = Carbon::now();
+
+        $this->expectException(PurchaseNotAvailable::class);
+        $this->plan($account);
+    }
+
+    public function test_draft_terms_version_is_refused_in_live_mode_and_logs_without_secrets(): void
+    {
+        $gateway = new FakePaymentGateway;
+        $gateway->live = true;
+        $this->app->instance(PaymentGateway::class, $gateway);
+        config(['ftdsk.billing.terms_version' => 'draft-2026-12', 'ftdsk.billing.allow_live_events' => false]);
+        Log::spy();
+
+        try {
+            $this->plan($this->account(Plan::Free, null));
+            $this->fail('Draft terms must be refused with a live key.');
+        } catch (PurchaseNotAvailable) {
+            Log::shouldHaveReceived('warning')->with(
+                'Billing purchase refused because terms_version is still a draft in live mode.',
+                ['terms_version' => 'draft-2026-12', 'allow_live_events' => false, 'live_key' => true],
+            )->once();
+        }
+
+        $gateway->live = false;
+        config(['ftdsk.billing.terms_version' => 'Draft-2026-12', 'ftdsk.billing.allow_live_events' => true]);
+
+        try {
+            $this->plan($this->account(Plan::Free, null));
+            $this->fail('Draft terms must be refused when allow_live_events is true.');
+        } catch (PurchaseNotAvailable) {
+            Log::shouldHaveReceived('warning')->with(
+                'Billing purchase refused because terms_version is still a draft in live mode.',
+                ['terms_version' => 'Draft-2026-12', 'allow_live_events' => true, 'live_key' => false],
+            )->once();
+        }
+
+        $gateway->live = true;
+        config(['ftdsk.billing.terms_version' => '', 'ftdsk.billing.allow_live_events' => false]);
+
+        try {
+            $this->plan($this->account(Plan::Free, null));
+            $this->fail('Empty terms_version must be refused with a live key.');
+        } catch (PurchaseNotAvailable) {
+            Log::shouldHaveReceived('warning')->with(
+                'Billing purchase refused because terms_version is still a draft in live mode.',
+                ['terms_version' => '', 'allow_live_events' => false, 'live_key' => true],
+            )->once();
+        }
+
+        $gateway->live = true;
+        config(['ftdsk.billing.terms_version' => '2026-12-21', 'ftdsk.billing.allow_live_events' => true]);
+        $params = $this->plan($this->account(Plan::Free, null))->toStripeParameters();
+        $this->assertSame('subscription', $params['mode']);
     }
 
     public function test_the_yearly_interval_uses_the_yearly_price(): void

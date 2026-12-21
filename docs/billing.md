@@ -134,9 +134,18 @@
   первый платёж и счёт — в момент `plan_until`. Нулевой `invoice.paid` (если придёт) `plan_until` не двигает и документа не создаёт.
 - **D-487** — красная зона до 21 файла; в неё добавлен `app/Support/StripeSignature.php` (проверка подписи вебхука).
 - **D-488** — `lang/en/billing.php` пустой, `billing.*` в `tests/Feature/Lang/untranslated.php`; английские тексты пишет G.
-- **D-494 (PROPOSED)** — в `Checkout.Session#create` (`subscription` и `setup`) вместо удалённого с API `2026-09-30.endive` параметра `payment_method_types` передаётся `allowed_payment_method_types: ['card']` (`stripe/stripe-php` v24.0.0 закрепляет `2026-12-16.endive`). Проверка в живом test-режиме — **Q-138**.
+- **D-494 (подтверждено 21.12.2026)** — в `Checkout.Session#create` (`subscription` и `setup`) вместо удалённого с API `2026-09-30.endive` параметра `payment_method_types` передаётся `allowed_payment_method_types: ['card']` (`stripe/stripe-php` v24.0.0 закрепляет `2026-12-16.endive`). Проверка в живом test-режиме — **Q-138**.
+- **D-495 (21.12.2026)** — спор по карте (chargeback):
+  - `charge.dispute.created`: сначала берём текущий статус у Stripe (`disputes->retrieve`). Если уже закрыт без потерь (`won`, `warning_closed`, `prevented`) — флаг не ставим и подписку не трогаем. Если `lost` — путь проигранного спора. Иначе ставим `payment_disputed_at`, снимаем `SubscriptionSchedule` и переводим подписку в `cancel_at_period_end` (`active`/`trialing`/`past_due`; `unpaid` отменяем сразу без ожидания; `incomplete`/мёртвую не трогаем), ftdsk+ до `plan_until`, новая покупка и возобновление закрыты.
+  - `charge.dispute.closed` с `lost`: отменяем подписку в Stripe сразу без возврата (пропускаем, если уже `canceled`/`incomplete_expired`), `plan_until = сейчас` (`PlanEnder`, D-485), `payment_disputed_at` остаётся; снимает её оператор в админке (`admin.accounts.dispute.clear`, owner + TOTP, `ActionLog`).
+  - `charge.dispute.closed` с `won` / `warning_closed` / `prevented`: снимаем `payment_disputed_at` (без миграции/таблицы нескольких споров), подписка остаётся отменённой с конца периода — клиент может нажать «Tęsti».
+- **D-496 (21.12.2026)** — профилактика второго Checkout без миграции: перед первым Checkout создаём клиента Stripe (`customers->create` с ключом идемпотентности `ftdsk-customer-<account_id>`) и сохраняем в `accounts.stripe_customer_id`; перед созданием новой Checkout Session (покупка или смена карты) закрываем (`checkout.sessions.expire`) все открытые сессии этого клиента. `accounts.checkout_session_id` не нужна; D-491 остаётся второй линией защиты.
+- **D-497 (21.12.2026, запланировано в PR `withdrawal-refund`)** — если на лишнюю подписку уже выпущен наш счёт, при возврате автоматически выпускается кредитный документ на полную сумму. До этого PR live-режим Stripe не включается.
+- **D-498 (21.12.2026)** — `terms_version` хранит дату публикации `/salygos` (`ГГГГ-ММ-ДД`) в `.env`. При живом ключе (`sk_live_…`) или `STRIPE_ALLOW_LIVE_EVENTS=true` покупка не открывается, пока `terms_version` начинается с `draft`; причина пишется в журнал без секретов.
+- **D-499 (21.12.2026)** — триггер БД против UPDATE/DELETE в `invoices` не добавляем; неизменяемость держат модель `Invoice` и `InvoiceImmutableTest`.
+- **Q-137 (21.12.2026)** — 10 лет (D-480) не меняются; для неплательщика PVM нормативный акт уточняется у VMI вместе с Q-087.
 - **Q-138 (PROPOSED)** — проверить в test-режиме Stripe на API `2026-12-16.endive`, что Checkout Session в режимах `subscription` и `setup` открывается только с картой при `allowed_payment_method_types: ['card']` (и с `currency: 'eur'` в `setup`).
-- **PROPOSED (billing-review-fixes-1)** — запоздавший `invoice.paid` при пустом `stripe_subscription_id` и статусе `canceled`/`incomplete_expired` не привязывает подписку обратно, но `plan_until` и счёт остаются (деньги получены).
+- **Подтверждено 21.12.2026 (billing-review-fixes-1)** — запоздавший `invoice.paid` при пустом `stripe_subscription_id` и статусе `canceled`/`incomplete_expired` не привязывает подписку обратно, но `plan_until` и счёт остаются (деньги получены).
 
 ## Как это устроено в коде
 

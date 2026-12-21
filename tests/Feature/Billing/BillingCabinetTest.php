@@ -81,6 +81,19 @@ class BillingCabinetTest extends TestCase
         $page->assertDontSee(Euro::format(1990, 'lt'));
     }
 
+    public function test_a_disputed_cancelled_subscription_hides_resume_and_explains_why(): void
+    {
+        $this->account->forceFill([
+            'subscription_cancel_at' => Carbon::parse('2027-05-11 23:59:59', 'UTC'),
+            'payment_disputed_at' => Carbon::now(),
+        ])->save();
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertSee(__('billing.disputed'))
+            ->assertDontSee(route('app.billing.resume'), false);
+    }
+
     public function test_the_page_shows_the_plan_the_end_the_next_charge_and_the_card(): void
     {
         $this->gateway->details['sub_1'] = new SubscriptionDetails('visa', '4242');

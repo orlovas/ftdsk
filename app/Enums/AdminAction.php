@@ -23,6 +23,8 @@ enum AdminAction: string
     case UnblockAlbum = 'unblock_album';
     // LIM3: pakeisti paskyros sąlygas – tarifą, jo pabaigą ir sutartas ribas (D-326).
     case ChangeTerms = 'change_terms';
+    // D-495: nuimti ginčo žymą (accounts.payment_disputed_at), kad paskyra vėl galėtų pirkti ftdsk+.
+    case ClearDispute = 'clear_dispute';
 
     /**
      * owner gali viską, support – tik išsiųsti prisijungimo nuorodą (D-204).
@@ -32,7 +34,7 @@ enum AdminAction: string
         // Ir čia match be default: naujo atvejio teisės nustatomos aiškiai.
         return match ($this) {
             self::SendLoginLink => true,
-            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms => $role === AdminRole::Owner,
+            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute => $role === AdminRole::Owner,
         };
     }
 
@@ -43,7 +45,7 @@ enum AdminAction: string
     public function needsStepUp(): bool
     {
         return match ($this) {
-            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms => true,
+            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute => true,
         };
     }
 }

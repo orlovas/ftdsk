@@ -71,6 +71,7 @@ final class SubscriptionManager
             $id = $this->liveId($locked);
 
             if ($locked->subscription_cancel_at === null
+                || $locked->payment_disputed_at !== null
                 || in_array($locked->subscription_status, ['trialing', 'unpaid'], true)
                 || $locked->plan_until === null
                 || $locked->plan_until->isPast()) {
@@ -95,6 +96,8 @@ final class SubscriptionManager
         if ($account->stripe_customer_id === null) {
             throw new SubscriptionActionNotAvailable('The account has no Stripe customer.');
         }
+
+        $this->gateway->expireOpenCheckoutSessions($account->stripe_customer_id);
 
         return $this->gateway->createCardUpdateSession(new CardUpdateRequest(
             (string) $account->id,

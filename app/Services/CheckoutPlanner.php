@@ -10,6 +10,7 @@ use App\Support\CheckoutSessionRequest;
 use App\Support\Locales;
 use App\Support\PurchaseWindow;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Iš paskyros ir pasirinkto intervalo – Checkout Session užklausa (B10, D-269, D-483). Langas skaičiuojamas čia, sesijos
@@ -23,15 +24,42 @@ final class CheckoutPlanner
     /** Prenumeratos būsenos, kai naujos pirkti negalima: senoji dar gyva arba laukia apmokėjimo. */
     private const array LIVE_SUBSCRIPTION = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete'];
 
+    public function __construct(private readonly PaymentGateway $gateway) {}
+
     public static function hasLiveSubscription(Account $account): bool
     {
         return $account->stripe_subscription_id !== null && in_array($account->subscription_status, self::LIVE_SUBSCRIPTION, true);
+    }
+
+    /**
+     * Gyvas raktas (`sk_live_…`) arba `allow_live_events` neleidžia pirkti su juodraštiniu `terms_version` (D-498).
+     */
+    public function termsBlocked(): bool
+    {
+        $live = $this->gateway->isLive() || (bool) config('ftdsk.billing.allow_live_events');
+        $version = strtolower(trim((string) config('ftdsk.billing.terms_version')));
+
+        return $live && ($version === '' || str_starts_with($version, 'draft'));
     }
 
     public function plan(Account $account, BillingInterval $interval, string $successUrl, string $cancelUrl): CheckoutSessionRequest
     {
         if (self::hasLiveSubscription($account)) {
             throw new PurchaseNotAvailable('The account already has a subscription.');
+        }
+
+        if ($account->payment_disputed_at !== null) {
+            throw new PurchaseNotAvailable('The account has an open or lost payment dispute.');
+        }
+
+        if ($this->termsBlocked()) {
+            Log::warning('Billing purchase refused because terms_version is still a draft in live mode.', [
+                'terms_version' => (string) config('ftdsk.billing.terms_version'),
+                'allow_live_events' => (bool) config('ftdsk.billing.allow_live_events'),
+                'live_key' => $this->gateway->isLive(),
+            ]);
+
+            throw new PurchaseNotAvailable('Draft terms_version cannot be used in live mode.');
         }
 
         $start = PurchaseWindow::forAccount($account);

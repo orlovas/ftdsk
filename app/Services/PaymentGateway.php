@@ -17,6 +17,33 @@ use App\Support\SubscriptionSnapshot;
 interface PaymentGateway
 {
     /**
+     * Ar adapteris naudoja gyvą Stripe raktą (`sk_live_…`), kad būtų galima blokuoti juodraštines sąlygas (D-498).
+     */
+    public function isLive(): bool;
+
+    /**
+     * Sukuria arba grąžina tą patį Stripe klientą paskyrai (idempotency key nuo account_id, D-496).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function ensureCustomer(string $accountId, ?string $email): string;
+
+    /**
+     * Užaro visas atidarytas šio Stripe kliento Checkout sesijas prieš kuriant naują (D-496).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function expireOpenCheckoutSessions(string $customerId): void;
+
+    /**
+     * Dabartinė ginčo būsena Stripe pusėje (charge.dispute.created gali ateiti jau uždarytam ginčui, D-495).
+     * Null – jei būsenos nėra.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function disputeStatus(string $disputeId): ?string;
+
+    /**
      * @throws PaymentGatewayFailed
      */
     public function createCheckoutSession(CheckoutSessionRequest $request): CheckoutRedirect;

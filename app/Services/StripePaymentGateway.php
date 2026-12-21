@@ -25,6 +25,46 @@ final class StripePaymentGateway implements PaymentGateway
 {
     public function __construct(private readonly string $secret) {}
 
+    public function isLive(): bool
+    {
+        return str_starts_with($this->secret, 'sk_live_');
+    }
+
+    public function ensureCustomer(string $accountId, ?string $email): string
+    {
+        $customer = $this->stripe('create the customer', function (StripeClient $client) use ($accountId, $email): mixed {
+            $params = ['metadata' => ['account_id' => $accountId]];
+
+            if ($email !== null && $email !== '') {
+                $params['email'] = $email;
+            }
+
+            return $client->customers->create($params, ['idempotency_key' => 'ftdsk-customer-'.$accountId])->id;
+        });
+
+        if (! is_string($customer) || $customer === '') {
+            throw new PaymentGatewayFailed('Stripe did not return a customer id.');
+        }
+
+        return $customer;
+    }
+
+    public function expireOpenCheckoutSessions(string $customerId): void
+    {
+        $this->stripe('expire open Checkout Sessions', function (StripeClient $client) use ($customerId): void {
+            foreach ($client->checkout->sessions->all(['customer' => $customerId, 'status' => 'open', 'limit' => 100])->autoPagingIterator() as $open) {
+                $client->checkout->sessions->expire((string) $open->id);
+            }
+        });
+    }
+
+    public function disputeStatus(string $disputeId): ?string
+    {
+        $status = $this->stripe('return the dispute', fn (StripeClient $client): mixed => $client->disputes->retrieve($disputeId)->status);
+
+        return is_string($status) && $status !== '' ? $status : null;
+    }
+
     public function createCheckoutSession(CheckoutSessionRequest $request): CheckoutRedirect
     {
         if ($this->secret === '') {

@@ -45,6 +45,21 @@
     @if (session('admin_terms_changed'))
         <p class="muted" role="status">{{ __('admin.terms.saved') }}</p>
     @endif
+    @if (session('admin_dispute_cleared'))
+        <p class="muted" role="status">{{ __('admin.dispute.cleared') }}</p>
+    @endif
+    @error('dispute')
+        <p class="error" role="alert">{{ $message }}</p>
+    @enderror
+    @if ($canClearDispute)
+        <h2 class="label">{{ __('admin.dispute.title') }}</h2>
+        <form class="form-contents" method="post" action="{{ route('admin.accounts.dispute.clear', ['id' => $accountId]) }}">
+            @csrf
+            <p class="muted small">{{ __('admin.dispute.hint', ['date' => $disputedAt]) }}</p>
+            @include('admin._step_up', ['id' => 'dispute-code'])
+            <button class="button" type="submit">{{ __('admin.dispute.submit') }}</button>
+        </form>
+    @endif
     @error('terms')
         <p class="error" role="alert">{{ $message }}</p>
     @enderror

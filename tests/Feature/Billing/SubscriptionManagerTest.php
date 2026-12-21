@@ -154,6 +154,9 @@ class SubscriptionManagerTest extends TestCase
         $this->account->forceFill(['subscription_status' => 'unpaid', 'plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC')])->save();
         $this->assertRefused(fn () => $this->manager->resume($this->account));
 
+        $this->account->forceFill(['subscription_status' => 'active', 'payment_disputed_at' => Carbon::now()])->save();
+        $this->assertRefused(fn () => $this->manager->resume($this->account));
+
         $this->assertSame([], $this->gateway->resumed);
     }
 
@@ -162,6 +165,8 @@ class SubscriptionManagerTest extends TestCase
         $redirect = $this->manager->cardUpdate($this->account, 'https://ftd.example/app/billing/card', 'https://ftd.example/app/billing');
 
         $this->assertSame(FakePaymentGateway::URL, $redirect->url);
+        $this->assertSame(['cus_1'], $this->gateway->expiredSessionsFor);
+        $this->assertSame(['expire:cus_1', 'createCard:cus_1'], $this->gateway->order);
         $request = $this->gateway->cardSessions[0];
         $this->assertInstanceOf(CardUpdateRequest::class, $request);
         $parameters = $request->toStripeParameters();

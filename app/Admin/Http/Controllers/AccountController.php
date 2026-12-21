@@ -30,7 +30,7 @@ final class AccountController
     public function __invoke(Request $request, ActionLog $log, string $id): View
     {
         $account = Account::query()
-            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'bytes_originals'])
+            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'bytes_originals', 'payment_disputed_at'])
             ->findOrFail($id);
 
         // Peržiūra – iškart po taikinio užkrovimo, prieš kitus duomenis (brifo 12 taisyklė, D-205).
@@ -88,6 +88,9 @@ final class AccountController
             'emailChangeHours' => (int) config('ftdsk.email_change.link_ttl_hours'),
             // LIM3: sąlygų forma (tik owner); forma rodoma stulpelių reikšmėmis, o veikiančios ribos – iš Limits.
             'canChangeTerms' => AdminAction::ChangeTerms->allows(Admin::signedIn($request)->role),
+            // D-495: ginčo žymos nuėmimas (tik owner, tik kai žyma uždėta).
+            'canClearDispute' => $account->payment_disputed_at !== null && AdminAction::ClearDispute->allows(Admin::signedIn($request)->role),
+            'disputedAt' => DisplayTime::format($account->payment_disputed_at),
             'terms' => [
                 'plan' => $account->plan->value,
                 'plan_until' => $account->plan === Plan::Plus ? AccountTerms::date($account) : '',
