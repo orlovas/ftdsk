@@ -23,4 +23,19 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function customerOfCharge(string $chargeId): ?string;
+
+    /**
+     * Kada Stripe sukūrė prenumeratą (unix sekundės): iš dviejų prenumeratų paliekama ankstesnė (D-491).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function subscriptionCreatedAt(string $subscriptionId): int;
+
+    /**
+     * Dubliuotą prenumeratą atšaukia iškart, be sąskaitos ir be proporcijų, ir grąžina visus už ją sumokėtus pinigus (D-491).
+     * Kartojimas saugus: jau atšaukta nebeatšaukiama, jau grąžinta nebegrąžinama. Grąžina, ar kas nors buvo grąžinta.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function cancelDuplicateSubscription(string $subscriptionId): bool;
 }
