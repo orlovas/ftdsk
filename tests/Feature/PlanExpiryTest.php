@@ -204,9 +204,14 @@ class PlanExpiryTest extends TestCase
         $this->assertSame(2, app(PlanExpirer::class)->expire());
         $this->assertSame(0, app(PlanExpirer::class)->expire());
 
+        Queue::assertPushed(SendPlanNotice::class, 1);
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job): bool => $job->accountId === $ended->id && $job->days === 0);
+
+        (new SendPlanNotice($ended->id, 0))->handle();
+
         Mail::assertSent(PlanEnding::class, 1);
         Mail::assertSent(PlanEnding::class, function (PlanEnding $mail) use ($ended): bool {
-            return $mail->hasTo($ended->email) && $mail->days === 0 && $mail->billingUrl === route('app.billing')
+            return $mail->hasTo((string) $ended->email) && $mail->days === 0 && $mail->billingUrl === route('app.billing')
                 && $mail->envelope()->subject === __('plan.mail.subject_ended');
         });
     }
@@ -219,6 +224,7 @@ class PlanExpiryTest extends TestCase
 
         app(PlanExpirer::class)->expire();
 
+        Queue::assertNothingPushed();
         Mail::assertNothingSent();
     }
 
@@ -226,9 +232,13 @@ class PlanExpiryTest extends TestCase
     {
         Mail::fake();
         config(['ftdsk.billing.enabled' => false]);
-        $this->plus('baigesi-be-pirkimo', Carbon::now()->subHour());
+        $account = $this->plus('baigesi-be-pirkimo', Carbon::now()->subHour());
 
         app(PlanExpirer::class)->expire();
+
+        Queue::assertPushed(SendPlanNotice::class, fn (SendPlanNotice $job): bool => $job->accountId === $account->id && $job->days === 0);
+
+        (new SendPlanNotice($account->id, 0))->handle();
 
         Mail::assertSent(PlanEnding::class, fn (PlanEnding $mail): bool => $mail->billingUrl === null && $mail->contactEmail !== null);
     }

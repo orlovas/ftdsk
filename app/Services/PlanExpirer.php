@@ -43,12 +43,13 @@ final class PlanExpirer
             ->orderBy('id')
             ->pluck('id')
             ->each(function (string $id) use (&$expired): void {
-                DB::transaction(function () use ($id, &$expired): void {
+                /** @var array{key: string, id: string}|null $notice */
+                $notice = DB::transaction(function () use ($id, &$expired): ?array {
                     // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
                     $account = Account::query()->lockForUpdate()->find($id);
 
                     if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()) {
-                        return;
+                        return null;
                     }
 
                     $account->plan = Plan::Free;
@@ -56,8 +57,15 @@ final class PlanExpirer
 
                     $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
                     $expired++;
-                    $this->queueEndNotice($account);
+
+                    return $this->endNoticeFor($account);
                 });
+
+                // Raktas ir užduotis – iškart po transakcijos (ne DB::afterCommit, kad veiktų ir testuose su RefreshDatabase):
+                // nepavykus perkėlimui, transakcija išmeta išimtį ir čia neateinama.
+                if ($notice !== null && Cache::add($notice['key'], true, Carbon::now()->addDays(3))) {
+                    SendPlanNotice::dispatch($notice['id'], 0);
+                }
             });
 
         return $expired;
@@ -116,23 +124,21 @@ final class PlanExpirer
 
     /**
      * Laiškas pabaigos dieną (D-456): kai paskyra ką tik perkelta į Free. Tas pats raktas kaip notify(), todėl dubliai
-     * neišeina; užduotis pastatoma po transakcijos, kad nematytų dar Plus paskyros.
+     * neišeina; grąžinamas duomenų rinkinys, kurį expire() išsiunčia iškart po transakcijos.
+     *
+     * @return array{key: string, id: string}|null
      */
-    private function queueEndNotice(Account $account): void
+    private function endNoticeFor(Account $account): ?array
     {
         // Pratęsiamas pats (vebhukas apie apmokėjimą vėluoja): „baigėsi“ jam netiesa, kaip ir notify().
         if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null || $this->renewal->renews($account)) {
-            return;
+            return null;
         }
 
-        $key = 'plan-notice:'.$account->id.':'.$account->plan_until->format('Y-m-d').':0';
-        $id = $account->id;
-        // Raktas užimamas tik po sėkmingos transakcijos: nepavykus perkėlimui, kitas paleidimas laišką dar išsiųs.
-        DB::afterCommit(function () use ($key, $id): void {
-            if (Cache::add($key, true, Carbon::now()->addDays(3))) {
-                SendPlanNotice::dispatch($id, 0);
-            }
-        });
+        return [
+            'key' => 'plan-notice:'.$account->id.':'.$account->plan_until->format('Y-m-d').':0',
+            'id' => $account->id,
+        ];
     }
 
     private function notifyRawErasing(): int
