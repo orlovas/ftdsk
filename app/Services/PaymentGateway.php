@@ -8,6 +8,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
+use App\Support\SubscriptionSnapshot;
 
 /**
  * Vienintelė siena tarp programos ir mokėjimų tiekėjo (D-482): testuose – Tests\Support\FakePaymentGateway, gamyboje –
@@ -28,11 +29,11 @@ interface PaymentGateway
     public function customerOfCharge(string $chargeId): ?string;
 
     /**
-     * Kada Stripe sukūrė prenumeratą (unix sekundės): iš dviejų prenumeratų paliekama ankstesnė (D-491).
+     * Kada Stripe sukūrė prenumeratą (unix sekundės) ir jos tikroji būsena: iš dviejų prenumeratų paliekama ankstesnė (D-491).
      *
      * @throws PaymentGatewayFailed
      */
-    public function subscriptionCreatedAt(string $subscriptionId): int;
+    public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot;
 
     /**
      * Dubliuotą prenumeratą atšaukia iškart, be sąskaitos ir be proporcijų, ir grąžina visus už ją sumokėtus pinigus (D-491).

@@ -54,7 +54,7 @@ final readonly class CheckoutSessionRequest
         $parameters = [
             'mode' => 'subscription',
             'line_items' => [['price' => $this->priceId, 'quantity' => 1]],
-            'payment_method_types' => self::cardOnly(),
+            'allowed_payment_method_types' => self::cardOnly(),
             'payment_method_collection' => 'always',
             'client_reference_id' => $this->accountId,
             'success_url' => $this->successUrl,

@@ -45,13 +45,27 @@ final class InvoicePaidHandler implements WebhookHandler
         }
 
         if ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $invoice->subscriptionId) {
+            // Jei užrašyta mirusi arba neapmokėta `incomplete`, o apmokėta sąskaita jau atėjo už kitą prenumeratą – atsakome 500,
+            // kad Stripe pakartotų po customer.subscription.created (nulinė sąskaita repeticijos neverta).
+            if ($invoice->amountPaid > 0 && ($account->subscription_status === 'incomplete' || in_array($account->subscription_status, SubscriptionHandler::DEAD, true))) {
+                throw new RuntimeException('Stripe invoice.paid arrived before the new subscription replaced the stored one: '.$event->id);
+            }
+
             Log::warning('Stripe invoice.paid for another subscription than the stored one: no plan change, no document.', ['event' => $event->id]);
 
             return;
         }
 
+        // Mirusi paskyros būsena po deleted: senos prenumeratos invoice.paid neturi jos vėl pririšti (pinigai ir sąskaita lieka).
+        // Naujai prenumeratai id pririš jos customer.subscription.created (su aktyvia būsena).
+        $dead = $account->stripe_subscription_id === null
+            && in_array($account->subscription_status, SubscriptionHandler::DEAD, true);
+
         $account->stripe_customer_id ??= $invoice->customerId;
-        $account->stripe_subscription_id ??= $invoice->subscriptionId;
+
+        if (! $dead) {
+            $account->stripe_subscription_id ??= $invoice->subscriptionId;
+        }
 
         if ($invoice->amountPaid <= 0) {
             $account->save();
@@ -98,18 +112,10 @@ final class InvoicePaidHandler implements WebhookHandler
      */
     private function interval(StripeInvoice $invoice): BillingInterval
     {
-        foreach (BillingInterval::cases() as $interval) {
-            foreach ((array) config('ftdsk.billing.prices.'.$interval->value) as $priceId) {
-                if (is_string($priceId) && $priceId !== '' && $priceId === $invoice->priceId) {
-                    return $interval;
-                }
-            }
-        }
+        $matched = SubscriptionHandler::matchInterval($invoice->priceId, $invoice->recurringInterval);
 
-        $stripe = BillingInterval::tryFrom((string) $invoice->recurringInterval);
-
-        if ($stripe !== null) {
-            return $stripe;
+        if ($matched !== null) {
+            return $matched;
         }
 
         $seconds = (int) $invoice->periodEnd - (int) $invoice->periodStart;

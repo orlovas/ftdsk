@@ -246,6 +246,28 @@ class InvoicePaidTest extends TestCase
         $this->assertSame([1, 2], Invoice::query()->orderBy('number')->pluck('number')->all());
     }
 
+    public function test_a_late_invoice_for_a_canceled_subscription_does_not_reattach_it_but_keeps_the_payment_and_document(): void
+    {
+        $this->profile();
+
+        foreach (['canceled', 'incomplete_expired'] as $index => $deadStatus) {
+            $this->account = $this->fresh();
+            $this->account->forceFill(['plan' => Plan::Free, 'stripe_subscription_id' => null, 'subscription_status' => $deadStatus, 'plan_until' => null])->save();
+
+            $this->paid('in_dead_'.$index, subscription: 'sub_dead_'.$index, amount: 0)->assertOk();
+            $this->assertNull($this->fresh()->stripe_subscription_id, $deadStatus.' zero');
+
+            $this->paid('in_dead_paid_'.$index, start: '2027-03-11 23:59:59', end: '2027-04-11 23:59:59', subscription: 'sub_dead_'.$index)->assertOk();
+            $account = $this->fresh();
+            $this->assertNull($account->stripe_subscription_id, $deadStatus.' paid');
+            $this->assertSame($deadStatus, $account->subscription_status, $deadStatus.' status');
+            $this->assertSame(Plan::Plus, $account->plan, $deadStatus.' plan');
+            $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->plan_until);
+        }
+
+        $this->assertSame(2, Invoice::query()->count());
+    }
+
     public function test_without_a_profile_the_document_uses_the_account_details_and_the_plan_still_moves(): void
     {
         // Profilio nėra → naudojami paskyros duomenys, o ne klaida, kuri paliktų sumokėtą paskyrą be plano.

@@ -134,6 +134,9 @@
   первый платёж и счёт — в момент `plan_until`. Нулевой `invoice.paid` (если придёт) `plan_until` не двигает и документа не создаёт.
 - **D-487** — красная зона до 21 файла; в неё добавлен `app/Support/StripeSignature.php` (проверка подписи вебхука).
 - **D-488** — `lang/en/billing.php` пустой, `billing.*` в `tests/Feature/Lang/untranslated.php`; английские тексты пишет G.
+- **D-494 (PROPOSED)** — в `Checkout.Session#create` (`subscription` и `setup`) вместо удалённого с API `2026-09-30.endive` параметра `payment_method_types` передаётся `allowed_payment_method_types: ['card']` (`stripe/stripe-php` v24.0.0 закрепляет `2026-12-16.endive`). Проверка в живом test-режиме — **Q-138**.
+- **Q-138 (PROPOSED)** — проверить в test-режиме Stripe на API `2026-12-16.endive`, что Checkout Session в режимах `subscription` и `setup` открывается только с картой при `allowed_payment_method_types: ['card']` (и с `currency: 'eur'` в `setup`).
+- **PROPOSED (billing-review-fixes-1)** — запоздавший `invoice.paid` при пустом `stripe_subscription_id` и статусе `canceled`/`incomplete_expired` не привязывает подписку обратно, но `plan_until` и счёт остаются (деньги получены).
 
 ## Как это устроено в коде
 

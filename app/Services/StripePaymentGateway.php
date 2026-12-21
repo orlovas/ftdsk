@@ -8,6 +8,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
+use App\Support\SubscriptionSnapshot;
 use Illuminate\Support\Arr;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
@@ -46,11 +47,17 @@ final class StripePaymentGateway implements PaymentGateway
         return is_string($customer) && $customer !== '' ? $customer : null;
     }
 
-    public function subscriptionCreatedAt(string $subscriptionId): int
+    public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot
     {
-        $created = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId)->created);
+        /** @var array<string, mixed> $data */
+        $data = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId)->toArray());
+        $created = Arr::get($data, 'created');
+        $status = Arr::get($data, 'status');
 
-        return is_int($created) ? $created : 0;
+        return new SubscriptionSnapshot(
+            is_int($created) ? $created : 0,
+            is_string($status) && $status !== '' ? $status : null,
+        );
     }
 
     public function cancelDuplicateSubscription(string $subscriptionId): bool

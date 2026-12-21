@@ -196,7 +196,8 @@ class CheckoutPlannerTest extends TestCase
     {
         $params = $this->plan($this->account(Plan::Free, null))->toStripeParameters();
 
-        $this->assertSame(['card'], $params['payment_method_types']);
+        $this->assertSame(['card'], $params['allowed_payment_method_types']);
+        $this->assertArrayNotHasKey('payment_method_types', $params);
     }
 
     public function test_only_a_card_is_offered_in_the_future_setup_mode_too(): void
@@ -204,7 +205,7 @@ class CheckoutPlannerTest extends TestCase
         $request = new CheckoutSessionRequest('acc', BillingInterval::Month, 'price_m', self::SUCCESS, self::CANCEL, Carbon::now()->addHour(), 'lt');
 
         $this->assertSame(['card'], CheckoutSessionRequest::cardOnly());
-        $this->assertSame(CheckoutSessionRequest::cardOnly(), $request->toStripeParameters()['payment_method_types']);
+        $this->assertSame(CheckoutSessionRequest::cardOnly(), $request->toStripeParameters()['allowed_payment_method_types']);
     }
 
     public function test_a_cancelled_subscription_does_not_block_a_new_purchase(): void

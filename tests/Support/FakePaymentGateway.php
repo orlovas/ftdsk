@@ -9,6 +9,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
+use App\Support\SubscriptionSnapshot;
 
 /**
  * Mokėjimų šliuzas testams: tikras Stripe nekviečiamas (tinklas uždarytas). Užklausos renkamos atmintyje, atsakymas –
@@ -25,6 +26,9 @@ final class FakePaymentGateway implements PaymentGateway
 
     /** @var array<string, int> prenumeratos id → kada Stripe ją sukūrė (unix) */
     public array $subscriptionCreated = [];
+
+    /** @var array<string, string> prenumeratos id → tikroji būsena Stripe pusėje */
+    public array $subscriptionStatuses = [];
 
     /** @var list<string> prenumeratos, už kurias jau buvo nurašyta (jas atšaukiant pinigai grąžinami) */
     public array $chargedSubscriptions = [];
@@ -58,13 +62,16 @@ final class FakePaymentGateway implements PaymentGateway
         return $this->chargeCustomers[$chargeId] ?? null;
     }
 
-    public function subscriptionCreatedAt(string $subscriptionId): int
+    public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot
     {
         if ($this->fails) {
             throw new PaymentGatewayFailed('The fake gateway was told to fail.');
         }
 
-        return $this->subscriptionCreated[$subscriptionId] ?? 0;
+        return new SubscriptionSnapshot(
+            $this->subscriptionCreated[$subscriptionId] ?? 0,
+            $this->subscriptionStatuses[$subscriptionId] ?? null,
+        );
     }
 
     public function cancelDuplicateSubscription(string $subscriptionId): bool

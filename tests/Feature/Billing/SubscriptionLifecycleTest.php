@@ -80,6 +80,47 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $this->fresh()->plan_until);
     }
 
+    public function test_a_failed_renewal_after_expire_plans_restores_plus_and_clears_raw_erase_date(): void
+    {
+        $this->artisan('ftdsk:expire-plans')->assertSuccessful();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertNotNull($this->fresh()->raw_erase_after);
+
+        $this->failed('in_grace', attempt: 1)->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame(Plan::Plus, $account->plan);
+        $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $account->plan_until);
+        $this->assertNull($account->raw_erase_after);
+    }
+
+    public function test_a_failed_renewal_does_not_restore_plus_for_a_cancelled_or_detached_subscription(): void
+    {
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => Carbon::now()])->save();
+        $this->failed('in_cancelled', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => null])->save();
+        $this->failed('in_detached', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+
+        foreach (['canceled', 'incomplete_expired', 'unpaid', 'incomplete', 'paused', null] as $nonRenewingStatus) {
+            $this->account = $this->fresh();
+            $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => 'sub_1', 'subscription_status' => $nonRenewingStatus])->save();
+            $this->failed('in_'.($nonRenewingStatus ?? 'null'), attempt: 1)->assertOk();
+            $this->assertSame(Plan::Free, $this->fresh()->plan, $nonRenewingStatus ?? 'null');
+            $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until, $nonRenewingStatus ?? 'null');
+        }
+
+        $this->account = $this->fresh();
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => 'sub_1', 'subscription_status' => 'past_due'])->save();
+        $this->failed('in_past_due', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Plus, $this->fresh()->plan);
+        $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
     public function test_a_failed_first_payment_extends_nothing(): void
     {
         $this->failed('in_first', attempt: 1, reason: 'subscription_create')->assertOk();

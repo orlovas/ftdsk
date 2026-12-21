@@ -4,7 +4,7 @@ namespace App\Support;
 
 /**
  * Kortelės keitimas per Checkout `setup` režimą (D-493): kortelės duomenis surenka tik Stripe, mes gauname tik SetupIntent id ir
- * vebhuku nustatome ją prenumeratai. Tik kortelė; `currency` būtinas setup režime be allowed_payment_method_types.
+ * vebhuku nustatome ją prenumeratai. Tik kortelė (`allowed_payment_method_types`, API 2026-09-30.endive+, D-494).
  */
 final readonly class CardUpdateRequest
 {
@@ -25,7 +25,7 @@ final readonly class CardUpdateRequest
         return [
             'mode' => 'setup',
             'customer' => $this->customerId,
-            'payment_method_types' => CheckoutSessionRequest::cardOnly(),
+            'allowed_payment_method_types' => CheckoutSessionRequest::cardOnly(),
             'currency' => 'eur',
             'setup_intent_data' => ['metadata' => ['subscription_id' => $this->subscriptionId, 'account_id' => $this->accountId]],
             'success_url' => $this->successUrl,

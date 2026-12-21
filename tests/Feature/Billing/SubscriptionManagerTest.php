@@ -163,7 +163,8 @@ class SubscriptionManagerTest extends TestCase
         $parameters = $request->toStripeParameters();
         $this->assertSame('setup', $parameters['mode']);
         $this->assertSame('cus_1', $parameters['customer']);
-        $this->assertSame(['card'], $parameters['payment_method_types']);
+        $this->assertSame(['card'], $parameters['allowed_payment_method_types']);
+        $this->assertArrayNotHasKey('payment_method_types', $parameters);
         $this->assertSame('eur', $parameters['currency']);
         $this->assertSame('https://ftd.example/app/billing/card', $parameters['success_url']);
         $this->assertSame('https://ftd.example/app/billing', $parameters['cancel_url']);
