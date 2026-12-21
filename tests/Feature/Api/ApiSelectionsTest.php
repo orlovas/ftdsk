@@ -81,6 +81,27 @@ class ApiSelectionsTest extends TestCase
             ->assertJsonPath('selections.0.photos', []);
     }
 
+    public function test_a_replaced_photo_comes_with_its_new_id_while_it_is_still_processing(): void
+    {
+        $this->guest('ona@example.test', [$this->second]);
+
+        $new = $this->accepted('IMG_2.jpg', 'kitas turinys');
+
+        $this->assertNotSame($this->second->id, $new->id);
+        $this->assertSame(PhotoStatus::Processing, $new->refresh()->status);
+        $this->selections($this->account)->assertJsonPath('selections.0.photos', [['id' => $new->id, 'name' => 'IMG_2.jpg']]);
+    }
+
+    public function test_a_reopened_list_is_current_again(): void
+    {
+        $guest = $this->guest('ona@example.test', [$this->first]);
+        $guest->forceFill(['pick_limit' => 5])->save();
+        app(GuestMarks::class)->submit($guest);
+        app(GuestMarks::class)->reopen($guest);
+
+        $this->selections($this->account)->assertJsonPath('selections.0.submitted_at', null)->assertJsonCount(1, 'selections.0.photos');
+    }
+
     public function test_it_works_without_ftdsk_plus_but_only_for_the_owner_with_a_token(): void
     {
         $this->guest('ona@example.test', [$this->first]);
