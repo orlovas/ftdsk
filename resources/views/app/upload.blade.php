@@ -50,7 +50,9 @@
 
     <p id="upload-message" role="status" hidden></p>
 
-    @include('app._share')
+    @if ($blocked === null)
+        @include('app._share')
+    @endif
 
     <div id="upload-problems" hidden>
         <h2 class="label">{{ __('ftdsk.upload.problems') }}</h2>
@@ -84,9 +86,9 @@
         </dialog>
     @endif
 
-    <script type="application/json" id="upload-config">@json($config)</script>
-    <script src="{{ asset('js/share.js') }}?v={{ filemtime(public_path('js/share.js')) }}"></script>
     @if ($blocked === null)
+        <script type="application/json" id="upload-config">@json($config)</script>
+        <script src="{{ asset('js/share.js') }}?v={{ filemtime(public_path('js/share.js')) }}"></script>
         <script src="{{ asset('vendor/uppy/uppy.min.js') }}"></script>
         <script src="{{ asset('js/files.js') }}?v={{ filemtime(public_path('js/files.js')) }}"></script>
         <script src="{{ asset('js/upload.js') }}?v={{ filemtime(public_path('js/upload.js')) }}"></script>

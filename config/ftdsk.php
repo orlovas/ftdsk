@@ -467,7 +467,7 @@ return [
         'max_pick_limit' => 5000,
         // Ar fotografui siūlomas režimas „el. paštas prieš atsisiuntimą“ (GuestEmailAsk::Download). Įjungti kartu su
         // adreso langu svečio galerijoje: be jo svečias neturi kur įrašyti adreso ir neatsisiųstų nieko.
-        'download_ask_offered' => false,
+        'download_ask_offered' => true,
     ],
 
     'gallery_access' => [

@@ -1,0 +1,736 @@
+/*
+ * Svečio širdelių ir el. pašto lango (public/js/favorites.js) elgsenos patikra tikroje naršyklėje (docs/favorites.md).
+ *
+ *   CHROME=/kelias/iki/chrome node favorites.mjs
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const FAVORITES_JS = fs.readFileSync(path.join(ROOT, 'public/js/favorites.js'), 'utf8');
+const FTD_CSS = fs.readFileSync(path.join(ROOT, 'public/css/ftdsk.css'), 'utf8');
+
+const TEXTS = {
+    mark: 'Pažymėti nuotrauką :number',
+    email_title: 'Tavo el. paštas',
+    email_lead: 'Įrašyk el. paštą.',
+    email_label: 'El. paštas',
+    save: 'Išsaugoti',
+    cancel: 'Atšaukti',
+    change: ':email · Keisti',
+    gone: 'Nuotraukos nebėra.',
+    expired: 'Puslapis paseno.',
+    reload: 'Atnaujinti puslapį',
+    wait: 'Palauk :seconds s.',
+    failed: 'Nepavyko išsaugoti.',
+    filter: 'Pažymėtos (:count)',
+    filter_empty: 'Pažymėtų nuotraukų nėra.',
+    filter_show_all: 'Rodyti visas',
+    counter: ':count / :limit',
+    submit: 'Pateikti',
+    submitted: 'Atranka pateikta.',
+    submitted_short: 'Pateikta',
+    submit_title: 'Pateikti atranką?',
+    submit_lead: 'Pažymėta :count iš :limit.',
+    submit_confirm: 'Taip, pateikti',
+};
+
+const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
+
+function pageHtml({ ask = 'action', page = 'grid' } = {}) {
+    const config = {
+        ask,
+        csrf: 'test-csrf',
+        urls: {
+            state: '/g/favorites',
+            guest: '/g/favorites/guest',
+            submit: '/g/favorites/submit',
+            mark: '/g/favorites/{photo}',
+        },
+        texts: TEXTS,
+        page,
+    };
+
+    const head = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>`;
+    const submitDialog = page === 'grid' ? `
+        <dialog class="dialog" id="favorites-submit-dialog" aria-labelledby="favorites-submit-title" aria-describedby="favorites-submit-lead">
+            <form class="dialog__body" id="favorites-submit-form" method="post" action="/g/favorites/submit">
+                <input type="hidden" name="_token" value="test-csrf">
+                <h2 class="title" id="favorites-submit-title">${TEXTS.submit_title}</h2>
+                <p class="muted" id="favorites-submit-lead"></p>
+                <div class="actions">
+                    <button class="button" type="submit" id="favorites-submit-confirm">${TEXTS.submit_confirm}</button>
+                    <button class="link link--button" type="button" id="favorites-submit-cancel" value="cancel">${TEXTS.cancel}</button>
+                </div>
+            </form>
+        </dialog>` : '';
+    const dialog = `
+        <dialog class="dialog" id="favorites-dialog" aria-labelledby="favorites-dialog-title">
+            <form class="dialog__body" id="favorites-form" method="post" action="/g/favorites/guest">
+                <input type="hidden" name="_token" value="test-csrf">
+                <h2 class="title" id="favorites-dialog-title">${TEXTS.email_title}</h2>
+                <p class="muted" id="favorites-dialog-lead">${TEXTS.email_lead}</p>
+                <div class="stack stack--tight favorites-dialog__field">
+                    <label class="label" for="favorites-email-input">${TEXTS.email_label}</label>
+                    <input class="field stack__field" id="favorites-email-input" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email">
+                </div>
+                <p class="error" id="favorites-dialog-error" role="alert" hidden></p>
+                <div class="actions">
+                    <button class="button" type="submit">${TEXTS.save}</button>
+                    <button class="link link--button" type="button" id="favorites-dialog-cancel" value="cancel">${TEXTS.cancel}</button>
+                </div>
+            </form>
+        </dialog>${submitDialog}
+        <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script>
+        <script src="/js/favorites.js" defer></script>`;
+
+    if (page === 'photo') {
+        return `${head}<body class="viewer">
+            <header class="bar">
+                <a class="link" href="/g">Atgal</a>
+                <span class="viewer__meta">
+                    <span>1 / 2</span>
+                    <span class="favorites__counter" id="favorites-counter" hidden></span>
+                    <span class="favorites__submitted" id="favorites-submitted" role="status" hidden>${TEXTS.submitted_short}</span>
+                    <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                    <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+                </span>
+            </header>
+            <div class="favorites__bar" id="favorites-bar" hidden>
+                <p class="favorites__status" id="favorites-status" role="status" hidden></p>
+                <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
+            </div>
+            <main class="viewer__frame"><img class="viewer__image" src="/img/1.svg" width="800" height="600" style="--ratio: 1.3333" alt="1"></main>
+            ${dialog}</body></html>`;
+    }
+
+    return `${head}<body class="gallery"><main class="gallery__main">
+        <div class="gallery__head">
+            <h1 class="title">Galerija</h1>
+            <div class="gallery__meta">
+                <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+                <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+            </div>
+        </div>
+        <div class="favorites__bar" id="favorites-bar" hidden>
+            <p class="favorites__status" id="favorites-status" role="status" hidden></p>
+            <button class="link link--button" type="button" id="favorites-reload" hidden>${TEXTS.reload}</button>
+        </div>
+        <div class="favorites__list" id="favorites-list" hidden>
+            <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
+            <div class="favorites__list-actions">
+                <span class="favorites__counter" id="favorites-counter"></span>
+                <p class="favorites__submitted muted" id="favorites-submitted" role="status" hidden>${TEXTS.submitted}</p>
+                <button class="button" type="button" id="favorites-submit" hidden>${TEXTS.submit}</button>
+            </div>
+        </div>
+        <div class="favorites__empty" id="favorites-filter-empty" hidden>
+            <p class="muted" role="status">${TEXTS.filter_empty}</p>
+            <button class="link link--button" type="button" id="favorites-filter-reset">${TEXTS.filter_show_all}</button>
+        </div>
+        <nav class="gallery__sections" aria-label="Skyriai">
+            <a class="link" href="#sec-a">Skyrius A</a>
+            <a class="link" href="#sec-b">Skyrius B</a>
+        </nav>
+        <div class="gallery__section-head"><h2 class="gallery__section title" id="sec-a">Skyrius A</h2></div>
+        <ul class="grid" data-section="Skyrius A">
+            <li class="grid__item" id="p1" style="--ratio: 1.5">
+                <a class="grid__link" href="/g/p1"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="600" height="400" alt="1"></a>
+                <button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti 1" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+            </li>
+        </ul>
+        <div class="gallery__section-head"><h2 class="gallery__section title" id="sec-b">Skyrius B</h2></div>
+        <ul class="grid" data-section="Skyrius B">
+            <li class="grid__item" id="p2" style="--ratio: 0.6667">
+                <a class="grid__link" href="/g/p2"><i class="grid__ratio"></i><img class="grid__image" src="/img/1.svg" width="400" height="600" alt="2"></a>
+                <button class="heart" type="button" data-heart="p2" aria-pressed="false" aria-label="Pažymėti 2" hidden><svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32z"/></svg></button>
+            </li>
+        </ul>
+    </main>${dialog}</body></html>`;
+}
+
+function startServer() {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6" fill="#333"/></svg>';
+    const mock = {
+        ask: 'action',
+        guest: null,
+        list: null,
+        marksByEmail: { 'ona@example.test': [], 'petras@example.test': ['p2'] },
+        stateRequests: 0,
+        nextMarkError: null,
+        nextGuestError: null,
+        nextStateError: null,
+        nextSubmitError: null,
+        reset(opts = {}) {
+            this.ask = opts.ask || 'action';
+            this.guest = opts.guest || null;
+            this.list = opts.list || null;
+            this.marksByEmail = { 'ona@example.test': [], 'petras@example.test': ['p2'] };
+            this.stateRequests = 0;
+            this.nextMarkError = null;
+            this.nextGuestError = null;
+            this.nextStateError = null;
+            this.nextSubmitError = null;
+        },
+        statePayload() {
+            const marks = this.guest ? [...(this.marksByEmail[this.guest] || [])] : [];
+            return {
+                guest: this.guest ? { email: this.guest } : null,
+                ask: this.ask,
+                marks,
+                list: this.list ? { ...this.list, count: marks.length } : null,
+            };
+        },
+    };
+
+    const readJson = (req) => new Promise((resolve) => {
+        let raw = '';
+        req.on('data', (chunk) => { raw += chunk; });
+        req.on('end', () => {
+            try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); }
+        });
+    });
+
+    const sendJson = (res, status, body, headers = {}) => {
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+        res.end(body === null ? '' : JSON.stringify(body));
+    };
+
+    const server = http.createServer(async (req, res) => {
+        const url = new URL(req.url, 'http://127.0.0.1');
+        const pathname = url.pathname;
+
+        if (pathname === '/js/favorites.js') {
+            res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+            return res.end(FAVORITES_JS);
+        }
+        if (pathname === '/css/ftdsk.css') {
+            res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+            return res.end(FTD_CSS);
+        }
+        if (pathname === '/img/1.svg') {
+            res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+            return res.end(svg);
+        }
+        if (pathname === '/gallery' || pathname === '/gallery-entry' || pathname === '/photo') {
+            const html = pageHtml({
+                ask: pathname === '/gallery-entry' ? 'entry' : 'action',
+                page: pathname === '/photo' ? 'photo' : 'grid',
+            });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP });
+            return res.end(html);
+        }
+        if (pathname === '/g/favorites' && req.method === 'GET') {
+            mock.stateRequests += 1;
+            if (mock.nextStateError) {
+                const err = mock.nextStateError;
+                mock.nextStateError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            return sendJson(res, 200, mock.statePayload());
+        }
+        if (pathname === '/g/favorites/guest' && req.method === 'POST') {
+            const body = await readJson(req);
+            if (mock.nextGuestError) {
+                const err = mock.nextGuestError;
+                mock.nextGuestError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            const email = String(body.email || '').trim().toLowerCase();
+            if (!email.includes('@')) {
+                return sendJson(res, 422, { error: 'invalid_email', message: 'Patikrink el. pašto adresą.' });
+            }
+            mock.guest = email;
+            mock.marksByEmail[email] = mock.marksByEmail[email] || [];
+            return sendJson(res, 200, mock.statePayload());
+        }
+        if (pathname === '/g/favorites/submit' && req.method === 'POST') {
+            if (mock.nextSubmitError) {
+                const err = mock.nextSubmitError;
+                mock.nextSubmitError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            if (!mock.guest) return sendJson(res, 403, { error: 'email_required', message: 'Įrašyk el. paštą.' });
+            if (!mock.list) return sendJson(res, 409, { error: 'no_list', message: 'Atrankos nėra.' });
+            if (mock.list.submitted) return sendJson(res, 409, { error: 'list_submitted', message: 'Atranka pateikta.' });
+            const marks = mock.marksByEmail[mock.guest] || [];
+            if (marks.length === 0) return sendJson(res, 422, { error: 'nothing_marked', message: 'Nieko nepažymėta.' });
+            if (marks.length > mock.list.limit) return sendJson(res, 409, { error: 'limit_reached', message: 'Per daug nuotraukų.' });
+            mock.list.submitted = true;
+            return sendJson(res, 200, mock.statePayload());
+        }
+        const markMatch = pathname.match(/^\/g\/favorites\/([^/]+)$/);
+        if (markMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+            if (mock.nextMarkError) {
+                const err = mock.nextMarkError;
+                mock.nextMarkError = null;
+                return sendJson(res, err.status, err.body, err.headers);
+            }
+            if (!mock.guest) {
+                return sendJson(res, 403, { error: 'email_required', message: 'Įrašyk el. paštą.' });
+            }
+            const id = decodeURIComponent(markMatch[1]);
+            const marks = mock.marksByEmail[mock.guest] || [];
+            if (req.method === 'PUT' && !marks.includes(id)) marks.push(id);
+            if (req.method === 'DELETE') {
+                const idx = marks.indexOf(id);
+                if (idx !== -1) marks.splice(idx, 1);
+            }
+            mock.marksByEmail[mock.guest] = marks;
+            return sendJson(res, 200, { marked: req.method === 'PUT', count: marks.length, limit: mock.list ? mock.list.limit : null });
+        }
+
+        res.writeHead(404);
+        res.end('Not found');
+    });
+
+    return new Promise((resolve) => {
+        server.listen(0, '127.0.0.1', () => {
+            const { port } = server.address();
+            resolve({ server, mock, baseUrl: `http://127.0.0.1:${port}` });
+        });
+    });
+}
+
+async function flush(page) {
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 60)));
+}
+
+function assert(cond, message, problems) {
+    if (!cond) problems.push(message);
+}
+
+async function runGroup(browser, name, fn) {
+    const page = await browser.newPage();
+    const problems = [];
+    const cspViolations = [];
+    await page.exposeFunction('__recordCsp', (v) => cspViolations.push(v));
+    await page.evaluateOnNewDocument(() => {
+        document.addEventListener('securitypolicyviolation', (e) => {
+            window.__recordCsp(`${e.effectiveDirective}: ${e.blockedURI || e.sample || '(inline)'}`);
+        });
+    });
+    page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
+    try {
+        await fn(page, problems);
+    } catch (err) {
+        problems.push(err.message);
+    } finally {
+        await page.close();
+    }
+    for (const v of cspViolations) problems.push(`CSP pažeidimas: ${v}`);
+    const ok = problems.length === 0;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  favorites: ${name}${problems.slice(0, 4).map((p) => `\n      ${p}`).join('')}`);
+    return ok ? 0 : 1;
+}
+
+export async function favoritesChecks(browser) {
+    const { server, mock, baseUrl } = await startServer();
+    let failed = 0;
+
+    try {
+        failed += await runGroup(browser, 'action režimas, Esc fokusas, Enter pakartojimas, invalid_email ir 390 px tikslas', async (page, problems) => {
+            mock.reset({ ask: 'action' });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+
+            // 9. Telefone širdelės paspaudimo tikslas >= 44×44 px.
+            const box = await page.$eval('[data-heart="p1"]', (el) => {
+                const r = el.getBoundingClientRect();
+                return { width: r.width, height: r.height };
+            });
+            assert(box.width >= 44 && box.height >= 44, `390 px širdelė per maža: ${JSON.stringify(box)}`, problems);
+
+            // 1. action: paspaudimas -> 403 email_required -> dialogas, fokusas įvestyje; Esc -> grįžta ant širdelės.
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await flush(page);
+            assert(await page.evaluate(() => document.activeElement?.id) === 'favorites-email-input', 'fokusas turi būti el. pašto lauke', problems);
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-dialog').open), 'po Esc dialogas turi užsidaryti', problems);
+            assert(await page.evaluate(() => document.activeElement?.getAttribute('data-heart')) === 'p1', 'po Esc fokusas turi grįžti ant širdelės', problems);
+
+            // 3. invalid_email: dialogas lieka atviras, klaida matoma.
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => {
+                const input = document.getElementById('favorites-email-input');
+                input.type = 'text';
+                input.value = 'blogas';
+            });
+            await page.keyboard.press('Enter');
+            await flush(page);
+            const invalidState = await page.evaluate(() => ({
+                open: document.getElementById('favorites-dialog').open,
+                errHidden: document.getElementById('favorites-dialog-error').hidden,
+                errText: document.getElementById('favorites-dialog-error').textContent,
+            }));
+            assert(invalidState.open && !invalidState.errHidden && invalidState.errText.length > 0, `invalid_email turi palikti dialogą su klaida: ${JSON.stringify(invalidState)}`, problems);
+
+            // 5. Tab ir Shift+Tab neišeina iš modalinio dialogo.
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-dialog')), 'Tab neturi išeiti iš dialogo', problems);
+            await page.keyboard.down('Shift');
+            await page.keyboard.press('Tab');
+            await page.keyboard.up('Shift');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-dialog')), 'Shift+Tab neturi išeiti iš dialogo', problems);
+
+            // 2. Teisingas adresas ir Enter -> POST guest -> pakartotas PUT -> aria-pressed=true.
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'ona@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]')?.getAttribute('aria-pressed') === 'true');
+            const marked = await page.evaluate(() => ({
+                pressed: document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed'),
+                classMarked: document.getElementById('p1').classList.contains('is-marked'),
+                emailBtn: document.getElementById('favorites-email').textContent,
+            }));
+            assert(marked.pressed === 'true' && marked.classMarked, `nuotrauka turi būti pažymėta: ${JSON.stringify(marked)}`, problems);
+            assert(marked.emailBtn.includes('ona@example.test'), `adreso mygtukas turi rodyti adresą: ${marked.emailBtn}`, problems);
+
+            // 6. Adreso keitimas: perpiešia naujo svečio sąrašą (petras turi p2).
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'petras@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            const switched = await page.evaluate(() => ({
+                p1: document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed'),
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+                emailBtn: document.getElementById('favorites-email').textContent,
+            }));
+            assert(switched.p1 === 'false' && switched.p2 === 'true' && switched.emailBtn.includes('petras@example.test'), `pakeitus adresą turi pasikeisti žymos: ${JSON.stringify(switched)}`, problems);
+        });
+
+        failed += await runGroup(browser, 'entry režimas, nuotraukos puslapis ir klaidos (419, 429, 404, unavailable, guests_full)', async (page, problems) => {
+            // 4. entry režimas: dialogas atsidaro iškart įkėlus.
+            mock.reset({ ask: 'entry' });
+            await page.goto(`${baseUrl}/gallery-entry`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+
+            // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7; 429 be Retry-After -> 60; 429 rate_limited -> serverio tekstas.
+            mock.guest = 'ona@example.test';
+            mock.nextMarkError = { status: 419, body: { message: 'CSRF expired' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-reload').hidden);
+            const s419 = await page.evaluate(() => ({
+                status: document.getElementById('favorites-status').textContent,
+                reloadHidden: document.getElementById('favorites-reload').hidden,
+            }));
+            assert(!s419.reloadHidden && s419.status === TEXTS.expired, `419 turi rodyti atnaujinimo mygtuką: ${JSON.stringify(s419)}`, problems);
+
+            mock.nextMarkError = { status: 429, body: null, headers: { 'Retry-After': '7' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('7'));
+
+            mock.nextMarkError = { status: 429, body: null };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('60'));
+            // Optimistinis PUT po klaidos turi atsistatyti į false.
+            assert(await page.evaluate(() => document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed')) === 'false', 'po klaidingo PUT širdelė turi grįžti į false', problems);
+
+            mock.nextMarkError = { status: 429, body: { error: 'rate_limited', message: 'Per daug naujų adresų.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Per daug naujų adresų'));
+
+            // 8. 404 -> tekstas ir pakartotinis GET state; 409 ir 422 -> serverio tekstas + state; guests_full per POST guest; favorites_unavailable.
+            const before404 = mock.stateRequests;
+            mock.nextMarkError = { status: 404, body: null };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('nebėra'));
+            await flush(page);
+            assert(mock.stateRequests > before404, 'po 404 turi perskaityti state', problems);
+
+            for (const errCase of [
+                { status: 409, body: { error: 'limit_reached', message: 'Pasiekta riba.' } },
+                { status: 409, body: { error: 'list_submitted', message: 'Atranka pateikta.' } },
+                { status: 409, body: { error: 'no_list', message: 'Atrankos nėra.' } },
+                { status: 422, body: { error: 'nothing_marked', message: 'Nieko nepažymėta.' } },
+            ]) {
+                const before = mock.stateRequests;
+                mock.nextMarkError = errCase;
+                await page.click('[data-heart="p1"]');
+                await page.waitForFunction((m) => document.getElementById('favorites-status').textContent === m, {}, errCase.body.message);
+                await flush(page);
+                assert(mock.stateRequests > before, `po ${errCase.body.error} turi perskaityti state`, problems);
+            }
+
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            mock.nextGuestError = { status: 403, body: { error: 'guests_full', message: 'Svečių limitas pasiektas.' } };
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'naujas@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !document.getElementById('favorites-dialog-error').hidden && document.getElementById('favorites-dialog-error').textContent.includes('limitas'));
+            await page.keyboard.press('Escape');
+            await flush(page);
+
+            mock.nextMarkError = { status: 403, body: { error: 'favorites_unavailable', message: 'Žymėjimas išjungtas.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').hidden === true);
+            const unavail = await page.evaluate(() => ({
+                heartHidden: document.querySelector('[data-heart="p1"]').hidden,
+                status: document.getElementById('favorites-status').textContent,
+            }));
+            assert(unavail.heartHidden && unavail.status.includes('išjungtas'), `favorites_unavailable turi paslėpti širdeles: ${JSON.stringify(unavail)}`, problems);
+
+            // visibilitychange -> perskaito būseną; 403 email_required + Esc išvalo senas žymas.
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            mock.marksByEmail['ona@example.test'] = ['p2'];
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            mock.guest = null;
+            await page.click('[data-heart="p1"]');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            const cleared = await page.evaluate(() => ({
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+                emailHidden: document.getElementById('favorites-email').hidden,
+            }));
+            assert(cleared.p2 === 'false' && cleared.emailHidden, `po 403 email_required žymos turi išsivalyti: ${JSON.stringify(cleared)}`, problems);
+
+            // GET state 404 -> nesukasi cikle.
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            mock.marksByEmail['ona@example.test'] = ['p2'];
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p2"]')?.getAttribute('aria-pressed') === 'true');
+            const beforeState404 = mock.stateRequests;
+            mock.nextStateError = { status: 404, body: null };
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await flush(page);
+            assert(mock.stateRequests === beforeState404 + 1, `GET state 404 neturi sukti ciklo (buvo ${beforeState404}, tapo ${mock.stateRequests})`, problems);
+
+            // Nuotraukos puslapis (page: photo).
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            await page.goto(`${baseUrl}/photo`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]')?.getAttribute('aria-pressed') === 'true');
+        });
+
+        failed += await runGroup(browser, 'filtras „tik pažymėtos“, tušti skyriai, tuščia būsena ir 390 px tikslas', async (page, problems) => {
+            mock.reset({ ask: 'action', guest: 'ona@example.test' });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+
+            // Be žymų filtro mygtukas paslėptas.
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').hidden), 'be žymų filtras turi būti paslėptas', problems);
+
+            // Pažymėjus p1, filtras rodo (1), paspaudimo aukštis >= 44 px.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter').hidden);
+            const fState = await page.evaluate(() => {
+                const btn = document.getElementById('favorites-filter');
+                return { text: btn.textContent, height: btn.getBoundingClientRect().height };
+            });
+            assert(fState.text.includes('1') && fState.height >= 44, `filtro mygtukas turi rodyti 1 ir būti >= 44 px: ${JSON.stringify(fState)}`, problems);
+
+            // Įjungus filtrą: p2, skyrius B ir jo nuoroda paslepiami; pakartotinis paspaudimas išjungia filtrą.
+            await page.click('#favorites-filter');
+            await flush(page);
+            const filtered = await page.evaluate(() => ({
+                pressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                p1Hidden: document.getElementById('p1').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+            }));
+            assert(filtered.pressed === 'true' && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
+
+            await page.click('#favorites-filter');
+            await flush(page);
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').getAttribute('aria-pressed') === 'false' && !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
+            await page.click('#favorites-filter');
+            await flush(page);
+
+            // Pakeitus adresą į petras (turi p2): dabar matomas tik skyrius B ir p2, skaičius (1).
+            await page.click('#favorites-email');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.evaluate(() => { document.getElementById('favorites-email-input').value = 'petras@example.test'; });
+            await page.focus('#favorites-email-input');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !document.getElementById('p2').hidden && document.getElementById('p1').hidden);
+            const petrasState = await page.evaluate(() => ({
+                secAHidden: document.querySelector('[data-section="Skyrius A"]').hidden,
+                secAHeadHidden: document.getElementById('sec-a').parentElement.hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                filterText: document.getElementById('favorites-filter').textContent,
+            }));
+            assert(petrasState.secAHidden && petrasState.secAHeadHidden && petrasState.secALinkHidden && !petrasState.secBHeadHidden && !petrasState.secBLinkHidden && petrasState.filterText.includes('1'), `po adreso keitimo turi matytis tik B: ${JSON.stringify(petrasState)}`, problems);
+
+            // Nuėmus paskutinę žymą: rodoma tuščia būsena, nav paslėptas, fokusas ant „Rodyti visas“ (>= 44 px).
+            await page.focus('[data-heart="p2"]');
+            await page.click('[data-heart="p2"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter-empty').hidden);
+            const emptyState = await page.evaluate(() => ({
+                navHidden: document.querySelector('.gallery__sections').hidden,
+                focusId: document.activeElement?.id,
+                resetHeight: document.getElementById('favorites-filter-reset').getBoundingClientRect().height,
+            }));
+            assert(emptyState.navHidden && emptyState.focusId === 'favorites-filter-reset' && emptyState.resetHeight >= 44, `tuščia būsena turi paslėpti nav ir perkelti fokusą: ${JSON.stringify(emptyState)}`, problems);
+
+            // „Rodyti visas“ grąžina visą tinklelį, skyrius, nuorodas ir fokusą.
+            await page.click('#favorites-filter-reset');
+            await flush(page);
+            const resetState = await page.evaluate(() => ({
+                p1Hidden: document.getElementById('p1').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                secAHeadHidden: document.getElementById('sec-a').parentElement.hidden,
+                secBHeadHidden: document.getElementById('sec-b').parentElement.hidden,
+                navHidden: document.querySelector('.gallery__sections').hidden,
+                secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
+                secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
+                emptyHidden: document.getElementById('favorites-filter-empty').hidden,
+                filterHidden: document.getElementById('favorites-filter').hidden,
+                filterPressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                focusTag: document.activeElement?.tagName,
+            }));
+            assert(!resetState.p1Hidden && !resetState.p2Hidden && !resetState.secBHidden && !resetState.secAHeadHidden && !resetState.secBHeadHidden && !resetState.navHidden && !resetState.secALinkHidden && !resetState.secBLinkHidden && resetState.emptyHidden && resetState.filterHidden && resetState.filterPressed === 'false' && resetState.focusTag === 'A', `po atstatymo viskas turi matytis ir fokusas ant nuorodos: ${JSON.stringify(resetState)}`, problems);
+
+            // favorites_unavailable aktyviame filtre atstato tinklelį ir paslepia filtrą.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => !document.getElementById('favorites-filter').hidden);
+            await page.click('#favorites-filter');
+            await flush(page);
+            mock.nextMarkError = { status: 403, body: { error: 'favorites_unavailable', message: 'Išjungta.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').hidden);
+            const unavailFilter = await page.evaluate(() => ({
+                filterHidden: document.getElementById('favorites-filter').hidden,
+                p2Hidden: document.getElementById('p2').hidden,
+                secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
+                navHidden: document.querySelector('.gallery__sections').hidden,
+            }));
+            assert(unavailFilter.filterHidden && !unavailFilter.p2Hidden && !unavailFilter.secBHidden && !unavailFilter.navHidden, `favorites_unavailable turi atstatyti filtrą: ${JSON.stringify(unavailFilter)}`, problems);
+        });
+
+        failed += await runGroup(browser, '„pasirinkite N“: instrukcija, skaitiklis, Pateikti, užrakinimas ir atidarymas', async (page, problems) => {
+            mock.reset({ ask: 'action', guest: 'ona@example.test', list: null });
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+            assert(await page.evaluate(() => document.getElementById('favorites-list').hidden), 'be list panelė turi būti paslėpta', problems);
+
+            mock.reset({ ask: 'action', guest: 'ona@example.test', list: { limit: 1, instruction: 'Albumui', submitted: false } });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-list:not([hidden])');
+            const initial = await page.evaluate(() => ({
+                instruction: document.getElementById('favorites-instruction').textContent,
+                counter: document.getElementById('favorites-counter').textContent,
+                submitHidden: document.getElementById('favorites-submit').hidden,
+                submittedHidden: document.getElementById('favorites-submitted').hidden,
+            }));
+            assert(initial.instruction === 'Albumui' && initial.counter === '0 / 1' && !initial.submitHidden && initial.submittedHidden, `pradinė atrankos būsena: ${JSON.stringify(initial)}`, problems);
+
+            // nothing_marked: patvirtinus su 0 žymų, dialogas uždaromas ir rodomas serverio tekstas.
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            assert(await page.evaluate(() => document.getElementById('favorites-submit-lead').textContent.includes('0') && document.getElementById('favorites-submit-lead').textContent.includes('1') && document.activeElement?.id === 'favorites-submit-cancel'), 'patvirtinimo dialogas turi rodyti skaičius ir fokusuoti Atšaukti', problems);
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => !document.getElementById('favorites-submit-dialog').open && document.getElementById('favorites-status').textContent.includes('Nieko nepažymėta'));
+
+            // Pažymėjus p1 -> 1 / 1; nuėmus -> 0 / 1; vėl pažymėjus -> 1 / 1.
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '1 / 1');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '0 / 1');
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '1 / 1');
+
+            // Antras (limit_reached) -> klaida, skaitiklis lieka 1 / 1, p2 atsistato į false.
+            mock.nextMarkError = { status: 409, body: { error: 'limit_reached', message: 'Pasiekta riba.' } };
+            await page.click('[data-heart="p2"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Pasiekta riba'));
+            const afterLimit = await page.evaluate(() => ({
+                counter: document.getElementById('favorites-counter').textContent,
+                p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
+            }));
+            assert(afterLimit.counter === '1 / 1' && afterLimit.p2 === 'false', `po limit_reached turi atsistatyti: ${JSON.stringify(afterLimit)}`, problems);
+
+            // Patvirtinimo langas: Tab ciklas, Atšaukti ir Esc uždaro bei grąžina fokusą ant „Pateikti“.
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            assert(await page.evaluate(() => !!document.activeElement?.closest('#favorites-submit-dialog')), 'Tab neturi išeiti iš patvirtinimo lango', problems);
+            await page.click('#favorites-submit-cancel');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-submit-dialog').open && document.activeElement?.id === 'favorites-submit'), 'Atšaukti turi uždaryti langą ir grąžinti fokusą', problems);
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.keyboard.press('Escape');
+            await flush(page);
+            assert(await page.evaluate(() => !document.getElementById('favorites-submit-dialog').open && document.activeElement?.id === 'favorites-submit'), 'Esc turi uždaryti langą ir grąžinti fokusą', problems);
+
+            // 409 list_submitted pateikiant ir sėkmingas pateikimas (išvalo statusą, fokusas ne body).
+            mock.nextSubmitError = { status: 409, body: { error: 'list_submitted', message: 'Atranka pateikta.' } };
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Atranka pateikta'));
+
+            await page.click('#favorites-submit');
+            await page.waitForSelector('#favorites-submit-dialog[open]');
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => !document.getElementById('favorites-submitted').hidden);
+            const submitted = await page.evaluate(() => ({
+                submitHidden: document.getElementById('favorites-submit').hidden,
+                statusHidden: document.getElementById('favorites-status').hidden,
+                p1Disabled: document.querySelector('[data-heart="p1"]').disabled,
+                focusNotBody: document.activeElement && document.activeElement !== document.body,
+            }));
+            assert(submitted.submitHidden && submitted.statusHidden && submitted.p1Disabled && submitted.focusNotBody, `po pateikimo būsena ir fokusas: ${JSON.stringify(submitted)}`, problems);
+
+            // „Leisti keisti“ tinklelyje atrakina širdeles ir vėl parodo „Pateikti“.
+            mock.list.submitted = false;
+            mock.list.instruction = null;
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => !document.getElementById('favorites-submit').hidden && !document.querySelector('[data-heart="p1"]').disabled && document.getElementById('favorites-instruction').hidden);
+
+            // Nuotraukos puslapis rodo skaitiklį ir užrakintą būseną.
+            mock.list.submitted = true;
+            await page.goto(`${baseUrl}/photo`, { waitUntil: 'load' });
+            await page.waitForSelector('#favorites-counter:not([hidden])');
+            const photoList = await page.evaluate(() => ({
+                counter: document.getElementById('favorites-counter').textContent,
+                submittedText: document.getElementById('favorites-submitted').textContent,
+                submittedHidden: document.getElementById('favorites-submitted').hidden,
+                heartDisabled: document.querySelector('[data-heart="p1"]').disabled,
+            }));
+            assert(photoList.counter === '1 / 1' && !photoList.submittedHidden && photoList.submittedText === TEXTS.submitted_short && photoList.heartDisabled, `nuotraukos puslapis pateiktoje atrankoje: ${JSON.stringify(photoList)}`, problems);
+
+            // „Leisti keisti“ (submitted: false per visibilitychange) atrakina širdeles ir /photo.
+            mock.list.submitted = false;
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').disabled === false && document.getElementById('favorites-submitted').hidden);
+        });
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+
+    return failed;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+    const failed = await favoritesChecks(browser);
+    await browser.close();
+    process.exit(failed === 0 ? 0 : 1);
+}

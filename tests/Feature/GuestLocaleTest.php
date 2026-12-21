@@ -661,7 +661,7 @@ class GuestLocaleTest extends TestCase
                 }
                 if (! in_array($key, $allowedExtraKeys, true)) {
                     $this->assertMatchesRegularExpression(
-                        '/^ftdsk\.(brand|gallery|errors|report\.(?!mail\.|decision\.))/',
+                        '/^(ftdsk\.(brand|gallery|errors|report\.(?!mail\.|decision\.))|guests\.gallery(\.|$))/',
                         $key,
                         "Unexpected translation key {$key} in {$path}",
                     );
