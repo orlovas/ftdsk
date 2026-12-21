@@ -46,7 +46,8 @@ final class SecurityHeaders
             'connect-src' => ["'self'", $this->origin(config('ftdsk.originals.public_endpoint') ?: config('ftdsk.originals.endpoint'))],
             'font-src' => ["'self'"],
             'frame-ancestors' => ["'self'"],
-            'form-action' => ["'self'"],
+            // Mokėjimo forma siunčiama mūsų serveriui, o jis nukreipia į Stripe Checkout (D-484): naršyklė tokį nukreipimą po formos tikrina.
+            'form-action' => ["'self'", 'https://checkout.stripe.com'],
             'base-uri' => ["'self'"],
             'object-src' => ["'none'"],
         ];
