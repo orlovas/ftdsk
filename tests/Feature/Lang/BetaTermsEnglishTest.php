@@ -16,7 +16,7 @@ class BetaTermsEnglishTest extends TestCase
             ->assertSeeText('ftdsk beta terms')
             ->assertSeeText('This is a translation. If the English and Lithuanian texts differ, the Lithuanian text applies.');
 
-        $sections = (array) __('ftdsk.beta_terms.sections');
+        $sections = (array) trans('ftdsk.beta_terms.sections', [], 'en');
         $this->assertCount(9, $sections);
 
         foreach ($sections as $section) {
