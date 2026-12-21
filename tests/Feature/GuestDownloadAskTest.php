@@ -172,6 +172,7 @@ class GuestDownloadAskTest extends TestCase
 
     public function test_the_download_mode_is_not_offered_until_the_gallery_can_ask_the_guest_for_an_address(): void
     {
+        config(['ftdsk.favorites.download_ask_offered' => false]);
         // Svečio lange adreso įvesti dar nėra kur: įjungus režimą, galerija niekam neatiduotų nė vieno failo.
         $this->album->forceFill(['guest_email_ask' => GuestEmailAsk::Action])->save();
 

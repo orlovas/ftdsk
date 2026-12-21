@@ -4,14 +4,23 @@
 
 @section('content')
     @if ($cover === null)
+        @php
+            $emptyNeedsEmail = $favorites !== null && is_string(session('guest_email_required'));
+        @endphp
         <main class="gallery__empty">
             <h1 class="title">{{ $album->title }}</h1>
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
+            @if ($emptyNeedsEmail)
+                @include('gallery.partials.favorites-bar')
+            @endif
             @include('gallery.partials.report-link')
         </main>
         <footer class="gallery__footer">
             @include('gallery.partials.locale')
         </footer>
+        @if ($emptyNeedsEmail)
+            @include('gallery.partials.favorites', ['page' => 'empty'])
+        @endif
     @else
         <header class="cover" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
@@ -29,8 +38,28 @@
                     @if ($zip !== null)
                         <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
+                    @if ($favorites !== null)
+                        <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+                        <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                    @endif
                 </div>
             </div>
+
+            @if ($favorites !== null)
+                @include('gallery.partials.favorites-bar')
+                <div class="favorites__list" id="favorites-list" hidden>
+                    <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
+                    <div class="favorites__list-actions">
+                        <span class="favorites__counter" id="favorites-counter"></span>
+                        <p class="favorites__submitted muted" id="favorites-submitted" role="status" hidden>{{ __('guests.gallery.submitted') }}</p>
+                        <button class="button" type="button" id="favorites-submit" hidden>{{ __('guests.gallery.submit') }}</button>
+                    </div>
+                </div>
+                <div class="favorites__empty" id="favorites-filter-empty" hidden>
+                    <p class="muted" role="status">{{ __('guests.gallery.filter_empty') }}</p>
+                    <button class="link link--button" type="button" id="favorites-filter-reset">{{ __('guests.gallery.filter_show_all') }}</button>
+                </div>
+            @endif
 
             @if ($anchors !== [])
                 <nav class="gallery__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
@@ -55,6 +84,9 @@
                                 <i class="grid__ratio"></i>
                                 <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ __('ftdsk.gallery.photo', ['number' => \Illuminate\Support\Number::format($index + 1)]) }}" loading="lazy">
                             </a>
+                            @if ($favorites !== null)
+                                @include('gallery.partials.heart', ['photoId' => $tile['id'], 'photoNumber' => $index + 1])
+                            @endif
                         </li>
                     @endforeach
                 </ul>
@@ -133,5 +165,8 @@
         @endphp
         <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
         <script src="{{ asset('js/slideshow.js') }}" defer></script>
+        @if ($favorites !== null)
+            @include('gallery.partials.favorites', ['page' => 'grid'])
+        @endif
     @endif
 @endsection
