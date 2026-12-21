@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Alerts\AlertChannel;
 use App\Models\StripeEvent;
+use App\Services\Billing\AfterCommitAlerts;
 use App\Services\Billing\WebhookEvent;
 use App\Services\Billing\WebhookHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
 /**
@@ -37,6 +40,7 @@ class StripeWebhookTest extends TestCase
             'ftdsk.billing.allow_live_events' => false,
         ]);
         RecordingHandler::reset();
+        AlertingTestHandler::reset();
     }
 
     protected function tearDown(): void
@@ -182,6 +186,36 @@ class StripeWebhookTest extends TestCase
         $this->send($body, $this->header($body))->assertOk();
     }
 
+    public function test_after_commit_and_rollback_alerts_are_isolated(): void
+    {
+        config(['ftdsk.billing.webhook_handlers' => ['invoice.paid' => AlertingTestHandler::class]]);
+        $channel = $this->app->make(AlertChannel::class);
+        $this->assertInstanceOf(FakeAlertChannel::class, $channel);
+
+        AlertingTestHandler::$fail = true;
+        $failBody = $this->body('evt_alert_fail', 'invoice.paid');
+        $this->send($failBody, $this->header($failBody))->assertStatus(500);
+        $this->assertSame(['rollback:evt_alert_fail'], $channel->messages);
+
+        AlertingTestHandler::$fail = false;
+        $okBody = $this->body('evt_alert_ok', 'invoice.paid');
+        $this->send($okBody, $this->header($okBody))->assertOk();
+        $this->assertSame(['rollback:evt_alert_fail', 'commit:evt_alert_ok'], $channel->messages);
+
+        $alerts = $this->app->make(AfterCommitAlerts::class);
+        $alerts->send('commit:direct', 'Direct commit failed.');
+        $alerts->sendOnRollback('rollback:direct', 'Direct rollback failed.');
+        $alerts->flushRollback();
+        $alerts->flush();
+        $this->assertSame(['rollback:evt_alert_fail', 'commit:evt_alert_ok', 'rollback:direct'], $channel->messages);
+
+        $alerts->send('commit:direct2', 'Direct commit failed.');
+        $alerts->sendOnRollback('rollback:direct2', 'Direct rollback failed.');
+        $alerts->flush();
+        $alerts->flushRollback();
+        $this->assertSame(['rollback:evt_alert_fail', 'commit:evt_alert_ok', 'rollback:direct', 'commit:direct2'], $channel->messages);
+    }
+
     /**
      * @return TestResponse<Response>
      */
@@ -243,5 +277,30 @@ final class RecordingHandler implements WebhookHandler
 
         self::$seen[] = $event->id.':'.$event->string('marker');
         self::$created = $event->created;
+    }
+}
+
+/**
+ * Testo apdorotojas: kaupia abiejų tipų perspėjimus, kad būtų galima patikrinti jų atskyrimą.
+ */
+final class AlertingTestHandler implements WebhookHandler
+{
+    public static bool $fail = false;
+
+    public static function reset(): void
+    {
+        self::$fail = false;
+    }
+
+    public function __construct(private readonly AfterCommitAlerts $alerts) {}
+
+    public function handle(WebhookEvent $event): void
+    {
+        $this->alerts->send('commit:'.$event->id, 'Commit alert failed.');
+        $this->alerts->sendOnRollback('rollback:'.$event->id, 'Rollback alert failed.');
+
+        if (self::$fail) {
+            throw new RuntimeException('The alerting test handler was told to fail.');
+        }
     }
 }

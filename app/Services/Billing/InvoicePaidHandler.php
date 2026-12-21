@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Services\InvoiceIssuer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
@@ -26,7 +27,11 @@ final class InvoicePaidHandler implements WebhookHandler
 {
     private const int YEARLY_PERIOD_DAYS = 40;
 
-    public function __construct(private readonly BillingAccounts $accounts, private readonly InvoiceIssuer $issuer) {}
+    public function __construct(
+        private readonly BillingAccounts $accounts,
+        private readonly InvoiceIssuer $issuer,
+        private readonly AfterCommitAlerts $alerts,
+    ) {}
 
     public function handle(WebhookEvent $event): void
     {
@@ -89,7 +94,17 @@ final class InvoicePaidHandler implements WebhookHandler
         $this->movePlan($account, $end);
         $account->save();
 
-        $this->issuer->issue($account, $invoice, $interval);
+        try {
+            $this->issuer->issue($account, $invoice, $interval);
+        } catch (InvalidArgumentException $exception) {
+            $this->alerts->sendOnRollback(
+                'Stripe invoice.paid '.$event->id.' (sąskaita '.$invoice->id.'): sąskaitos išdavimas atmestas (valiuta, laikotarpis arba serija), plan_until neperkeltas; žiūrėk Stripe ir žurnalą.',
+                'Could not deliver the invoice issuer alert.',
+                ['event' => $event->id, 'invoice' => $invoice->id],
+            );
+
+            throw $exception;
+        }
     }
 
     private function movePlan(Account $account, Carbon $end): void

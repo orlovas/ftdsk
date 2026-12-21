@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Alerts\AlertChannel;
 use App\Enums\BillingInterval;
 use App\Enums\Plan;
 use App\Models\Account;
@@ -13,9 +14,11 @@ use App\Services\Billing\WebhookEvent;
 use App\Services\InvoiceIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakeAlertChannel;
 use Tests\Support\SendsStripeEvents;
 use Tests\TestCase;
 
@@ -62,6 +65,7 @@ class InvoicePaidTest extends TestCase
 
         $this->paid('in_1', start: '2027-03-11 23:59:59', end: '2027-04-11 23:59:59', price: 'price_m')->assertOk();
 
+        $this->assertSame([], $this->channel()->messages);
         $account = $this->fresh();
         $this->assertSame(Plan::Plus, $account->plan);
         $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->plan_until);
@@ -331,10 +335,14 @@ class InvoicePaidTest extends TestCase
                 'period' => ['end' => Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp()],
                 'pricing' => ['price_details' => ['price' => 'price_unknown']],
             ]]],
-        ])->assertStatus(500);
+        ], 'evt_no_start')->assertStatus(500);
 
         $this->assertSame(0, Invoice::query()->count());
         $this->assertNull($this->fresh()->plan_until);
+        $this->assertCount(1, $this->channel()->messages);
+        $this->assertStringContainsString('evt_no_start', $this->channel()->messages[0]);
+        $this->assertStringContainsString('in_no_start', $this->channel()->messages[0]);
+        $this->assertStringNotContainsString('photo@example.test', $this->channel()->messages[0]);
     }
 
     public function test_invoice_issuer_rejects_non_eur_and_missing_period(): void
@@ -429,6 +437,8 @@ class InvoicePaidTest extends TestCase
     public function test_a_non_eur_paid_invoice_rolls_back_and_does_not_move_plan_until(): void
     {
         $this->profile();
+        $this->channel()->down = true;
+        Log::spy();
 
         $this->stripeEvent('invoice.paid', [
             'id' => 'in_usd_evt',
@@ -445,10 +455,34 @@ class InvoicePaidTest extends TestCase
                 ],
                 'pricing' => ['price_details' => ['price' => 'price_m']],
             ]]],
-        ])->assertStatus(500);
+        ], 'evt_usd')->assertStatus(500);
 
         $this->assertSame(0, Invoice::query()->count());
         $this->assertNull($this->fresh()->plan_until);
+        Log::shouldHaveReceived('error')->with('Could not deliver the invoice issuer alert.', ['event' => 'evt_usd', 'invoice' => 'in_usd_evt', 'error' => 'The fake channel is down.'])->once();
+
+        $this->channel()->down = false;
+        $this->stripeEvent('invoice.paid', [
+            'id' => 'in_usd_evt',
+            'customer' => 'cus_1',
+            'customer_email' => 'photo@example.test',
+            'amount_paid' => 1990,
+            'currency' => 'usd',
+            'billing_reason' => 'subscription_cycle',
+            'parent' => ['type' => 'subscription_details', 'subscription_details' => ['subscription' => 'sub_1']],
+            'lines' => ['data' => [[
+                'period' => [
+                    'start' => Carbon::parse('2027-03-11 23:59:59', 'UTC')->getTimestamp(),
+                    'end' => Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp(),
+                ],
+                'pricing' => ['price_details' => ['price' => 'price_m']],
+            ]]],
+        ], 'evt_usd_2')->assertStatus(500);
+
+        $this->assertCount(1, $this->channel()->messages);
+        $this->assertStringContainsString('evt_usd_2', $this->channel()->messages[0]);
+        $this->assertStringContainsString('in_usd_evt', $this->channel()->messages[0]);
+        $this->assertStringNotContainsString('photo@example.test', $this->channel()->messages[0]);
     }
 
     public function test_without_a_profile_the_document_uses_the_account_details_and_the_plan_still_moves(): void
@@ -475,6 +509,14 @@ class InvoicePaidTest extends TestCase
     private function fresh(): Account
     {
         return Account::query()->findOrFail($this->account->id);
+    }
+
+    private function channel(): FakeAlertChannel
+    {
+        $channel = $this->app->make(AlertChannel::class);
+        $this->assertInstanceOf(FakeAlertChannel::class, $channel);
+
+        return $channel;
     }
 
     /**
