@@ -8,11 +8,13 @@ use App\Admin\AlbumTable;
 use App\Admin\InviteTable;
 use App\Admin\PageSize;
 use App\Enums\AdminAction;
+use App\Enums\ExportReason;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\Admin;
 use App\Models\DeviceSession;
+use App\Services\AccountExports;
 use App\Services\ActionLog;
 use App\Support\DisplayTime;
 use App\Support\Limits;
@@ -27,7 +29,7 @@ use Illuminate\Http\Request;
  */
 final class AccountController
 {
-    public function __invoke(Request $request, ActionLog $log, string $id): View
+    public function __invoke(Request $request, ActionLog $log, AccountExports $exports, string $id): View
     {
         $account = Account::query()
             ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'bytes_originals', 'payment_disputed_at'])
@@ -59,6 +61,7 @@ final class AccountController
             ->get();
 
         $limits = Limits::for($account);
+        $export = $exports->latest($account);
         $none = (string) __('admin.table.none');
         $lastSeen = $devices->max('last_seen_at');
 
@@ -91,6 +94,15 @@ final class AccountController
             // D-495: ginčo žymos nuėmimas (tik owner, tik kai žyma uždėta).
             'canClearDispute' => $account->payment_disputed_at !== null && AdminAction::ClearDispute->allows(Admin::signedIn($request)->role),
             'disputedAt' => DisplayTime::format($account->payment_disputed_at),
+            // D-452: visų albumų eksportas (tik owner) ir paskutinis prašymas; failų ir nuorodų į juos čia nėra (D-207).
+            'canRequestExport' => AdminAction::RequestExport->allows(Admin::signedIn($request)->role),
+            'exportEveryDays' => (int) config('ftdsk.export.regular_every_days'),
+            'exportReasons' => ExportReason::byOperator(),
+            'lastExport' => $export === null ? null : (string) __($export->ready_at === null ? 'admin.export.last_pending' : 'admin.export.last_ready', [
+                'reason' => __('admin.export.reason.'.$export->reason->value),
+                'requested' => DisplayTime::format($export->requested_at),
+                'ready' => DisplayTime::format($export->ready_at),
+            ]),
             'terms' => [
                 'plan' => $account->plan->value,
                 'plan_until' => $account->plan === Plan::Plus ? AccountTerms::date($account) : '',

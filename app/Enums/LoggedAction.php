@@ -38,6 +38,8 @@ enum LoggedAction: string
     case AccountTermsChanged = 'account_terms_changed';
     // Operatorius nuėmė ginčo žymą (D-495); taikinys – paskyra, be meta.
     case DisputeCleared = 'dispute_cleared';
+    // Operatorius pradėjo visų albumų eksportą (D-452); taikinys – paskyra, be meta: priežastis – account_exports.reason.
+    case ExportRequested = 'export_requested';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
     // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';
