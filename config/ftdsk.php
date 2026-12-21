@@ -2,6 +2,7 @@
 
 use App\Media\GifHandler;
 use App\Media\ImageHandler;
+use App\Services\Billing\CardUpdateHandler;
 use App\Services\Billing\DisputeHandler;
 use App\Services\Billing\InvoicePaidHandler;
 use App\Services\Billing\InvoicePaymentFailedHandler;
@@ -894,9 +895,12 @@ return [
             'customer.subscription.deleted' => SubscriptionHandler::class,
             'charge.dispute.created' => DisputeHandler::class,
             'charge.dispute.closed' => DisputeHandler::class,
+            'checkout.session.completed' => CardUpdateHandler::class,
         ],
         // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).
         'grace_days' => 15,
+        // Metiniam prenumeratoriui priminimas apie pratęsimą išeina likus tiek dienų iki plan_until (D-292); turi būti iš plan.notice_days.
+        'renewal_reminder_days' => 30,
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).

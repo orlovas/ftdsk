@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
+use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\SubscriptionDetails;
+use Illuminate\Support\Arr;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
 use Stripe\StripeClient;
@@ -37,19 +41,151 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function customerOfCharge(string $chargeId): ?string
     {
+        $customer = $this->stripe('return the charge', fn (StripeClient $client): mixed => $client->charges->retrieve($chargeId)->customer);
+
+        return is_string($customer) && $customer !== '' ? $customer : null;
+    }
+
+    public function subscriptionCreatedAt(string $subscriptionId): int
+    {
+        $created = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId)->created);
+
+        return is_int($created) ? $created : 0;
+    }
+
+    public function cancelDuplicateSubscription(string $subscriptionId): bool
+    {
+        return (bool) $this->stripe('cancel the duplicate subscription', function (StripeClient $client) use ($subscriptionId): bool {
+            if ($client->subscriptions->retrieve($subscriptionId)->status !== 'canceled') {
+                $client->subscriptions->cancel($subscriptionId, ['prorate' => false, 'invoice_now' => false]);
+            }
+
+            $refunded = false;
+
+            foreach ($client->invoices->all(['subscription' => $subscriptionId, 'status' => 'paid', 'limit' => 20])->data as $invoice) {
+                foreach ($client->invoicePayments->all(['invoice' => $invoice->id, 'status' => 'paid'])->data as $payment) {
+                    $intent = $payment->payment->payment_intent ?? null;
+
+                    if (is_string($intent)) {
+                        $client->refunds->create(['payment_intent' => $intent], ['idempotency_key' => 'ftdsk-duplicate-'.$invoice->id]);
+                        $refunded = true;
+                    }
+                }
+            }
+
+            return $refunded;
+        });
+    }
+
+    public function subscriptionDetails(string $subscriptionId): SubscriptionDetails
+    {
+        /** @var array<string, mixed> $data */
+        $data = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId, ['expand' => ['default_payment_method', 'schedule']])->toArray());
+        $brand = Arr::get($data, 'default_payment_method.card.brand');
+        $last4 = Arr::get($data, 'default_payment_method.card.last4');
+        $amount = Arr::get($data, 'items.data.0.price.unit_amount');
+        $amount = is_int($amount) ? $amount : null;
+
+        foreach ((array) Arr::get($data, 'schedule.phases', []) as $phase) {
+            $start = Arr::get($phase, 'start_date');
+            $price = Arr::get($phase, 'items.0.price');
+
+            if (is_int($start) && $start > time() && is_string($price)) {
+                return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, $price, $start, $amount);
+            }
+        }
+
+        return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, null, null, $amount);
+    }
+
+    public function cancelSubscription(string $subscriptionId, bool $immediately): void
+    {
+        $this->stripe('cancel the subscription', fn (StripeClient $client): mixed => $immediately
+            ? $client->subscriptions->cancel($subscriptionId, ['prorate' => false, 'invoice_now' => false])
+            : $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]));
+    }
+
+    public function resumeSubscription(string $subscriptionId): void
+    {
+        $this->stripe('resume the subscription', fn (StripeClient $client): mixed => $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => false]));
+    }
+
+    public function createCardUpdateSession(CardUpdateRequest $request): CheckoutRedirect
+    {
+        $session = $this->stripe('create the card update session', fn (StripeClient $client): mixed => $client->checkout->sessions->create($request->toStripeParameters())->toArray());
+        $data = is_array($session) ? $session : [];
+
+        return self::redirectFrom((string) Arr::get($data, 'id'), Arr::get($data, 'url'));
+    }
+
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void
+    {
+        $this->stripe('set the new card', function (StripeClient $client) use ($setupIntentId, $customerId, $subscriptionId): mixed {
+            $method = $client->setupIntents->retrieve($setupIntentId)->payment_method;
+
+            if (! is_string($method) || $method === '') {
+                return null;
+            }
+
+            $client->subscriptions->update($subscriptionId, ['default_payment_method' => $method]);
+
+            return $client->customers->update($customerId, ['invoice_settings' => ['default_payment_method' => $method]]);
+        });
+    }
+
+    public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void
+    {
+        $this->revertIntervalChange($subscriptionId);
+
+        $this->stripe('schedule the interval change', function (StripeClient $client) use ($subscriptionId, $priceId, $interval): mixed {
+            $schedule = $client->subscriptionSchedules->create(['from_subscription' => $subscriptionId]);
+            $current = (array) Arr::get($schedule->toArray(), 'phases.0', []);
+
+            return $client->subscriptionSchedules->update((string) $schedule->id, [
+                'end_behavior' => 'release',
+                'phases' => [
+                    [
+                        'items' => [['price' => Arr::get($current, 'items.0.price'), 'quantity' => 1]],
+                        'start_date' => Arr::get($current, 'start_date'),
+                        'end_date' => Arr::get($current, 'end_date'),
+                    ],
+                    [
+                        'items' => [['price' => $priceId, 'quantity' => 1]],
+                        'duration' => ['interval' => $interval->value, 'interval_count' => 1],
+                        'proration_behavior' => 'none',
+                    ],
+                ],
+            ]);
+        });
+    }
+
+    public function revertIntervalChange(string $subscriptionId): void
+    {
+        $this->stripe('release the interval change', function (StripeClient $client) use ($subscriptionId): mixed {
+            $schedule = $client->subscriptions->retrieve($subscriptionId)->schedule;
+
+            return is_string($schedule) && $schedule !== '' ? $client->subscriptionSchedules->release($schedule) : null;
+        });
+    }
+
+    /**
+     * Visi Stripe kvietimai eina čia: raktas tik iš aplinkos, klaidoje lieka tik Stripe kodas (be užklausos ir atsakymo turinio).
+     *
+     * @param  callable(StripeClient): mixed  $call
+     */
+    private function stripe(string $what, callable $call): mixed
+    {
         if ($this->secret === '') {
             throw new PaymentGatewayFailed('The Stripe secret key is not configured.');
         }
 
         try {
-            $customer = (new StripeClient($this->secret))->charges->retrieve($chargeId)->customer;
+            return $call(new StripeClient($this->secret));
         } catch (ApiErrorException $e) {
-            throw new PaymentGatewayFailed('Stripe did not return the charge (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
+            throw new PaymentGatewayFailed('Stripe did not '.$what.' (code: '.($e->getStripeCode() ?? 'none').', HTTP '.(string) $e->getHttpStatus().').');
         } catch (ExceptionInterface) {
-            throw new PaymentGatewayFailed('The Stripe SDK refused the charge request.');
+            throw new PaymentGatewayFailed('The Stripe SDK refused the request to '.$what.'.');
         }
-
-        return is_string($customer) && $customer !== '' ? $customer : null;
     }
 
     /**

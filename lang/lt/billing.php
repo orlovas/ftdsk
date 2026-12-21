@@ -57,8 +57,8 @@ return [
     'plan' => 'Planas',
     // RU: «условия»
     'terms_link' => '(sąlygos)',
-    // RU: «У тебя уже оформлена подписка на ftdsk+. Управление картой и отменой появится в кабинете позже.»
-    'subscribed' => 'Prenumerata ftdsk+ jau aktyvi. Kortelės ir atšaukimo valdymas kabinete atsiras vėliau.',
+    // RU: «У тебя уже оформлена подписка на ftdsk+.»
+    'subscribed' => 'Prenumerata ftdsk+ jau aktyvi.',
     // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
     'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
     'return' => [
@@ -80,5 +80,79 @@ return [
         'unavailable' => 'Dabar ftdsk+ nusipirkti negalima. Pažiūrėk, kas parašyta žemiau.',
         // RU: «Не удалось открыть страницу оплаты. Ничего не списано, попробуй ещё раз чуть позже.»
         'gateway' => 'Nepavyko atidaryti mokėjimo puslapio. Nieko nenuskaičiuota, pabandyk dar kartą šiek tiek vėliau.',
+    ],
+    // Laiškai apie mokėjimą (D-292, D-485). Tekstai – juodraštis (Q-055).
+    'mail' => [
+        'payment_failed' => [
+            // RU: «Не удалось списать оплату за ftdsk+»
+            'subject' => 'Nepavyko nuskaičiuoti mokesčio už ftdsk+',
+            // RU: «Не удалось списать оплату за ftdsk+. Твой ftdsk+ пока действует до :date.»
+            'lead' => 'Nepavyko nuskaičiuoti mokesčio už ftdsk+. Tavo ftdsk+ dar galioja iki :date.',
+            // RU: «Платёж попробуем повторить. Чтобы не прерывалось, обнови карту в кабинете, раздел ftdsk+. Если ничего не изменится, после :date план станет бесплатным; фотографии и галереи остаются.»
+            'how' => 'Mokėjimą bandysime pakartoti. Kad nenutrūktų, atnaujink kortelę kabinete, skiltyje ftdsk+. Jei niekas nepasikeis, po :date planas taps nemokamas; nuotraukos ir galerijos lieka.',
+        ],
+        'renewal' => [
+            // RU: «ftdsk+ скоро продлится на год»
+            'subject' => 'ftdsk+ netrukus pratęsiamas metams',
+            // RU: «Твой ftdsk+ будет продлён на год :date.»
+            'lead' => 'Tavo ftdsk+ bus pratęstas metams :date.',
+            // RU: «При продлении с карты спишется годовая цена. Если продлевать не хочешь, отмени в кабинете, раздел ftdsk+, «Atšaukti ftdsk+»: до :date всё работает как обычно.»
+            'how' => 'Pratęsiant nuo kortelės bus nuskaičiuota metinė kaina. Jei pratęsti nenori, atšauk kabinete, skiltyje ftdsk+, „Atšaukti ftdsk+“: iki :date viskas veiks kaip įprastai.',
+        ],
+    ],
+    // Prenumeratos kabinetas (billing-cabinet). Tekstai – juodraštis (Q-055).
+    'sub' => [
+        // RU: «Твоя подписка ftdsk+»
+        'heading' => 'Tavo ftdsk+ prenumerata',
+        'plan' => [
+            // RU: «Месячная подписка»
+            'month' => 'Mėnesinė prenumerata',
+            // RU: «Годовая подписка»
+            'year' => 'Metinė prenumerata',
+        ],
+        // RU: «ftdsk+ действует до :date.»
+        'until' => 'ftdsk+ galioja iki :date.',
+        // RU: «Следующее списание: :amount, :date.»
+        'next' => 'Kitas nuskaitymas: :amount, :date.',
+        // RU: «Подписка отменена. ftdsk+ работает до :date, больше списаний не будет.»
+        'cancelled' => 'Prenumerata atšaukta. ftdsk+ veiks iki :date, daugiau nuskaitymų nebus.',
+        // RU: «Подписка отменена, ничего не списано и не будет списано.»
+        'cancelled_trial' => 'Prenumerata atšaukta: nieko nenuskaičiuota ir nebus nuskaičiuota.',
+        // RU: «Первое списание ещё не было.»
+        'trial' => 'Pirmo nuskaitymo dar nebuvo.',
+        // RU: «Карта: :card»
+        'card' => 'Kortelė: :card',
+        // RU: «С :date подписка станет :plan: :amount.»
+        'pending' => 'Nuo :date prenumerata taps „:plan“: :amount.',
+        // RU: «Мы отправили карту в платёжную систему; она появится здесь через минуту.»
+        'card_sent' => 'Kortelė perduota mokėjimų sistemai; po minutės ji atsiras čia.',
+        // RU: «Отменить ftdsk+»
+        'cancel' => 'Atšaukti ftdsk+',
+        // RU: «Продолжить ftdsk+»
+        'resume' => 'Tęsti ftdsk+',
+        // RU: «Сменить карту»
+        'change_card' => 'Pakeisti kortelę',
+        // RU: «Перейти на годовую подписку»
+        'to_year' => 'Pereiti prie metinės prenumeratos',
+        // RU: «Перейти на месячную подписку»
+        'to_month' => 'Pereiti prie mėnesinės prenumeratos',
+        // RU: «Отменить переход»
+        'revert' => 'Atšaukti perėjimą',
+        // RU: «Смена начнётся после текущего оплаченного периода, без доплат и возвратов.»
+        'switch_hint' => 'Keitimas įsigalios pasibaigus apmokėtam laikotarpiui, be priemokų ir grąžinimų.',
+        'done' => [
+            // RU: «Подписка отменена.»
+            'cancelled' => 'Prenumerata atšaukta.',
+            // RU: «Подписка продолжается.»
+            'resumed' => 'Prenumerata tęsiasi.',
+            // RU: «Смена запланирована.»
+            'interval' => 'Keitimas suplanuotas.',
+            // RU: «Смена отменена.»
+            'reverted' => 'Keitimas atšauktas.',
+        ],
+        'error' => [
+            // RU: «Сейчас это действие недоступно для твоей подписки.»
+            'unavailable' => 'Šiuo metu šis veiksmas tavo prenumeratai negalimas.',
+        ],
     ],
 ];
