@@ -8,6 +8,7 @@ use App\Services\PhotoArchiver;
 use App\Services\RestoreOutcome;
 use App\Storage\ArchiveStore;
 use App\Storage\ArchiveStoreUnavailable;
+use App\Storage\ExportKey;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\ZipKey;
@@ -170,6 +171,8 @@ class OriginalRestorerAndArchiverMutationTest extends TestCase
             {
                 $this->inner->writeZip($key, $chunkFiles);
             }
+
+            public function writeExport(ExportKey $key, string $file): void {}
 
             public function erase(string $key): void
             {
