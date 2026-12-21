@@ -138,10 +138,19 @@ final class FakePaymentGateway implements PaymentGateway
         return new CheckoutRedirect('cs_test_card', self::URL);
     }
 
-    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void
+    public bool $cardUpdateReturns = true;
+
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): bool
     {
         $this->failIfTold();
+
+        if (! $this->cardUpdateReturns) {
+            return false;
+        }
+
         $this->newCards[] = [$setupIntentId, $customerId, $subscriptionId];
+
+        return true;
     }
 
     public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void

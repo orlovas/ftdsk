@@ -7,6 +7,7 @@ use App\Services\Billing\WebhookEvent;
 use App\Services\Billing\WebhookHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
@@ -158,9 +159,11 @@ class StripeWebhookTest extends TestCase
         config(['ftdsk.billing.webhook_handlers' => ['invoice.paid' => RecordingHandler::class]]);
         $body = $this->body('evt_live', 'invoice.paid', ['marker' => 'live'], live: true);
 
+        Log::spy();
         $this->send($body, $this->header($body))->assertOk();
         $this->assertSame([], RecordingHandler::$seen);
         $this->assertNull(StripeEvent::query()->findOrFail('evt_live')->processed_at);
+        Log::shouldHaveReceived('warning')->with('Stripe live event skipped because allow_live_events is false.', ['event' => 'evt_live', 'type' => 'invoice.paid'])->once();
 
         config(['ftdsk.billing.allow_live_events' => true]);
         $this->send($body, $this->header($body))->assertOk();

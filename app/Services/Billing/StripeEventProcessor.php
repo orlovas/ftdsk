@@ -6,6 +6,7 @@ use App\Models\StripeEvent;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use LogicException;
 
 /**
@@ -13,13 +14,13 @@ use LogicException;
  * pirmiausia ir lieka, net jei apdorojimas nukrenta: processed_at tada null, o Stripe atsiųs įvykį vėl. Apdorotojas ir
  * processed_at rašomi vienoje transakcijoje po eilutės užrakto, todėl du vienalaikiai pristatymai neįvykdo to paties dukart.
  *
+ * Operatoriaus perspėjimai (AfterCommitAlerts) išsiunčiami tik po transakcijos patvirtinimo, kad Telegram nelaikytų DB užrakto.
  * Nežinomi tipai (nėra config ftdsk.billing.webhook_handlers) tik užrašomi kaip apdoroti, be turinio. Gyvo režimo įvykiai
- * nevykdomi ir nežymimi apdorotais, kol ftdsk.billing.allow_live_events išjungta (kol kas tik Stripe test režimas): įjungus juos
- * bus galima pakartoti iš Stripe.
+ * nevykdomi ir nežymimi apdorotais, kol ftdsk.billing.allow_live_events išjungta (įrašomas įspėjimas su event id ir tipu).
  */
 final class StripeEventProcessor
 {
-    public function __construct(private readonly Container $container) {}
+    public function __construct(private readonly Container $container, private readonly AfterCommitAlerts $alerts) {}
 
     public function process(WebhookEvent $event): void
     {
@@ -29,22 +30,34 @@ final class StripeEventProcessor
             'received_at' => Carbon::now(),
         ]);
 
-        DB::transaction(function () use ($event): void {
-            $row = StripeEvent::query()->lockForUpdate()->find($event->id);
+        try {
+            $committed = DB::transaction(function () use ($event): bool {
+                $row = StripeEvent::query()->lockForUpdate()->find($event->id);
 
-            if ($row === null || $row->processed_at !== null) {
-                return;
+                if ($row === null || $row->processed_at !== null) {
+                    return false;
+                }
+
+                if ($event->live && ! config('ftdsk.billing.allow_live_events')) {
+                    Log::warning('Stripe live event skipped because allow_live_events is false.', ['event' => $event->id, 'type' => $event->type]);
+
+                    return false;
+                }
+
+                $this->handler($event->type)?->handle($event);
+
+                $row->processed_at = Carbon::now();
+                $row->save();
+
+                return true;
+            });
+
+            if ($committed) {
+                $this->alerts->flush();
             }
-
-            if ($event->live && ! config('ftdsk.billing.allow_live_events')) {
-                return;
-            }
-
-            $this->handler($event->type)?->handle($event);
-
-            $row->processed_at = Carbon::now();
-            $row->save();
-        });
+        } finally {
+            $this->alerts->clear();
+        }
     }
 
     private function handler(string $type): ?WebhookHandler

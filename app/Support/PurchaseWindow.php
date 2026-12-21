@@ -38,6 +38,14 @@ final class PurchaseWindow
         }
 
         $now = Carbon::now();
+        $anchorCutoff = $now->copy()
+            ->addMinutes((int) config('ftdsk.billing.checkout_session_minutes') + (int) config('ftdsk.billing.anchor_buffer_minutes'));
+
+        // Jei iki pabaigos liko mažiau nei Checkout sesijos gyvenimas + atsarga, inkaras spėtų tapti praeitimi.
+        if ($until->isBefore($anchorCutoff)) {
+            return PurchaseStart::immediately();
+        }
+
         $opensAt = $until->copy()->subDays((int) config('ftdsk.billing.window_days'));
 
         if ($now->isBefore($opensAt)) {

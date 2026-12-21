@@ -10,6 +10,7 @@ use App\Models\Account;
 use App\Services\Billing\SubscriptionManager;
 use App\Services\PaymentGateway;
 use App\Support\CardUpdateRequest;
+use App\Support\SubscriptionDetails;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
@@ -150,6 +151,9 @@ class SubscriptionManagerTest extends TestCase
         $this->account->forceFill(['subscription_status' => 'active', 'plan_until' => Carbon::parse('2027-04-01 23:59:59', 'UTC')])->save();
         $this->assertRefused(fn () => $this->manager->resume($this->account));
 
+        $this->account->forceFill(['subscription_status' => 'unpaid', 'plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC')])->save();
+        $this->assertRefused(fn () => $this->manager->resume($this->account));
+
         $this->assertSame([], $this->gateway->resumed);
     }
 
@@ -196,6 +200,15 @@ class SubscriptionManagerTest extends TestCase
         $this->assertSame([], $this->gateway->newCards);
     }
 
+    public function test_a_skipped_card_update_returns_200_without_retrying(): void
+    {
+        $this->gateway->cardUpdateReturns = false;
+
+        $this->setupSession('cs_skip', 'seti_skip')->assertOk();
+
+        $this->assertSame([], $this->gateway->newCards);
+    }
+
     public function test_the_interval_change_is_scheduled_with_the_right_price_and_never_prorated_by_us(): void
     {
         $this->manager->changeInterval($this->account, BillingInterval::Year);
@@ -222,6 +235,10 @@ class SubscriptionManagerTest extends TestCase
         $this->assertRefused(fn () => $this->manager->changeInterval($this->account, BillingInterval::Year));
 
         $this->account->forceFill(['subscription_status' => 'active', 'subscription_cancel_at' => Carbon::now()])->save();
+        $this->assertRefused(fn () => $this->manager->changeInterval($this->account, BillingInterval::Year));
+
+        $this->account->forceFill(['subscription_cancel_at' => null])->save();
+        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_y', Carbon::now()->addMonth()->getTimestamp());
         $this->assertRefused(fn () => $this->manager->changeInterval($this->account, BillingInterval::Year));
 
         $this->assertSame([], $this->gateway->scheduled);

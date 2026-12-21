@@ -12,17 +12,17 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\Locales;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Prenumeratos valdymas kabinete (billing-cabinet): atšaukti, atnaujinti, keisti kortelę, mėnuo ↔ metai. Visi Stripe veiksmai
  * eina per PaymentGateway. Planas (plan_until) čia nejudinamas niekada: jį kelia tik vebhukas apmokėjus (docs/billing.md).
  *
  * - Atšaukimas (D-267): po apmokėjimo – cancel_at_period_end, plan_until lieka (ftdsk+ veikia iki apmokėto laikotarpio pabaigos).
- *   Bandymo laikotarpiu (trialing) – iškart: taip pirmo pratęsimo sąskaita negali atsirasti, o plano dar nėra ką saugoti.
- *   subscription_cancel_at užrašomas iškart, kad vėlesnis customer.subscription.deleted būtų atpažintas kaip kliento atšaukimas.
- * - Atnaujinimas – tik kol pabaiga nepasiekta ir ne iš bandymo laikotarpio (ten prenumerata jau baigta).
- * - Intervalo keitimas – tik apmokėtai, neatšauktai prenumeratai; Price pagal CheckoutPlanner (pakviestiems kaina išlieka, D-269).
- * Būsena, kuriai veiksmas netinka, – SubscriptionActionNotAvailable; Stripe klaida – PaymentGatewayFailed ir nieko nepakeista.
+ *   Bandymo laikotarpiu (trialing) ir neapmokėtai (unpaid) – iškart. subscription_cancel_at užrašomas iškart.
+ * - Atnaujinimas – tik kol pabaiga nepasiekta ir ne iš trialing ar unpaid (ten prenumerata jau baigta Stripe pusėje).
+ * - Intervalo keitimas – tik apmokėtai, neatšauktai prenumeratai be jau suplanuoto keitimo; Price pagal CheckoutPlanner (D-269).
+ * Veiksmai cancel/resume/changeInterval užrakina paskyros eilutę transakcijoje nuo dvigubo paspaudimo.
  */
 final class SubscriptionManager
 {
@@ -36,25 +36,28 @@ final class SubscriptionManager
      */
     public function cancel(Account $account): void
     {
-        $id = $this->liveId($account);
+        DB::transaction(function () use ($account): void {
+            $locked = $this->lock($account);
+            $id = $this->liveId($locked);
 
-        if ($account->subscription_cancel_at !== null) {
-            throw new SubscriptionActionNotAvailable('The subscription is already cancelled.');
-        }
+            if ($locked->subscription_cancel_at !== null) {
+                throw new SubscriptionActionNotAvailable('The subscription is already cancelled.');
+            }
 
-        // Neapmokėtai (unpaid) ir bandomajai prenumeratai pinigų laukti nėra ko – atšaukiama iškart.
-        $immediately = in_array($account->subscription_status, ['trialing', 'unpaid'], true);
+            // Neapmokėtai (unpaid) ir bandomajai prenumeratai pinigų laukti nėra ko – atšaukiama iškart.
+            $immediately = in_array($locked->subscription_status, ['trialing', 'unpaid'], true);
 
-        // Suplanuotas mėnuo ↔ metai kabo ant prenumeratos kaip Schedule; prieš atšaukiant jis nuimamas, kad cancel_at_period_end
-        // nesiremtų į fazę, kuri po atšaukimo niekada neįvyks.
-        if (! $immediately) {
-            $this->gateway->revertIntervalChange($id);
-        }
+            // Suplanuotas mėnuo ↔ metai kabo ant prenumeratos kaip Schedule; prieš atšaukiant jis nuimamas, kad cancel_at_period_end
+            // nesiremtų į fazę, kuri po atšaukimo niekada neįvyks.
+            if (! $immediately) {
+                $this->gateway->revertIntervalChange($id);
+            }
 
-        $this->gateway->cancelSubscription($id, $immediately);
+            $this->gateway->cancelSubscription($id, $immediately);
 
-        $account->subscription_cancel_at = $immediately ? Carbon::now() : ($account->plan_until ?? Carbon::now());
-        $account->save();
+            $locked->subscription_cancel_at = $immediately ? Carbon::now() : ($locked->plan_until ?? Carbon::now());
+            $locked->save();
+        });
     }
 
     /**
@@ -63,16 +66,22 @@ final class SubscriptionManager
      */
     public function resume(Account $account): void
     {
-        $id = $this->liveId($account);
+        DB::transaction(function () use ($account): void {
+            $locked = $this->lock($account);
+            $id = $this->liveId($locked);
 
-        if ($account->subscription_cancel_at === null || $account->subscription_status === 'trialing' || $account->plan_until === null || $account->plan_until->isPast()) {
-            throw new SubscriptionActionNotAvailable('The cancellation cannot be taken back.');
-        }
+            if ($locked->subscription_cancel_at === null
+                || in_array($locked->subscription_status, ['trialing', 'unpaid'], true)
+                || $locked->plan_until === null
+                || $locked->plan_until->isPast()) {
+                throw new SubscriptionActionNotAvailable('The cancellation cannot be taken back.');
+            }
 
-        $this->gateway->resumeSubscription($id);
+            $this->gateway->resumeSubscription($id);
 
-        $account->subscription_cancel_at = null;
-        $account->save();
+            $locked->subscription_cancel_at = null;
+            $locked->save();
+        });
     }
 
     /**
@@ -103,13 +112,20 @@ final class SubscriptionManager
      */
     public function changeInterval(Account $account, BillingInterval $interval): void
     {
-        $id = $this->liveId($account);
+        DB::transaction(function () use ($account, $interval): void {
+            $locked = $this->lock($account);
+            $id = $this->liveId($locked);
 
-        if ($account->subscription_status !== 'active' || $account->subscription_cancel_at !== null || $account->subscription_interval === $interval->value) {
-            throw new SubscriptionActionNotAvailable('The interval cannot be changed now.');
-        }
+            if ($locked->subscription_status !== 'active' || $locked->subscription_cancel_at !== null || $locked->subscription_interval === $interval->value) {
+                throw new SubscriptionActionNotAvailable('The interval cannot be changed now.');
+            }
 
-        $this->gateway->scheduleIntervalChange($id, $this->planner->priceId($account, $interval), $interval);
+            if ($this->gateway->subscriptionDetails($id)->pendingPriceId !== null) {
+                throw new SubscriptionActionNotAvailable('An interval change is already scheduled.');
+            }
+
+            $this->gateway->scheduleIntervalChange($id, $this->planner->priceId($locked, $interval), $interval);
+        });
     }
 
     /**
@@ -119,6 +135,11 @@ final class SubscriptionManager
     public function revertIntervalChange(Account $account): void
     {
         $this->gateway->revertIntervalChange($this->liveId($account));
+    }
+
+    private function lock(Account $account): Account
+    {
+        return Account::query()->lockForUpdate()->findOrFail($account->id);
     }
 
     private function liveId(Account $account): string

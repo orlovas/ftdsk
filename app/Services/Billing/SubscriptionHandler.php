@@ -116,6 +116,8 @@ final class SubscriptionHandler implements WebhookHandler
             || ($event->string('cancellation_details.reason') === null && $account->subscription_cancel_at !== null);
 
         $account->stripe_subscription_id = null;
+        $account->subscription_cancel_at = null;
+        $account->subscription_interval = null;
 
         if (! $byClient) {
             $this->ender->endNow($account);

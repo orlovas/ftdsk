@@ -47,6 +47,7 @@ class BillingController extends Controller implements HasMiddleware
         $account = CurrentDevice::of($request)->account;
         $start = PurchaseWindow::forAccount($account);
         $subscribed = CheckoutPlanner::hasLiveSubscription($account);
+        $incomplete = $subscribed && $account->subscription_status === 'incomplete';
         $locale = app()->getLocale();
 
         $rows = [];
@@ -63,7 +64,8 @@ class BillingController extends Controller implements HasMiddleware
             'rows' => $rows,
             'form' => $start->available && ! $subscribed,
             'subscribed' => $subscribed,
-            'sub' => $subscribed && $account->stripe_subscription_id !== null ? $overview->for($account, $locale) : null,
+            'incomplete' => $incomplete,
+            'sub' => $subscribed && ! $incomplete && $account->stripe_subscription_id !== null ? $overview->for($account, $locale) : null,
             'opens' => $start->opensAt === null ? null : __('billing.window.opens_at', [
                 'date' => $this->date($start->opensAt, $locale),
                 'days' => (int) config('ftdsk.billing.window_days'),

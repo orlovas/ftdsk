@@ -59,6 +59,8 @@ return [
     'terms_link' => '(sąlygos)',
     // RU: «У тебя уже оформлена подписка на ftdsk+.»
     'subscribed' => 'Prenumerata ftdsk+ jau aktyvi.',
+    // RU: «Оплата ещё не завершена. Подожди несколько минут или попробуй позже.»
+    'incomplete' => 'Mokėjimas dar nebaigtas. Palauk kelias minutes arba pabandyk vėliau.',
     // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
     'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
     'return' => [

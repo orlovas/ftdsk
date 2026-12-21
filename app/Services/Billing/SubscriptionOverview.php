@@ -55,7 +55,7 @@ final class SubscriptionOverview
             'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : $this->text('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
             'pending' => $pending,
             'canCancel' => $live && ! $cancelled,
-            'canResume' => $live && $cancelled && ! $trialing && $account->plan_until !== null && ! $account->plan_until->isPast(),
+            'canResume' => $live && $cancelled && ! in_array($account->subscription_status, ['trialing', 'unpaid'], true) && $account->plan_until !== null && ! $account->plan_until->isPast(),
             'canCard' => $live && $account->stripe_customer_id !== null,
             'switchTo' => $live && ! $cancelled && ! $trialing && $account->subscription_status === 'active' && $pending === null
                 ? ($interval === BillingInterval::Month ? BillingInterval::Year->value : BillingInterval::Month->value)
@@ -87,7 +87,7 @@ final class SubscriptionOverview
                     return $this->text('billing.sub.pending', [
                         'date' => $this->date(Carbon::createFromTimestampUTC($details->pendingAt), $locale),
                         'plan' => $this->text('billing.sub.plan.'.$interval->value),
-                        'amount' => $this->amount($interval, $locale),
+                        'amount' => $details->pendingAmountCents === null ? $this->amount($interval, $locale) : Euro::format($details->pendingAmountCents, $locale),
                     ]);
                 }
             }

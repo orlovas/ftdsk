@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Alerts\AlertChannel;
+use App\Alerts\AlertSender;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
 use App\Http\DeviceCookie;
 use App\Media\MediaRegistry;
 use App\Processing\PreviewRenderer;
+use App\Services\Billing\AfterCommitAlerts;
 use App\Services\GalleryAccess;
 use App\Services\PaymentGateway;
 use App\Services\StripePaymentGateway;
@@ -49,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Mokėjimai (D-482): Stripe tik per šį jungimą; testai pakeičia šliuzą FakePaymentGateway.
         $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => new StripePaymentGateway((string) config('ftdsk.billing.stripe_secret')));
+        $this->app->scoped(AfterCommitAlerts::class, fn (): AfterCommitAlerts => new AfterCommitAlerts($this->app->make(AlertSender::class)));
 
         $this->app->bind(AlertChannel::class, fn (): AlertChannel => match (config('ftdsk.alerts.driver')) {
             'log' => new LogAlertChannel,

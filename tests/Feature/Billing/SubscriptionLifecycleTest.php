@@ -61,7 +61,7 @@ class SubscriptionLifecycleTest extends TestCase
 
     public function test_the_handlers_are_registered_by_default(): void
     {
-        foreach (['invoice.payment_failed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.dispute.created', 'charge.dispute.closed'] as $type) {
+        foreach (['invoice.payment_failed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.dispute.created', 'charge.dispute.closed', 'charge.refunded'] as $type) {
             $this->assertArrayHasKey($type, (array) config('ftdsk.billing.webhook_handlers'), $type);
         }
 
@@ -220,6 +220,8 @@ class SubscriptionLifecycleTest extends TestCase
         $account = $this->fresh();
         $this->assertEquals($until, $account->plan_until);
         $this->assertNull($account->stripe_subscription_id);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertNull($account->subscription_interval);
         $this->assertSame('canceled', $account->subscription_status);
     }
 
@@ -301,6 +303,38 @@ class SubscriptionLifecycleTest extends TestCase
         $this->dispute('charge.dispute.closed', 'lost')->assertOk();
 
         $this->assertEquals(Carbon::now(), $this->fresh()->plan_until);
+        $this->assertCount(1, $this->channel()->messages);
+        $this->assertStringContainsString('dp_1', $this->channel()->messages[0]);
+    }
+
+    public function test_a_dispute_matches_a_basil_payment_intent_stored_on_the_document_without_asking_stripe(): void
+    {
+        $this->document('pi_known');
+        $this->gateway->fails = true;
+
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_pi', 'object' => 'dispute', 'charge' => 'ch_other', 'payment_intent' => 'pi_known',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+
+        $this->assertNotNull($this->fresh()->payment_disputed_at);
+        $this->assertCount(1, $this->channel()->messages);
+    }
+
+    public function test_a_refund_event_alerts_the_operator_with_only_ids(): void
+    {
+        $this->stripeEvent('charge.refunded', [
+            'id' => 'ch_ref_1',
+            'object' => 'charge',
+            'billing_details' => ['email' => 'secret@example.test'],
+            'refunds' => ['data' => [['id' => 're_123', 'amount' => 1990]]],
+        ])->assertOk();
+
+        $messages = $this->channel()->messages;
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('re_123', $messages[0]);
+        $this->assertStringContainsString('ch_ref_1', $messages[0]);
+        $this->assertStringNotContainsString('secret@example.test', $messages[0]);
     }
 
     public function test_a_dispute_of_an_unknown_charge_only_warns_the_operator(): void

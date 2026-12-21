@@ -118,7 +118,11 @@ final class InvoicePaidHandler implements WebhookHandler
             return $matched;
         }
 
-        $seconds = (int) $invoice->periodEnd - (int) $invoice->periodStart;
+        if ($invoice->periodStart === null || $invoice->periodEnd === null) {
+            return BillingInterval::Month;
+        }
+
+        $seconds = $invoice->periodEnd - $invoice->periodStart;
 
         return $seconds > self::YEARLY_PERIOD_DAYS * 86400 ? BillingInterval::Year : BillingInterval::Month;
     }

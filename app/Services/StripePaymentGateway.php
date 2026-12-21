@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
+use App\Services\Billing\SubscriptionHandler;
 use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
@@ -13,6 +14,7 @@ use Illuminate\Support\Arr;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
 use Stripe\StripeClient;
+use Throwable;
 
 /**
  * Checkout Session per stripe/stripe-php (D-482). Parametrus sudaro CheckoutSessionRequest::toStripeParameters(), čia tik
@@ -63,18 +65,26 @@ final class StripePaymentGateway implements PaymentGateway
     public function cancelDuplicateSubscription(string $subscriptionId): bool
     {
         return (bool) $this->stripe('cancel the duplicate subscription', function (StripeClient $client) use ($subscriptionId): bool {
-            if ($client->subscriptions->retrieve($subscriptionId)->status !== 'canceled') {
+            $status = $client->subscriptions->retrieve($subscriptionId)->status;
+
+            if (! in_array($status, SubscriptionHandler::DEAD, true)) {
                 $client->subscriptions->cancel($subscriptionId, ['prorate' => false, 'invoice_now' => false]);
             }
 
             $refunded = false;
 
-            foreach ($client->invoices->all(['subscription' => $subscriptionId, 'status' => 'paid', 'limit' => 20])->data as $invoice) {
-                foreach ($client->invoicePayments->all(['invoice' => $invoice->id, 'status' => 'paid'])->data as $payment) {
+            foreach ($client->invoices->all(['subscription' => $subscriptionId, 'status' => 'paid', 'limit' => 100])->autoPagingIterator() as $invoice) {
+                foreach ($client->invoicePayments->all(['invoice' => $invoice->id, 'status' => 'paid', 'limit' => 100])->autoPagingIterator() as $payment) {
                     $intent = $payment->payment->payment_intent ?? null;
+                    $charge = $payment->payment->charge ?? null;
+                    // `InvoicePayment::$id` pagal SDK tipą visada eilutė; tikriname tik tuštumą (PHPStan).
+                    $key = $payment->id !== '' ? 'ftdsk-duplicate-'.$payment->id : null;
 
-                    if (is_string($intent)) {
-                        $client->refunds->create(['payment_intent' => $intent], ['idempotency_key' => 'ftdsk-duplicate-'.$invoice->id]);
+                    if (is_string($intent) && $intent !== '') {
+                        $client->refunds->create(['payment_intent' => $intent], ['idempotency_key' => $key ?? 'ftdsk-duplicate-'.$intent]);
+                        $refunded = true;
+                    } elseif (is_string($charge) && $charge !== '') {
+                        $client->refunds->create(['charge' => $charge], ['idempotency_key' => $key ?? 'ftdsk-duplicate-'.$charge]);
                         $refunded = true;
                     }
                 }
@@ -98,7 +108,9 @@ final class StripePaymentGateway implements PaymentGateway
             $price = Arr::get($phase, 'items.0.price');
 
             if (is_int($start) && $start > time() && is_string($price)) {
-                return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, $price, $start, $amount);
+                $pendingAmount = $this->priceUnitAmount($price);
+
+                return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, $price, $start, $amount, $pendingAmount);
             }
         }
 
@@ -125,45 +137,157 @@ final class StripePaymentGateway implements PaymentGateway
         return self::redirectFrom((string) Arr::get($data, 'id'), Arr::get($data, 'url'));
     }
 
-    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): bool
     {
-        $this->stripe('set the new card', function (StripeClient $client) use ($setupIntentId, $customerId, $subscriptionId): mixed {
-            $method = $client->setupIntents->retrieve($setupIntentId)->payment_method;
+        return (bool) $this->stripe('set the new card', function (StripeClient $client) use ($setupIntentId, $customerId, $subscriptionId): bool {
+            $intent = $client->setupIntents->retrieve($setupIntentId);
 
-            if (! is_string($method) || $method === '') {
-                return null;
+            if ($intent->status !== 'succeeded' || $intent->customer !== $customerId) {
+                return false;
             }
 
-            $client->subscriptions->update($subscriptionId, ['default_payment_method' => $method]);
+            $metaSubscription = $intent->metadata->subscription_id ?? null;
 
-            return $client->customers->update($customerId, ['invoice_settings' => ['default_payment_method' => $method]]);
+            if (! is_string($metaSubscription) || $metaSubscription !== $subscriptionId) {
+                return false;
+            }
+
+            $method = $intent->payment_method;
+
+            if (! is_string($method) || $method === '') {
+                return false;
+            }
+
+            try {
+                $client->subscriptions->update($subscriptionId, ['default_payment_method' => $method]);
+            } catch (ApiErrorException $e) {
+                if ($e->getStripeCode() === 'resource_missing' || $e->getHttpStatus() === 404) {
+                    return false;
+                }
+
+                throw $e;
+            }
+
+            $client->customers->update($customerId, ['invoice_settings' => ['default_payment_method' => $method]]);
+
+            return true;
         });
     }
 
     public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void
     {
-        $this->revertIntervalChange($subscriptionId);
-
         $this->stripe('schedule the interval change', function (StripeClient $client) use ($subscriptionId, $priceId, $interval): mixed {
-            $schedule = $client->subscriptionSchedules->create(['from_subscription' => $subscriptionId]);
-            $current = (array) Arr::get($schedule->toArray(), 'phases.0', []);
+            $existing = $client->subscriptions->retrieve($subscriptionId)->schedule;
+            $created = false;
 
-            return $client->subscriptionSchedules->update((string) $schedule->id, [
-                'end_behavior' => 'release',
-                'phases' => [
-                    [
-                        'items' => [['price' => Arr::get($current, 'items.0.price'), 'quantity' => 1]],
-                        'start_date' => Arr::get($current, 'start_date'),
-                        'end_date' => Arr::get($current, 'end_date'),
+            if (is_string($existing) && $existing !== '') {
+                $schedule = $client->subscriptionSchedules->retrieve($existing);
+            } else {
+                $schedule = $client->subscriptionSchedules->create(['from_subscription' => $subscriptionId]);
+                $created = true;
+            }
+
+            $current = self::activeSchedulePhase($schedule->toArray());
+
+            if ($current === null) {
+                $client->subscriptionSchedules->release((string) $schedule->id);
+                $schedule = $client->subscriptionSchedules->create(['from_subscription' => $subscriptionId]);
+                $created = true;
+                $current = self::activeSchedulePhase($schedule->toArray());
+            }
+
+            if ($current === null) {
+                $client->subscriptionSchedules->release((string) $schedule->id);
+
+                throw new PaymentGatewayFailed('Stripe did not return an active schedule phase for the subscription.');
+            }
+
+            try {
+                return $client->subscriptionSchedules->update((string) $schedule->id, [
+                    'end_behavior' => 'release',
+                    'phases' => [
+                        [
+                            'items' => [['price' => Arr::get($current, 'items.0.price'), 'quantity' => 1]],
+                            'start_date' => Arr::get($current, 'start_date'),
+                            'end_date' => Arr::get($current, 'end_date'),
+                        ],
+                        [
+                            'items' => [['price' => $priceId, 'quantity' => 1]],
+                            'duration' => ['interval' => $interval->value, 'interval_count' => 1],
+                            'proration_behavior' => 'none',
+                        ],
                     ],
-                    [
-                        'items' => [['price' => $priceId, 'quantity' => 1]],
-                        'duration' => ['interval' => $interval->value, 'interval_count' => 1],
-                        'proration_behavior' => 'none',
-                    ],
-                ],
-            ]);
+                ]);
+            } catch (Throwable $e) {
+                if ($created) {
+                    try {
+                        $client->subscriptionSchedules->release((string) $schedule->id);
+                    } catch (Throwable $releaseError) {
+                        $updateCode = $e instanceof ApiErrorException ? ($e->getStripeCode() ?? 'none').'/HTTP '.(string) $e->getHttpStatus() : $e::class;
+                        $releaseCode = $releaseError instanceof ApiErrorException ? ($releaseError->getStripeCode() ?? 'none').'/HTTP '.(string) $releaseError->getHttpStatus() : $releaseError::class;
+                        throw new PaymentGatewayFailed('Stripe did not update ('.$updateCode.') or release the interval schedule ('.$releaseCode.').');
+                    }
+                }
+
+                throw $e;
+            }
         });
+    }
+
+    /**
+     * Aktyvi Schedule fazė (pagal current_phase arba laiką), ne visada phases.0: senas 2 fazių Schedule gali turėti jau
+     * pasibaigusią phases.0, kol vyksta phases.1.
+     *
+     * @param  array<string, mixed>  $schedule
+     * @return array<string, mixed>|null
+     */
+    private static function activeSchedulePhase(array $schedule): ?array
+    {
+        $phases = (array) Arr::get($schedule, 'phases', []);
+        $currentStart = Arr::get($schedule, 'current_phase.start_date');
+        $currentEnd = Arr::get($schedule, 'current_phase.end_date');
+
+        if (is_int($currentStart) && is_int($currentEnd)) {
+            foreach ($phases as $phase) {
+                if (! is_array($phase)) {
+                    continue;
+                }
+
+                if (Arr::get($phase, 'start_date') === $currentStart && Arr::get($phase, 'end_date') === $currentEnd) {
+                    /** @var array<string, mixed> $phase */
+                    return $phase;
+                }
+            }
+        }
+
+        $now = time();
+
+        foreach ($phases as $phase) {
+            if (! is_array($phase)) {
+                continue;
+            }
+
+            $start = Arr::get($phase, 'start_date');
+            $end = Arr::get($phase, 'end_date');
+
+            if (is_int($start) && is_int($end) && $start <= $now && $end > $now) {
+                /** @var array<string, mixed> $phase */
+                return $phase;
+            }
+        }
+
+        return null;
+    }
+
+    private function priceUnitAmount(string $priceId): ?int
+    {
+        try {
+            $amount = $this->stripe('return the price', fn (StripeClient $client): mixed => $client->prices->retrieve($priceId)->unit_amount);
+        } catch (PaymentGatewayFailed) {
+            return null;
+        }
+
+        return is_int($amount) ? $amount : null;
     }
 
     public function revertIntervalChange(string $subscriptionId): void

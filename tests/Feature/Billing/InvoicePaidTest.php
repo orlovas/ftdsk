@@ -2,14 +2,19 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\BillingInterval;
 use App\Enums\Plan;
 use App\Models\Account;
 use App\Models\BillingProfile;
 use App\Models\Invoice;
 use App\Models\StripeEvent;
+use App\Services\Billing\StripeInvoice;
+use App\Services\Billing\WebhookEvent;
+use App\Services\InvoiceIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\SendsStripeEvents;
 use Tests\TestCase;
@@ -266,6 +271,118 @@ class InvoicePaidTest extends TestCase
         }
 
         $this->assertSame(2, Invoice::query()->count());
+    }
+
+    public function test_basil_invoice_picks_regular_subscription_line_and_payment_reference(): void
+    {
+        $this->profile();
+        $prorationStart = Carbon::parse('2027-02-01 00:00:00', 'UTC')->getTimestamp();
+        $prorationEnd = Carbon::parse('2027-02-15 00:00:00', 'UTC')->getTimestamp();
+        $regularStart = Carbon::parse('2027-03-11 23:59:59', 'UTC')->getTimestamp();
+        $regularEnd = Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp();
+
+        $this->stripeEvent('invoice.paid', [
+            'id' => 'in_basil',
+            'customer' => 'cus_1',
+            'customer_email' => 'photo@example.test',
+            'amount_paid' => 1990,
+            'currency' => 'eur',
+            'billing_reason' => 'subscription_cycle',
+            'parent' => ['type' => 'subscription_details', 'subscription_details' => ['subscription' => 'sub_1']],
+            'payments' => ['data' => [
+                ['status' => 'canceled', 'payment' => ['type' => 'payment_intent', 'payment_intent' => 'pi_ignored']],
+                ['status' => 'paid', 'payment' => ['type' => 'payment_intent', 'payment_intent' => 'pi_basil']],
+            ]],
+            'lines' => ['data' => [
+                [
+                    'parent' => ['type' => 'subscription_item_details', 'subscription_item_details' => ['proration' => true]],
+                    'period' => ['start' => $prorationStart, 'end' => $prorationEnd],
+                    'pricing' => ['price_details' => ['price' => 'price_y']],
+                ],
+                [
+                    'parent' => ['type' => 'subscription_item_details', 'subscription_item_details' => ['proration' => false]],
+                    'period' => ['start' => $regularStart, 'end' => $regularEnd],
+                    'pricing' => ['price_details' => ['price' => 'price_m']],
+                ],
+            ]],
+        ])->assertOk();
+
+        $invoice = Invoice::query()->sole();
+        $this->assertSame('2027-03-12', $invoice->service_from->toDateString());
+        $this->assertSame('2027-04-11', $invoice->service_to->toDateString());
+        $this->assertSame('month', $invoice->interval->value);
+        $this->assertSame('pi_basil', $invoice->stripe_charge_id);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_paid_invoice_without_period_start_rolls_back_and_returns_500(): void
+    {
+        $this->profile();
+
+        $this->stripeEvent('invoice.paid', [
+            'id' => 'in_no_start',
+            'customer' => 'cus_1',
+            'customer_email' => 'photo@example.test',
+            'amount_paid' => 1990,
+            'currency' => 'eur',
+            'billing_reason' => 'subscription_cycle',
+            'parent' => ['type' => 'subscription_details', 'subscription_details' => ['subscription' => 'sub_1']],
+            'lines' => ['data' => [[
+                'period' => ['end' => Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp()],
+                'pricing' => ['price_details' => ['price' => 'price_unknown']],
+            ]]],
+        ])->assertStatus(500);
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertNull($this->fresh()->plan_until);
+    }
+
+    public function test_invoice_issuer_rejects_non_eur_and_missing_period(): void
+    {
+        $issuer = app(InvoiceIssuer::class);
+        $event = new WebhookEvent('evt_1', 'invoice.paid', 0, false, []);
+        $this->assertNull(StripeInvoice::fromEvent($event));
+
+        $usd = new StripeInvoice('in_usd', 'cus_1', 'sub_1', null, 1990, 'USD', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, null, null);
+        $missingStart = new StripeInvoice('in_nostart', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, null, 200, 'price_m', null, null, null, null);
+        $reversedPeriod = new StripeInvoice('in_rev', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 300, 200, 'price_m', null, null, null, null);
+        $equalPeriod = new StripeInvoice('in_eq', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 200, 200, 'price_m', null, null, null, null);
+
+        foreach ([$usd, $missingStart, $reversedPeriod, $equalPeriod] as $bad) {
+            try {
+                $issuer->issue($this->account, $bad, BillingInterval::Month);
+                $this->fail('Invalid invoice must be refused: '.$bad->id);
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $this->assertSame(0, Invoice::query()->count());
+    }
+
+    public function test_a_non_eur_paid_invoice_rolls_back_and_does_not_move_plan_until(): void
+    {
+        $this->profile();
+
+        $this->stripeEvent('invoice.paid', [
+            'id' => 'in_usd_evt',
+            'customer' => 'cus_1',
+            'customer_email' => 'photo@example.test',
+            'amount_paid' => 1990,
+            'currency' => 'usd',
+            'billing_reason' => 'subscription_cycle',
+            'parent' => ['type' => 'subscription_details', 'subscription_details' => ['subscription' => 'sub_1']],
+            'lines' => ['data' => [[
+                'period' => [
+                    'start' => Carbon::parse('2027-03-11 23:59:59', 'UTC')->getTimestamp(),
+                    'end' => Carbon::parse('2027-04-11 23:59:59', 'UTC')->getTimestamp(),
+                ],
+                'pricing' => ['price_details' => ['price' => 'price_m']],
+            ]]],
+        ])->assertStatus(500);
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertNull($this->fresh()->plan_until);
     }
 
     public function test_without_a_profile_the_document_uses_the_account_details_and_the_plan_still_moves(): void

@@ -72,11 +72,12 @@ interface PaymentGateway
     public function createCardUpdateSession(CardUpdateRequest $request): CheckoutRedirect;
 
     /**
-     * Baigtos setup sesijos kortelė tampa kliento ir prenumeratos numatytąja.
+     * Baigtos setup sesijos kortelė tampa kliento ir prenumeratos numatytąja. False – SetupIntent dar ne succeeded,
+     * prenumerata nesutampa su metadata arba Stripe jos nebeturi (resource_missing): kartoti nereikia.
      *
      * @throws PaymentGatewayFailed
      */
-    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void;
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): bool;
 
     /**
      * Intervalas keičiamas einamojo laikotarpio pabaigoje, be proporcijų: iki tol galioja senas.

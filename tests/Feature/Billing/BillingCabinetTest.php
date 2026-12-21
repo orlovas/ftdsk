@@ -121,12 +121,44 @@ class BillingCabinetTest extends TestCase
 
     public function test_a_pending_interval_change_is_shown_with_its_date_and_can_be_taken_back(): void
     {
-        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_y', Carbon::parse('2027-05-12 00:00:00', 'UTC')->getTimestamp());
+        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_y', Carbon::parse('2027-05-12 00:00:00', 'UTC')->getTimestamp(), null, 15900);
 
         $page = $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
 
         $page->assertSee($this->date('2027-05-12 00:00:00'));
+        $page->assertSee(Euro::format(15900, 'lt'));
         $page->assertSee(route('app.billing.interval.revert'), false);
+    }
+
+    public function test_a_cancelled_unpaid_subscription_does_not_offer_resume(): void
+    {
+        $this->account->forceFill(['subscription_status' => 'unpaid', 'subscription_cancel_at' => Carbon::now()])->save();
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertDontSee(route('app.billing.resume'), false);
+    }
+
+    public function test_an_incomplete_subscription_shows_waiting_text_instead_of_active(): void
+    {
+        $this->account->forceFill(['subscription_status' => 'incomplete'])->save();
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertSee(__('billing.incomplete'))
+            ->assertDontSee(__('billing.subscribed'));
+    }
+
+    public function test_every_subscription_action_route_is_rate_limited(): void
+    {
+        foreach (['app.billing.cancel', 'app.billing.resume', 'app.billing.interval', 'app.billing.interval.revert'] as $name) {
+            config(['ftdsk.rate_limits.billing_checkout_per_minute' => 1]);
+            $this->app->make('cache')->flush();
+
+            $first = $this->asDevice($this->device)->post(route($name));
+            $this->assertNotSame(429, $first->getStatusCode(), $name);
+            $this->asDevice($this->device)->post(route($name))->assertStatus(429);
+        }
     }
 
     public function test_the_page_still_opens_when_stripe_does_not_answer(): void

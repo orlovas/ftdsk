@@ -2,7 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Alerts\AlertSender;
 use App\Models\Account;
 use App\Services\PaymentGateway;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +19,7 @@ use Illuminate\Support\Facades\Log;
  */
 final class DuplicateSubscriptions
 {
-    public function __construct(private readonly PaymentGateway $gateway, private readonly AlertSender $alerts) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly AfterCommitAlerts $alerts) {}
 
     public function resolve(Account $account, WebhookEvent $event, string $subscriptionId): void
     {

@@ -18,6 +18,8 @@
 
     @if ($sub !== null)
         @include('app._billing-subscription')
+    @elseif ($incomplete)
+        <p>{{ __('billing.incomplete') }}</p>
     @elseif ($subscribed)
         <p>{{ __('billing.subscribed') }}</p>
     @elseif (! $form)

@@ -14,5 +14,6 @@ final readonly class SubscriptionDetails
         public ?string $pendingPriceId = null,
         public ?int $pendingAt = null,
         public ?int $amountCents = null,
+        public ?int $pendingAmountCents = null,
     ) {}
 }
