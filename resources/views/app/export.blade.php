@@ -46,8 +46,8 @@
         <p class="muted small">{{ __('export.blocked', ['title' => $title]) }}</p>
     @endforeach
 
-    @foreach ($failed as $title => $count)
-        <p class="muted small">{{ __('export.failed', ['title' => $title, 'count' => $count]) }}</p>
+    @foreach ($failed as $album)
+        <p class="muted small">{{ __('export.failed', $album) }}</p>
     @endforeach
 
     @if (! $canAsk)

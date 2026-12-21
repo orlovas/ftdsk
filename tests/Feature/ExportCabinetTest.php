@@ -130,7 +130,9 @@ class ExportCabinetTest extends TestCase
         $this->assertSame($issued, $this->originals->downloadUrlsIssued);
         $this->screen()->assertSee(__('export.rebuilding'));
 
+        // Albumas nurimo, bet sulyginimas ateis tik po kelių minučių.
         $this->travel((int) config('ftdsk.publication.quiet_minutes'))->minutes();
+        $this->screen()->assertSee(__('export.rebuilding'));
         app(ZipReconciler::class)->reconcile($this->album);
         $this->screen()->assertSee(__('export.rebuilding'));
 
@@ -174,6 +176,19 @@ class ExportCabinetTest extends TestCase
         $this->prepare('ready: 1, waiting: 0, failed: 0');
 
         $this->screen()->assertSee(__('export.failed', ['title' => 'Vestuvės', 'count' => 1]));
+    }
+
+    public function test_galleries_with_the_same_title_are_counted_separately(): void
+    {
+        $first = $this->accepted('IMG_1.jpg');
+        $this->accepted('IMG_2.jpg')->forceFill(['status' => PhotoStatus::Failed])->save();
+        $first->forceFill(['status' => PhotoStatus::Failed])->save();
+        $this->album = $this->publishedAlbum('Vestuvės');
+        $this->accepted('IMG_3.jpg')->forceFill(['status' => PhotoStatus::Failed])->save();
+        AccountExport::query()->create(['account_id' => $this->account->id, 'reason' => ExportReason::Regular, 'requested_at' => now()])
+            ->forceFill(['ready_at' => now(), 'expires_at' => now()->addDay(), 'manifest_key' => 'e/x'])->save();
+
+        $this->screen()->assertSee(__('export.failed', ['title' => 'Vestuvės', 'count' => 2]))->assertSee(__('export.failed', ['title' => 'Vestuvės', 'count' => 1]));
     }
 
     #[TestWith(['email'])]

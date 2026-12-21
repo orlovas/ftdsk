@@ -44,7 +44,7 @@ final class ExportController extends Controller
             // Šių failų ZIP nėra: fotografas turi žinoti, kad jų archyve neras.
             'failed' => $export === null ? [] : (clone $kept)->whereNull('blocked_at')->withCount(['photos as failed_count' => fn ($photos) => $photos
                 ->whereNull('deleted_at')->whereNotNull('uploaded_seq')->where('status', PhotoStatus::Failed)])
-                ->get()->where('failed_count', '>', 0)->pluck('failed_count', 'title')->all(),
+                ->get()->where('failed_count', '>', 0)->map(fn (Album $album): array => ['title' => $album->title, 'count' => (int) $album->getAttribute('failed_count')])->all(),
             'nextAt' => DisplayTime::format($exports->nextRegularAt($account)),
         ]);
     }
@@ -118,7 +118,14 @@ final class ExportController extends Controller
     private function albums(Account $account): array
     {
         $albums = ExportPreparer::albums($account->id)->get();
-        $settled = Album::query()->whereKey($albums->modelKeys())->settled()->pluck('id')->flip();
+        // Pasikeitęs albumas naujų dalių laukia, kol nurims ir ateis ftdsk:reconcile-zips: iki tol eilutės dar rodo seną sudėtį.
+        // Lyginama su dalių laiku, kad ką tik pastatytos dalys neatrodytų pasenusios.
+        $minutes = (int) config('ftdsk.publication.quiet_minutes') + (int) config('ftdsk.zip.check_every_minutes');
+        $settled = Album::query()->whereKey($albums->modelKeys())->settled()
+            ->whereDoesntHave('photos', fn ($photos) => $photos->where('photos.updated_at', '>', now()->subMinutes($minutes))
+                ->where('photos.updated_at', '>=', ZipPart::query()->selectRaw('max(updated_at)')->whereColumn('zip_parts.album_id', 'photos.album_id')
+                    ->where('variant', ZipVariant::Original)->where('state', ZipPartState::Ready)))
+            ->pluck('id')->flip();
         $parts = ZipPart::query()->whereIn('album_id', $albums->modelKeys())->where('variant', ZipVariant::Original)
             ->whereIn('state', [ZipPartState::Ready, ZipPartState::Building])->orderBy('number')->get()->groupBy('album_id');
 
