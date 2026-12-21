@@ -473,6 +473,7 @@ return [
             'password' => "Sveiki! Nuotraukų galerija:\n:url\n\nGalerija apsaugota slaptažodžiu, jį atsiųsiu atskirai. Atidarę nuotrauką, galite ją išsaugoti.",
             'temporary' => "Sveiki! Nuotraukų galerija peržiūrai:\n:url\n\nSlaptažodį atsiųsiu atskirai. Galerija atidaryta iki :date.",
         ],
+        'message_pin' => 'Atsisiuntimui reikės PIN, jį atsiųsiu atskirai.', // RU: Для скачивания нужен PIN, пришлю отдельно.
     ],
 
     'gallery' => [

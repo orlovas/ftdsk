@@ -6,10 +6,12 @@ use App\Enums\AccessMode;
 use App\Enums\GuestEmailAsk;
 use App\Enums\Plan;
 use App\Enums\ZipVariant;
+use App\Models\Album;
 use App\Models\Photo;
 use App\Models\Preview;
 use App\Models\RawFile;
 use App\Models\ZipPart;
+use App\Services\GalleryAccess;
 use App\Services\RawTransitions;
 use App\Storage\PreviewStore;
 use App\Zip\ZipPartBuilder;
@@ -17,6 +19,7 @@ use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
@@ -207,6 +210,25 @@ class DownloadPinTest extends TestCase
         $this->enter('0427')->assertSessionHasNoErrors();
     }
 
+    public function test_changing_the_ipv6_network_inside_one_connection_gives_no_new_attempts(): void
+    {
+        // Namų ryšys gauna /56, tunelis – /48: keičiant /64, 10 000 variantų baigtųsi per kelias valandas.
+        for ($i = 0; $i < (int) config('ftdsk.download_pin.max_attempts'); $i++) {
+            $this->from6('2001:db8:1:'.dechex($i).'::1', '1111')->assertSessionHasErrors('pin');
+        }
+
+        $this->from6('2001:db8:1:ffff::1', '0427')->assertSessionHasErrors('pin');
+        $this->from6('2001:db8:2::1', '0427')->assertSessionHasNoErrors();
+    }
+
+    public function test_an_album_loaded_without_the_pin_column_is_an_error_not_an_open_gallery(): void
+    {
+        $partial = Album::query()->select(['id', 'slug', 'access_mode'])->findOrFail($this->album->id);
+
+        $this->expectException(LogicException::class);
+        app(GalleryAccess::class)->needsPin($partial, session()->driver(), single: false, web: false);
+    }
+
     public function test_the_right_pin_clears_the_attempts(): void
     {
         config(['ftdsk.download_pin.max_attempts' => 2]);
@@ -341,6 +363,11 @@ class DownloadPinTest extends TestCase
         $this->getJson($this->downloadUrlOf($this->photo))->assertJsonPath('error', 'download_pin_required');
         $this->enter('0427');
         $this->getJson($this->downloadUrlOf($this->photo))->assertForbidden()->assertJsonPath('error', 'download_email_required');
+
+        // Naršyklėje – tas pats: po PIN klausiama adreso, po adreso duodamas failas.
+        $this->get($this->downloadUrlOf($this->photo))->assertRedirect($this->urlOf($this->album))->assertSessionHas('guest_email_required');
+        $this->postJson(route('gallery.favorites.guest', $this->address()), ['email' => 'ona@example.test'])->assertOk();
+        $this->assertStringContainsString($this->photo->original_key, (string) $this->get($this->downloadUrlOf($this->photo))->headers->get('Location'));
     }
 
     public function test_a_closed_and_a_blocked_gallery_show_no_form(): void
@@ -375,6 +402,16 @@ class DownloadPinTest extends TestCase
     private function enter(mixed $pin): TestResponse
     {
         return $this->post($this->pinUrl(), ['pin' => $pin]);
+    }
+
+    /**
+     * @return TestResponse<Response>
+     */
+    private function from6(string $ip, string $pin): TestResponse
+    {
+        $this->flushSession();
+
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->post($this->pinUrl(), ['pin' => $pin]);
     }
 
     private function pinUrl(): string

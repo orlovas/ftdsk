@@ -6,7 +6,7 @@ return [
     'title' => 'PIN atsisiuntimui', // RU: PIN для скачивания
     'off' => 'Dabar: be PIN.', // RU: Сейчас: без PIN.
     'on' => 'Dabar: PIN :pin.', // RU: Сейчас: PIN …
-    'hint' => 'Be PIN svečiai mato galeriją ir žymi širdeles, bet nieko neatsisiunčia. PIN persiųsk klientui pats. Pakeitus PIN, svečiams reikės įvesti naująjį.', // RU: Без PIN гости видят галерею и ставят сердечки, но ничего не скачивают. PIN перешли клиенту сам. После смены PIN гостям нужно ввести новый.
+    'hint' => 'Be PIN svečiai mato galeriją ir žymi širdeles, bet nieko neatsisiunčia, nebent žemiau leisi kitaip. PIN persiųsk klientui pats. Pakeitus PIN, svečiams reikės įvesti naująjį.', // RU: Без PIN гости видят галерею и ставят сердечки, но ничего не скачивают, если ниже не разрешишь иначе. PIN перешли клиенту сам. После смены PIN гостям нужно ввести новый.
     'label' => 'PIN (:digits skaitmenys)', // RU: PIN (4 цифры)
     'more' => 'Daugiau nustatymų', // RU: Дополнительные настройки
     'singles_free' => 'Pavienes nuotraukas galima atsisiųsti be PIN', // RU: Одиночные фото можно скачать без PIN

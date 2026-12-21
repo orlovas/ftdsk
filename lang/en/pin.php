@@ -6,7 +6,7 @@ return [
     'title' => 'Download PIN',
     'off' => 'Now: no PIN.',
     'on' => 'Now: PIN :pin.',
-    'hint' => 'Without the PIN, guests can view the gallery and mark favorites but cannot download anything. Send the PIN to your client yourself. If you change it, guests will need to enter the new one.',
+    'hint' => 'Without the PIN, guests can view the gallery and mark favorites but cannot download anything unless you allow it below. Send the PIN to your client yourself. If you change it, guests will need to enter the new one.',
     'label' => 'PIN (:digits digits)',
     'more' => 'More settings',
     'singles_free' => 'Single photos can be downloaded without the PIN',

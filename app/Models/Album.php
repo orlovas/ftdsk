@@ -58,7 +58,7 @@ class Album extends Model
     /** Kaip stulpelių numatytosios: dar neperskaityta iš bazės eilutė neturi turėti null. */
     protected $attributes = [
         'sort_mode' => 'time', 'raw_for_guests' => false, 'guest_email_ask' => 'action',
-        'pin_singles_free' => false, 'pin_web_free' => false,
+        'download_pin_encrypted' => null, 'pin_singles_free' => false, 'pin_web_free' => false,
     ];
 
     protected $fillable = [

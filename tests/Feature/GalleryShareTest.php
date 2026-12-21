@@ -171,6 +171,21 @@ class GalleryShareTest extends TestCase
         $this->assertStringNotContainsString('išsaugoti', $message);
     }
 
+    public function test_the_message_mentions_the_download_pin_without_revealing_it(): void
+    {
+        $album = $this->albumWithPhoto();
+        $album->forceFill(['download_pin_encrypted' => '7391'])->save();
+
+        $message = $this->share($album)->assertOk()->json('message');
+
+        $this->assertSame(__('ftdsk.share.message.open', ['url' => $this->urlOf($album)]).' '.__('ftdsk.share.message_pin'), $message);
+        $this->assertStringNotContainsString('7391', $message);
+
+        // Laikinas slaptažodis atsisiųsti neleidžia (D-139), todėl apie PIN nekalbama.
+        $album->forceFill(['access_mode' => AccessMode::Temporary, 'temp_password_hash' => Hash::make('perziurai'), 'temp_password_expires_at' => now()->addDay()])->save();
+        $this->assertStringNotContainsString('PIN', $this->share($album)->json('message'));
+    }
+
     public function test_a_gallery_closed_to_guests_gets_no_client_message(): void
     {
         $album = $this->albumWithPhoto();

@@ -514,6 +514,7 @@ return [
             'password' => "Hello! Photo gallery:\n:url\n\nThe gallery is password protected; I will send the password separately. When you open a photo, you can save it.",
             'temporary' => "Hello! Photo gallery for viewing:\n:url\n\nI will send the password separately. The gallery is open until :date.",
         ],
+        'message_pin' => 'Downloading needs a PIN; I will send it separately.',
     ],
 
     'devices' => [

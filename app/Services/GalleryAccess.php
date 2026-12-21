@@ -9,6 +9,7 @@ use App\Support\Limits;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use LogicException;
 
 /**
  * Viena vieta, kuri sprendžia, ką svečias gali su paskelbta galerija (D-131, D-132, D-139). Įvestas teisingas
@@ -197,10 +198,19 @@ class GalleryAccess
         return 'gallery_pin.'.$album->id;
     }
 
-    /** PIN šifras, kaip jis guli bazėje (neiššifruotas); null – PIN išjungtas. */
+    /**
+     * PIN šifras, kaip jis guli bazėje (neiššifruotas); null – PIN išjungtas. Albumas, užkrautas be šio stulpelio, – klaida, o
+     * ne „be PIN“: kitaip susiaurinta užklausa tyliai atidarytų atsisiuntimus.
+     */
     private function pinCipher(Album $album): ?string
     {
-        $cipher = $album->getAttributes()['download_pin_encrypted'] ?? null;
+        $attributes = $album->getAttributes();
+
+        if (! array_key_exists('download_pin_encrypted', $attributes)) {
+            throw new LogicException('The album was loaded without its download PIN.');
+        }
+
+        $cipher = $attributes['download_pin_encrypted'];
 
         return is_string($cipher) ? $cipher : null;
     }
