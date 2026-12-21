@@ -47,7 +47,7 @@ class RegisterTest extends TestCase
             ->assertSee('name="terms"', false)
             ->assertSee('name="started"', false)
             ->assertSee('name="'.HumanCheck::HONEYPOT.'"', false)
-            ->assertSee(route('beta.terms'), false);
+            ->assertSee(route('legal.terms'), false);
     }
 
     public function test_an_english_visitor_gets_the_english_form_and_an_english_account(): void

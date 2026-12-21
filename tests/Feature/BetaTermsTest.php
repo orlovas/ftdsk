@@ -83,7 +83,7 @@ class BetaTermsTest extends TestCase
 
         $this->get(route('invite.show', ['token' => $issued['token']]))
             ->assertOk()
-            ->assertSeeInOrder(['href="'.route('beta.terms').'"', '<button'], false);
+            ->assertSeeInOrder(['href="'.route('legal.terms').'"', '<button'], false);
     }
 
     public function test_activating_an_invite_records_the_acceptance_of_the_terms(): void

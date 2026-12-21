@@ -934,6 +934,8 @@ return [
         'demo_url' => env('LANDING_DEMO_URL') ?: null,
         'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,
         'company_code' => env('LANDING_COMPANY_CODE') ?: null,
+        // Buveinės adresas teisiniuose puslapiuose (:address, 24-LEGAL-PROD.md). Tik iš aplinkos.
+        'company_address' => env('LANDING_COMPANY_ADDRESS') ?: null,
         'contact_name' => env('LANDING_CONTACT_NAME') ?: null,
         'contact_phone' => env('LANDING_CONTACT_PHONE') ?: null,
         'contact_email' => env('LANDING_CONTACT_EMAIL', 'hello@jodians.com') ?: null,

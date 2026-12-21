@@ -105,7 +105,7 @@
             <div>
                 <label class="choice__label">
                     <input type="checkbox" name="terms" value="1" @checked(old('terms')) @error('terms') aria-invalid="true" @enderror>
-                    <span>{{ __('billing.consent.terms') }} <a class="link" href="{{ route('beta.terms') }}" target="_blank" rel="noopener">{{ __('billing.terms_link') }}</a></span>
+                    <span>{{ __('billing.consent.terms') }} <a class="link" href="{{ route('legal.terms') }}" target="_blank" rel="noopener">{{ __('billing.terms_link') }}</a></span>
                 </label>
                 @error('terms')
                     <p class="error" role="alert">{{ $message }}</p>
