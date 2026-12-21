@@ -120,14 +120,19 @@ final class PlanExpirer
      */
     private function queueEndNotice(Account $account): void
     {
-        if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null) {
+        // Pratęsiamas pats (vebhukas apie apmokėjimą vėluoja): „baigėsi“ jam netiesa, kaip ir notify().
+        if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null || $this->renewal->renews($account)) {
             return;
         }
 
         $key = 'plan-notice:'.$account->id.':'.$account->plan_until->format('Y-m-d').':0';
-        if (Cache::add($key, true, Carbon::now()->addDays(3))) {
-            SendPlanNotice::dispatch($account->id, 0)->afterCommit();
-        }
+        $id = $account->id;
+        // Raktas užimamas tik po sėkmingos transakcijos: nepavykus perkėlimui, kitas paleidimas laišką dar išsiųs.
+        DB::afterCommit(function () use ($key, $id): void {
+            if (Cache::add($key, true, Carbon::now()->addDays(3))) {
+                SendPlanNotice::dispatch($id, 0);
+            }
+        });
     }
 
     private function notifyRawErasing(): int

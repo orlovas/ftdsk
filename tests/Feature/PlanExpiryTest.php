@@ -211,6 +211,17 @@ class PlanExpiryTest extends TestCase
         });
     }
 
+    public function test_a_renewing_subscription_gets_no_end_notice_when_the_payment_webhook_is_late(): void
+    {
+        Mail::fake();
+        $renewing = $this->plus('pratesiama', Carbon::now()->subHour());
+        $renewing->forceFill(['stripe_subscription_id' => 'sub_test', 'subscription_status' => 'active', 'subscription_cancel_at' => null])->save();
+
+        app(PlanExpirer::class)->expire();
+
+        Mail::assertNothingSent();
+    }
+
     public function test_without_the_purchase_the_letters_name_the_contact_address(): void
     {
         Mail::fake();

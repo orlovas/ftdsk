@@ -12,7 +12,7 @@ class ExpirePlans extends Command
 {
     protected $signature = 'ftdsk:expire-plans';
 
-    protected $description = 'Perkelia pasibaigusį ftdsk+ į Free ir išsiunčia laiškus prieš pabaigą';
+    protected $description = 'Perkelia pasibaigusį ftdsk+ į Free ir išsiunčia laiškus prieš pabaigą (30, 7 d.) ir pabaigos dieną';
 
     public function handle(PlanExpirer $expirer): int
     {
