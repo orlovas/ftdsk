@@ -70,7 +70,8 @@ final class SubscriptionManager
             $locked = $this->lock($account);
             $id = $this->liveId($locked);
 
-            if ($locked->subscription_cancel_at === null
+            // Pabaiga jau atėjo (atšaukta iškart) – Stripe tokios nebetęsia, nors customer.subscription.deleted dar negautas.
+            if ($locked->subscription_cancel_at?->isFuture() !== true
                 || $locked->payment_disputed_at !== null
                 || in_array($locked->subscription_status, ['trialing', 'unpaid'], true)
                 || $locked->plan_until === null

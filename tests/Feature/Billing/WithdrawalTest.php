@@ -18,6 +18,7 @@ use App\Support\StripeRefund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\FakeAlertChannel;
 use Tests\Support\FakePaymentGateway;
@@ -62,7 +63,7 @@ class WithdrawalTest extends TestCase
             'stripe_customer_id' => 'cus_1', 'stripe_subscription_id' => 'sub_1',
             'subscription_interval' => 'month', 'subscription_status' => 'active',
         ])->save();
-        $this->invoice = InvoiceFixtures::invoice($this->account, ['stripe_invoice_id' => 'in_1', 'stripe_charge_id' => null, 'issued_at' => self::PAID]);
+        $this->invoice = InvoiceFixtures::invoice($this->account, ['service_from' => '2027-04-12', 'service_to' => '2027-05-12', 'stripe_invoice_id' => 'in_1', 'stripe_charge_id' => null, 'issued_at' => self::PAID]);
         $this->gateway->firstPayments['sub_1'] = self::payment(1990, '2027-05-12 09:00:00');
     }
 
@@ -195,7 +196,8 @@ class WithdrawalTest extends TestCase
         $this->assertSame([], $this->gateway->withdrawalRefunds);
         $this->assertSame([['sub_1', true]], $this->gateway->cancellations);
         $this->assertEquals(Carbon::parse('2027-05-12 09:00:00', 'UTC'), $this->account->refresh()->plan_until);
-        $this->assertNoWithdrawalLeft();
+        // Kol customer.subscription.deleted negautas, tęsti nėra ko: Stripe pusėje jau atšaukta.
+        $this->page()->assertDontSee(route('app.billing.withdraw'), false)->assertDontSee(route('app.billing.resume'), false);
     }
 
     public function test_when_the_first_charge_failed_the_withdrawal_stops_the_attempts_and_the_grace_period(): void
@@ -351,6 +353,20 @@ class WithdrawalTest extends TestCase
         $this->assertStringContainsString('plan_until neliestas', $this->channel()->messages[0]);
     }
 
+    #[TestWith(['2027-12-31 23:59:59'])]
+    #[TestWith(['2027-05-17 09:00:00'])]
+    public function test_a_late_refund_event_does_not_end_a_plan_given_after_the_withdrawal(string $until): void
+    {
+        // Sutarta ranka arba naujas pirkimas, kurio invoice.paid aplenkė customer.subscription.created (id dar tuščias).
+        $this->withdraw();
+        $this->account->refresh()->forceFill(['plan' => Plan::Plus, 'plan_until' => $until])->save();
+
+        $this->refundEvent(1990)->assertOk();
+
+        $this->assertEquals(Carbon::parse($until, 'UTC'), $this->account->refresh()->plan_until);
+        $this->assertSame(1, Invoice::query()->where('kind', InvoiceKind::CreditNote)->count());
+    }
+
     public function test_a_late_active_event_does_not_bring_the_withdrawn_subscription_back(): void
     {
         $this->withdraw();
@@ -464,11 +480,6 @@ class WithdrawalTest extends TestCase
     private function subscriptionEvent(string $id): void
     {
         $this->stripeEvent('customer.subscription.updated', ['id' => $id, 'object' => 'subscription', 'customer' => 'cus_1', 'status' => 'active'])->assertOk();
-    }
-
-    private function assertNoWithdrawalLeft(): void
-    {
-        $this->page()->assertDontSee(route('app.billing.withdraw'), false);
     }
 
     private function channel(): FakeAlertChannel

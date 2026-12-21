@@ -55,7 +55,7 @@ final class SubscriptionOverview
             'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : $this->text('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
             'pending' => $pending,
             'canCancel' => $live && ! $cancelled,
-            'canResume' => $live && $cancelled && $account->payment_disputed_at === null && ! in_array($account->subscription_status, ['trialing', 'unpaid'], true) && $account->plan_until !== null && ! $account->plan_until->isPast(),
+            'canResume' => $live && $account->subscription_cancel_at?->isFuture() === true && $account->payment_disputed_at === null && ! in_array($account->subscription_status, ['trialing', 'unpaid'], true) && $account->plan_until !== null && ! $account->plan_until->isPast(),
             'canCard' => $live && $account->stripe_customer_id !== null,
             'switchTo' => $live && ! $cancelled && ! $trialing && $account->subscription_status === 'active' && $pending === null
                 ? ($interval === BillingInterval::Month ? BillingInterval::Year->value : BillingInterval::Month->value)

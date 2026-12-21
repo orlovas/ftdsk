@@ -71,19 +71,25 @@ final class RefundHandler implements WebhookHandler
         $this->alert($about.$done.match (true) {
             $refund->withdrawnSubscriptionId === null => 'Patikrink plan_until.',
             $this->finishWithdrawal($original, $refund->withdrawnSubscriptionId) => 'Klientas atsisakė per 14 dienų, ftdsk+ baigtas.',
-            default => 'Klientas atsisakė per 14 dienų, bet paskyros nėra arba joje jau kita prenumerata: plan_until neliestas.',
+            default => 'Klientas atsisakė per 14 dienų, bet paskyros nėra arba jos ftdsk+ jau kitas: plan_until neliestas.',
         }, $chargeId);
     }
 
     /**
      * Įprastai kabinetas jau viską užbaigė ir čia niekas nepasikeičia. Paskyra – pagal sąskaitą, ne pagal prenumeratos id: jei po
-     * grąžinimo pirmas atėjo customer.subscription.deleted, id jau išvalytas, o planas dar galioja.
+     * grąžinimo pirmas atėjo customer.subscription.deleted, id jau išvalytas, o planas dar galioja. Bet be id galiojantis planas
+     * gali būti ir naujas (kitas pirkimas, sutarta ranka), todėl baigiamas tik tas, kurį davė ši sąskaita – pagal pabaigos dieną.
      */
     private function finishWithdrawal(Invoice $original, string $subscriptionId): bool
     {
         $account = Account::query()->lockForUpdate()->find($original->account_id);
 
         if ($account === null || ! in_array($account->stripe_subscription_id, [null, $subscriptionId], true)) {
+            return false;
+        }
+
+        if ($account->stripe_subscription_id === null && $account->plan_until?->isFuture() === true
+            && $account->plan_until->copy()->utc()->toDateString() !== $original->service_to->toDateString()) {
             return false;
         }
 
