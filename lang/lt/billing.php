@@ -53,4 +53,14 @@ return [
     ],
     // RU: «Перейти к оплате»
     'submit' => 'Pereiti prie mokėjimo',
+    'error' => [
+        // RU: «Заполни это поле.»
+        'required' => 'Užpildyk šį laukelį.',
+        // RU: «Проверь это поле: значение не подходит.»
+        'invalid' => 'Patikrink šį laukelį: reikšmė netinka.',
+        // RU: «Нужно согласие с условиями и политикой приватности.»
+        'terms' => 'Reikia sutikti su sąlygomis ir privatumo politika.',
+        // RU: «Отметка нужна, чтобы начать оказывать услугу сразу.»
+        'immediate_start' => 'Šios žymos reikia, kad paslaugą pradėtume teikti iš karto.',
+    ],
 ];
