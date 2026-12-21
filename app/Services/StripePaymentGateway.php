@@ -83,17 +83,19 @@ final class StripePaymentGateway implements PaymentGateway
         $data = $this->stripe('return the subscription', fn (StripeClient $client): mixed => $client->subscriptions->retrieve($subscriptionId, ['expand' => ['default_payment_method', 'schedule']])->toArray());
         $brand = Arr::get($data, 'default_payment_method.card.brand');
         $last4 = Arr::get($data, 'default_payment_method.card.last4');
+        $amount = Arr::get($data, 'items.data.0.price.unit_amount');
+        $amount = is_int($amount) ? $amount : null;
 
         foreach ((array) Arr::get($data, 'schedule.phases', []) as $phase) {
             $start = Arr::get($phase, 'start_date');
             $price = Arr::get($phase, 'items.0.price');
 
             if (is_int($start) && $start > time() && is_string($price)) {
-                return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, $price, $start);
+                return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, $price, $start, $amount);
             }
         }
 
-        return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null);
+        return new SubscriptionDetails(is_string($brand) ? $brand : null, is_string($last4) ? $last4 : null, null, null, $amount);
     }
 
     public function cancelSubscription(string $subscriptionId, bool $immediately): void

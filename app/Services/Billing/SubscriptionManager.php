@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionManager
 {
-    private const array CANCELLABLE = ['trialing', 'active', 'past_due', 'unpaid'];
+    public const array CANCELLABLE = ['trialing', 'active', 'past_due', 'unpaid'];
 
     public function __construct(private readonly PaymentGateway $gateway, private readonly CheckoutPlanner $planner) {}
 
