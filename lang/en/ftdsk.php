@@ -266,6 +266,15 @@ return [
             'wrong' => 'Incorrect password.',
             'too_many' => 'Too many attempts. Try again in :minutes min.',
         ],
+        'pin' => [
+            // Download PIN (D-446…D-449).
+            'lead' => 'Enter the PIN to download photos. Ask the photographer for it.',
+            'label' => 'PIN',
+            'submit' => 'Continue',
+            'wrong' => 'Incorrect PIN.',
+            'too_many' => 'Too many attempts. Try again in :minutes min.',
+            'web' => 'Download “Web size” without the PIN',
+        ],
         'closed' => 'This gallery is closed: the photographer is not sharing it right now.',
         'locale' => [
             'label' => 'Language',

@@ -22,6 +22,7 @@ return [
         // Svečio širdelės galerijoje (docs/favorites.md).
         'email_required' => 'Įrašyk savo el. paštą, kad pažymėtum nuotraukas.',
         'download_email_required' => 'Įrašyk savo el. paštą, kad galėtum atsisiųsti nuotraukas.',
+        'download_pin_required' => 'Įvesk PIN, kad galėtum atsisiųsti nuotraukas.', // RU: Введи PIN, чтобы скачать фото.
         'invalid_email' => 'Patikrink el. pašto adresą.',
         'favorites_unavailable' => 'Šioje galerijoje žymėti nuotraukų negalima.',
         'guests_full' => 'Šioje galerijoje nebegalima pridėti naujų svečių. Parašyk fotografui.',

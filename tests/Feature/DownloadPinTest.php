@@ -140,7 +140,7 @@ class DownloadPinTest extends TestCase
         config(['ftdsk.download_pin.max_attempts' => 100]);
 
         foreach (['0428', '9999', '427', '', '04270', 'abcd', ['0427']] as $wrong) {
-            $this->enter($wrong)->assertRedirect($this->pinUrl())->assertSessionHasErrors(['pin' => __('pin.guest.wrong')]);
+            $this->enter($wrong)->assertRedirect($this->pinUrl())->assertSessionHasErrors(['pin' => __('ftdsk.gallery.pin.wrong')]);
             $this->assertArrayNotHasKey('pin', (array) session('_old_input'));
         }
 
@@ -190,11 +190,11 @@ class DownloadPinTest extends TestCase
     public function test_after_too_many_attempts_even_the_right_pin_is_refused_until_the_time_passes(): void
     {
         for ($i = 0; $i < (int) config('ftdsk.download_pin.max_attempts'); $i++) {
-            $this->enter('1111')->assertSessionHasErrors(['pin' => __('pin.guest.wrong')]);
+            $this->enter('1111')->assertSessionHasErrors(['pin' => __('ftdsk.gallery.pin.wrong')]);
         }
 
         $minutes = (int) config('ftdsk.download_pin.decay_seconds') / 60;
-        $this->enter('0427')->assertSessionHasErrors(['pin' => __('pin.guest.too_many', ['minutes' => $minutes])]);
+        $this->enter('0427')->assertSessionHasErrors(['pin' => __('ftdsk.gallery.pin.too_many', ['minutes' => $minutes])]);
 
         // Nauja sesija (išvalyti slapukai) naujų bandymų neduoda, kitas tinklas – duoda.
         $this->flushSession();

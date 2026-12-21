@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Hash;
  * Viena vieta, kuri sprendžia, ką svečias gali su paskelbta galerija (D-131, D-132, D-139). Įvestas teisingas
  * slaptažodis įsimenamas sesijoje kaip slaptažodžio maišos atspaudas: fotografui pakeitus slaptažodį ar režimą,
  * atspaudas nebesutampa ir svečias vėl turi įvesti naują slaptažodį.
+ *
+ * Atsisiuntimo PIN (D-446…D-449) – papildoma sąlyga virš of(): ji tik atima, niekada neprideda. Todėl needsPin() klausiama
+ * tik svečio, kuriam of() jau leido atsisiųsti, o laikinas slaptažodis (D-139) lieka „tik peržiūra“ ir žinant PIN.
  */
 class GalleryAccess
 {
@@ -43,8 +46,8 @@ class GalleryAccess
     /**
      * Ar svečias gali žymėti širdelėmis (D-282): kas galeriją mato. Laikinas slaptažodis irgi tinka: žymos failų
      * neatveria, o D-139 „tik peržiūra“ riboja atsisiuntimą, ne žymėjimą (patikslinimas, ADR PROPOSED). Pasibaigus
-     * laikinam slaptažodžiui galerija uždaryta, todėl žymų nepriima. Atsisiuntimo teisės nereikia: PIN ateityje
-     * širdelių nestabdys (P1). $album lieka parašyje: taisyklė gali vėl priklausyti nuo galerijos nustatymų.
+     * laikinam slaptažodžiui galerija uždaryta, todėl žymų nepriima. Atsisiuntimo teisės nereikia: PIN
+     * širdelių nestabdo (P1). $album lieka parašyje: taisyklė gali vėl priklausyti nuo galerijos nustatymų.
      */
     public function acceptsMarks(Album $album, GuestAccess $access): bool
     {
@@ -63,6 +66,42 @@ class GalleryAccess
         }
 
         $session->put($this->sessionKey($album), $this->fingerprint($hash));
+
+        return true;
+    }
+
+    /**
+     * Ar šiam atsisiuntimui svečias dar turi įvesti PIN. Numatyta – uždaryta viskas (P1); du fotografo jungikliai (P2)
+     * atleidžia tik savo dalį: $single – viena nuotrauka (bet kurio dydžio), $web – web dydis (vienos nuotraukos ar ZIP).
+     * RAW nėra nei viena, nei kita, todėl jam PIN reikia visada.
+     */
+    public function needsPin(Album $album, Session $session, bool $single, bool $web): bool
+    {
+        $cipher = $this->pinCipher($album);
+
+        if ($cipher === null || ($single && $album->pin_singles_free) || ($web && $album->pin_web_free)) {
+            return false;
+        }
+
+        $remembered = $session->get($this->pinSessionKey($album));
+
+        return ! is_string($remembered) || ! hash_equals($this->fingerprint($cipher), $remembered);
+    }
+
+    /**
+     * Tikrina svečio įvestą PIN ir, jei jis teisingas, įsimena sesijoje. Įsimenamas šifro atspaudas, ne PIN: keturis
+     * skaitmenis iš paprastos maišos atspėtų bet kas, o šifras pasikeičia kiekvieną kartą, kai fotografas nustato kitą PIN,
+     * todėl senas leidimas baigiasi savaime. Bandymų ribą ir teisę atsisiųsti tikrina kviečiantysis.
+     */
+    public function unlockDownloads(Album $album, Session $session, string $pin): bool
+    {
+        $cipher = $this->pinCipher($album);
+
+        if ($cipher === null || $pin === '' || ! hash_equals((string) $album->download_pin_encrypted, $pin)) {
+            return false;
+        }
+
+        $session->put($this->pinSessionKey($album), $this->fingerprint($cipher));
 
         return true;
     }
@@ -151,6 +190,19 @@ class GalleryAccess
     private function sessionKey(Album $album): string
     {
         return 'gallery_access.'.$album->id;
+    }
+
+    private function pinSessionKey(Album $album): string
+    {
+        return 'gallery_pin.'.$album->id;
+    }
+
+    /** PIN šifras, kaip jis guli bazėje (neiššifruotas); null – PIN išjungtas. */
+    private function pinCipher(Album $album): ?string
+    {
+        $cipher = $album->getAttributes()['download_pin_encrypted'] ?? null;
+
+        return is_string($cipher) ? $cipher : null;
     }
 
     private function fingerprint(string $hash): string

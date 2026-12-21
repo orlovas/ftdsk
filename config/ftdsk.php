@@ -481,9 +481,12 @@ return [
         'temporary_max_days' => 90,
     ],
 
-    // PIN atsisiuntimui (P3): kiek skaitmenų.
+    // PIN atsisiuntimui (P3). Bandymai – vienai galerijai iš vieno tinklo (kaip slaptažodžio): išvalius slapukus nauja sesija
+    // naujų bandymų neduoda. 5 per 15 min. – iki 480 per parą iš 10 000 galimų.
     'download_pin' => [
         'digits' => 4,
+        'max_attempts' => 5,
+        'decay_seconds' => 15 * 60,
     ],
 
     /*
