@@ -481,6 +481,11 @@ return [
         'temporary_max_days' => 90,
     ],
 
+    // PIN atsisiuntimui (P3): kiek skaitmenų.
+    'download_pin' => [
+        'digits' => 4,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Peržiūrų saugykla

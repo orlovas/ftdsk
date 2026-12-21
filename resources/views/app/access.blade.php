@@ -67,4 +67,6 @@
             <button class="button" type="submit">{{ __('ftdsk.access.save') }}</button>
         </div>
     </form>
+
+    @include('app._download-pin')
 @endsection

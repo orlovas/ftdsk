@@ -35,8 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laikinas galerijos slaptažodis po klaidingos formos negrįžta į sesiją atviru tekstu (kaip „password“).
-        // Administratoriaus TOTP kodas (prisijungimas, veiksmo patvirtinimas) – taip pat.
-        $exceptions->dontFlash(['temporary_password', 'code']);
+        // Administratoriaus TOTP kodas (prisijungimas, veiksmo patvirtinimas) ir atsisiuntimo PIN – taip pat.
+        $exceptions->dontFlash(['temporary_password', 'code', 'pin']);
 
         // API atsako savo formatu (docs/api.md), todėl jo taisyklės eina pirmos.
         $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('api/*')

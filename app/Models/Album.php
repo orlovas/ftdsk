@@ -37,6 +37,9 @@ use Illuminate\Support\Collection;
  * @property string|null $blocked_report_id
  * @property bool $raw_for_guests
  * @property GuestEmailAsk $guest_email_ask
+ * @property string|null $download_pin_encrypted
+ * @property bool $pin_singles_free
+ * @property bool $pin_web_free
  * @property Carbon|null $created_at
  * @property int|null $photos_uploading
  * @property int|null $photos_processing
@@ -53,7 +56,10 @@ class Album extends Model
     public const TITLE_LENGTH = 200;
 
     /** Kaip stulpelių numatytosios: dar neperskaityta iš bazės eilutė neturi turėti null. */
-    protected $attributes = ['sort_mode' => 'time', 'raw_for_guests' => false, 'guest_email_ask' => 'action'];
+    protected $attributes = [
+        'sort_mode' => 'time', 'raw_for_guests' => false, 'guest_email_ask' => 'action',
+        'pin_singles_free' => false, 'pin_web_free' => false,
+    ];
 
     protected $fillable = [
         'account_id',
@@ -63,13 +69,14 @@ class Album extends Model
     ];
 
     /**
-     * Slaptažodžių maišos niekur neturi patekti į JSON ar žurnalus.
+     * Slaptažodžių maišos ir PIN niekur neturi patekti į JSON ar žurnalus.
      *
      * @var list<string>
      */
     protected $hidden = [
         'password_hash',
         'temp_password_hash',
+        'download_pin_encrypted',
     ];
 
     /**
@@ -88,6 +95,10 @@ class Album extends Model
             'blocked_at' => 'datetime',
             'raw_for_guests' => 'boolean',
             'guest_email_ask' => GuestEmailAsk::class,
+            // Skaitoma – jau iššifruotas PIN, bazėje – tik šifras.
+            'download_pin_encrypted' => 'encrypted',
+            'pin_singles_free' => 'boolean',
+            'pin_web_free' => 'boolean',
         ];
     }
 
