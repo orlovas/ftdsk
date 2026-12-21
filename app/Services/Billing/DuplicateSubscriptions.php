@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
  * Antra prenumerata iš dviejų skirtukų (D-491): paliekama ankstesnė pagal Stripe `created` (lygiu atveju – jau užrašytoji),
  * kita atšaukiama iškart su pilnu grąžinimu, operatoriui – žinutė. Mūsų sąskaita už perteklių neišduodama (InvoicePaidHandler
  * praleidžia svetimos prenumeratos sąskaitas). Jei perteklius jau buvo užrašytas paskyroje (jo invoice.paid atėjo pirmas) ir
- * sąskaita galėjo būti išduota, kreditinio dokumento nekuriame: tai withdrawal-refund, operatoriui sakoma patikrinti.
+ * sąskaita išduota, kreditinį dokumentą visai sumai išduoda RefundHandler, kai ateina charge.refunded (D-497).
  *
  * Mirusi (`canceled`, `incomplete_expired`) arba neapmokėta (`incomplete`) užrašytoji prenumerata niekada nenugali gyvos:
  * naujoji ją pakeičia. `incomplete` uždaroma per cancelDuplicateSubscription (už neapmokėtą grąžinti nėra ko; jei per TOCTOU
@@ -56,7 +56,7 @@ final class DuplicateSubscriptions
 
             if ($refunded) {
                 $this->alerts->send(
-                    'Dubliuota Stripe prenumerata '.$stored.' atšaukta, pinigai grąžinti. Ji buvo incomplete, bet spėjo apsimokėti: patikrink, ar išduota sąskaita.',
+                    'Dubliuota Stripe prenumerata '.$stored.' atšaukta, pinigai grąžinti. Ji buvo incomplete, bet spėjo apsimokėti; jei sąskaita išduota, kreditinė išrašoma pati.',
                     'Could not deliver the duplicate subscription alert.',
                     ['subscription' => $stored],
                 );
@@ -86,7 +86,7 @@ final class DuplicateSubscriptions
 
         $this->alerts->send(
             'Dubliuota Stripe prenumerata '.$extra.' atšaukta'.($refunded ? ', pinigai grąžinti' : '').'.'
-            .($storedIsEarlier ? '' : ' Ji jau buvo užrašyta paskyroje: patikrink, ar išduota sąskaita (kreditinė – withdrawal-refund).'.$intervalNote),
+            .($storedIsEarlier ? '' : ' Ji jau buvo užrašyta paskyroje: jei sąskaita išduota, kreditinė išrašoma pati.'.$intervalNote),
             'Could not deliver the duplicate subscription alert.',
             ['subscription' => $extra],
         );
