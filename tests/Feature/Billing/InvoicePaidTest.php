@@ -348,16 +348,82 @@ class InvoicePaidTest extends TestCase
         $reversedPeriod = new StripeInvoice('in_rev', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 300, 200, 'price_m', null, null, null, null);
         $equalPeriod = new StripeInvoice('in_eq', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 200, 200, 'price_m', null, null, null, null);
 
-        foreach ([$usd, $missingStart, $reversedPeriod, $equalPeriod] as $bad) {
+        $cases = [
+            [$usd, 'Invoice currency must be EUR: in_usd'],
+            [$missingStart, 'Invoice service period is required and valid: in_nostart'],
+            [$reversedPeriod, 'Invoice service period is required and valid: in_rev'],
+            [$equalPeriod, 'Invoice service period is required and valid: in_eq'],
+        ];
+
+        foreach ($cases as [$bad, $message]) {
             try {
                 $issuer->issue($this->account, $bad, BillingInterval::Month);
                 $this->fail('Invalid invoice must be refused: '.$bad->id);
-            } catch (InvalidArgumentException) {
-                $this->addToAssertionCount(1);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame($message, $e->getMessage());
             }
         }
 
         $this->assertSame(0, Invoice::query()->count());
+    }
+
+    public function test_invoice_issuer_accepts_lowercase_eur_and_applies_buyer_fallbacks(): void
+    {
+        $issuer = app(InvoiceIssuer::class);
+        $this->profile(['country' => 'DE', 'name' => 'Kunde GmbH']);
+
+        $fromProfile = $issuer->issue(
+            $this->account,
+            new StripeInvoice('in_lower_eur', 'cus_1', 'sub_1', null, 1990, 'eur', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, 'stripe@example.test', 'Stripe Name'),
+            BillingInterval::Month,
+        );
+        $this->assertNotNull($fromProfile);
+        $this->assertSame('EUR', $fromProfile->currency);
+        $this->assertSame('DE', $fromProfile->buyer_country);
+        $this->assertSame('Kunde GmbH', $fromProfile->buyer_name);
+        $this->assertSame('photo@example.test', $fromProfile->buyer_email);
+
+        BillingProfile::query()->whereKey($this->account->id)->delete();
+
+        $fromAccount = $issuer->issue(
+            $this->account,
+            new StripeInvoice('in_fb_account', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, 'stripe@example.test', 'Stripe Ignored'),
+            BillingInterval::Month,
+        );
+        $this->assertNotNull($fromAccount);
+        $this->assertSame('photo@example.test', $fromAccount->buyer_name);
+        $this->assertSame('photo@example.test', $fromAccount->buyer_email);
+        $this->assertSame('LT', $fromAccount->buyer_country);
+
+        $this->account->forceFill(['email' => null])->save();
+
+        $fromCustomerName = $issuer->issue(
+            $this->account,
+            new StripeInvoice('in_fb_name', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, 'stripe@example.test', 'Stripe Vardas'),
+            BillingInterval::Month,
+        );
+        $this->assertNotNull($fromCustomerName);
+        $this->assertSame('Stripe Vardas', $fromCustomerName->buyer_name);
+        $this->assertSame('stripe@example.test', $fromCustomerName->buyer_email);
+        $this->assertSame('LT', $fromCustomerName->buyer_country);
+
+        $fromEmail = $issuer->issue(
+            $this->account,
+            new StripeInvoice('in_fb_email', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, 'only@example.test', null),
+            BillingInterval::Month,
+        );
+        $this->assertNotNull($fromEmail);
+        $this->assertSame('only@example.test', $fromEmail->buyer_name);
+        $this->assertSame('only@example.test', $fromEmail->buyer_email);
+
+        $fromDash = $issuer->issue(
+            $this->account,
+            new StripeInvoice('in_fb_dash', 'cus_1', 'sub_1', null, 1990, 'EUR', 'subscription_cycle', 1, 100, 200, 'price_m', null, null, null, null),
+            BillingInterval::Month,
+        );
+        $this->assertNotNull($fromDash);
+        $this->assertSame('-', $fromDash->buyer_name);
+        $this->assertSame('', $fromDash->buyer_email);
     }
 
     public function test_a_non_eur_paid_invoice_rolls_back_and_does_not_move_plan_until(): void
