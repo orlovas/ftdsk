@@ -175,12 +175,12 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:billing-checkout')->name('app.billing.checkout');
     Route::get('/billing/return', [BillingController::class, 'returned'])->name('app.billing.return');
-    // Prenumeratos kabinetas: atšaukti, tęsti, kortelė, mėnuo ↔ metai. Tos pačios vėliavos kaip pirkimas; planą čia nekeičiame.
-    Route::post('/billing/cancel', [BillingSubscriptionController::class, 'cancel'])->name('app.billing.cancel');
-    Route::post('/billing/resume', [BillingSubscriptionController::class, 'resume'])->name('app.billing.resume');
+    // Prenumeratos kabinetas: atšaukti, tęsti, kortelė, mėnuo ↔ metai. Tos pačios vėliavos ir užklausų riba kaip pirkimas; planą čia nekeičiame.
+    Route::post('/billing/cancel', [BillingSubscriptionController::class, 'cancel'])->middleware('throttle:billing-checkout')->name('app.billing.cancel');
+    Route::post('/billing/resume', [BillingSubscriptionController::class, 'resume'])->middleware('throttle:billing-checkout')->name('app.billing.resume');
     Route::post('/billing/card', [BillingSubscriptionController::class, 'card'])->middleware('throttle:billing-checkout')->name('app.billing.card');
-    Route::post('/billing/interval', [BillingSubscriptionController::class, 'interval'])->name('app.billing.interval');
-    Route::post('/billing/interval/revert', [BillingSubscriptionController::class, 'revert'])->name('app.billing.interval.revert');
+    Route::post('/billing/interval', [BillingSubscriptionController::class, 'interval'])->middleware('throttle:billing-checkout')->name('app.billing.interval');
+    Route::post('/billing/interval/revert', [BillingSubscriptionController::class, 'revert'])->middleware('throttle:billing-checkout')->name('app.billing.interval.revert');
 
     Route::get('/devices', [DeviceController::class, 'index'])->name('app.devices');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('app.devices.revoke');

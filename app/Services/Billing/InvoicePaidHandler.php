@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Services\InvoiceIssuer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
@@ -26,7 +27,11 @@ final class InvoicePaidHandler implements WebhookHandler
 {
     private const int YEARLY_PERIOD_DAYS = 40;
 
-    public function __construct(private readonly BillingAccounts $accounts, private readonly InvoiceIssuer $issuer) {}
+    public function __construct(
+        private readonly BillingAccounts $accounts,
+        private readonly InvoiceIssuer $issuer,
+        private readonly AfterCommitAlerts $alerts,
+    ) {}
 
     public function handle(WebhookEvent $event): void
     {
@@ -45,13 +50,27 @@ final class InvoicePaidHandler implements WebhookHandler
         }
 
         if ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $invoice->subscriptionId) {
+            // Jei užrašyta mirusi arba neapmokėta `incomplete`, o apmokėta sąskaita jau atėjo už kitą prenumeratą – atsakome 500,
+            // kad Stripe pakartotų po customer.subscription.created (nulinė sąskaita repeticijos neverta).
+            if ($invoice->amountPaid > 0 && ($account->subscription_status === 'incomplete' || in_array($account->subscription_status, SubscriptionHandler::DEAD, true))) {
+                throw new RuntimeException('Stripe invoice.paid arrived before the new subscription replaced the stored one: '.$event->id);
+            }
+
             Log::warning('Stripe invoice.paid for another subscription than the stored one: no plan change, no document.', ['event' => $event->id]);
 
             return;
         }
 
+        // Mirusi paskyros būsena po deleted: senos prenumeratos invoice.paid neturi jos vėl pririšti (pinigai ir sąskaita lieka).
+        // Naujai prenumeratai id pririš jos customer.subscription.created (su aktyvia būsena).
+        $dead = $account->stripe_subscription_id === null
+            && in_array($account->subscription_status, SubscriptionHandler::DEAD, true);
+
         $account->stripe_customer_id ??= $invoice->customerId;
-        $account->stripe_subscription_id ??= $invoice->subscriptionId;
+
+        if (! $dead) {
+            $account->stripe_subscription_id ??= $invoice->subscriptionId;
+        }
 
         if ($invoice->amountPaid <= 0) {
             $account->save();
@@ -75,7 +94,17 @@ final class InvoicePaidHandler implements WebhookHandler
         $this->movePlan($account, $end);
         $account->save();
 
-        $this->issuer->issue($account, $invoice, $interval);
+        try {
+            $this->issuer->issue($account, $invoice, $interval);
+        } catch (InvalidArgumentException $exception) {
+            $this->alerts->sendOnRollback(
+                'Stripe invoice.paid '.$event->id.' (sąskaita '.$invoice->id.'): sąskaitos išdavimas atmestas (valiuta, laikotarpis arba serija), plan_until neperkeltas; žiūrėk Stripe ir žurnalą.',
+                'Could not deliver the invoice issuer alert.',
+                ['event' => $event->id, 'invoice' => $invoice->id],
+            );
+
+            throw $exception;
+        }
     }
 
     private function movePlan(Account $account, Carbon $end): void
@@ -98,21 +127,17 @@ final class InvoicePaidHandler implements WebhookHandler
      */
     private function interval(StripeInvoice $invoice): BillingInterval
     {
-        foreach (BillingInterval::cases() as $interval) {
-            foreach ((array) config('ftdsk.billing.prices.'.$interval->value) as $priceId) {
-                if (is_string($priceId) && $priceId !== '' && $priceId === $invoice->priceId) {
-                    return $interval;
-                }
-            }
+        $matched = SubscriptionHandler::matchInterval($invoice->priceId, $invoice->recurringInterval);
+
+        if ($matched !== null) {
+            return $matched;
         }
 
-        $stripe = BillingInterval::tryFrom((string) $invoice->recurringInterval);
-
-        if ($stripe !== null) {
-            return $stripe;
+        if ($invoice->periodStart === null || $invoice->periodEnd === null) {
+            return BillingInterval::Month;
         }
 
-        $seconds = (int) $invoice->periodEnd - (int) $invoice->periodStart;
+        $seconds = $invoice->periodEnd - $invoice->periodStart;
 
         return $seconds > self::YEARLY_PERIOD_DAYS * 86400 ? BillingInterval::Year : BillingInterval::Month;
     }

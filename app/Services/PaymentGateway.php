@@ -8,6 +8,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
+use App\Support\SubscriptionSnapshot;
 
 /**
  * Vienintelė siena tarp programos ir mokėjimų tiekėjo (D-482): testuose – Tests\Support\FakePaymentGateway, gamyboje –
@@ -15,6 +16,33 @@ use App\Support\SubscriptionDetails;
  */
 interface PaymentGateway
 {
+    /**
+     * Ar adapteris naudoja gyvą Stripe raktą (`sk_live_…`), kad būtų galima blokuoti juodraštines sąlygas (D-498).
+     */
+    public function isLive(): bool;
+
+    /**
+     * Sukuria arba grąžina tą patį Stripe klientą paskyrai (idempotency key nuo account_id, D-496).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function ensureCustomer(string $accountId, ?string $email): string;
+
+    /**
+     * Užaro visas atidarytas šio Stripe kliento Checkout sesijas prieš kuriant naują (D-496).
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function expireOpenCheckoutSessions(string $customerId): void;
+
+    /**
+     * Dabartinė ginčo būsena Stripe pusėje (charge.dispute.created gali ateiti jau uždarytam ginčui, D-495).
+     * Null – jei būsenos nėra.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function disputeStatus(string $disputeId): ?string;
+
     /**
      * @throws PaymentGatewayFailed
      */
@@ -28,11 +56,11 @@ interface PaymentGateway
     public function customerOfCharge(string $chargeId): ?string;
 
     /**
-     * Kada Stripe sukūrė prenumeratą (unix sekundės): iš dviejų prenumeratų paliekama ankstesnė (D-491).
+     * Kada Stripe sukūrė prenumeratą (unix sekundės) ir jos tikroji būsena: iš dviejų prenumeratų paliekama ankstesnė (D-491).
      *
      * @throws PaymentGatewayFailed
      */
-    public function subscriptionCreatedAt(string $subscriptionId): int;
+    public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot;
 
     /**
      * Dubliuotą prenumeratą atšaukia iškart, be sąskaitos ir be proporcijų, ir grąžina visus už ją sumokėtus pinigus (D-491).
@@ -71,11 +99,12 @@ interface PaymentGateway
     public function createCardUpdateSession(CardUpdateRequest $request): CheckoutRedirect;
 
     /**
-     * Baigtos setup sesijos kortelė tampa kliento ir prenumeratos numatytąja.
+     * Baigtos setup sesijos kortelė tampa kliento ir prenumeratos numatytąja. False – SetupIntent dar ne succeeded,
+     * prenumerata nesutampa su metadata arba Stripe jos nebeturi (resource_missing): kartoti nereikia.
      *
      * @throws PaymentGatewayFailed
      */
-    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void;
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): bool;
 
     /**
      * Intervalas keičiamas einamojo laikotarpio pabaigoje, be proporcijų: iki tol galioja senas.

@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\Plan;
 use App\Jobs\SendBillingNotice;
 use Illuminate\Support\Carbon;
 
@@ -27,7 +28,11 @@ final class InvoicePaymentFailedHandler implements WebhookHandler
 
         $account = $this->accounts->lock($invoice->customerId, $invoice->subscriptionId, $invoice->metadataAccountId);
 
-        if ($account === null || $account->plan_until === null || ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $invoice->subscriptionId)) {
+        if ($account === null
+            || $account->plan_until === null
+            || $account->stripe_subscription_id !== $invoice->subscriptionId
+            || $account->subscription_cancel_at !== null
+            || ! in_array($account->subscription_status, ['active', 'trialing', 'past_due'], true)) {
             return;
         }
 
@@ -40,6 +45,11 @@ final class InvoicePaymentFailedHandler implements WebhookHandler
 
         if ($until->greaterThan($account->plan_until)) {
             $account->plan_until = $until;
+
+            if ($until->isFuture()) {
+                $account->plan = Plan::Plus;
+            }
+
             $account->save();
             SendBillingNotice::dispatch($account->id, 'payment_failed')->afterCommit();
         }

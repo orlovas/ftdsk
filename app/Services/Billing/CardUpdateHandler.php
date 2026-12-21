@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Services\PaymentGateway;
+use Illuminate\Support\Facades\Log;
 
 /**
  * checkout.session.completed: tik `setup` sesija (kortelės keitimas, D-493). Nauja kortelė tampa kliento ir prenumeratos
@@ -28,6 +29,8 @@ final class CardUpdateHandler implements WebhookHandler
             return;
         }
 
-        $this->gateway->useNewCard($intent, $customer, $account->stripe_subscription_id);
+        if (! $this->gateway->useNewCard($intent, $customer, $account->stripe_subscription_id)) {
+            Log::warning('Stripe card update skipped (intent not succeeded, subscription mismatch, or missing).', ['event' => $event->id]);
+        }
     }
 }

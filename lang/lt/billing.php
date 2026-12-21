@@ -59,6 +59,12 @@ return [
     'terms_link' => '(sąlygos)',
     // RU: «У тебя уже оформлена подписка на ftdsk+.»
     'subscribed' => 'Prenumerata ftdsk+ jau aktyvi.',
+    // RU: «Оплата ещё не завершена. Подожди несколько минут или попробуй позже.»
+    'incomplete' => 'Mokėjimas dar nebaigtas. Palauk kelias minutes arba pabandyk vėliau.',
+    // RU: «По твоему платежу открыт или проигран спор. Новая покупка пока закрыта; напиши нам, если это ошибка.»
+    'disputed' => 'Dėl tavo mokėjimo yra atidarytas arba pralaimėtas ginčas. Naujas pirkimas kol kas uždarytas; parašyk mums, jei tai klaida.',
+    // RU: «Покупка сейчас недоступна. Попробуй позже.»
+    'unavailable_now' => 'Pirkimas šiuo metu nepasiekiamas. Pabandyk vėliau.',
     // RU: «Платить сейчас не нужно: твой ftdsk+ действует без даты окончания.»
     'not_needed' => 'Mokėti nereikia: tavo ftdsk+ galioja be pabaigos datos.',
     'return' => [

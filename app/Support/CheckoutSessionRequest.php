@@ -26,6 +26,26 @@ final readonly class CheckoutSessionRequest
     ) {}
 
     /**
+     * Grąžina kopiją su priskirtu Stripe kliento id (D-496).
+     */
+    public function withCustomer(string $customerId): self
+    {
+        return new self(
+            $this->accountId,
+            $this->interval,
+            $this->priceId,
+            $this->successUrl,
+            $this->cancelUrl,
+            $this->expiresAt,
+            $this->locale,
+            $customerId,
+            $this->email,
+            $this->trialEnd,
+            $this->billingAnchor,
+        );
+    }
+
+    /**
      * Tik kortelė (D-493): ir mokėjimui, ir kortelės keitimui. Stripe Dashboard nustatymas lieka antru sluoksniu.
      *
      * @return list<string>
@@ -54,7 +74,7 @@ final readonly class CheckoutSessionRequest
         $parameters = [
             'mode' => 'subscription',
             'line_items' => [['price' => $this->priceId, 'quantity' => 1]],
-            'payment_method_types' => self::cardOnly(),
+            'allowed_payment_method_types' => self::cardOnly(),
             'payment_method_collection' => 'always',
             'client_reference_id' => $this->accountId,
             'success_url' => $this->successUrl,

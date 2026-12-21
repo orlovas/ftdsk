@@ -36,6 +36,8 @@ enum LoggedAction: string
     // Administratorius pakeitė paskyros sąlygas (LIM3, D-326); taikinys – paskyra, meta: tik pakeisti laukai
     // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
+    // Operatorius nuėmė ginčo žymą (D-495); taikinys – paskyra, be meta.
+    case DisputeCleared = 'dispute_cleared';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
     // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';

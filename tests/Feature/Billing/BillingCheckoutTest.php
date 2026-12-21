@@ -131,6 +131,16 @@ class BillingCheckoutTest extends TestCase
 
         $this->assertCount(1, $this->gateway->requests);
         $request = $this->gateway->requests[0];
+        $expectedCustomer = 'cus_created_'.$this->account->id;
+        $this->assertSame($expectedCustomer, $this->account->fresh()->stripe_customer_id);
+        $this->assertSame([[$this->account->id, $this->account->email]], $this->gateway->ensuredCustomers);
+        $this->assertSame([$expectedCustomer], $this->gateway->expiredSessionsFor);
+        $this->assertSame([
+            'ensureCustomer:'.$this->account->id,
+            'expire:'.$expectedCustomer,
+            'createCheckout:'.$expectedCustomer,
+        ], $this->gateway->order);
+        $this->assertSame($expectedCustomer, $request->customerId);
         $this->assertSame((string) $this->account->id, $request->accountId);
         $this->assertSame(BillingInterval::Month, $request->interval);
         $this->assertSame('price_m', $request->priceId);
@@ -141,6 +151,51 @@ class BillingCheckoutTest extends TestCase
         $this->assertSame('Ona Žėrutė', $profile->name);
         $this->assertSame('2027-03-01', $profile->terms_version);
         $this->assertNotNull($profile->immediate_start_at);
+
+        $this->gateway->ensuredCustomers = [];
+        $this->gateway->expiredSessionsFor = [];
+        $this->gateway->order = [];
+
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person())
+            ->assertRedirect(FakePaymentGateway::URL);
+
+        $this->assertSame([], $this->gateway->ensuredCustomers);
+        $this->assertSame([$expectedCustomer], $this->gateway->expiredSessionsFor);
+        $this->assertSame(['expire:'.$expectedCustomer, 'createCheckout:'.$expectedCustomer], $this->gateway->order);
+    }
+
+    public function test_a_disputed_account_cannot_open_a_new_checkout(): void
+    {
+        $this->account->forceFill(['payment_disputed_at' => Carbon::parse(self::NOW)])->save();
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertDontSee('name="buyer_type"', false)
+            ->assertDontSee(__('billing.not_needed'))
+            ->assertSee(__('billing.disputed'));
+
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person())
+            ->assertRedirect(route('app.billing'))
+            ->assertSessionHasErrors('purchase');
+
+        $this->assertSame([], $this->gateway->requests);
+    }
+
+    public function test_draft_terms_hide_the_form_and_block_checkout_in_live_mode(): void
+    {
+        $this->gateway->live = true;
+        config(['ftdsk.billing.terms_version' => 'draft-2026-12']);
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertDontSee('name="buyer_type"', false)
+            ->assertSee(__('billing.unavailable_now'));
+
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person())
+            ->assertRedirect(route('app.billing'))
+            ->assertSessionHasErrors('purchase');
+
+        $this->assertSame([], $this->gateway->requests);
     }
 
     public function test_a_year_and_an_invited_account_pick_their_own_price(): void

@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\BillingInterval;
 use App\Models\Account;
 use Illuminate\Support\Carbon;
 
@@ -18,7 +19,9 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionHandler implements WebhookHandler
 {
-    private const array LIVE = ['trialing', 'active', 'past_due', 'unpaid', 'incomplete'];
+    public const array DEAD = ['canceled', 'incomplete_expired'];
+
+    public const array ESTABLISHED = ['trialing', 'active', 'past_due', 'unpaid'];
 
     public function __construct(private readonly BillingAccounts $accounts, private readonly PlanEnder $ender, private readonly DuplicateSubscriptions $duplicates) {}
 
@@ -37,7 +40,10 @@ final class SubscriptionHandler implements WebhookHandler
         }
 
         if ($account->stripe_subscription_id !== null && $account->stripe_subscription_id !== $subscriptionId) {
-            if ($event->type !== 'customer.subscription.deleted' && in_array($event->string('status'), self::LIVE, true)) {
+            $incomingStatus = $event->string('status');
+
+            // `incomplete` niekada nenugali ir neišstumia kitos gyvos prenumeratos: Stripe pats ją uždarys kaip incomplete_expired.
+            if ($event->type !== 'customer.subscription.deleted' && in_array($incomingStatus, self::ESTABLISHED, true)) {
                 $this->duplicates->resolve($account, $event, $subscriptionId);
             }
 
@@ -48,7 +54,7 @@ final class SubscriptionHandler implements WebhookHandler
 
         // Vėlavęs updated/created jau užbaigtos prenumeratos neprikelia jos atgal: id po `deleted` išvalytas, tad be šito
         // `??=` vėl užrištų mirusią prenumeratą ir užblokuotų naują pirkimą.
-        if ($account->stripe_subscription_id === null && $event->type !== 'customer.subscription.deleted' && in_array($status, ['canceled', 'incomplete_expired'], true)) {
+        if ($account->stripe_subscription_id === null && $event->type !== 'customer.subscription.deleted' && in_array($status, self::DEAD, true)) {
             return;
         }
 
@@ -62,13 +68,13 @@ final class SubscriptionHandler implements WebhookHandler
         if ($event->type === 'customer.subscription.deleted') {
             $this->ended($event, $account);
         } else {
-            $this->mirrorCancel($event, $account);
+            self::mirrorCancel($event, $account);
         }
 
         $account->save();
     }
 
-    private function mirrorCancel(WebhookEvent $event, Account $account): void
+    public static function mirrorCancel(WebhookEvent $event, Account $account): void
     {
         $cancelAt = $event->int('cancel_at');
 
@@ -81,12 +87,37 @@ final class SubscriptionHandler implements WebhookHandler
         $account->subscription_cancel_at = null;
     }
 
+    public static function intervalFrom(WebhookEvent $event): ?string
+    {
+        return self::matchInterval(
+            $event->string('items.data.0.price.id'),
+            $event->string('items.data.0.price.recurring.interval'),
+        )?->value;
+    }
+
+    public static function matchInterval(?string $priceId, ?string $recurringInterval): ?BillingInterval
+    {
+        if ($priceId !== null) {
+            foreach (BillingInterval::cases() as $interval) {
+                foreach ((array) config('ftdsk.billing.prices.'.$interval->value) as $configured) {
+                    if (is_string($configured) && $configured !== '' && $configured === $priceId) {
+                        return $interval;
+                    }
+                }
+            }
+        }
+
+        return BillingInterval::tryFrom((string) $recurringInterval);
+    }
+
     private function ended(WebhookEvent $event, Account $account): void
     {
         $byClient = $event->string('cancellation_details.reason') === 'cancellation_requested'
             || ($event->string('cancellation_details.reason') === null && $account->subscription_cancel_at !== null);
 
         $account->stripe_subscription_id = null;
+        $account->subscription_cancel_at = null;
+        $account->subscription_interval = null;
 
         if (! $byClient) {
             $this->ender->endNow($account);

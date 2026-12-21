@@ -25,6 +25,7 @@ class PurchaseWindowTest extends TestCase
             'ftdsk.billing.window_days' => 30,
             'ftdsk.billing.trial_end_min_hours' => 48,
             'ftdsk.billing.checkout_session_minutes' => 60,
+            'ftdsk.billing.anchor_buffer_minutes' => 5,
         ]);
     }
 
@@ -52,6 +53,18 @@ class PurchaseWindowTest extends TestCase
         $this->assertTrue($start->available);
         $this->assertNull($start->trialEnd);
         $this->assertNull($start->billingAnchor);
+    }
+
+    public function test_closer_than_the_session_lifetime_plus_buffer_buys_immediately(): void
+    {
+        $start = PurchaseWindow::forAccount($this->account(Plan::Plus, Carbon::now()->addMinutes(64)));
+
+        $this->assertTrue($start->available);
+        $this->assertNull($start->trialEnd);
+        $this->assertNull($start->billingAnchor);
+
+        $anchored = PurchaseWindow::forAccount($this->account(Plan::Plus, Carbon::now()->addMinutes(65)));
+        $this->assertNotNull($anchored->billingAnchor);
     }
 
     public function test_plus_ending_exactly_now_buys_now(): void

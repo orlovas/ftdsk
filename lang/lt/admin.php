@@ -195,6 +195,13 @@ return [
         ],
         'file_too_big' => 'Failas turi tilpti į vieną ZIP dalį: mažiau nei :mb MB.', // RU: Файл должен помещаться в одну часть ZIP: не больше N МБ.
     ],
+    'dispute' => [
+        'title' => 'Mokėjimo ginčas', // RU: Спор по платежу
+        'hint' => 'Ginčo žyma uždėta :date. Kol ji stovi, paskyra negali pirkti ar tęsti ftdsk+. Nuimti tik išsprendus ginčą.', // RU: Метка спора поставлена :date. Пока она стоит, аккаунт не может покупать или возобновлять ftdsk+. Снимать только после решения спора.
+        'submit' => 'Nuimti ginčo žymą', // RU: Снять метку спора
+        'cleared' => 'Ginčo žyma nuimta.', // RU: Метка спора снята.
+        'unchanged' => 'Ginčo žymos nėra.', // RU: Метки спора нет.
+    ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи

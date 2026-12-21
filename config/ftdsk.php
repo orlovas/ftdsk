@@ -6,6 +6,7 @@ use App\Services\Billing\CardUpdateHandler;
 use App\Services\Billing\DisputeHandler;
 use App\Services\Billing\InvoicePaidHandler;
 use App\Services\Billing\InvoicePaymentFailedHandler;
+use App\Services\Billing\RefundHandler;
 use App\Services\Billing\SubscriptionHandler;
 
 // Kiek neatšauktų įrenginių gali būti vienoje paskyroje (D-071, D-072): ir per pakvietimą, ir per nuorodą iš laiško.
@@ -882,6 +883,8 @@ return [
         'trial_end_min_hours' => 48,
         // Checkout sesijos expires_at (Stripe leidžia 30 min.–24 val.); tiek pridedama prie trial_end minimumo atsargai.
         'checkout_session_minutes' => 60,
+        // Atsarga virš checkout_session_minutes billing_cycle_anchor pabaigai, kad pirkimo metu inkaras netaptų praeitimi.
+        'anchor_buffer_minutes' => 5,
         // Stripe-Signature laiko riba abiem kryptimis (Stripe bibliotekų numatytoji – 5 min.).
         'webhook_tolerance_seconds' => 300,
         // Stripe vebhuko paslaptis (whsec_…, test režimas). Tik iš aplinkos; skaito tik StripeWebhookController.
@@ -899,6 +902,7 @@ return [
             'customer.subscription.deleted' => SubscriptionHandler::class,
             'charge.dispute.created' => DisputeHandler::class,
             'charge.dispute.closed' => DisputeHandler::class,
+            'charge.refunded' => RefundHandler::class,
             'checkout.session.completed' => CardUpdateHandler::class,
         ],
         // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).

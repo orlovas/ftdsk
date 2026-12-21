@@ -61,7 +61,7 @@ class SubscriptionLifecycleTest extends TestCase
 
     public function test_the_handlers_are_registered_by_default(): void
     {
-        foreach (['invoice.payment_failed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.dispute.created', 'charge.dispute.closed'] as $type) {
+        foreach (['invoice.payment_failed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.dispute.created', 'charge.dispute.closed', 'charge.refunded'] as $type) {
             $this->assertArrayHasKey($type, (array) config('ftdsk.billing.webhook_handlers'), $type);
         }
 
@@ -77,6 +77,47 @@ class SubscriptionLifecycleTest extends TestCase
         $this->failed('in_2', attempt: 2, eventId: 'evt_c')->assertOk();
         $this->failed('in_2', attempt: 3, eventId: 'evt_d')->assertOk();
 
+        $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $this->fresh()->plan_until);
+    }
+
+    public function test_a_failed_renewal_after_expire_plans_restores_plus_and_clears_raw_erase_date(): void
+    {
+        $this->artisan('ftdsk:expire-plans')->assertSuccessful();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertNotNull($this->fresh()->raw_erase_after);
+
+        $this->failed('in_grace', attempt: 1)->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame(Plan::Plus, $account->plan);
+        $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $account->plan_until);
+        $this->assertNull($account->raw_erase_after);
+    }
+
+    public function test_a_failed_renewal_does_not_restore_plus_for_a_cancelled_or_detached_subscription(): void
+    {
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => Carbon::now()])->save();
+        $this->failed('in_cancelled', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => null])->save();
+        $this->failed('in_detached', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Free, $this->fresh()->plan);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until);
+
+        foreach (['canceled', 'incomplete_expired', 'unpaid', 'incomplete', 'paused', null] as $nonRenewingStatus) {
+            $this->account = $this->fresh();
+            $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => 'sub_1', 'subscription_status' => $nonRenewingStatus])->save();
+            $this->failed('in_'.($nonRenewingStatus ?? 'null'), attempt: 1)->assertOk();
+            $this->assertSame(Plan::Free, $this->fresh()->plan, $nonRenewingStatus ?? 'null');
+            $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $this->fresh()->plan_until, $nonRenewingStatus ?? 'null');
+        }
+
+        $this->account = $this->fresh();
+        $this->account->forceFill(['plan' => Plan::Free, 'subscription_cancel_at' => null, 'stripe_subscription_id' => 'sub_1', 'subscription_status' => 'past_due'])->save();
+        $this->failed('in_past_due', attempt: 1)->assertOk();
+        $this->assertSame(Plan::Plus, $this->fresh()->plan);
         $this->assertEquals(Carbon::parse('2027-04-26 23:59:59', 'UTC'), $this->fresh()->plan_until);
     }
 
@@ -179,6 +220,8 @@ class SubscriptionLifecycleTest extends TestCase
         $account = $this->fresh();
         $this->assertEquals($until, $account->plan_until);
         $this->assertNull($account->stripe_subscription_id);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertNull($account->subscription_interval);
         $this->assertSame('canceled', $account->subscription_status);
     }
 
@@ -214,14 +257,20 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertSame('active', $account->subscription_status);
     }
 
-    public function test_an_opened_dispute_marks_the_account_and_warns_the_operator_but_keeps_ftdsk_plus(): void
+    public function test_an_opened_dispute_marks_the_account_cancels_at_period_end_and_warns_the_operator(): void
     {
         $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+        $this->gateway->disputeStatuses['dp_1'] = 'needs_response';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
 
         $this->dispute('charge.dispute.created', 'needs_response')->assertOk();
 
         $account = $this->fresh();
+        $this->assertSame(['dp_1'], $this->gateway->disputeLookups);
+        $this->assertSame(['revert:sub_1', 'cancel:sub_1:end'], $this->gateway->order);
+        $this->assertSame([['sub_1', false]], $this->gateway->cancellations);
         $this->assertEquals(Carbon::now(), $account->payment_disputed_at);
+        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->subscription_cancel_at);
         $this->assertSame(Plan::Plus, $account->plan);
         $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->plan_until);
 
@@ -230,36 +279,267 @@ class SubscriptionLifecycleTest extends TestCase
         $this->assertStringContainsString('dp_1', $channel->messages[0]);
     }
 
-    public function test_the_account_is_found_by_the_charge_of_our_own_document_without_asking_stripe(): void
+    public function test_a_created_dispute_already_closed_in_stripe_does_not_mark_the_account_or_cancel(): void
+    {
+        $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+
+        foreach (['won', 'warning_closed', 'prevented'] as $index => $closedStatus) {
+            $disputeId = 'dp_closed_'.$index;
+            $this->gateway->disputeStatuses[$disputeId] = $closedStatus;
+
+            $this->stripeEvent('charge.dispute.created', [
+                'id' => $disputeId, 'object' => 'dispute', 'charge' => 'ch_1',
+                'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+            ], 'evt_closed_'.$index)->assertOk();
+        }
+
+        $account = $this->fresh();
+        $this->assertNull($account->payment_disputed_at);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertSame([], $this->gateway->cancellations);
+        $this->assertSame([], $this->channel()->messages);
+    }
+
+    public function test_a_created_dispute_already_lost_in_stripe_follows_the_lost_path(): void
+    {
+        $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+        $this->gateway->disputeStatuses['dp_lost_early'] = 'lost';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
+        $this->account->forceFill(['plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC')])->save();
+
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_lost_early', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame(['revert:sub_1', 'cancel:sub_1:now'], $this->gateway->order);
+        $this->assertSame([['sub_1', true]], $this->gateway->cancellations);
+        $this->assertEquals(Carbon::now(), $account->plan_until);
+        $this->assertEquals(Carbon::now(), $account->payment_disputed_at);
+        $this->assertNull($account->stripe_subscription_id);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertNull($account->subscription_interval);
+        $this->assertSame('canceled', $account->subscription_status);
+        $this->assertCount(1, $this->channel()->messages);
+        $this->assertStringContainsString('dp_lost_early', $this->channel()->messages[0]);
+    }
+
+    public function test_an_opened_dispute_skips_cancel_for_dead_or_incomplete_and_cancels_unpaid_immediately(): void
+    {
+        $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+
+        foreach (['canceled', 'incomplete'] as $i => $subStatus) {
+            $id = 'dp_skip_'.$i;
+            $this->gateway->disputeStatuses[$id] = 'needs_response';
+            $this->gateway->subscriptionStatuses['sub_1'] = $subStatus;
+
+            $this->stripeEvent('charge.dispute.created', [
+                'id' => $id, 'object' => 'dispute', 'charge' => 'ch_1',
+                'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+            ], 'evt_skip_'.$i)->assertOk();
+        }
+
+        $this->assertNotNull($this->fresh()->payment_disputed_at);
+        $this->assertSame([], $this->gateway->cancellations);
+        $this->assertSame([], $this->gateway->reverted);
+
+        // Kai Stripe negrąžina būsenos, naudojama įvykio būsena; unpaid atšaukiama iškart (nuimant Schedule).
+        $this->gateway->subscriptionStatuses['sub_1'] = 'unpaid';
+        $this->fresh()->forceFill(['payment_disputed_at' => null, 'subscription_cancel_at' => null])->save();
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_unpaid', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ], 'evt_unpaid')->assertOk();
+        $this->assertSame(['revert:sub_1', 'cancel:sub_1:now'], $this->gateway->order);
+        $this->assertEquals(Carbon::now(), $this->fresh()->subscription_cancel_at);
+
+        // Jei subscription_cancel_at jau užpildyta, antrą kartą neatšaukiama, o ankstesnė payment_disputed_at išsaugoma.
+        $earlier = Carbon::parse('2027-04-01 10:00:00', 'UTC');
+        $this->fresh()->forceFill(['payment_disputed_at' => $earlier])->save();
+        $this->gateway->order = [];
+        $this->gateway->cancellations = [];
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_already_cancel', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ], 'evt_already_cancel')->assertOk();
+        $this->assertSame([], $this->gateway->cancellations);
+        $this->assertEquals($earlier, $this->fresh()->payment_disputed_at);
+
+        // trialing ir past_due taip pat stabdomos laikotarpio pabaigoje.
+        foreach (['trialing', 'past_due'] as $i => $subStatus) {
+            $this->gateway->order = [];
+            $this->gateway->subscriptionStatuses['sub_1'] = $subStatus;
+            $this->fresh()->forceFill(['subscription_cancel_at' => null])->save();
+            $this->stripeEvent('charge.dispute.created', [
+                'id' => 'dp_sub_'.$i, 'object' => 'dispute', 'charge' => 'ch_1',
+                'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+            ], 'evt_sub_'.$i)->assertOk();
+            $this->assertSame(['revert:sub_1', 'cancel:sub_1:end'], $this->gateway->order);
+        }
+
+        // Jei plan_until null, subscription_cancel_at nustatoma į dabar.
+        $this->fresh()->forceFill(['plan_until' => null, 'subscription_cancel_at' => null])->save();
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_no_until', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ], 'evt_no_until')->assertOk();
+        $this->assertEquals(Carbon::now(), $this->fresh()->subscription_cancel_at);
+    }
+
+    public function test_lost_dispute_handles_already_dead_sub_missing_sub_and_missing_dispute_mark(): void
+    {
+        $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'canceled';
+        $this->fresh()->forceFill([
+            'plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC'),
+            'payment_disputed_at' => null,
+            'subscription_cancel_at' => Carbon::parse('2027-05-11 23:59:59', 'UTC'),
+        ])->save();
+
+        $this->dispute('charge.dispute.closed', 'lost')->assertOk();
+
+        $account = $this->fresh();
+        $this->assertSame([], $this->gateway->cancellations);
+        $this->assertSame([], $this->gateway->reverted);
+        $this->assertEquals(Carbon::now(), $account->payment_disputed_at);
+        $this->assertEquals(Carbon::now(), $account->plan_until);
+        $this->assertNull($account->stripe_subscription_id);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertNull($account->subscription_interval);
+        $this->assertSame('canceled', $account->subscription_status);
+
+        // Be prenumeratos: tik plan_until ir žyma (ankstesnė žyma išsaugoma).
+        $earlier = Carbon::parse('2027-04-01 10:00:00', 'UTC');
+        $this->fresh()->forceFill([
+            'plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC'),
+            'payment_disputed_at' => $earlier,
+            'stripe_subscription_id' => null,
+        ])->save();
+
+        $this->stripeEvent('charge.dispute.closed', [
+            'id' => 'dp_lost_nosub', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'lost', 'amount' => 1990, 'currency' => 'eur',
+        ], 'evt_lost_nosub')->assertOk();
+
+        $this->assertEquals($earlier, $this->fresh()->payment_disputed_at);
+        $this->assertEquals(Carbon::now(), $this->fresh()->plan_until);
+    }
+
+    public function test_an_opened_dispute_skips_cancel_when_subscription_is_already_dead_in_stripe(): void
+    {
+        $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+        $this->gateway->disputeStatuses['dp_dead'] = 'needs_response';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'canceled';
+
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_dead', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+
+        $this->assertNotNull($this->fresh()->payment_disputed_at);
+        $this->assertSame([], $this->gateway->cancellations);
+    }
+
+    public function test_the_account_is_found_by_the_charge_of_our_own_document_without_looking_up_the_charge_in_stripe(): void
     {
         $this->document('ch_known');
-        $this->gateway->fails = true;
+        $this->gateway->disputeStatuses['dp_1'] = 'needs_response';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
 
         $this->dispute('charge.dispute.created', 'needs_response', charge: 'ch_known')->assertOk();
 
+        $this->assertSame([], $this->gateway->chargeLookups);
         $this->assertNotNull($this->fresh()->payment_disputed_at);
     }
 
-    public function test_a_won_dispute_clears_the_mark(): void
+    public function test_a_won_or_warning_closed_dispute_clears_the_mark_and_keeps_period_end_cancellation(): void
     {
         $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
-        $this->account->forceFill(['payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00')])->save();
+        $cancelAt = Carbon::parse('2027-04-11 23:59:59', 'UTC');
+        $this->account->forceFill(['payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00'), 'subscription_cancel_at' => $cancelAt])->save();
 
         $this->dispute('charge.dispute.closed', 'won')->assertOk();
 
         $account = $this->fresh();
         $this->assertNull($account->payment_disputed_at);
-        $this->assertEquals(Carbon::parse('2027-04-11 23:59:59', 'UTC'), $account->plan_until);
+        $this->assertEquals($cancelAt, $account->subscription_cancel_at);
+        $this->assertEquals($cancelAt, $account->plan_until);
+
+        $this->fresh()->forceFill(['payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00')])->save();
+        $this->stripeEvent('charge.dispute.closed', [
+            'id' => 'dp_wc', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'warning_closed', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+        $this->assertNull($this->fresh()->payment_disputed_at);
+
+        $this->fresh()->forceFill(['payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00')])->save();
+        $this->stripeEvent('charge.dispute.closed', [
+            'id' => 'dp_prev', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'prevented', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+        $this->assertNull($this->fresh()->payment_disputed_at);
+
+        $this->fresh()->forceFill(['payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00')])->save();
+        $this->stripeEvent('charge.dispute.closed', [
+            'id' => 'dp_unknown_status', 'object' => 'dispute', 'charge' => 'ch_1',
+            'status' => 'under_review', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+        $this->assertNotNull($this->fresh()->payment_disputed_at);
     }
 
-    public function test_a_lost_dispute_follows_the_non_payment_path(): void
+    public function test_a_lost_dispute_cancels_immediately_and_follows_the_non_payment_path(): void
     {
         $this->gateway->chargeCustomers['ch_1'] = 'cus_1';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
         $this->account->forceFill(['plan_until' => Carbon::parse('2027-05-11 23:59:59', 'UTC'), 'payment_disputed_at' => Carbon::parse('2027-04-01 10:00:00')])->save();
 
         $this->dispute('charge.dispute.closed', 'lost')->assertOk();
 
-        $this->assertEquals(Carbon::now(), $this->fresh()->plan_until);
+        $account = $this->fresh();
+        $this->assertSame(['revert:sub_1', 'cancel:sub_1:now'], $this->gateway->order);
+        $this->assertSame([['sub_1', true]], $this->gateway->cancellations);
+        $this->assertEquals(Carbon::now(), $account->plan_until);
+        $this->assertNotNull($account->payment_disputed_at);
+        $this->assertNull($account->stripe_subscription_id);
+        $this->assertNull($account->subscription_cancel_at);
+        $this->assertNull($account->subscription_interval);
+        $this->assertSame('canceled', $account->subscription_status);
+        $this->assertCount(1, $this->channel()->messages);
+        $this->assertStringContainsString('dp_1', $this->channel()->messages[0]);
+    }
+
+    public function test_a_dispute_matches_a_basil_payment_intent_stored_on_the_document_without_looking_up_the_charge_in_stripe(): void
+    {
+        $this->document('pi_known');
+        $this->gateway->disputeStatuses['dp_pi'] = 'needs_response';
+        $this->gateway->subscriptionStatuses['sub_1'] = 'active';
+
+        $this->stripeEvent('charge.dispute.created', [
+            'id' => 'dp_pi', 'object' => 'dispute', 'charge' => 'ch_other', 'payment_intent' => 'pi_known',
+            'status' => 'needs_response', 'amount' => 1990, 'currency' => 'eur',
+        ])->assertOk();
+
+        $this->assertSame([], $this->gateway->chargeLookups);
+        $this->assertNotNull($this->fresh()->payment_disputed_at);
+        $this->assertCount(1, $this->channel()->messages);
+    }
+
+    public function test_a_refund_event_alerts_the_operator_with_only_ids(): void
+    {
+        $this->stripeEvent('charge.refunded', [
+            'id' => 'ch_ref_1',
+            'object' => 'charge',
+            'billing_details' => ['email' => 'secret@example.test'],
+            'refunds' => ['data' => [['id' => 're_123', 'amount' => 1990]]],
+        ])->assertOk();
+
+        $messages = $this->channel()->messages;
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('re_123', $messages[0]);
+        $this->assertStringContainsString('ch_ref_1', $messages[0]);
+        $this->assertStringNotContainsString('secret@example.test', $messages[0]);
     }
 
     public function test_a_dispute_of_an_unknown_charge_only_warns_the_operator(): void

@@ -27,6 +27,16 @@ class BillingHostTest extends TestCase
         $this->assertStringNotContainsString('checkout.stripe.com', $policy);
     }
 
+    public function test_the_content_security_policy_normalizes_checkout_host_to_its_origin(): void
+    {
+        config(['ftdsk.billing.checkout_host' => 'https://checkout.example.test/c/pay/']);
+
+        $policy = (string) $this->get('/')->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("form-action 'self' https://checkout.example.test;", $policy);
+        $this->assertStringNotContainsString('/c/pay/', $policy);
+    }
+
     public function test_the_gateway_accepts_only_the_configured_host(): void
     {
         config(['ftdsk.billing.checkout_host' => 'https://checkout.example.test']);

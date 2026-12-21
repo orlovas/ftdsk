@@ -9,6 +9,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
+use App\Support\SubscriptionSnapshot;
 
 /**
  * Mokėjimų šliuzas testams: tikras Stripe nekviečiamas (tinklas uždarytas). Užklausos renkamos atmintyje, atsakymas –
@@ -23,8 +24,34 @@ final class FakePaymentGateway implements PaymentGateway
 
     public bool $fails = false;
 
+    public bool $live = false;
+
+    /** @var list<array{string, ?string}> paskyros id ir el. paštas, kuriems sukuriamas Stripe klientas */
+    public array $ensuredCustomers = [];
+
+    /** @var array<string, string> paskyros id → Stripe kliento id */
+    public array $customers = [];
+
+    /** @var list<string> Stripe klientai, kuriems uždarytos atidarytos Checkout sesijos */
+    public array $expiredSessionsFor = [];
+
+    /** @var array<string, string> ginčo id → dabartinė būsena Stripe pusėje */
+    public array $disputeStatuses = [];
+
+    /** @var list<string> ginčų id, kurių būsena patikrinta */
+    public array $disputeLookups = [];
+
+    /** @var list<string> mokėjimų id, kurių klientas užklaustas Stripe */
+    public array $chargeLookups = [];
+
+    /** @var list<string> veiksmų tvarka patikrinti (pvz., expire prieš create) */
+    public array $order = [];
+
     /** @var array<string, int> prenumeratos id → kada Stripe ją sukūrė (unix) */
     public array $subscriptionCreated = [];
+
+    /** @var array<string, string> prenumeratos id → tikroji būsena Stripe pusėje */
+    public array $subscriptionStatuses = [];
 
     /** @var list<string> prenumeratos, už kurias jau buvo nurašyta (jas atšaukiant pinigai grąžinami) */
     public array $chargedSubscriptions = [];
@@ -38,9 +65,39 @@ final class FakePaymentGateway implements PaymentGateway
     /** @var array<string, string> Stripe mokėjimo id → kliento id, kurį šliuzas „randa“ */
     public array $chargeCustomers = [];
 
+    public function isLive(): bool
+    {
+        return $this->live;
+    }
+
+    public function ensureCustomer(string $accountId, ?string $email): string
+    {
+        $this->failIfTold();
+        $this->ensuredCustomers[] = [$accountId, $email];
+        $this->order[] = 'ensureCustomer:'.$accountId;
+
+        return $this->customers[$accountId] ?? 'cus_created_'.$accountId;
+    }
+
+    public function expireOpenCheckoutSessions(string $customerId): void
+    {
+        $this->failIfTold();
+        $this->expiredSessionsFor[] = $customerId;
+        $this->order[] = 'expire:'.$customerId;
+    }
+
+    public function disputeStatus(string $disputeId): ?string
+    {
+        $this->failIfTold();
+        $this->disputeLookups[] = $disputeId;
+
+        return $this->disputeStatuses[$disputeId] ?? null;
+    }
+
     public function createCheckoutSession(CheckoutSessionRequest $request): CheckoutRedirect
     {
         $this->requests[] = $request;
+        $this->order[] = 'createCheckout:'.($request->customerId ?? '');
 
         if ($this->fails) {
             throw new PaymentGatewayFailed('The fake gateway was told to fail.');
@@ -51,6 +108,8 @@ final class FakePaymentGateway implements PaymentGateway
 
     public function customerOfCharge(string $chargeId): ?string
     {
+        $this->chargeLookups[] = $chargeId;
+
         if ($this->fails) {
             throw new PaymentGatewayFailed('The fake gateway was told to fail.');
         }
@@ -58,13 +117,16 @@ final class FakePaymentGateway implements PaymentGateway
         return $this->chargeCustomers[$chargeId] ?? null;
     }
 
-    public function subscriptionCreatedAt(string $subscriptionId): int
+    public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot
     {
         if ($this->fails) {
             throw new PaymentGatewayFailed('The fake gateway was told to fail.');
         }
 
-        return $this->subscriptionCreated[$subscriptionId] ?? 0;
+        return new SubscriptionSnapshot(
+            $this->subscriptionCreated[$subscriptionId] ?? 0,
+            $this->subscriptionStatuses[$subscriptionId] ?? null,
+        );
     }
 
     public function cancelDuplicateSubscription(string $subscriptionId): bool
@@ -115,6 +177,7 @@ final class FakePaymentGateway implements PaymentGateway
     {
         $this->failIfTold();
         $this->cancellations[] = [$subscriptionId, $immediately];
+        $this->order[] = 'cancel:'.$subscriptionId.':'.($immediately ? 'now' : 'end');
     }
 
     public function resumeSubscription(string $subscriptionId): void
@@ -127,14 +190,24 @@ final class FakePaymentGateway implements PaymentGateway
     {
         $this->failIfTold();
         $this->cardSessions[] = $request;
+        $this->order[] = 'createCard:'.$request->customerId;
 
         return new CheckoutRedirect('cs_test_card', self::URL);
     }
 
-    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): void
+    public bool $cardUpdateReturns = true;
+
+    public function useNewCard(string $setupIntentId, string $customerId, string $subscriptionId): bool
     {
         $this->failIfTold();
+
+        if (! $this->cardUpdateReturns) {
+            return false;
+        }
+
         $this->newCards[] = [$setupIntentId, $customerId, $subscriptionId];
+
+        return true;
     }
 
     public function scheduleIntervalChange(string $subscriptionId, string $priceId, BillingInterval $interval): void
@@ -147,6 +220,7 @@ final class FakePaymentGateway implements PaymentGateway
     {
         $this->failIfTold();
         $this->reverted[] = $subscriptionId;
+        $this->order[] = 'revert:'.$subscriptionId;
     }
 
     private function failIfTold(): void
