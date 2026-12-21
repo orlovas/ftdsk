@@ -17,14 +17,6 @@ use Illuminate\Support\Facades\Lang;
  */
 final class LegalController extends Controller
 {
-    /** Dokumentas => šablonas resources/views/legal/{šablonas}.blade.php. */
-    public const array DOCUMENTS = [
-        'tos' => 'tos',
-        'dpa' => 'dpa',
-        'privacy' => 'privacy',
-        'subprocessors' => 'subprocessors',
-    ];
-
     public function terms(): View
     {
         return Lang::has('legal.tos') ? $this->document('tos') : $this->betaTerms();
@@ -62,7 +54,7 @@ final class LegalController extends Controller
         ];
     }
 
-    /** Redakcija dar juodraštis (D-498): puslapis tai pasako, o tikras pirkimas neatidaromas. */
+    /** Redakcija dar juodraštis: puslapis rodo „juodraštis“. Pirkimo uždarymas tokiu atveju – D-498, atskiras PR. */
     public static function isDraft(): bool
     {
         return str_starts_with((string) config('ftdsk.billing.terms_version'), 'draft');
@@ -70,9 +62,10 @@ final class LegalController extends Controller
 
     private function document(string $document): View
     {
-        abort_unless(Lang::has('legal.'.$document), 404);
+        // Tekstai ir šablonas ateina kartu (PR legal-pages); trūkstant bet kurio – 404, ne 500.
+        abort_unless(Lang::has('legal.'.$document) && view()->exists('legal.'.$document), 404);
 
-        return view('legal.'.self::DOCUMENTS[$document], [
+        return view('legal.'.$document, [
             'document' => $document,
             'replacements' => self::replacements(),
             'draft' => self::isDraft(),

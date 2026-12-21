@@ -20,16 +20,15 @@ class LegalRoutesTest extends TestCase
         $this->assertSame('/subtvarkytojai', parse_url(route('legal.subprocessors'), PHP_URL_PATH));
     }
 
-    public function test_without_the_texts_the_terms_stay_the_beta_terms_and_the_rest_is_not_found(): void
+    public function test_the_pages_open_when_their_texts_exist_and_until_then_the_terms_are_the_beta_terms(): void
     {
-        if (Lang::has('legal.tos')) {
-            $this->markTestSkipped('legal.* tekstai jau yra: tikrina tests/Feature/Legal.');
+        // Abi būsenos tikrinamos visada: be tekstų (dabar) ir su jais (po PR legal-pages). Šalinti kartu su beta sąlygomis.
+        if (! Lang::has('legal.tos')) {
+            $this->get('/salygos')->assertOk()->assertSeeText(__('ftdsk.beta_terms.title'));
         }
 
-        $this->get('/salygos')->assertOk()->assertSeeText(__('ftdsk.beta_terms.title'));
-
-        foreach (['/salygos/duomenu-tvarkymas', '/privatumas', '/subtvarkytojai'] as $path) {
-            $this->get($path)->assertNotFound();
+        foreach (['dpa' => '/salygos/duomenu-tvarkymas', 'privacy' => '/privatumas', 'subprocessors' => '/subtvarkytojai'] as $key => $path) {
+            Lang::has('legal.'.$key) ? $this->get($path)->assertOk() : $this->get($path)->assertNotFound();
         }
     }
 
