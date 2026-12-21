@@ -134,6 +134,35 @@ class CreditNoteTest extends TestCase
         $this->assertStringContainsString('re_x', $this->channel()->messages[0]);
     }
 
+    public function test_a_refund_that_does_not_fit_tells_the_operator_and_does_not_hold_the_others(): void
+    {
+        // re_1 banko nepriimtas (Stripe jo neberodo), dokumentas jau yra; operatorius grąžino antrą kartą.
+        app(InvoiceIssuer::class)->credit($this->invoice, new StripeRefund('re_1', 1500));
+        $this->refunds('ch_1', 'in_1', [new StripeRefund('re_2', 1500), new StripeRefund('re_3', 490)]);
+
+        $this->refunded('ch_1')->assertOk();
+
+        $this->assertSame(['re_1', 're_3'], $this->credits()->orderBy('number')->pluck('stripe_refund_id')->all());
+        $this->assertCount(2, $this->channel()->messages);
+        $this->assertStringContainsString('re_2', $this->channel()->messages[0]);
+        $this->assertStringContainsString('neišrašyta', $this->channel()->messages[0]);
+    }
+
+    public function test_a_failed_refund_tells_the_operator_that_the_client_has_no_money(): void
+    {
+        app(InvoiceIssuer::class)->credit($this->invoice, new StripeRefund('re_1', 1990));
+
+        $this->stripeEvent('refund.failed', ['id' => 're_1', 'object' => 'refund', 'charge' => 'ch_1', 'status' => 'failed'])->assertOk();
+        $this->stripeEvent('refund.failed', ['id' => 're_9', 'object' => 'refund', 'charge' => 'ch_9', 'status' => 'failed'])->assertOk();
+
+        $this->assertCount(2, $this->channel()->messages);
+        foreach (['re_1', 'ch_1', 'FTDK-000001'] as $part) {
+            $this->assertStringContainsString($part, $this->channel()->messages[0]);
+        }
+        $this->assertStringNotContainsString('kreditinė', $this->channel()->messages[1]);
+        $this->assertSame(1, $this->credits()->count());
+    }
+
     public function test_the_alert_names_documents_and_no_personal_data(): void
     {
         $this->refunds('ch_1', 'in_1', [new StripeRefund('re_1', 1990)]);

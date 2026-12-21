@@ -6,6 +6,7 @@ use App\Enums\InvoiceKind;
 use App\Models\Invoice;
 use App\Services\InvoiceIssuer;
 use App\Services\PaymentGateway;
+use InvalidArgumentException;
 
 /**
  * charge.refunded: kiekvienam mokėjimo grąžinimui – mūsų kreditinis dokumentas (D-463, D-497, ToS 5.7), kad ir kas jį pradėjo:
@@ -36,13 +37,20 @@ final class RefundHandler implements WebhookHandler
 
         if ($original === null) {
             $refundId = $found->refunds[0]->id ?? $event->string('refunds.data.0.id') ?? '-';
-            $this->alert('Stripe grąžinimas '.$refundId.' (mokėjimas '.$chargeId.'): mūsų sąskaitos šiam mokėjimui nėra, kreditinė neišrašyta. Patikrink plan_until.', $chargeId);
+            $this->alert('Stripe grąžinimas '.$refundId.' (mokėjimas '.$chargeId.'): mūsų sąskaitos šiam mokėjimui nėra, kreditinė neišrašyta. Patikrink plan_until; jei sąskaita atsiras vėliau, kreditinė pati neatsiras.', $chargeId);
 
             return;
         }
 
         foreach ($found->refunds as $refund) {
-            $credit = $this->issuer->credit($original, $refund);
+            try {
+                $credit = $this->issuer->credit($original, $refund);
+            } catch (InvalidArgumentException) {
+                // Pakartotas įvykis duotų tą patį, o klaida sulaikytų ir kitų grąžinimų dokumentus: sprendžia žmogus.
+                $this->alert('Stripe grąžinimas '.$refund->id.' (mokėjimas '.$chargeId.'): netelpa į sąskaitą '.$original->full_number.', kreditinė neišrašyta. Pasitark su buhalteriu.', $chargeId);
+
+                continue;
+            }
 
             if ($credit !== null) {
                 $this->alert('Stripe grąžinimas '.$refund->id.' (mokėjimas '.$chargeId.'): išrašyta kreditinė '.$credit->full_number.' sąskaitai '.$original->full_number.'. Patikrink plan_until.', $chargeId);
