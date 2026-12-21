@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Plan;
+use App\Support\Euro;
 use App\Support\Limits;
 use App\Support\Locales;
 use Carbon\CarbonImmutable;
@@ -149,10 +150,10 @@ final class LandingController extends Controller
             'phoneCover' => $this->image('family', 640, '300px'),
             'phoneThumbs' => $phoneThumbs,
             'finalPhoto' => $this->image('photog', 800, '(max-width: 860px) calc(100vw - 40px), 608px'),
-            'priceFree' => $this->formatPrice(0, $locale),
-            'priceMonthly' => $this->formatPrice($monthlyCents, $locale),
-            'priceYearly' => $this->formatPrice($yearlyCents, $locale),
-            'yearlySavings' => $savingsCents > 0 ? $this->formatPrice($savingsCents, $locale) : null,
+            'priceFree' => Euro::format(0, $locale),
+            'priceMonthly' => Euro::format($monthlyCents, $locale),
+            'priceYearly' => Euro::format($yearlyCents, $locale),
+            'yearlySavings' => $savingsCents > 0 ? Euro::format($savingsCents, $locale) : null,
             'freeUntil' => $this->formatDate((string) config('ftdsk.landing.free_until'), $locale),
             'creditMonths' => (int) config('ftdsk.landing.credit_months'),
             'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
@@ -191,14 +192,6 @@ final class LandingController extends Controller
             'width' => $width,
             'height' => $height,
         ];
-    }
-
-    /**
-     * Kaina eurais pagal kalbą (ICU): sveika suma – be kablelio, kitaip – du skaitmenys (lt „19,90 €“, en „€19.90“).
-     */
-    private function formatPrice(int $cents, string $locale): string
-    {
-        return (string) Number::currency($cents / 100, 'EUR', $locale, $cents % 100 === 0 ? 0 : 2);
     }
 
     private function formatDate(string $isoDate, string $locale): string

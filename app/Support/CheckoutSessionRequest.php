@@ -26,6 +26,16 @@ final readonly class CheckoutSessionRequest
     ) {}
 
     /**
+     * Tik kortelė (D-493): ir mokėjimui, ir kortelės keitimui. Stripe Dashboard nustatymas lieka antru sluoksniu.
+     *
+     * @return list<string>
+     */
+    public static function cardOnly(): array
+    {
+        return ['card'];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toStripeParameters(): array
@@ -44,6 +54,7 @@ final readonly class CheckoutSessionRequest
         $parameters = [
             'mode' => 'subscription',
             'line_items' => [['price' => $this->priceId, 'quantity' => 1]],
+            'payment_method_types' => self::cardOnly(),
             'payment_method_collection' => 'always',
             'client_reference_id' => $this->accountId,
             'success_url' => $this->successUrl,

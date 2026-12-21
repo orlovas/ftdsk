@@ -16,8 +16,6 @@ use Stripe\StripeClient;
  */
 final class StripePaymentGateway implements PaymentGateway
 {
-    private const string CHECKOUT_HOST_PREFIX = 'https://checkout.stripe.com/';
-
     public function __construct(private readonly string $secret) {}
 
     public function createCheckoutSession(CheckoutSessionRequest $request): CheckoutRedirect
@@ -43,7 +41,7 @@ final class StripePaymentGateway implements PaymentGateway
      */
     public static function redirectFrom(string $sessionId, mixed $url): CheckoutRedirect
     {
-        if (! is_string($url) || ! str_starts_with($url, self::CHECKOUT_HOST_PREFIX)) {
+        if (! is_string($url) || ! str_starts_with($url, rtrim((string) config('ftdsk.billing.checkout_host'), '/').'/')) {
             throw new PaymentGatewayFailed('Stripe returned a Checkout Session without a Checkout address.');
         }
 

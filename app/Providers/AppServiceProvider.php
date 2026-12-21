@@ -99,6 +99,9 @@ class AppServiceProvider extends ServiceProvider
             ->by('raw-links:'.$this->guestNetwork($request)));
         RateLimiter::for('upload-links', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.upload_links_per_minute'))
             ->by('upload-links:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
+        // Pirkimo forma (B4): atskira riba paskyrai, kad neteisingi pateikimai nesidalytų bendra throttle:10,1 korzina su pakvietimais.
+        RateLimiter::for('billing-checkout', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.billing_checkout_per_minute'))
+            ->by('billing-checkout:'.(DeviceCookie::device($request)->account_id ?? $this->guestNetwork($request))));
         // Svečio širdelės (docs/favorites.md): rašymas be prisijungimo, todėl ribojama kiekviena užklausa.
         RateLimiter::for('guest-favorites', fn (Request $request): Limit => Limit::perMinute((int) config('ftdsk.rate_limits.guest_favorites_per_minute'))
             ->by('guest-favorites:'.$this->guestNetwork($request)));
