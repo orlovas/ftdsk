@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Support\CardUpdateRequest;
+use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
@@ -54,6 +55,14 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function customerOfCharge(string $chargeId): ?string;
+
+    /**
+     * Kas grąžinta už šį mokėjimą ir kuriai Stripe sąskaitai jis priklauso. Klausiama Stripe, nes charge.refunded įvykyje
+     * nei grąžinimų sąrašo, nei sąskaitos nėra.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function refundsOfCharge(string $chargeId): ChargeRefunds;
 
     /**
      * Kada Stripe sukūrė prenumeratą (unix sekundės) ir jos tikroji būsena: iš dviejų prenumeratų paliekama ankstesnė (D-491).
