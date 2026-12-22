@@ -16,7 +16,7 @@ final class InvoiceIssued extends Mailable
         public readonly string $number,
         private readonly string $pdf,
         /** Paskyros nebėra (D-480) – į kabinetą nekviečiama. */
-        public readonly bool $cabinet,
+        public readonly bool $cabinet = true,
     ) {}
 
     public function envelope(): Envelope
