@@ -12,7 +12,7 @@ Sprendimų statusą DECIDED deda tik Sergej. Modelis prideda tik PROPOSED eilute
 ## Invariantai (aukščiau už bet kurią užduotį)
 
 1. Originalas niekada nekeičiamas: objekto SHA-256 saugykloje lygus tam, ką atsiuntė naršyklė.
-2. Programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`. Dvi išimtys, abi vykdo `TrashPurger`: tai, kas šiukšlinėje išbuvo 14 dienų (D-358, D-364), ir RAW failai, praėjus 90 dienų po ftdsk+ pabaigos (`accounts.raw_erase_after`, D-354).
+2. Programa nieko netrina iš saugyklų fiziškai – tik žymi `deleted_at` arba `trashed_at`. Trys išimtys, visas vykdo `TrashPurger`: tai, kas šiukšlinėje išbuvo 14 dienų (D-358, D-364); RAW failai, praėjus 90 dienų po ftdsk+ pabaigos (`accounts.raw_erase_after`, D-354); eksporto duomenų failas (JSON, „e/“), pasibaigus jo nuorodoms (`account_exports.expires_at`, D-502).
 3. `archived_at` dedamas tik tada, kai kopijos SHA-256 sutapo su duomenų baze.
 4. Serveris nestovi duomenų kelyje: nei įkėlimas, nei originalų ir ZIP atsisiuntimas neina per programą.
 5. Objektų raktai nekeičiami.

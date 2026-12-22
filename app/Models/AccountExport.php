@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $requested_at
  * @property Carbon|null $ready_at
  * @property Carbon|null $expires_at
- * @property string|null $manifest_key
+ * @property string|null $manifest_key null – dar neįrašytas arba jau ištrintas (D-502)
  * @property-read Account $account
  */
 class AccountExport extends Model

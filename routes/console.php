@@ -114,7 +114,7 @@ Schedule::command(ExpirePlans::class)
     ->withoutOverlapping(10);
 
 // Šiukšlinės turinys, išbuvęs terminą, ištrinamas fiziškai (D-358; tik su FTDSK_TRASH_PURGE=true) ir senėja duomenų
-// bazės kopijos (D-365; visada). Ką trinti, sprendžia komanda.
+// bazės kopijos bei eksportų duomenų failai (D-365, D-502; visada). Ką trinti, sprendžia komanda.
 Schedule::command(PurgeTrash::class)
     ->dailyAt((string) config('ftdsk.trash.purge_at'))
     ->withoutOverlapping(120);

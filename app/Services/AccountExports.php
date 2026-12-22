@@ -6,6 +6,7 @@ use App\Enums\ExportReason;
 use App\Exceptions\ExportRefused;
 use App\Models\Account;
 use App\Models\AccountExport;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -81,5 +82,21 @@ final class AccountExports
     public function latest(Account $account): ?AccountExport
     {
         return AccountExport::query()->where('account_id', $account->id)->latest('requested_at')->latest('id')->first();
+    }
+
+    /**
+     * Nuorodos baigėsi, o duomenų failas dar saugykloje (D-502). Trina TrashPurger.
+     *
+     * @return Builder<AccountExport>
+     */
+    public function expired(): Builder
+    {
+        return AccountExport::query()->whereNotNull('manifest_key')->where('expires_at', '<=', Carbon::now());
+    }
+
+    /** Failas ištrintas. Eilutė lieka: iš jos skaičiuojama, kada fotografas galės prašyti vėl. */
+    public function forgetFile(AccountExport $export): void
+    {
+        $export->forceFill(['manifest_key' => null])->save();
     }
 }
