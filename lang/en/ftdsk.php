@@ -266,6 +266,15 @@ return [
             'wrong' => 'Incorrect password.',
             'too_many' => 'Too many attempts. Try again in :minutes min.',
         ],
+        'pin' => [
+            // Download PIN (D-446…D-449).
+            'lead' => 'Enter the PIN to download photos. Ask the photographer for it.',
+            'label' => 'PIN',
+            'submit' => 'Continue',
+            'wrong' => 'Incorrect PIN.',
+            'too_many' => 'Too many attempts. Try again in :minutes min.',
+            'web' => 'Download “Web size” without the PIN',
+        ],
         'closed' => 'This gallery is closed: the photographer is not sharing it right now.',
         'locale' => [
             'label' => 'Language',
@@ -505,6 +514,7 @@ return [
             'password' => "Hello! Photo gallery:\n:url\n\nThe gallery is password protected; I will send the password separately. When you open a photo, you can save it.",
             'temporary' => "Hello! Photo gallery for viewing:\n:url\n\nI will send the password separately. The gallery is open until :date.",
         ],
+        'message_pin' => 'Downloading needs a PIN; I will send it separately.',
     ],
 
     'devices' => [

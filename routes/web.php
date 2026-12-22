@@ -16,6 +16,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\GalleryPinController;
 use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LandingController;
@@ -216,6 +217,15 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
         Route::post($prefix.'/{gallery}', [GalleryController::class, 'unlock'])
             ->where($where)
             ->name($name.'unlock');
+
+        // Atsisiuntimo PIN (D-446…D-449): forma ir jos patikra; bandymų riba – GalleryPinController::check().
+        Route::get($prefix.'/{gallery}/pin', [GalleryPinController::class, 'form'])
+            ->where($where)
+            ->name($name.'pin');
+
+        Route::post($prefix.'/{gallery}/pin', [GalleryPinController::class, 'check'])
+            ->where($where)
+            ->name($name.'pin.check');
 
         // Visos galerijos ZIP: dalių sąrašas ir vienos dalies atsisiuntimas (nukreipimas į saugyklą).
         Route::get($prefix.'/{gallery}/zip', [GalleryController::class, 'zip'])

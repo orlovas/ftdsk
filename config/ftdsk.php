@@ -481,9 +481,15 @@ return [
         'temporary_max_days' => 90,
     ],
 
-    // PIN atsisiuntimui (P3): kiek skaitmenų.
+    // PIN atsisiuntimui (P3). Bandymai – vienai galerijai iš vieno tinklo (kaip slaptažodžio): išvalius slapukus nauja sesija
+    // naujų bandymų neduoda. 10 per 15 min. – iki 960 per parą iš 10 000 galimų; mažiau neduodame, nes per šventę svečiai
+    // sėdi už vieno IP. IPv6 tinklas – /48, ne /64: vienas ryšys dažnai gauna /56 ar /48, o keturis skaitmenis iš
+    // šimtų /64 tinklų atspėtų per kelias valandas.
     'download_pin' => [
         'digits' => 4,
+        'max_attempts' => 10,
+        'decay_seconds' => 15 * 60,
+        'ipv6_prefix' => 48,
     ],
 
     /*

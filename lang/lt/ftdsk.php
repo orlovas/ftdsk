@@ -473,6 +473,7 @@ return [
             'password' => "Sveiki! Nuotraukų galerija:\n:url\n\nGalerija apsaugota slaptažodžiu, jį atsiųsiu atskirai. Atidarę nuotrauką, galite ją išsaugoti.",
             'temporary' => "Sveiki! Nuotraukų galerija peržiūrai:\n:url\n\nSlaptažodį atsiųsiu atskirai. Galerija atidaryta iki :date.",
         ],
+        'message_pin' => 'Atsisiuntimui reikės PIN, jį atsiųsiu atskirai.', // RU: Для скачивания нужен PIN, пришлю отдельно.
     ],
 
     'gallery' => [
@@ -545,6 +546,15 @@ return [
             'submit' => 'Atidaryti',
             'wrong' => 'Slaptažodis neteisingas.',
             'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.',
+        ],
+        'pin' => [
+            // Atsisiuntimo PIN (D-446…D-449).
+            'lead' => 'Kad atsisiųstum nuotraukas, įvesk PIN. Jį žino fotografas.', // RU: Чтобы скачать фото, введи PIN. Его знает фотограф.
+            'label' => 'PIN',
+            'submit' => 'Tęsti', // RU: Продолжить
+            'wrong' => 'PIN neteisingas.', // RU: PIN неверный.
+            'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.', // RU: Слишком много попыток. Повтори через … мин.
+            'web' => 'Atsisiųsti „Web size“ be PIN', // RU: Скачать Web size без PIN
         ],
         'closed' => 'Galerija uždaryta: fotografas jos dabar nerodo.',
         'locale' => [

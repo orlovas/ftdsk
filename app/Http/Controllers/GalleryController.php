@@ -38,6 +38,7 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
  * operatoriaus (D-272) – 451 „galerija neprieinama“.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
  * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
+ * Kiekvienas atsisiuntimas eina ta pačia tvarka: teisė (canDownload), PIN ir el. paštas (askFirst), tik tada failas.
  */
 class GalleryController extends Controller
 {
@@ -136,7 +137,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->photoPage($photographer, $album, $photo), single: true, web: true)) !== null) {
             return $asked;
         }
 
@@ -171,7 +172,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->photoPage($photographer, $album, $photo), single: true)) !== null) {
             return $asked;
         }
 
@@ -219,13 +220,15 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        // Rodomas dydis – prieš PIN: „?size=web“, kai web dydžio nėra, rodo originalus, todėl jam reikia ir jų PIN.
+        $web = $offer->of($album, ZipVariant::Web);
+        $variant = $web === [] ? ZipVariant::Original : $this->zipVariant($request);
+
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->zipPage($photographer, $album, $variant), web: $variant === ZipVariant::Web)) !== null) {
             return $asked;
         }
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
-        $web = $offer->of($album, ZipVariant::Web);
-        $variant = $web === [] ? ZipVariant::Original : $this->zipVariant($request);
         $query = $variant === ZipVariant::Web ? ['size' => $variant->value] : [];
         $parts = array_map(fn (array $offered) => [
             'files' => $offered['files'],
@@ -259,11 +262,12 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        $variant = $this->zipVariant($request);
+
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->zipPage($photographer, $album, $variant), web: $variant === ZipVariant::Web)) !== null) {
             return $asked;
         }
 
-        $variant = $this->zipVariant($request);
         $parts = $offer->of($album, $variant);
 
         foreach ($parts as $index => $offered) {
@@ -286,8 +290,24 @@ class GalleryController extends Controller
         }
 
         // Pasenusi web dalis grąžina į web sąrašą: originalų sąraše svečias parsisiųstų kelis kartus daugiau.
-        return $this->noindex(redirect(GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]
-            + ($variant === ZipVariant::Web ? ['size' => $variant->value] : []))));
+        return $this->noindex(redirect($this->zipPage($photographer, $album, $variant)));
+    }
+
+    /** ZIP dalių sąrašas tam pačiam dydžiui. */
+    private function zipPage(string $photographer, Album $album, ZipVariant $variant): string
+    {
+        return GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug]
+            + ($variant === ZipVariant::Web ? ['size' => $variant->value] : []));
+    }
+
+    private function rawPage(string $photographer, Album $album): string
+    {
+        return GalleryLinks::route('gallery.raw', ['photographer' => $photographer, 'gallery' => $album->slug]);
+    }
+
+    private function photoPage(string $photographer, Album $album, string $photo): string
+    {
+        return GalleryLinks::route('gallery.photo', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo]);
     }
 
     /** Nežinoma ?size reikšmė – originalai. */
@@ -327,8 +347,8 @@ class GalleryController extends Controller
         $request->session()->regenerate();
 
         // Atėjęs iš nuorodos į vieną nuotrauką ar ZIP puslapį grįžta į ten, bet tik jei tai šios galerijos adresas.
-        $intended = $request->session()->pull('url.intended');
-        $return = is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
+        $return = $this->intended($request, $back);
+        $request->session()->forget('url.intended');
 
         // Laikinas slaptažodis duoda tik peržiūrą (D-139): į ZIP puslapį po jo vestume tiesiai į 403.
         // Be užklausos dalies: „?size=web“ yra tas pats ZIP puslapis.
@@ -356,7 +376,7 @@ class GalleryController extends Controller
             return $this->refuse($request, $album, $access, $photographer);
         }
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->rawPage($photographer, $album))) !== null) {
             return $asked;
         }
 
@@ -387,7 +407,7 @@ class GalleryController extends Controller
 
         abort_unless($guests->offersRaw($album), 404);
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->rawPage($photographer, $album))) !== null) {
             return $asked;
         }
 
@@ -413,7 +433,7 @@ class GalleryController extends Controller
 
         abort_unless($guests->offersRaw($album), 404);
 
-        if (($asked = $this->askName($request, $album, $photographer, $taken)) !== null) {
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $this->rawPage($photographer, $album))) !== null) {
             return $asked;
         }
 
@@ -421,6 +441,54 @@ class GalleryController extends Controller
         $taken->record($album, $request->session(), 'raw', rawFileId: $found->id);
 
         return $this->noindex(response()->json(['url' => $found->downloadUrl($originals)])->header('Cache-Control', 'no-store'));
+    }
+
+    /** Puslapis, į kurį svečias ėjo prieš slaptažodį ar PIN: tik šios galerijos adresas, kitaip – pati galerija ($back). */
+    protected function intended(Request $request, string $back): string
+    {
+        $intended = $request->session()->get('url.intended');
+
+        return is_string($intended) && str_starts_with($intended, $back.'/') ? $intended : $back;
+    }
+
+    /**
+     * Ko dar reikia paklausti svečio, kuris atsisiųsti gali: pirma PIN, tada el. pašto. Kviečiama po canDownload() ir prieš
+     * bet kokią failo paiešką ar nuorodą. $page – puslapis, į kurį svečias grįžta įvedęs PIN; $single ir $web – ką
+     * siunčiasi (GalleryAccess::needsPin). Null – failą galima duoti.
+     */
+    private function askFirst(Request $request, Album $album, string $photographer, GalleryAccess $guests, GuestDownloads $taken, string $page, bool $single = false, bool $web = false): ?BaseResponse
+    {
+        return $this->askPin($request, $album, $photographer, $guests, $page, $single, $web)
+            ?? $this->askName($request, $album, $photographer, $taken);
+    }
+
+    /**
+     * Atsisiuntimo PIN (P1, P2); ar jo dar reikia, sprendžia GalleryAccess. Scenarijui (JSON) – 403 ir kodas download_pin_required; naršyklei – PIN forma, po
+     * kurios svečias grįžta į $page (puslapį, ne patį failą: kitaip liktų žiūrėti į formą). Null – galima.
+     */
+    private function askPin(Request $request, Album $album, string $photographer, GalleryAccess $guests, string $page, bool $single, bool $web): ?BaseResponse
+    {
+        if (! $guests->needsPin($album, $request->session(), $single, $web)) {
+            return null;
+        }
+
+        if (! $request->wantsJson()) {
+            $request->session()->put('url.intended', $page);
+        }
+
+        return $this->askInstead($request, 'download_pin_required', GalleryLinks::route('gallery.pin', ['photographer' => $photographer, 'gallery' => $album->slug]));
+    }
+
+    /**
+     * Failo dar neduodame, pirma klausiame: scenarijui – 403 su kodu, naršyklei – nukreipimas į $form. Atsakymas skirtas
+     * vienam žmogui ir turi du pavidalus, todėl no-store ir Vary.
+     */
+    private function askInstead(Request $request, string $error, string $form): BaseResponse
+    {
+        $response = $request->wantsJson() ? ApiError::json($error, 403) : redirect($form);
+        $response->headers->add(['Cache-Control' => 'no-store, private', 'Vary' => 'Accept']);
+
+        return $this->noindex($response);
     }
 
     /**
@@ -435,17 +503,11 @@ class GalleryController extends Controller
             return null;
         }
 
-        $headers = ['Cache-Control' => 'no-store, private', 'Vary' => 'Accept'];
-
-        if ($request->wantsJson()) {
-            return $this->noindex(ApiError::json('download_email_required', 403, headers: $headers));
+        if (! $request->wantsJson()) {
+            $request->session()->flash('guest_email_required', $request->getRequestUri());
         }
 
-        $response = redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
-            ->with('guest_email_required', $request->getRequestUri());
-        $response->headers->add($headers);
-
-        return $this->noindex($response);
+        return $this->askInstead($request, 'download_email_required', GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]));
     }
 
     /**
@@ -454,7 +516,7 @@ class GalleryController extends Controller
      * puslapį (ne atsisiuntimą), kad po slaptažodžio svečias grįžtų į jį; uždaryta – puslapis „galerija uždaryta“;
      * turintis tik peržiūrą, bet prašantis originalo ar ZIP – 403.
      */
-    private function refuse(Request $request, Album $album, GuestAccess $access, string $photographer): BaseResponse
+    protected function refuse(Request $request, Album $album, GuestAccess $access, string $photographer): BaseResponse
     {
         if ($request->wantsJson()) {
             abort(403);

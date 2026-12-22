@@ -65,13 +65,18 @@ final class GalleryShare
     }
 
     /**
-     * Tekstas klientui pagal prieigos režimą. Slaptažodžio jame nėra: saugoma tik jo maiša.
+     * Tekstas klientui pagal prieigos režimą. Slaptažodžio jame nėra: saugoma tik jo maiša. PIN – irgi tik paminimas: kartu su
+     * nuoroda persiųstas jis nebesaugotų. Laikinas slaptažodis atsisiųsti neleidžia, todėl ten PIN neminimas.
      */
     private function message(Album $album, string $url): string
     {
-        return __('ftdsk.share.message.'.($album->access_mode ?? AccessMode::Open)->value, [
+        $text = (string) __('ftdsk.share.message.'.($album->access_mode ?? AccessMode::Open)->value, [
             'url' => $url,
             'date' => (string) DisplayTime::format($album->temp_password_expires_at),
         ]);
+
+        return $album->download_pin_encrypted === null || $album->access_mode === AccessMode::Temporary
+            ? $text
+            : $text.' '.__('ftdsk.share.message_pin');
     }
 }
