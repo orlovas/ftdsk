@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\FakeAlertChannel;
@@ -70,8 +71,8 @@ class WithdrawalReceiptTest extends TestCase
         parent::tearDown();
     }
 
-    #[TestWith(['lt', 'Gavome tavo atsisakymą nuo ftdsk+ sutarties', 'Pareiškimas: atsisakau ftdsk+ prenumeratos sutarties per 14 dienų'])]
-    #[TestWith(['en', 'We have received your withdrawal from the ftdsk+ contract', 'Statement: I withdraw from the ftdsk+ subscription contract within 14 days'])]
+    #[TestWith(['lt', 'Gavome tavo pareiškimą atsisakyti ftdsk+ sutarties', 'Pareiškimas: naudojuosi teise atsisakyti per 14 dienų ir atsisakau ftdsk+ prenumeratos sutarties'])]
+    #[TestWith(['en', 'We have received your statement of withdrawal from the ftdsk+ contract', 'Statement: I am exercising my 14-day right of withdrawal'])]
     public function test_the_letter_repeats_the_statement_and_says_when_it_was_submitted(string $locale, string $subject, string $statement): void
     {
         $this->account->forceFill(['locale' => $locale])->save();
@@ -119,11 +120,17 @@ class WithdrawalReceiptTest extends TestCase
         $this->letter()->assertSeeInText('2027-04-12 12:00:00');
         $this->assertSame([], $this->gateway->withdrawalRefunds);
         $this->assertCount(1, $this->alerts());
-        $this->assertStringContainsString($this->account->id.' is received but not finished', $this->alerts()[0]);
+        $this->assertStringContainsString($this->account->id.' (sub_1), submitted 2027-04-12 12:00:00 (Europe/Vilnius, UTC+03:00), is not finished', $this->alerts()[0]);
         $this->assertStringNotContainsString('ona@example.test', $this->alerts()[0]);
+
+        // Antras paspaudimas per tą patį gedimą operatoriaus nebetrukdo.
+        $this->withdraw();
+        $this->assertCount(1, $this->alerts());
 
         $this->gateway->fails = false;
         $this->travel(3)->hours();
+        $this->page()->assertSee(__('withdrawal.already_received', ['at' => '2027-04-12 12:00:00 (Europe/Vilnius, UTC+03:00)']))
+            ->assertDontSee(__('withdrawal.sent_to', ['email' => 'ona@example.test']));
         $this->withdraw()->assertSessionHasNoErrors();
 
         $this->assertCount(1, $this->gateway->withdrawalRefunds);
@@ -139,6 +146,27 @@ class WithdrawalReceiptTest extends TestCase
 
         $this->letter();
         $this->assertCount(1, $this->alerts());
+    }
+
+    public function test_any_other_failure_after_the_statement_is_reported_too(): void
+    {
+        Account::saving(fn () => throw new LogicException('Not a Stripe failure.'));
+
+        $this->withdraw()->assertServerError();
+
+        $this->letter();
+        $this->assertCount(1, $this->alerts());
+    }
+
+    public function test_a_letter_that_could_not_be_sent_is_reported_to_the_operator(): void
+    {
+        $this->withdraw();
+
+        Queue::pushed(SendWithdrawalReceipt::class)->sole()->failed();
+
+        $this->assertCount(1, $this->alerts());
+        $this->assertStringContainsString('receipt of account '.$this->account->id.' (sub_1) was not delivered', $this->alerts()[0]);
+        $this->assertStringNotContainsString('ona@example.test', $this->alerts()[0]);
     }
 
     public function test_when_the_amount_changed_the_statement_is_already_received(): void
@@ -196,13 +224,21 @@ class WithdrawalReceiptTest extends TestCase
     /** Du žingsniai: paspaudus „Atsisakyti per 14 dienų“ dar nieko nevyksta, siunčia tik atskiras patvirtinimo mygtukas. */
     public function test_the_page_asks_for_a_separate_confirmation_and_says_where_the_letter_goes(): void
     {
-        $this->asDevice($this->device)->get(route('app.billing'))->assertOk()->assertSeeInOrder([
+        $this->page()->assertSeeInOrder([
             '<summary>'.__('billing.sub.withdraw').'</summary>',
             __('withdrawal.sent_to', ['email' => 'ona@example.test']),
             __('billing.sub.withdraw_confirm'),
         ], false);
 
         $this->assertSame([], $this->letters());
+    }
+
+    /**
+     * @return TestResponse<Response>
+     */
+    private function page(): TestResponse
+    {
+        return $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
     }
 
     /** Vienintelis laiškas: kiekviename teste per visus paspaudimus jis turi būti vienas. */

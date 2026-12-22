@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Alerts\AlertSender;
 use App\Mail\WithdrawalReceived;
 use App\Models\Account;
 use App\Services\ActionLog;
@@ -28,6 +29,16 @@ final class SendWithdrawalReceipt implements ShouldQueue
     public function __construct(public readonly string $accountId, public readonly string $subscriptionId)
     {
         $this->onQueue((string) config('ftdsk.login.mail_queue'));
+    }
+
+    /** Visi bandymai nepavyko: kitas paspaudimas laiško nebestatys, todėl patvirtinimą turi išsiųsti operatorius. */
+    public function failed(): void
+    {
+        app(AlertSender::class)->send(
+            'ftdsk: the withdrawal receipt of account '.$this->accountId.' ('.$this->subscriptionId.') was not delivered. Run php artisan queue:retry after fixing the mail, or write to the customer by hand.',
+            'Undelivered withdrawal receipt alert not delivered.',
+            ['account' => $this->accountId],
+        );
     }
 
     public function handle(ActionLog $log): void

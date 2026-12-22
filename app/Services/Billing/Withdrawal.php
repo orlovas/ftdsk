@@ -2,7 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Alerts\AlertSender;
 use App\Enums\BuyerType;
 use App\Enums\InvoiceKind;
 use App\Exceptions\PaymentGatewayFailed;
@@ -16,6 +15,7 @@ use App\Support\WithdrawalOffer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Vartotojo atsisakymas per 14 dienų (D-463, ToS 12). Tik privačiam pirkėjui (D-460): žiūrima į išduotos sąskaitos kopiją, nes
@@ -31,7 +31,6 @@ final class Withdrawal
         private readonly PaymentGateway $gateway,
         private readonly SubscriptionCloser $closer,
         private readonly WithdrawalStatement $statement,
-        private readonly AlertSender $alerts,
     ) {}
 
     /**
@@ -82,46 +81,31 @@ final class Withdrawal
      */
     public function withdraw(Account $account, ?int $shownCents = null): void
     {
-        $this->receive($account);
+        $unanswered = null;
 
         try {
-            $this->execute($account, $shownCents);
-        } catch (PaymentGatewayFailed|WithdrawalAmountChanged $exception) {
-            $this->alertUnfinished($account);
-
-            throw $exception;
-        }
-    }
-
-    /**
-     * Neturinčiam teisės pareiškimas nefiksuojamas. Jei Stripe neatsakė, offer() mūsų duomenis jau patikrino ir teisė gali būti.
-     *
-     * @throws SubscriptionActionNotAvailable
-     * @throws PaymentGatewayFailed
-     */
-    private function receive(Account $account): void
-    {
-        try {
+            // Neturinčiam teisės pareiškimas nefiksuojamas.
             if ($this->offer($account) === null) {
                 throw new SubscriptionActionNotAvailable('The withdrawal is not available.');
             }
         } catch (PaymentGatewayFailed $exception) {
-            $this->statement->receive($account);
-            $this->alertUnfinished($account);
-
-            throw $exception;
+            // Stripe klausiama paskutinio: mūsų duomenimis teisė gali būti, todėl pareiškimas priimamas.
+            $unanswered = $exception;
         }
 
         $this->statement->receive($account);
-    }
 
-    private function alertUnfinished(Account $account): void
-    {
-        $this->alerts->send(
-            'ftdsk: withdrawal (14 days) of account '.$account->id.' is received but not finished. If the customer does not repeat it today, refund and cancel in Stripe by hand.',
-            'Unfinished withdrawal alert not delivered.',
-            ['account' => $account->id],
-        );
+        try {
+            if ($unanswered !== null) {
+                throw $unanswered;
+            }
+
+            $this->execute($account, $shownCents);
+        } catch (Throwable $exception) {
+            $this->statement->alertIfUnfinished($account);
+
+            throw $exception;
+        }
     }
 
     /**

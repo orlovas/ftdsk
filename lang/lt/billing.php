@@ -171,8 +171,8 @@ return [
         'error' => [
             // RU: «Сейчас это действие недоступно для твоей подписки.»
             'unavailable' => 'Šiuo metu šis veiksmas tavo prenumeratai negalimas.',
-            // RU: «Пока страница была открыта, прошли ещё сутки, и сумма возврата изменилась. Проверь её и подтверди снова.»
-            'amount_changed' => 'Kol puslapis buvo atidarytas, praėjo dar viena para ir grąžinama suma pasikeitė. Patikrink ją ir patvirtink iš naujo.',
+            // RU: «Твой отказ мы получили, но ещё не завершили: пока страница была открыта, сумма возврата изменилась. Проверь её и подтверди снова.»
+            'amount_changed' => 'Tavo atsisakymą gavome, bet dar neužbaigėme: kol puslapis buvo atidarytas, grąžinama suma pasikeitė. Patikrink ją ir patvirtink iš naujo.',
         ],
     ],
 ];

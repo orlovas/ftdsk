@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Models\Account;
 use App\Services\PaymentGateway;
+use App\Support\DisplayTime;
 use App\Support\Euro;
 use App\Support\Locales;
 use App\Support\SubscriptionDetails;
@@ -18,7 +19,7 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionOverview
 {
-    public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal, private readonly WithdrawalStatement $statement) {}
 
     /**
      * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int, receipt: ?string}|null}
@@ -108,9 +109,20 @@ final class SubscriptionOverview
         return [
             'text' => $text,
             'cents' => $offer->refundCents,
-            // Kur išsiųsime patvirtinimą, kad atsisakymas gautas (D-503).
-            'receipt' => $account->email === null ? null : $this->text('withdrawal.sent_to', ['email' => $account->email]),
+            'receipt' => $this->receipt($account),
         ];
+    }
+
+    /** Kur išsiųsime patvirtinimą, kad atsisakymas gautas (D-503); jau gautam – kada: antro laiško nebus. */
+    private function receipt(Account $account): ?string
+    {
+        $since = $this->statement->unfinishedSince($account);
+
+        return match (true) {
+            $since !== null => $this->text('withdrawal.already_received', ['at' => DisplayTime::exact($since)]),
+            $account->email !== null => $this->text('withdrawal.sent_to', ['email' => $account->email]),
+            default => null,
+        };
     }
 
     private function pending(SubscriptionDetails $details, string $locale): ?string
