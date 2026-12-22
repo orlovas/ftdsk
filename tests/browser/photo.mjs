@@ -179,6 +179,26 @@ export async function photoChecks(browser) {
             check(Math.abs(middle({ left: m.controls.save.left, right: m.controls.web.right }) - m.width / 2) < 3, 'atsisiuntimai ne per vidurį');
         });
 
+        for (const view of ['landscape', 'desktop']) {
+            await run(`${view}: būsenos (pateikta, be atsisiuntimo, be širdelių, klaidos pranešimas) nieko neuždengia`, async ({ page, open, check }) => {
+                const m = await open(view, '', list(true), ['p1']);
+                common(check, m, 'pateikta');
+                check(m.controls.submitted.top >= m.controls.counter.bottom - 1, '„Pateikta“ ne po skaitikliu');
+                common(check, await open(view, 'download=0', list(false)), 'be atsisiuntimo');
+                common(check, await open(view, 'marks=0'), 'be širdelių');
+                await open(view, '', list(false));
+                await page.evaluate(() => {
+                    document.getElementById('favorites-bar').hidden = false;
+                    const status = document.getElementById('favorites-status');
+                    status.hidden = false;
+                    status.textContent = 'Puslapis paseno. Atnaujink jį, kad galėtum žymėti toliau.';
+                    document.getElementById('favorites-reload').hidden = false;
+                });
+                common(check, await page.evaluate(measure), 'pranešimas');
+                check(await page.$eval('#favorites-bar', (e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'), 'pranešimas be pagrindo');
+            });
+        }
+
         for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) {
             await run(`siauras telefonas ${width}: ilga paruošimo eilutė ir klaidos pranešimas nieko neišstumia`, async ({ page, open, check }) => {
                 await open('portrait', '', list(false), ['p1']);

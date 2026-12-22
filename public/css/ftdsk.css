@@ -1132,8 +1132,6 @@ a {
 
     .viewer__chrome .viewer__mark { grid-area: 4 / 3; margin: 0; }
 
-    .viewer__tally { flex-direction: row; gap: var(--space-2); align-items: baseline; }
-
     .viewer__web { grid-area: 4 / 4; }
 
     .viewer__chrome .favorites__bar { grid-area: 3 / 1 / 4 / -1; }
