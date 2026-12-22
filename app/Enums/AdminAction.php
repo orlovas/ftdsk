@@ -25,6 +25,8 @@ enum AdminAction: string
     case ChangeTerms = 'change_terms';
     // D-495: nuimti ginčo žymą (accounts.payment_disputed_at), kad paskyra vėl galėtų pirkti ftdsk+.
     case ClearDispute = 'clear_dispute';
+    // D-452: pradėti visų albumų eksportą uždarant paslaugą ar nutraukiant sutartį.
+    case RequestExport = 'request_export';
 
     /**
      * owner gali viską, support – tik išsiųsti prisijungimo nuorodą (D-204).
@@ -34,7 +36,7 @@ enum AdminAction: string
         // Ir čia match be default: naujo atvejio teisės nustatomos aiškiai.
         return match ($this) {
             self::SendLoginLink => true,
-            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute => $role === AdminRole::Owner,
+            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport => $role === AdminRole::Owner,
         };
     }
 
@@ -45,7 +47,7 @@ enum AdminAction: string
     public function needsStepUp(): bool
     {
         return match ($this) {
-            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute => true,
+            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport => true,
         };
     }
 }

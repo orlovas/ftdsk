@@ -202,6 +202,23 @@ return [
         'cleared' => 'Ginčo žyma nuimta.', // RU: Метка спора снята.
         'unchanged' => 'Ginčo žymos nėra.', // RU: Метки спора нет.
     ],
+    'export' => [
+        'title' => 'Visų albumų eksportas', // RU: Выгрузка всех альбомов
+        'hint' => 'Tik uždarant paslaugą arba nutraukiant sutartį: :days dienų riba šiam prašymui negalioja. Failus kabinete mato tik fotografas.', // RU: Только при закрытии сервиса или расторжении: предел в :days дней тут не действует. Файлы видит только фотограф в кабинете.
+        'reason_label' => 'Priežastis', // RU: Причина
+        'reason' => [
+            'regular' => 'fotografo prašymas', // RU: запрос фотографа
+            'closure' => 'paslaugos uždarymas', // RU: закрытие сервиса
+            'termination' => 'sutarties nutraukimas', // RU: расторжение договора
+        ],
+        'last_pending' => 'Paskutinis: :reason, prašyta :requested, dar ruošiamas.', // RU: Последний: …, запрошен …, ещё готовится.
+        'last_ready' => 'Paskutinis: :reason, prašyta :requested, paruoštas :ready.', // RU: Последний: …, запрошен …, готов …
+        'submit' => 'Pradėti eksportą', // RU: Начать выгрузку
+        'requested' => 'Eksportas pradėtas.', // RU: Выгрузка начата.
+        'pending' => 'Ankstesnis eksportas dar ruošiamas.', // RU: Предыдущая выгрузка ещё готовится.
+        'needs_email' => 'Pirma reikia paskyros el. pašto ir adreso: be jų albumai neskelbiami ir jų ZIP neruošiami.', // RU: Сначала нужны email и адрес аккаунта: без них альбомы не публикуются и ZIP не собираются.
+        'bad_reason' => 'Pasirinkite priežastį.', // RU: Выберите причину.
+    ],
     'jobs' => [
         'title' => 'Užduotys', // RU: Задачи
         'failed' => 'Nepavykusios užduotys', // RU: Сбойные задачи

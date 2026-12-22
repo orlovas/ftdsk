@@ -20,6 +20,7 @@ use App\Admin\Http\Controllers\PhotosController;
 use App\Admin\Http\Controllers\ReportController;
 use App\Admin\Http\Controllers\ReportsController;
 use App\Admin\Http\Controllers\RequestEmailChangeController;
+use App\Admin\Http\Controllers\RequestExportController;
 use App\Admin\Http\Controllers\SendLoginLinkController;
 use App\Admin\Http\Controllers\UnblockAlbumController;
 use App\Admin\Http\Controllers\ZipPartsController;
@@ -34,6 +35,7 @@ Route::post('/accounts/{id}/login-link', SendLoginLinkController::class)->middle
 Route::post('/accounts/{id}/email-change', RequestEmailChangeController::class)->middleware(AuthorizeAdminAction::for(AdminAction::ChangeEmail))->name('accounts.email-change');
 Route::post('/accounts/{id}/terms', ChangeAccountTermsController::class)->middleware(AuthorizeAdminAction::for(AdminAction::ChangeTerms))->name('accounts.terms');
 Route::post('/accounts/{id}/dispute/clear', ClearDisputeController::class)->middleware(AuthorizeAdminAction::for(AdminAction::ClearDispute))->name('accounts.dispute.clear');
+Route::post('/accounts/{id}/export', RequestExportController::class)->middleware(AuthorizeAdminAction::for(AdminAction::RequestExport))->name('accounts.export');
 Route::get('/invites', InvitesController::class)->name('invites');
 Route::get('/invites/new', [IssueInviteController::class, 'create'])->name('invites.create');
 Route::post('/invites', [IssueInviteController::class, 'store'])->middleware(AuthorizeAdminAction::for(AdminAction::IssueInvite))->name('invites.store');

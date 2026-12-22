@@ -60,6 +60,33 @@
             <button class="button" type="submit">{{ __('admin.dispute.submit') }}</button>
         </form>
     @endif
+    @if (session('admin_export_requested'))
+        <p class="muted" role="status">{{ __('admin.export.requested') }}</p>
+    @endif
+    @error('export')
+        <p class="error" role="alert">{{ $message }}</p>
+    @enderror
+    @if ($canRequestExport)
+        <h2 class="label">{{ __('admin.export.title') }}</h2>
+        <form class="form-contents" method="post" action="{{ route('admin.accounts.export', ['id' => $accountId]) }}">
+            @csrf
+            <p class="muted small">{{ __('admin.export.hint', ['days' => $exportEveryDays]) }}</p>
+            @if ($lastExport !== null)
+                <p class="muted small">{{ $lastExport }}</p>
+            @endif
+            <label class="label" for="export-reason">{{ __('admin.export.reason_label') }}</label>
+            <select class="field" id="export-reason" name="reason" required>
+                @foreach ($exportReasons as $reason)
+                    <option value="{{ $reason->value }}" @selected(old('reason') === $reason->value)>{{ __('admin.export.reason.'.$reason->value) }}</option>
+                @endforeach
+            </select>
+            @error('reason')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+            @include('admin._step_up', ['id' => 'export-code'])
+            <button class="button" type="submit">{{ __('admin.export.submit') }}</button>
+        </form>
+    @endif
     @error('terms')
         <p class="error" role="alert">{{ $message }}</p>
     @enderror
