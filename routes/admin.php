@@ -5,6 +5,7 @@
 // AuthorizeAdminAction::for(AdminAction::...) – tai tikrina tests/Architecture ir AdminActionRoutesTest.
 
 use App\Admin\Http\Controllers\AccountController;
+use App\Admin\Http\Controllers\AccountingController;
 use App\Admin\Http\Controllers\AccountsController;
 use App\Admin\Http\Controllers\ActionLogController;
 use App\Admin\Http\Controllers\AlbumController;
@@ -46,6 +47,8 @@ Route::post('/albums/{id}/unblock', UnblockAlbumController::class)->middleware(A
 Route::get('/jobs', JobsController::class)->name('jobs');
 Route::get('/photos', PhotosController::class)->name('photos');
 Route::get('/zip-parts', ZipPartsController::class)->name('zip-parts');
+Route::get('/accounting', [AccountingController::class, 'show'])->name('accounting');
+Route::post('/accounting', [AccountingController::class, 'export'])->middleware(AuthorizeAdminAction::for(AdminAction::ExportAccounting))->name('accounting.export');
 Route::get('/log', ActionLogController::class)->name('log');
 Route::get('/reports', ReportsController::class)->name('reports');
 Route::get('/reports/{id}', ReportController::class)->name('reports.show');

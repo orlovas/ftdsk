@@ -24,6 +24,7 @@ final class Navigation
         'admin.jobs' => 'admin.nav.jobs',
         'admin.zip-parts' => 'admin.nav.zip',
         'admin.reports' => 'admin.nav.reports',
+        'admin.accounting' => 'admin.nav.accounting',
         'admin.log' => 'admin.nav.log',
     ];
 

@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Services\PaymentGateway;
+use App\Support\BalanceEntry;
 use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
@@ -12,6 +13,7 @@ use App\Support\CheckoutSessionRequest;
 use App\Support\FirstPayment;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
+use Carbon\CarbonInterface;
 
 /**
  * Mokėjimų šliuzas testams: tikras Stripe nekviečiamas (tinklas uždarytas). Užklausos renkamos atmintyje, atsakymas –
@@ -27,6 +29,12 @@ final class FakePaymentGateway implements PaymentGateway
     public bool $fails = false;
 
     public bool $live = false;
+
+    /** @var list<BalanceEntry> ką grąžina balanceEntries() */
+    public array $balance = [];
+
+    /** @var list<array{string, string}> kokių laikotarpių (UTC) balanso prašyta */
+    public array $balancePeriods = [];
 
     /** @var list<array{string, ?string}> paskyros id ir el. paštas, kuriems sukuriamas Stripe klientas */
     public array $ensuredCustomers = [];
@@ -272,5 +280,16 @@ final class FakePaymentGateway implements PaymentGateway
         if ($this->fails) {
             throw new PaymentGatewayFailed('The fake gateway was told to fail.');
         }
+    }
+
+    public function balanceEntries(CarbonInterface $from, CarbonInterface $to): array
+    {
+        if ($this->fails) {
+            throw new PaymentGatewayFailed('Fake failure.');
+        }
+
+        $this->balancePeriods[] = [$from->copy()->utc()->format('Y-m-d H:i:s'), $to->copy()->utc()->format('Y-m-d H:i:s')];
+
+        return $this->balance;
     }
 }

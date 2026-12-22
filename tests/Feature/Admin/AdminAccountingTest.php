@@ -150,13 +150,17 @@ class AdminAccountingTest extends TestCase
         $this->assertSame([], $this->stripe->balancePeriods);
     }
 
-    public function test_only_the_owner_with_a_fresh_code_gets_the_file(): void
+    public function test_support_does_not_get_the_file(): void
     {
         $this->signInAs(AdminRole::Support);
         $this->get(route('admin.accounting'))->assertOk()->assertDontSee('name="month"', false);
         $this->export('2027-03')->assertForbidden();
+        $this->assertSame([], $this->stripe->balancePeriods);
+    }
 
-        Admin::query()->update(['role' => AdminRole::Owner->value]);
+    public function test_the_owner_needs_a_fresh_code(): void
+    {
+        $this->signInAs(AdminRole::Owner);
         $this->get(route('admin.accounting'))->assertOk()->assertSee('name="month"', false)->assertSee('value="2027-03"', false);
         $this->export('2027-03', '000000')->assertRedirect(route('admin.accounting'))->assertSessionHasErrors('code');
         $this->assertSame([], $this->stripe->balancePeriods);

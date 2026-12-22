@@ -34,12 +34,14 @@ enum LoggedAction: string
     // Pasibaigė ftdsk+ galiojimas, paskyra perkelta į Free (D-327, LIM2); veikėjas – komanda, taikinys – paskyra, be meta.
     case PlanExpired = 'plan_expired';
     // Administratorius pakeitė paskyros sąlygas (LIM3, D-326); taikinys – paskyra, meta: tik pakeisti laukai
-    // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
+    // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed, referred_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
     // Operatorius nuėmė ginčo žymą (D-495); taikinys – paskyra, be meta.
     case DisputeCleared = 'dispute_cleared';
     // Operatorius pradėjo visų albumų eksportą (D-452); taikinys – paskyra, be meta: priežastis – account_exports.reason.
     case ExportRequested = 'export_requested';
+    // Operatorius atsisiuntė mėnesio CSV buhalterijai (D-490); taikinys – jis pats, meta: month.
+    case AccountingExported = 'accounting_exported';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
     // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';

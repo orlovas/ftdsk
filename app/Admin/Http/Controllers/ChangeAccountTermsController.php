@@ -21,8 +21,8 @@ use Illuminate\Validation\Validator as Validation;
 use function Illuminate\Support\defer;
 
 /**
- * LIM3: paskyros sąlygų keitimas (D-326): tarifas, ftdsk+ pabaiga, sutarta apimtis, failo dydis, įrenginių skaičius
- * ir pastaba. Owner, šviežias kodas (AuthorizeAdminAction). Ribas sako Limits; čia jos tik įrašomos į paskyros stulpelius.
+ * LIM3: paskyros sąlygų keitimas (D-326): tarifas, ftdsk+ pabaiga, sutarta apimtis, failo dydis, įrenginių skaičius,
+ * pastaba ir kas atvedė (D-477). Owner, šviežias kodas (AuthorizeAdminAction). Ribas sako Limits; čia jos tik įrašomos į paskyros stulpelius.
  *
  * Keičiami tik pakeisti laukai (forma lyginama su stulpeliu forma pavidalu, AccountTerms): nieko nepakeitus – klaida, eilutės
  * žurnale ir perspėjimo nėra. Žurnalo meta – naujos pakeistų laukų reikšmės (skaičiai ir data); pastabos tekstas nerašomas.
@@ -62,7 +62,7 @@ final class ChangeAccountTermsController
     }
 
     /**
-     * @return array{plan: string, plan_until: ?string, quota_gb: ?string, max_file_mb: ?string, max_devices: ?int, limits_note: ?string}
+     * @return array{plan: string, plan_until: ?string, quota_gb: ?string, max_file_mb: ?string, max_devices: ?int, limits_note: ?string, referred_by: ?string}
      */
     private function validated(Request $request): array
     {
@@ -79,6 +79,7 @@ final class ChangeAccountTermsController
             'max_file_mb' => ['nullable', 'regex:/^\d{1,6}(\.\d{1,2})?$/', 'numeric', 'min:0.01'],
             'max_devices' => ['nullable', 'integer', 'min:1', 'max:'.(int) config('ftdsk.admin.terms_max_devices')],
             'limits_note' => ['nullable', 'string', 'max:200'],
+            'referred_by' => ['nullable', 'string', 'max:100'],
         ], $this->messages());
 
         $validator->after(function (Validation $validator): void {
@@ -92,7 +93,7 @@ final class ChangeAccountTermsController
             }
         });
 
-        /** @var array{plan: string, plan_until?: ?string, quota_gb?: ?string, max_file_mb?: ?string, max_devices?: ?int, limits_note?: ?string} $data */
+        /** @var array{plan: string, plan_until?: ?string, quota_gb?: ?string, max_file_mb?: ?string, max_devices?: ?int, limits_note?: ?string, referred_by?: ?string} $data */
         $data = $validator->validate();
 
         return [
@@ -102,6 +103,7 @@ final class ChangeAccountTermsController
             'max_file_mb' => isset($data['max_file_mb']) ? (string) $data['max_file_mb'] : null,
             'max_devices' => isset($data['max_devices']) ? (int) $data['max_devices'] : null,
             'limits_note' => isset($data['limits_note']) ? trim((string) $data['limits_note']) : null,
+            'referred_by' => isset($data['referred_by']) ? trim((string) $data['referred_by']) : null,
         ];
     }
 
@@ -121,6 +123,7 @@ final class ChangeAccountTermsController
             'max_file_mb' => ['regex', 'numeric', 'min'],
             'max_devices' => ['integer', 'min', 'max'],
             'limits_note' => ['string', 'max'],
+            'referred_by' => ['string', 'max'],
         ] as $field => $rules) {
             foreach ($rules as $rule) {
                 $messages[$field.'.'.$rule] = (string) __('admin.terms.bad.'.$field, ['max' => (int) config('ftdsk.admin.terms_max_devices')]);
@@ -133,7 +136,7 @@ final class ChangeAccountTermsController
     /**
      * Įrašo pakeistus laukus į (užrakintą) paskyrą ir grąžina žurnalo meta; tuščias masyvas – nieko nepakeista.
      *
-     * @param  array{plan: string, plan_until: ?string, quota_gb: ?string, max_file_mb: ?string, max_devices: ?int, limits_note: ?string}  $input
+     * @param  array{plan: string, plan_until: ?string, quota_gb: ?string, max_file_mb: ?string, max_devices: ?int, limits_note: ?string, referred_by: ?string}  $input
      * @return array<string, int|bool|string|null>
      */
     private function apply(Account $account, array $input): array
@@ -192,6 +195,13 @@ final class ChangeAccountTermsController
         if ($note !== $account->limits_note) {
             $account->limits_note = $note;
             $meta['note_changed'] = true;
+        }
+
+        $referredBy = $input['referred_by'] === '' ? null : $input['referred_by'];
+
+        if ($referredBy !== $account->referred_by) {
+            $account->referred_by = $referredBy;
+            $meta['referred_changed'] = true;
         }
 
         return $meta;

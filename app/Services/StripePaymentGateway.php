@@ -7,6 +7,7 @@ use App\Exceptions\PaymentGatewayFailed;
 use App\Services\Billing\StripeInvoice;
 use App\Services\Billing\SubscriptionHandler;
 use App\Services\Billing\WebhookEvent;
+use App\Support\BalanceEntry;
 use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
@@ -15,6 +16,7 @@ use App\Support\FirstPayment;
 use App\Support\StripeRefund;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
@@ -98,6 +100,22 @@ final class StripePaymentGateway implements PaymentGateway
         $customer = $this->stripe('return the charge', fn (StripeClient $client): mixed => $client->charges->retrieve($chargeId)->customer);
 
         return is_string($customer) && $customer !== '' ? $customer : null;
+    }
+
+    public function balanceEntries(CarbonInterface $from, CarbonInterface $to): array
+    {
+        /** @var list<BalanceEntry> $entries */
+        $entries = $this->stripe('return the balance transactions', function (StripeClient $client) use ($from, $to): array {
+            $entries = [];
+
+            foreach ($client->balanceTransactions->all(['created' => ['gte' => $from->getTimestamp(), 'lt' => $to->getTimestamp()], 'limit' => 100])->autoPagingIterator() as $row) {
+                $entries[] = new BalanceEntry($row->type, $row->created, $row->amount, $row->fee, $row->net, strtoupper($row->currency), is_string($row->source) ? $row->source : null);
+            }
+
+            return $entries;
+        });
+
+        return array_reverse($entries);
     }
 
     public function refundsOfCharge(string $chargeId): ChargeRefunds
