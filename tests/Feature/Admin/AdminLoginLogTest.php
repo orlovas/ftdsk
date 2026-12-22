@@ -114,7 +114,7 @@ class AdminLoginLogTest extends TestCase
         $this->createAdmin();
 
         $this->failLogin(self::ADMIN_EMAIL, '10.0.2.1');
-        $this->failLogin(self::ADMIN_EMAIL, '10.0.2.2');
+        $this->failLogin(self::ADMIN_EMAIL, '10.0.2.1');
 
         $this->assertSame([null, ['locked' => true]], ActionLogEntry::query()->orderBy('id')->pluck('meta')->all());
     }

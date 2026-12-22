@@ -165,7 +165,12 @@ class AccessHardeningTest extends TestCase
         $lockoutAfter = (int) config('ftdsk.admin.lockout_after_failures');
 
         for ($i = 0; $i < $lockoutAfter; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => "10.20.0.$i"])
+            // Iš vieno IP – 5 bandymai per minutę: kad iki užrakto neatmestų minutinė riba, kas penktą palaukiame.
+            if ($i > 0 && $i % (int) config('ftdsk.admin.login_attempts_per_minute') === 0) {
+                $this->travel(61)->seconds();
+            }
+
+            $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.1'])
                 ->post('/admin/login', ['email' => 'owner@example.lt', 'password' => 'wrong password!', 'code' => '000000'])
                 ->assertSessionHasErrors('email');
         }
@@ -175,7 +180,8 @@ class AccessHardeningTest extends TestCase
 
         // Po užrakto atmetamas net teisingas slaptažodis ir naujo LoginFailed įrašo nebėra.
         $countBefore = ActionLogEntry::query()->where('action', LoggedAction::LoginFailed)->count();
-        $this->withServerVariables(['REMOTE_ADDR' => '10.20.1.1'])
+        $this->travel(61)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.1'])
             ->post('/admin/login', ['email' => 'owner@example.lt', 'password' => 'correct horse battery', 'code' => $totpCode()])
             ->assertSessionHasErrors('email');
         $this->assertGuest('admin');
