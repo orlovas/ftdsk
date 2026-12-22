@@ -294,7 +294,7 @@ class ArchitectureTest extends TestCase
 
     public function test_admin_code_sees_no_storage_and_no_secrets(): void
     {
-        // D-207: administravimas nemato failų; D-211: jokių maišų, žetonų ir TOTP paslapčių ekranuose.
+        // D-207: administravimas nemato failų; D-211: jokių maišų, žetonų ir TOTP paslapčių ekranuose; D-506: ir PIN.
         $violations = [];
         $files = array_merge(
             $this->repoPhpFiles(['app/Admin']),
@@ -309,7 +309,7 @@ class ArchitectureTest extends TestCase
                 $violations[] = "$file: App\\Storage";
             }
 
-            foreach ($this->findAll('/\b(token_hash|password_hash|temp_password_hash|totp_secret)\b/', $source) as $hit) {
+            foreach ($this->findAll('/\b(token_hash|password_hash|temp_password_hash|totp_secret|download_pin_encrypted)\b/', $source) as $hit) {
                 $violations[] = "$file: $hit";
             }
         }
