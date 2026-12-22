@@ -22,6 +22,14 @@
     --color-viewer: #000000;
     --color-error: #b3261e;
     --color-heart: #ef4444;
+    /* Vienos nuotraukos peržiūra: šešėliai po valdikliais, jų matmenys ir antraeilis tekstas. */
+    --viewer-shade-top: rgba(0, 0, 0, 0.64);
+    --viewer-shade-bottom: rgba(0, 0, 0, 0.72);
+    --viewer-muted: rgba(255, 255, 255, 0.6);
+    --viewer-shade-head: 72px;
+    --viewer-shade-foot: 140px;
+    --viewer-heart-icon: 32px;
+    --viewer-heart-off: 0.4;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-display: 'Archivo', system-ui, sans-serif;
@@ -867,49 +875,21 @@ a {
     text-decoration: none;
 }
 
-/* Vienos nuotraukos peržiūra (D-121): juodas fonas, kadras telpa į ekraną tarp dviejų juostų (.bar), be JS. */
+/* Vienos nuotraukos peržiūra (D-121): kadras per visą ekraną, valdikliai (.viewer__chrome) guli virš jo, todėl juos
+   paslėpus kadras nejuda. Be JS viskas veikia: nuorodos „atgal“, į kaimynus ir abu atsisiuntimai. */
 
 .viewer {
     height: 100vh;
     height: 100dvh;
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     background: var(--color-viewer);
     color: var(--color-bg);
 }
 
-/* Apatinė juosta: „Ankstesnė“ kairėje, „Išsaugoti“ per vidurį, „Kita“ dešinėje. Trys stulpeliai, todėl vidurinė nuoroda
-   lieka vietoje ir tada, kai pirmos ar paskutinės nuotraukos viename gale kaimyno nėra. */
-.viewer__nav {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-}
-
-.viewer__prev {
-    grid-column: 1;
-    justify-self: start;
-}
-
-.viewer__save {
-    grid-column: 2;
-}
-
-/* D-283: originalas ir web size vienas šalia kito vidurinėje kolonoje. */
-.viewer__downloads {
-    grid-column: 2;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-3);
-}
-
-.viewer__next {
-    grid-column: 3;
-    justify-self: end;
-}
-
-/* Rėmas – užklausų konteineris: kadro dydis skaičiuojamas nuo tikro likusio ploto, kad ir kokio aukščio
-   būtų juostos (pvz. padidintas sistemos šriftas). */
+/* Rėmas – užklausų konteineris: kadro dydis skaičiuojamas nuo tikro likusio ploto. */
 .viewer__frame {
     flex: 1;
     min-height: 0;
@@ -920,14 +900,144 @@ a {
 }
 
 /* Vieta rezervuojama iš proporcijos (--ratio), kol kadras neužsikrovė. Pirmoji eilutė – naršyklėms
-   be konteinerio vienetų: tada juostų aukštis laikomas lygiu .bar min-height. */
-.viewer__image {
+   be konteinerio vienetų. */
+.viewer__image,
+.viewer__thumb {
     display: block;
     aspect-ratio: var(--ratio);
-    width: min(100%, calc((100vh - 2 * var(--space-6)) * var(--ratio)));
+    width: min(100%, calc(100vh * var(--ratio)));
     width: min(100cqw, 100cqh * var(--ratio));
     height: auto;
 }
+
+/* Kol kadras kraunasi, jo vietoje – ta pati miniatiūra, išlieta. clip-path neleidžia išliejimui išlįsti už
+   kadro; pats kadras guli virš jos, todėl jo fonas turi būti permatomas (šablono style – vidutinė spalva). */
+.viewer__frame { position: relative; }
+
+.viewer__thumb {
+    position: absolute;
+    filter: blur(var(--space-4));
+    clip-path: inset(0);
+}
+
+.viewer__thumb + .viewer__image {
+    position: relative;
+    background-color: transparent !important;
+}
+
+/* Telefono išdėstymas: viršuje „atgal“ ir numeris, apačioje dvi eilės. */
+.viewer__chrome {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    column-gap: var(--space-3);
+    padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+    line-height: 20px;
+    pointer-events: none;
+}
+
+.viewer__chrome::before,
+.viewer__chrome::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+}
+
+.viewer__chrome::before {
+    inset: 0 0 auto;
+    height: var(--viewer-shade-head);
+    background: linear-gradient(var(--viewer-shade-top), transparent);
+}
+
+.viewer__chrome::after {
+    inset: auto 0 0;
+    height: var(--viewer-shade-foot);
+    background: linear-gradient(transparent, var(--viewer-shade-bottom) var(--space-5));
+}
+
+.viewer__chrome a,
+.viewer__chrome button {
+    pointer-events: auto;
+}
+
+.viewer__chrome .link { text-decoration: none; }
+
+.viewer__chrome .link:focus-visible,
+.viewer__chrome .heart:focus-visible {
+    outline: var(--line-strong) solid var(--color-bg);
+    outline-offset: var(--line-strong);
+}
+
+.viewer__info { display: contents; }
+
+.viewer__back { grid-area: 1 / 1; justify-self: start; }
+
+.viewer__position { grid-area: 1 / 2; justify-self: end; align-self: center; font-size: var(--text-small); }
+
+/* Apatinė eilutė: „Ankstesnė“ kairėje, „Pranešti“ per vidurį, „Kita“ dešinėje (su viena nuoroda – savo gale). */
+.viewer__nav { grid-area: 5 / 1 / 6 / -1; display: flex; justify-content: space-between; }
+
+.viewer__next { margin-left: auto; }
+
+.viewer__report { grid-area: 5 / 1 / 6 / -1; justify-self: center; }
+
+.viewer__report p { margin: 0; }
+
+.viewer__report .link { color: var(--viewer-muted); font-size: var(--text-small); }
+
+.viewer__mark {
+    grid-area: 4 / 1;
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: calc(-1 * var(--space-2));
+}
+
+.viewer__mark .heart { min-width: var(--control-height); min-height: var(--control-height); }
+
+.viewer__mark .heart__icon { width: var(--viewer-heart-icon); height: var(--viewer-heart-icon); }
+
+/* Pateikta atranka: pažymėtos širdelės lieka raudonos, kitos prigęsta; nė viena nepaspaudžiama. */
+.viewer__mark .heart:disabled { opacity: var(--viewer-heart-off); cursor: default; }
+
+.viewer__mark .heart:disabled[aria-pressed='true'] { opacity: 1; }
+
+.viewer__tally { display: flex; flex-direction: column; }
+
+.viewer__tally .favorites__submitted { font-size: var(--text-small); }
+
+/* Adresą pakeisti galima tinklelyje; čia elementas lieka tik scenarijui (favorites.js). */
+.viewer__chrome .favorites__email { display: none; }
+
+.viewer__chrome .favorites__bar {
+    grid-area: 3 / 1 / 4 / -1;
+    justify-content: center;
+    padding: 0;
+    margin: 0 0 var(--space-2);
+    text-align: center;
+    font-size: var(--text-small);
+    pointer-events: auto;
+}
+
+/* D-283: originalas ir web size vienas šalia kito. */
+.viewer__downloads {
+    grid-area: 4 / 2;
+    justify-self: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    column-gap: var(--space-3);
+}
+
+/* Be širdelių atsisiuntimai stovi per vidurį, be atsisiuntimo (laikinas slaptažodis) – širdelė: be skylės. */
+.viewer__chrome--no-marks .viewer__downloads { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
+
+.viewer__chrome--no-download .viewer__mark { grid-area: 4 / 1 / 5 / -1; justify-self: center; margin-left: 0; }
 
 /* Skaidrių peržiūra svečio galerijoje (D-078). */
 .is-slideshow-open { overflow: hidden; }
@@ -960,9 +1070,7 @@ a {
 .heart[aria-pressed='true'] .heart__icon { fill: var(--color-heart); stroke: var(--color-heart); }
 .heart:focus-visible { outline: var(--line-strong) solid var(--color-text); outline-offset: var(--space-1); }
 .viewer .heart:focus-visible { outline-color: var(--color-bg); }
-.viewer__meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .favorites__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
-.viewer .favorites__bar { padding: 0 var(--space-4); margin-bottom: 0; }
 .favorites__status { margin: 0; color: var(--color-error); }
 .viewer .favorites__status { color: var(--color-bg); }
 .favorites__email { overflow-wrap: anywhere; text-align: left; }
