@@ -220,6 +220,21 @@
         el.input.focus();
     }
 
+    // Tekstas žmogui iš atsakymo; dažnio riba (429 be „error“) teksto neturi, tik Retry-After.
+    function messageOf(res) {
+        var data = res.data || {}, sec = parseInt(res.retryAfter, 10);
+        if (res.status === 429 && !data.error) return texts.wait.replace(':seconds', String(sec > 0 ? sec : 60));
+        return data.message || texts.failed;
+    }
+
+    function setState(data) {
+        stateSeq += 1;
+        unavailable = false;
+        state = data;
+        render();
+        setStatus('', false);
+    }
+
     function handleError(res, retry, trigger, fromState) {
         var data = res.data || {}, err = data.error || '', msg = data.message || '';
         if (res.status === 451) return window.location.reload();
@@ -230,8 +245,7 @@
         }
         if (res.status === 404) { showError(texts.gone); if (!fromState) loadState(false); return; }
         if (res.status === 429) {
-            var sec = parseInt(res.retryAfter, 10);
-            return showError((err ? msg : texts.wait.replace(':seconds', String(sec > 0 ? sec : 60))) || texts.failed);
+            return showError(messageOf(res));
         }
         if (res.status === 403 && (err === 'email_required' || err === 'download_email_required')) {
             if (state) { filterOnly = false; state.guest = null; state.marks = []; state.list = null; render(); }
@@ -319,11 +333,7 @@
             submitting = false;
             if (el.submitBtn) el.submitBtn.disabled = false;
             if (res.ok && res.data) {
-                stateSeq += 1;
-                unavailable = false;
-                state = res.data;
-                render();
-                setStatus('', false);
+                setState(res.data);
                 return el.dialog.close('saved');
             }
             handleError(res, null, null);
@@ -414,6 +424,9 @@
         askEmail: function (leadText) {
             return new Promise(function (resolve) { openDialog(null, document.activeElement, leadText, resolve); });
         },
+        // PIN langui (pin.js): ta pati užklausa, tie patys klaidų tekstai ir ta pati svečio būsena.
+        request: request, messageOf: messageOf, setState: setState, trapTab: trapTab, guestUrl: config.urls.guest,
+        hasGuest: function () { return !!(state && state.guest); },
     };
     if (config.page !== 'raw') {
         var afterEmail = isSafeLocalPath(config.afterEmail) ? config.afterEmail : null;
