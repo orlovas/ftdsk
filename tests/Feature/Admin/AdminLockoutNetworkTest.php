@@ -3,9 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
-use OTPHP\TOTP;
-use Symfony\Component\Clock\NativeClock;
 use Tests\TestCase;
 
 /**
@@ -28,10 +25,10 @@ class AdminLockoutNetworkTest extends TestCase
     {
         $this->lockFrom('10.0.4.1', '10.0.4.1');
 
-        $this->login('10.0.4.1')->assertSessionHasErrors('email');
+        $this->loginAsAdmin(ip: '10.0.4.1')->assertSessionHasErrors('email');
         $this->assertGuest('admin');
 
-        $this->login('10.0.4.2')->assertRedirect('/admin');
+        $this->loginAsAdmin(ip: '10.0.4.2')->assertRedirect('/admin');
         $this->assertAuthenticated('admin');
     }
 
@@ -39,10 +36,10 @@ class AdminLockoutNetworkTest extends TestCase
     {
         $this->lockFrom('2001:db8:1:1::1', '2001:db8:1:1::2');
 
-        $this->login('2001:db8:1:1::3')->assertSessionHasErrors('email');
+        $this->loginAsAdmin(ip: '2001:db8:1:1::3')->assertSessionHasErrors('email');
         $this->assertGuest('admin');
 
-        $this->login('2001:db8:1:2::1')->assertRedirect('/admin');
+        $this->loginAsAdmin(ip: '2001:db8:1:2::1')->assertRedirect('/admin');
     }
 
     private function lockFrom(string $first, string $second): void
@@ -52,14 +49,5 @@ class AdminLockoutNetworkTest extends TestCase
                 ->post('/admin/login', ['email' => self::ADMIN_EMAIL, 'password' => 'wrong password!', 'code' => '000000'])
                 ->assertSessionHasErrors('email');
         }
-    }
-
-    private function login(string $ip): TestResponse
-    {
-        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->post('/admin/login', [
-            'email' => self::ADMIN_EMAIL,
-            'password' => self::ADMIN_PASSWORD,
-            'code' => TOTP::createFromSecret(self::ADMIN_TOTP_SECRET, new NativeClock)->at(now()->getTimestamp()),
-        ]);
     }
 }

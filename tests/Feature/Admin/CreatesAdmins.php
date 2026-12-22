@@ -34,10 +34,10 @@ trait CreatesAdmins
         return $admin;
     }
 
-    private function loginAsAdmin(string $email = self::ADMIN_EMAIL): TestResponse
+    private function loginAsAdmin(string $email = self::ADMIN_EMAIL, string $ip = '10.9.9.9'): TestResponse
     {
         return $this->from('/admin/login')
-            ->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
+            ->withServerVariables(['REMOTE_ADDR' => $ip])
             ->post('/admin/login', [
                 'email' => $email,
                 'password' => self::ADMIN_PASSWORD,
