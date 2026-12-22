@@ -900,6 +900,7 @@ a {
     align-items: center;
     justify-content: center;
     container-type: size;
+    position: relative;
 }
 
 /* Vieta rezervuojama iš proporcijos (--ratio), kol kadras neužsikrovė. Pirmoji eilutė – naršyklėms
@@ -915,8 +916,6 @@ a {
 
 /* Kol kadras kraunasi, jo vietoje – ta pati miniatiūra, išlieta. clip-path neleidžia išliejimui išlįsti už
    kadro; pats kadras guli virš jos, todėl jo fonas turi būti permatomas (šablono style – vidutinė spalva). */
-.viewer__frame { position: relative; }
-
 .viewer__thumb {
     position: absolute;
     filter: blur(var(--space-4));
@@ -934,10 +933,12 @@ a {
     inset: 0;
     z-index: 1;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* Kairė kolona (atgal, širdelė, skaitiklis) nesusispaudžia; ilga atsisiuntimo eilutė laužiama dešinėje. */
+    grid-template-columns: max-content minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     column-gap: var(--space-3);
-    padding: max(var(--space-2), env(safe-area-inset-top)) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+    padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right))
+        max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
     line-height: 20px;
     pointer-events: none;
 }
@@ -967,6 +968,8 @@ a {
 }
 
 .viewer__chrome .link { text-decoration: none; }
+
+.viewer__chrome .favorites__bar .link { text-decoration: underline; }
 
 .viewer__chrome .link:focus-visible,
 .viewer__chrome .heart:focus-visible {
@@ -1009,17 +1012,19 @@ a {
 
 .viewer__mark .heart:disabled[aria-pressed='true'] { opacity: 1; }
 
-.viewer__tally { display: flex; flex-direction: column; }
+.viewer__tally { display: flex; flex-direction: column; white-space: nowrap; }
 
 .viewer__tally .favorites__submitted { font-size: var(--text-small); }
 
 /* Adresą pakeisti galima tinklelyje; čia elementas lieka tik scenarijui (favorites.js). */
 .viewer__chrome .favorites__email { display: none; }
 
+/* Klaidos pranešimas guli ant paties kadro, todėl turi savo tamsų pagrindą. */
 .viewer__chrome .favorites__bar {
     grid-area: 3 / 1 / 4 / -1;
     justify-content: center;
-    padding: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--viewer-shade-bottom);
     margin: 0 0 var(--space-2);
     text-align: center;
     font-size: var(--text-small);
