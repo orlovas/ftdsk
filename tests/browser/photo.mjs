@@ -69,6 +69,12 @@ function startServer() {
             return send('image/svg+xml', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c98a5a"/><stop offset="1" stop-color="#3d5a6b"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
         }
         if (url.pathname === '/g/favorites') return send('application/json', JSON.stringify({ guest: { email: 'a@b.lt' }, ask: 'action', marks: mock.marks, list: mock.list }));
+        if (url.pathname.startsWith('/g/favorites/')) {
+            mock.log.push(`${req.method} ${url.pathname}`);
+            if (mock.failMark) { res.writeHead(500); return res.end(); }
+
+            return send('application/json', JSON.stringify({ marked: true, count: 13, limit: 30 }));
+        }
         if (url.pathname === '/d' && mock.pin) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
 
@@ -458,6 +464,8 @@ export async function photoChecks(browser) {
             mock.marks = marks;
             mock.list = list(false);
             mock.gone = null;
+            mock.failMark = false;
+            mock.log = [];
             await page.setViewport({ width: 390, height: 844, hasTouch: touch });
             await page.goto(`${baseUrl}/p/${n}`, { waitUntil: 'networkidle0' });
             await page.evaluate(() => { window.same = true; });
@@ -552,7 +560,7 @@ export async function photoChecks(browser) {
         await run('braukimas: nuo kairio krašto, žemyn, ant valdiklio ir su atidarytu lapu neverčia', async ({ page, check }) => {
             await start(page, 2, [], true);
             await swipe(page, [10, 400], [200, 0]);
-            await swipe(page, [200, 300], [30, 250]);
+            await swipe(page, [200, 300], [30, 80]);
             const next = await page.$eval('a.viewer__next', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
             await swipe(page, next, [-200, 0]);
             await page.click('#viewer-get');
@@ -560,6 +568,101 @@ export async function photoChecks(browser) {
             await wait();
             await expect(page, check, { same: true, path: '/p/2' }, 'neturėjo persiversti');
             check(await moved(page) === '', 'kadras pastumtas');
+        });
+
+        const touch = async (page, x = 195, y = 400) => { await page.touchscreen.touchStart(x, y); await page.touchscreen.touchEnd(); };
+        const twice = async (page) => { await touch(page); await touch(page, 200, 405); };
+        const panels = (page) => page.$eval('.viewer__chrome', (e) => getComputedStyle(e).visibility);
+        const marking = () => mock.log.filter((line) => line.includes('/g/favorites/'));
+        // Du pirštai aplink kadro vidurį: atstumas tarp jų iš $from į $to.
+        const pinch = async (page, from, to) => {
+            const cdp = await page.createCDPSession();
+            const points = (d) => [{ x: 195 - d / 2, y: 400, id: 1 }, { x: 195 + d / 2, y: 400, id: 2 }];
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
+            for (let step = 1; step <= 4; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(from + ((to - from) * step) / 4) });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await cdp.detach();
+        };
+
+        await run('bakstelėjimas paslepia valdiklius ir vėl parodo', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            const heart = await page.$eval('.heart', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            await touch(page);
+            check(await panels(page) === 'visible', 'pasislėpė nepalaukus antro bakstelėjimo');
+            await new Promise((r) => setTimeout(r, 700));
+            check(await panels(page) === 'hidden', 'nepasislėpė');
+            check(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('button'), heart), 'paslėptas mygtukas paspaudžiamas');
+            await touch(page);
+            await new Promise((r) => setTimeout(r, 700));
+            check(await panels(page) === 'visible', 'negrįžo');
+            await expect(page, check, { same: true, path: '/p/1', marked: 'false' }, 'bakstelėjimas');
+        });
+
+        await run('dvigubas bakstelėjimas pažymi, antrą kartą nenuima, valdiklių neslepia', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await twice(page);
+            check(await page.$('.viewer__burst') !== null, 'nėra širdelės po pirštu');
+            await expect(page, check, { marked: 'true' }, 'pažymėta');
+            await new Promise((r) => setTimeout(r, 700));
+            check(await page.$('.viewer__burst') === null, 'širdelė liko');
+            check(await panels(page) === 'visible', 'valdikliai pasislėpė');
+            await twice(page);
+            await new Promise((r) => setTimeout(r, 300));
+            await expect(page, check, { marked: 'true' }, 'nenuimta');
+            check(marking().length === 1, `užklausos: ${marking()}`);
+        });
+
+        await run('dvigubas bakstelėjimas uždarytame sąraše nieko nedaro', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            mock.list = list(true);
+            await page.reload({ waitUntil: 'networkidle0' });
+            await twice(page);
+            check(await page.$('.viewer__burst') === null && marking().length === 0, `${marking()}`);
+        });
+
+        await run('žymėjimo klaida parodo paslėptus valdiklius', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await touch(page);
+            await new Promise((r) => setTimeout(r, 700));
+            mock.failMark = true;
+            await twice(page);
+            await page.waitForSelector('#favorites-status:not([hidden])', { timeout: 3000 });
+            await new Promise((r) => setTimeout(r, 300));
+            check(await panels(page) === 'visible', 'klaidos nematyti');
+            await expect(page, check, { marked: 'false' }, 'atsukta');
+        });
+
+        await run('du pirštai priartina iki 4×, vienas tempia ir neverčia, naujas kadras – be priartinimo', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await pinch(page, 100, 200);
+            check((await moved(page)).endsWith('scale(2)'), `2×: ${await moved(page)}`);
+            await swipe(page, [300, 400], [-200, 0]);
+            const panned = await moved(page);
+            check(panned.startsWith('translate(-') && panned.endsWith('scale(2)'), `tempimas: ${panned}`);
+            await expect(page, check, { path: '/p/1' }, 'priartintas neverčia');
+            await swipe(page, [300, 400], [-250, 0]);
+            const edge = await page.evaluate(() => [document.querySelector('.viewer__image').getBoundingClientRect().right, innerWidth]);
+            check(Math.abs(edge[0] - edge[1]) < 1.5, `už krašto: ${edge}`);
+            await pinch(page, 60, 340);
+            check((await moved(page)).endsWith('scale(4)'), `riba: ${await moved(page)}`);
+            await pinch(page, 340, 40);
+            check(await moved(page) === '', `atitraukus: ${await moved(page)}`);
+            await pinch(page, 100, 200);
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { path: '/p/2' }, 'klavišu');
+            await wait();
+            check(await moved(page) === '', `naujas kadras priartintas: ${await moved(page)}`);
+        });
+
+        await run('braukimas žemyn: trumpas grįžta, ilgesnis – į tinklelį', async ({ page, check }) => {
+            await start(page, 2, [], true);
+            await swipe(page, [200, 300], [0, 80]);
+            await wait();
+            check(await moved(page) === '', `negrįžo: ${await moved(page)}`);
+            await expect(page, check, { same: true, path: '/p/2' }, 'trumpas');
+            await Promise.all([page.waitForNavigation(), swipe(page, [200, 300], [0, 180])]);
+            const url = new URL(page.url());
+            check(url.pathname + url.hash === '/g#p2', `${page.url()}`);
         });
 
         if (process.env.SHOTS) {

@@ -131,6 +131,8 @@
         copy(doc, '[data-heart]', ['data-heart', 'aria-label']);
         document.querySelector('.viewer__position').textContent = doc.querySelector('.viewer__position').textContent;
         window.history.replaceState(window.history.state, '', url);
+        // gestures.js: priartinimas lieka senam kadrui.
+        document.dispatchEvent(new window.CustomEvent('ftdsk:photo-changed'));
 
         if (window.ftdskFavorites) {
             window.ftdskFavorites.photoChanged();

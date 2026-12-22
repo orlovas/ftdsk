@@ -35,6 +35,7 @@
     --viewer-heart-off: 0.4;
     --viewer-line: rgba(255, 255, 255, 0.32);
     --viewer-row: 56px;
+    --viewer-burst: 88px;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-display: 'Archivo', system-ui, sans-serif;
@@ -945,8 +946,40 @@ a {
     pointer-events: none;
 }
 
-/* gestures.js: braukimas į šoną – mūsų, vertikalus slinkimas ir priartinimas lieka naršyklei. */
-.viewer { overscroll-behavior: none; touch-action: pan-y pinch-zoom; }
+/* gestures.js: kadro judesiai ir priartinimas – mūsų; languose lieka vertikalus slinkimas. */
+.viewer { overscroll-behavior: none; touch-action: pan-y; }
+
+.viewer__frame { touch-action: none; -webkit-user-select: none; user-select: none; }
+
+/* Bakstelėjimas paslepia valdiklius; pasirodžiusi žymėjimo klaida juos parodo. */
+.viewer__chrome { transition: opacity 180ms, visibility 180ms; }
+
+.viewer__chrome--bare:not(:has(.favorites__bar:not([hidden]))) { opacity: 0; visibility: hidden; }
+
+/* Širdelė po pirštu dvigubai bakstelėjus. */
+.viewer__burst {
+    position: fixed;
+    z-index: 3;
+    width: var(--viewer-burst);
+    height: var(--viewer-burst);
+    margin: calc(var(--viewer-burst) / -2) 0 0 calc(var(--viewer-burst) / -2);
+    color: var(--color-bg);
+    pointer-events: none;
+    animation: viewer-burst 420ms ease-out forwards;
+}
+
+.viewer__burst svg { width: 100%; height: 100%; fill: currentColor; }
+
+@keyframes viewer-burst {
+    from { opacity: 0; transform: scale(0.6); }
+    25%, 70% { opacity: 1; transform: scale(1); }
+    to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewer__chrome { transition: none; }
+    .viewer__burst { animation: none; }
+}
 
 /* viewer.js: naujas kadras išryškėja virš savo miniatiūros; .viewer__frame judesys – grįžimas po braukimo. */
 .viewer__frame { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
