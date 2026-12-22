@@ -2,7 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Enums\InvoiceKind;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Models\Invoice;
 use App\Services\PaymentGateway;
@@ -19,6 +18,8 @@ use RuntimeException;
  */
 final class AccountingCsv
 {
+    private const array FEES = ['stripe_fee', 'stripe_fx_fee', 'tax_fee'];
+
     public function __construct(private readonly PaymentGateway $gateway) {}
 
     /**
@@ -35,14 +36,12 @@ final class AccountingCsv
         $documents = Invoice::query()->with(['account:id,referred_by', 'credits:id,full_number'])
             ->where('issued_at', '>=', $from->copy()->utc())->where('issued_at', '<', $to->copy()->utc())
             ->orderBy('issued_at')->orderBy('id')->get();
-        $sources = array_values(array_filter(array_map(fn (BalanceEntry $entry): ?string => $entry->sourceId, $entries)));
-        // Mokėjimo ar grąžinimo dokumentas gali būti ir kito mėnesio (vidurnaktis, uždelstas vebhukas).
-        $bySource = $this->bySource(array_chunk($sources, 500));
+        $related = $this->related($entries);
 
         $rows = [
             array_values((array) __('admin.accounting.columns')),
             ...$documents->map(fn (Invoice $invoice): array => $this->document($invoice))->all(),
-            ...array_map(fn (BalanceEntry $entry): array => $this->stripe($entry, $bySource->get($entry->sourceId ?? '')), $entries),
+            ...array_map(fn (BalanceEntry $entry): array => $this->stripe($entry, $related->get($entry->sourceId ?? '') ?? $related->get($entry->stripeInvoiceId ?? '')), $entries),
         ];
 
         $file = fopen('php://temp', 'r+b') ?: throw new RuntimeException('No memory for the accounting file.');
@@ -57,18 +56,19 @@ final class AccountingCsv
     }
 
     /**
-     * @param  list<list<string>>  $chunks
+     * Mūsų dokumentai pagal Stripe id. Ne pagal `stripe_charge_id`: naujesnės API vebhukas jo dažnai neturi, o sąskaitos ir
+     * grąžinimo id yra visada. Dokumentas gali būti ir kito mėnesio (vidurnaktis, uždelstas vebhukas, ginčas).
+     *
+     * @param  list<BalanceEntry>  $entries
      * @return Collection<string, Invoice>
      */
-    private function bySource(array $chunks): Collection
+    private function related(array $entries): Collection
     {
+        $ids = array_filter(array_merge(array_column($entries, 'sourceId'), array_column($entries, 'stripeInvoiceId')));
         $found = new Collection;
 
-        foreach ($chunks as $ids) {
-            $invoices = Invoice::query()->with('account:id,referred_by')
-                ->where(fn ($query) => $query->where('kind', InvoiceKind::Invoice)->whereIn('stripe_charge_id', $ids))
-                ->orWhereIn('stripe_refund_id', $ids)->get();
-            foreach ($invoices as $invoice) {
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach (Invoice::query()->with('account:id,referred_by')->whereIn('stripe_invoice_id', $chunk)->orWhereIn('stripe_refund_id', $chunk)->get() as $invoice) {
                 $found->put($this->source($invoice), $invoice);
             }
         }
@@ -78,7 +78,7 @@ final class AccountingCsv
 
     private function source(Invoice $invoice): string
     {
-        return (string) ($invoice->stripe_refund_id ?? $invoice->stripe_charge_id);
+        return (string) ($invoice->stripe_refund_id ?? $invoice->stripe_invoice_id);
     }
 
     /**
@@ -103,10 +103,12 @@ final class AccountingCsv
     private function stripe(BalanceEntry $entry, ?Invoice $invoice): array
     {
         $types = (array) __('admin.accounting.stripe');
+        // Atskirą savo mokestį Stripe rašo kaip neigiamą sumą be fee: perkeliama, kad mokesčių stulpelio suma būtų visi mokesčiai.
+        $moved = in_array($entry->type, self::FEES, true) ? $entry->amountCents : 0;
 
         return [
             'Stripe: '.($types[$entry->type] ?? $entry->type), Carbon::createFromTimestamp($entry->createdAt, $this->timezone())->format('Y-m-d'), $invoice->full_number ?? '',
-            '', '', '', '', '', '', '', '', '', '', '', $entry->amountCents, $entry->feeCents, $entry->netCents,
+            '', '', '', '', '', '', '', '', '', '', '', $entry->amountCents - $moved, $entry->feeCents - $moved, $entry->netCents,
             $entry->currency, (string) $entry->sourceId, (string) $invoice?->account?->referred_by,
         ];
     }

@@ -108,8 +108,15 @@ final class StripePaymentGateway implements PaymentGateway
         $entries = $this->stripe('return the balance transactions', function (StripeClient $client) use ($from, $to): array {
             $entries = [];
 
-            foreach ($client->balanceTransactions->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp() - 1], 'limit' => 100])->autoPagingIterator() as $row) {
-                $entries[] = new BalanceEntry($row->type, $row->created, $row->amount, $row->fee, $row->net, strtoupper($row->currency), is_string($row->source) ? $row->source : null);
+            $period = ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp() - 1];
+
+            foreach ($client->balanceTransactions->all(['created' => $period, 'limit' => 100, 'expand' => ['data.source']])->autoPagingIterator() as $row) {
+                $source = Arr::wrap($row->toArray()['source'] ?? null);
+                $id = $source['id'] ?? $source[0] ?? null;
+                // Grąžinimą atpažįsta jo paties id: pagal mokėjimą jis rodytų į sąskaitą, ne į kreditinį dokumentą.
+                $intent = in_array($source['object'] ?? null, ['charge', 'dispute'], true) ? $source['payment_intent'] ?? null : null;
+                $entries[] = new BalanceEntry($row->type, $row->created, $row->amount, $row->fee, $row->net, strtoupper($row->currency),
+                    is_string($id) ? $id : null, self::invoiceOfIntent($client, $intent));
             }
 
             return $entries;
@@ -123,12 +130,7 @@ final class StripePaymentGateway implements PaymentGateway
         /** @var array{invoice: mixed, refunds: list<array<string, mixed>>} $found */
         $found = $this->stripe('return the refunds of the charge', function (StripeClient $client) use ($chargeId): array {
             $intent = $client->charges->retrieve($chargeId)->payment_intent;
-            $invoice = null;
-
-            if (is_string($intent) && $intent !== '') {
-                $payments = $client->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intent], 'limit' => 1])->toArray();
-                $invoice = Arr::get($payments, 'data.0.invoice');
-            }
+            $invoice = self::invoiceOfIntent($client, $intent);
 
             $refunds = [];
 
@@ -140,6 +142,19 @@ final class StripePaymentGateway implements PaymentGateway
         });
 
         return self::chargeRefunds($found['invoice'], $found['refunds']);
+    }
+
+    /** Stripe sąskaita, kurią apmokėjo šis PaymentIntent: naujesnė API jos prie mokėjimo neberašo. */
+    private static function invoiceOfIntent(StripeClient $client, mixed $intent): ?string
+    {
+        if (! is_string($intent) || $intent === '') {
+            return null;
+        }
+
+        $payments = $client->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intent], 'limit' => 1])->toArray();
+        $invoice = Arr::get($payments, 'data.0.invoice');
+
+        return is_string($invoice) ? $invoice : null;
     }
 
     /**

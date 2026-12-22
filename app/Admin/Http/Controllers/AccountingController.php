@@ -38,10 +38,12 @@ final class AccountingController
     {
         $admin = Admin::signedIn($request);
         $month = $request->input('month');
-        $back = redirect()->route('admin.accounting')->withInput($request->only('month'));
+        $back = redirect()->route('admin.accounting')->withInput(is_string($month) ? ['month' => $month] : []);
+
+        $current = now((string) config('ftdsk.display_timezone'))->format('Y-m');
 
         if (! is_string($month) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1
-            || $month < (string) config('ftdsk.billing.first_month') || $month > now((string) config('ftdsk.display_timezone'))->format('Y-m')) {
+            || $month < (string) config('ftdsk.billing.first_month') || $month > $current) {
             return $back->withErrors(['month' => (string) __('admin.accounting.bad_month')]);
         }
 
@@ -58,7 +60,7 @@ final class AccountingController
 
         return response($body, 200, [
             'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename=ftdsk-'.$month.'.csv',
+            'Content-Disposition' => 'attachment; filename=ftdsk-'.$month.($month === $current ? '-nepilnas' : '').'.csv',
             'Cache-Control' => 'no-store, private',
         ]);
     }

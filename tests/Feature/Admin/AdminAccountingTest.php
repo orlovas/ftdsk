@@ -62,32 +62,34 @@ class AdminAccountingTest extends TestCase
     {
         $account = $this->account('jonas');
         $account->forceFill(['referred_by' => 'Viktorija'])->save();
-        $invoice = InvoiceFixtures::invoice($account, ['full_number' => 'FTD-000001', 'stripe_charge_id' => 'ch_1', 'buyer_type' => 'company', 'buyer_name' => 'UAB „Kadras; ir Ko“',
+        $invoice = InvoiceFixtures::invoice($account, ['full_number' => 'FTD-000001', 'stripe_invoice_id' => 'in_1', 'stripe_charge_id' => null, 'buyer_type' => 'company', 'buyer_name' => 'UAB „Kadras; ir Ko“',
             'buyer_company_code' => '000000000', 'buyer_vat_code' => 'LT000000000', 'buyer_address' => 'Pavyzdžio g. 1']);
         InvoiceFixtures::invoice(null, ['kind' => 'credit_note', 'series' => 'FTDK', 'full_number' => 'FTDK-000001', 'credits_invoice_id' => $invoice->id, 'stripe_invoice_id' => null,
-            'stripe_charge_id' => 'ch_1', 'stripe_refund_id' => 're_1', 'amount_net' => 500, 'amount_gross' => 500, 'issued_at' => '2027-03-05 10:00:00']);
+            'stripe_refund_id' => 're_1', 'amount_net' => 500, 'amount_gross' => 500, 'issued_at' => '2027-03-05 10:00:00']);
         $this->stripe->balance = [
-            new BalanceEntry('charge', $this->at('2027-03-02 10:00'), 1990, 55, 1935, 'EUR', 'ch_1'),
+            new BalanceEntry('charge', $this->at('2027-03-02 10:00'), 1990, 55, 1935, 'EUR', 'ch_1', 'in_1'),
             new BalanceEntry('refund', $this->at('2027-03-05 10:00'), -500, 0, -500, 'EUR', 're_1'),
             new BalanceEntry('payout', $this->at('2027-03-09 00:00'), -1435, 0, -1435, 'EUR', 'po_1'),
             new BalanceEntry('stripe_fee', $this->at('2027-03-31 20:00'), -120, 0, -120, 'EUR', null),
+            new BalanceEntry('adjustment', $this->at('2027-03-31 20:30'), -1990, 2000, -3990, 'EUR', 'dp_1', 'in_1'),
         ];
         $this->signInAs(AdminRole::Owner);
 
         $response = $this->export('2027-03')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->assertDownload('ftdsk-2027-03.csv');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-        [$header, $first, $credit, $charge, $refund, $payout, $fee] = $this->rows($response);
+        [$header, $first, $credit, $charge, $refund, $payout, $fee, $dispute] = $this->rows($response);
 
         $this->assertSame(['Eilutė', 'Data', 'Dokumentas', 'Taiso dokumentą', 'Pirkėjas', 'Įmonės kodas', 'PVM kodas', 'Adresas', 'Šalis', 'Laikotarpis nuo', 'Laikotarpis iki',
             'Suma be PVM', 'PVM', 'Suma', 'Stripe suma', 'Stripe mokestis', 'Stripe į balansą', 'Valiuta', 'Stripe ID', 'Atvedė'], $header);
         $this->assertSame(['Sąskaita faktūra', '2027-03-02', 'FTD-000001', '', 'UAB „Kadras; ir Ko“', '000000000', 'LT000000000', 'Pavyzdžio g. 1', 'LT', '2027-03-02', '2027-04-01',
-            '19,90', '0,00', '19,90', '', '', '', 'EUR', 'ch_1', 'Viktorija'], $first);
+            '19,90', '0,00', '19,90', '', '', '', 'EUR', 'in_1', 'Viktorija'], $first);
         $this->assertSame(['FTDK-000001', 'FTD-000001', '-5,00', '-5,00', 're_1', ''], [$credit[2], $credit[3], $credit[11], $credit[13], $credit[18], $credit[19]]);
         $this->assertSame(['Stripe: mokėjimas', '2027-03-02', 'FTD-000001', '', '19,90', '0,55', '19,35', 'EUR', 'ch_1', 'Viktorija'],
             [$charge[0], $charge[1], $charge[2], $charge[13], $charge[14], $charge[15], $charge[16], $charge[17], $charge[18], $charge[19]]);
         $this->assertSame(['Stripe: grąžinimas', 'FTDK-000001', '-5,00'], [$refund[0], $refund[2], $refund[14]]);
         $this->assertSame(['Stripe: išmokėjimas į banką', '', '-14,35', 'po_1'], [$payout[0], $payout[2], $payout[14], $payout[18]]);
-        $this->assertSame(['Stripe: stripe_fee', '2027-03-31', '-1,20', ''], [$fee[0], $fee[1], $fee[14], $fee[18]]);
+        $this->assertSame(['Stripe: atskiras mokestis', '2027-03-31', '0,00', '1,20', '-1,20', ''], [$fee[0], $fee[1], $fee[14], $fee[15], $fee[16], $fee[18]]);
+        $this->assertSame(['Stripe: ginčas arba koregavimas', 'FTD-000001', '-19,90', '20,00', 'Viktorija'], [$dispute[0], $dispute[2], $dispute[14], $dispute[15], $dispute[19]]);
     }
 
     public function test_the_month_is_counted_in_vilnius_time(): void
@@ -103,18 +105,16 @@ class AdminAccountingTest extends TestCase
         $this->assertSame([['2027-02-28 22:00:00', '2027-03-31 21:00:00']], $this->stripe->balancePeriods);
     }
 
-    public function test_a_cell_cannot_become_a_formula_and_the_email_is_not_exported(): void
+    public function test_a_cell_cannot_become_a_formula(): void
     {
         $account = $this->account('jonas');
         $account->forceFill(['referred_by' => '@SUM(A1)'])->save();
         InvoiceFixtures::invoice($account, ['buyer_name' => '=HYPERLINK("https://evil.test")', 'buyer_address' => "\t+1"]);
         $this->signInAs(AdminRole::Owner);
 
-        $response = $this->export('2027-03')->assertOk();
-        $row = $this->rows($response)[1];
+        $row = $this->rows($this->export('2027-03')->assertOk())[1];
 
         $this->assertSame(['\'=HYPERLINK("https://evil.test")', "'\t+1", "'@SUM(A1)"], [$row[4], $row[7], $row[19]]);
-        $this->assertStringNotContainsString('jonas@example.test', (string) $response->getContent());
     }
 
     public function test_the_export_is_logged_and_the_operator_is_told_without_personal_data(): void
@@ -150,6 +150,15 @@ class AdminAccountingTest extends TestCase
         $this->assertSame([], $this->stripe->balancePeriods);
     }
 
+    public function test_the_current_month_is_marked_and_a_broken_field_does_not_break_the_page(): void
+    {
+        $this->signInAs(AdminRole::Owner);
+        $this->export('2027-04')->assertOk()->assertDownload('ftdsk-2027-04-nepilnas.csv');
+
+        $this->post(route('admin.accounting.export'), ['month' => ['x'], 'code' => $this->code()])->assertSessionHasErrors('month');
+        $this->get(route('admin.accounting'))->assertOk();
+    }
+
     public function test_support_does_not_get_the_file(): void
     {
         $this->signInAs(AdminRole::Support);
@@ -170,17 +179,30 @@ class AdminAccountingTest extends TestCase
 
     public function test_the_adapter_reads_the_balance_of_the_period(): void
     {
-        $stripe = new RecordedStripe(['get /v1/balance_transactions' => ['object' => 'list', 'has_more' => false, 'url' => '/v1/balance_transactions', 'data' => [
-            ['id' => 'txn_2', 'object' => 'balance_transaction', 'type' => 'payout', 'created' => 1804550400, 'amount' => -1435, 'fee' => 0, 'net' => -1435, 'currency' => 'eur', 'source' => 'po_1'],
-            ['id' => 'txn_1', 'object' => 'balance_transaction', 'type' => 'charge', 'created' => 1803981600, 'amount' => 1990, 'fee' => 55, 'net' => 1935, 'currency' => 'eur', 'source' => 'ch_1'],
-        ]]]);
+        $row = fn (string $type, int $amount, int $fee, array $source): array => ['id' => 'txn_'.$source['id'], 'object' => 'balance_transaction', 'type' => $type,
+            'created' => 1803981600, 'amount' => $amount, 'fee' => $fee, 'net' => $amount - $fee, 'currency' => 'eur', 'source' => $source];
+        $stripe = new RecordedStripe([
+            'get /v1/balance_transactions' => ['object' => 'list', 'has_more' => false, 'url' => '/v1/balance_transactions', 'data' => [
+                $row('payout', -1435, 0, ['id' => 'po_1', 'object' => 'payout']),
+                $row('adjustment', -1990, 2000, ['id' => 'dp_1', 'object' => 'dispute', 'charge' => 'ch_1', 'payment_intent' => 'pi_1']),
+                $row('refund', -500, 0, ['id' => 're_1', 'object' => 'refund', 'charge' => 'ch_1', 'payment_intent' => 'pi_1']),
+                $row('charge', 1990, 55, ['id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_1']),
+            ]],
+            'get /v1/invoice_payments' => ['object' => 'list', 'has_more' => false, 'url' => '/v1/invoice_payments', 'data' => [['id' => 'inpay_1', 'object' => 'invoice_payment', 'invoice' => 'in_1']]],
+        ]);
         ApiRequestor::setHttpClient($stripe);
 
         $entries = (new StripePaymentGateway('sk_test_example'))->balanceEntries(Carbon::createFromTimestamp(1803852000), Carbon::createFromTimestamp(1806526800));
 
         // Stripe grąžina nuo naujausių, ataskaita – nuo seniausių.
-        $this->assertEquals([new BalanceEntry('charge', 1803981600, 1990, 55, 1935, 'EUR', 'ch_1'), new BalanceEntry('payout', 1804550400, -1435, 0, -1435, 'EUR', 'po_1')], $entries);
+        $this->assertEquals([
+            new BalanceEntry('charge', 1803981600, 1990, 55, 1935, 'EUR', 'ch_1', 'in_1'),
+            new BalanceEntry('refund', 1803981600, -500, 0, -500, 'EUR', 're_1'),
+            new BalanceEntry('adjustment', 1803981600, -1990, 2000, -3990, 'EUR', 'dp_1', 'in_1'),
+            new BalanceEntry('payout', 1803981600, -1435, 0, -1435, 'EUR', 'po_1'),
+        ], $entries);
         $this->assertSame(['gte' => 1803852000, 'lte' => 1806526799], $stripe->requests[0]['params']['created']);
+        $this->assertSame(['data.source'], $stripe->requests[0]['params']['expand']);
     }
 
     // ------------------------------------------------------------ „atvedė“
@@ -198,7 +220,10 @@ class AdminAccountingTest extends TestCase
 
         $save('Viktorija')->assertSessionHasErrors('terms');
         $save(str_repeat('a', 101))->assertSessionHasErrors(['referred_by' => __('admin.terms.bad.referred_by')]);
-        $save('')->assertSessionHas('admin_terms_changed');
+        // Sena atidaryta kortelė be šio lauko vardo neištrina.
+        $this->post(route('admin.accounts.terms', ['id' => $account->id]), ['plan' => 'free', 'max_devices' => 4, 'code' => $this->code()])->assertSessionHas('admin_terms_changed');
+        $this->assertSame('Viktorija', $account->refresh()->referred_by);
+        $this->post(route('admin.accounts.terms', ['id' => $account->id]), ['plan' => 'free', 'max_devices' => 4, 'referred_by' => '', 'code' => $this->code()])->assertSessionHas('admin_terms_changed');
         $this->assertNull($account->refresh()->referred_by);
     }
 

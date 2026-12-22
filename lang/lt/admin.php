@@ -243,6 +243,13 @@ return [
             'refund' => 'grąžinimas', // RU: возврат
             'payment_refund' => 'grąžinimas', // RU: возврат
             'payout' => 'išmokėjimas į banką', // RU: выплата в банк
+            'payout_failure' => 'nepavykęs išmokėjimas', // RU: неудавшаяся выплата
+            'payout_cancel' => 'atšauktas išmokėjimas', // RU: отменённая выплата
+            'refund_failure' => 'nepavykęs grąžinimas', // RU: неудавшийся возврат
+            'adjustment' => 'ginčas arba koregavimas', // RU: спор или корректировка
+            'stripe_fee' => 'atskiras mokestis', // RU: отдельная комиссия
+            'stripe_fx_fee' => 'valiutos keitimo mokestis', // RU: комиссия за обмен валюты
+            'tax_fee' => 'mokestis nuo Stripe paslaugų', // RU: налог на услуги Stripe
         ],
     ],
     'export' => [

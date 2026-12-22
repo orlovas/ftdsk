@@ -103,7 +103,8 @@ final class ChangeAccountTermsController
             'max_file_mb' => isset($data['max_file_mb']) ? (string) $data['max_file_mb'] : null,
             'max_devices' => isset($data['max_devices']) ? (int) $data['max_devices'] : null,
             'limits_note' => isset($data['limits_note']) ? trim((string) $data['limits_note']) : null,
-            'referred_by' => isset($data['referred_by']) ? trim((string) $data['referred_by']) : null,
+            // Null – lauko formoje nebuvo (sena atidaryta kortelė): nekeičiama. Tuščias – ištrinama.
+            'referred_by' => array_key_exists('referred_by', $data) ? trim((string) $data['referred_by']) : null,
         ];
     }
 
@@ -199,7 +200,7 @@ final class ChangeAccountTermsController
 
         $referredBy = $input['referred_by'] === '' ? null : $input['referred_by'];
 
-        if ($referredBy !== $account->referred_by) {
+        if ($input['referred_by'] !== null && $referredBy !== $account->referred_by) {
             $account->referred_by = $referredBy;
             $meta['referred_changed'] = true;
         }
