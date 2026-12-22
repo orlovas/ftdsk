@@ -21,14 +21,10 @@ class EnsureAlbumOwner
 
         if ($album instanceof Album && $album->account_id !== CurrentDevice::of($request)->account_id) {
             Log::warning('access.album_refused', ['account' => CurrentDevice::of($request)->account_id, 'album' => $album->id]);
+            abort(404);
         }
 
-        abort_unless(
-            $album instanceof Album
-                && $album->account_id === CurrentDevice::of($request)->account_id
-                && $album->trashed_at === null,
-            404,
-        );
+        abort_unless($album instanceof Album && $album->trashed_at === null, 404);
 
         return $next($request);
     }

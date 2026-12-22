@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
+use App\Enums\Plan;
 use App\Models\Invite;
 use App\Models\LoginToken;
 use App\Services\ApiTokens;
@@ -136,6 +137,60 @@ class AccessLogTest extends TestCase
 
         $this->travel(2)->days();
         $this->assertNotStored($this->get($this->urlOf($this->album))->assertForbidden());
+    }
+
+    public function test_reaching_the_attempt_limit_is_logged_once(): void
+    {
+        config(['ftdsk.gallery_access.max_attempts' => 2, 'ftdsk.download_pin.max_attempts' => 2]);
+        $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'download_pin_encrypted' => '0427'])->save();
+        Log::spy();
+
+        foreach (range(1, 5) as $i) {
+            $this->post($this->urlOf($this->album), ['password' => 'ne tas'])->assertSessionHasErrors('password');
+        }
+
+        $this->travel((int) config('ftdsk.gallery_access.decay_seconds') + 1)->seconds();
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas'])->assertRedirect();
+        $pin = route('gallery.pin.check', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+
+        foreach (range(1, 5) as $i) {
+            $this->post($pin, ['pin' => '1111'])->assertSessionHasErrors('pin');
+        }
+
+        Log::shouldHaveReceived('warning')->with('access.gallery_password_limit', ['album' => $this->album->id])->once();
+        Log::shouldHaveReceived('warning')->with('access.gallery_pin_limit', ['album' => $this->album->id])->once();
+        Log::shouldHaveReceived('warning')->with('access.gallery_password_wrong', ['album' => $this->album->id])->twice();
+    }
+
+    public function test_a_password_sent_to_a_gallery_without_one_is_not_logged(): void
+    {
+        $this->album->forceFill(['access_mode' => AccessMode::Open])->save();
+        Log::spy();
+
+        $this->post($this->urlOf($this->album), ['password' => 'bet koks'])->assertSessionHasErrors('password');
+
+        Log::shouldNotHaveReceived('warning');
+    }
+
+    public function test_the_pin_and_raw_pages_and_the_opened_temporary_gallery_are_not_stored(): void
+    {
+        $this->ready('a.jpg');
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'raw_for_guests' => true])->save();
+        $address = ['photographer' => 'jonas', 'gallery' => $this->album->slug];
+
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas'])->assertRedirect();
+        $this->assertNotStored($this->get(route('gallery.raw', $address))->assertOk());
+        $this->album->forceFill(['download_pin_encrypted' => '0427'])->save();
+        $this->assertNotStored($this->get(route('gallery.pin', $address))->assertOk());
+
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('laikinas'),
+            'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas'])->assertRedirect();
+        $this->assertNotStored($this->get($this->urlOf($this->album))->assertOk()->assertDontSee('name="password"', false));
     }
 
     /** @param TestResponse<Response> $response */

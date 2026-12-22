@@ -342,7 +342,14 @@ class GalleryController extends Controller
         $limit = 'gallery-password:'.$album->id.'|'.$guests->network((string) $request->ip());
         $attempts = RateLimiter::hit($limit, (int) config('ftdsk.gallery_access.decay_seconds'));
 
-        if ($attempts > (int) config('ftdsk.gallery_access.max_attempts')) {
+        $maxAttempts = (int) config('ftdsk.gallery_access.max_attempts');
+
+        if ($attempts > $maxAttempts) {
+            // Tik pirmas dėl ribos atmestas bandymas: perrinkimas matomas, o žurnalas neužtvindomas.
+            if ($attempts === $maxAttempts + 1) {
+                Log::warning('access.gallery_password_limit', ['album' => $album->id]);
+            }
+
             throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.too_many', [
                 'minutes' => LimitWait::minutes($limit),
             ])])->redirectTo($back);
@@ -352,7 +359,10 @@ class GalleryController extends Controller
         $password = $request->post('password');
 
         if (! is_string($password) || ! $guests->unlock($album, $request->session(), $password)) {
-            Log::warning('access.gallery_password_wrong', ['album' => $album->id]);
+            // Kai galiojančio slaptažodžio nėra (atvira, uždaryta, pasibaigęs laikinas), tai ne spėjimas.
+            if ($guests->acceptsPassword($album)) {
+                Log::warning('access.gallery_password_wrong', ['album' => $album->id]);
+            }
 
             throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.wrong')])->redirectTo($back);
         }

@@ -24,14 +24,10 @@ final class EnsureApiAlbumOwner
 
         if ($album instanceof Album && $album->account_id !== CurrentApiToken::of($request)->account_id) {
             Log::warning('access.api_album_refused', ['account' => CurrentApiToken::of($request)->account_id, 'album' => $album->id]);
+            abort(404);
         }
 
-        abort_unless(
-            $album instanceof Album
-                && $album->account_id === CurrentApiToken::of($request)->account_id
-                && $album->trashed_at === null,
-            404,
-        );
+        abort_unless($album instanceof Album && $album->trashed_at === null, 404);
 
         return $next($request);
     }

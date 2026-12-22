@@ -57,7 +57,14 @@ final class GalleryPinController extends GalleryController
         $form = GalleryLinks::route('gallery.pin', ['photographer' => $photographer, 'gallery' => $album->slug]);
         $limit = 'download-pin:'.$album->id.'|'.$guests->network((string) $request->ip(), (int) config('ftdsk.download_pin.ipv6_prefix'));
 
-        if (RateLimiter::hit($limit, (int) config('ftdsk.download_pin.decay_seconds')) > (int) config('ftdsk.download_pin.max_attempts')) {
+        $attempts = RateLimiter::hit($limit, (int) config('ftdsk.download_pin.decay_seconds'));
+        $maxAttempts = (int) config('ftdsk.download_pin.max_attempts');
+
+        if ($attempts > $maxAttempts) {
+            if ($attempts === $maxAttempts + 1) {
+                Log::warning('access.gallery_pin_limit', ['album' => $album->id]);
+            }
+
             return $this->rejected($request, $form, 'pin_too_many', (string) __('ftdsk.gallery.pin.too_many', ['minutes' => LimitWait::minutes($limit)]), 429, RateLimiter::availableIn($limit));
         }
 

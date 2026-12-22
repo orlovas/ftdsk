@@ -26,7 +26,7 @@ final class AuthenticateApiToken
 
         if ($token === null) {
             // Užklausa be tokeno – ne atmestas tokenas, jos nerašome.
-            if (! empty($request->bearerToken())) {
+            if (filled($request->bearerToken())) {
                 Log::warning('access.api_token_refused');
             }
 

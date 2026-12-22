@@ -26,7 +26,7 @@ use function Illuminate\Support\defer;
  * Tvarka svarbi:
  * 1. Vaidmuo – pirmas: support ant owner veiksmo gauna 403, kodas nesunaudojamas ir neskaičiuojamas.
  * 2. Riba – prieš kodą: viršijus ribą kodas net netikrinamas (kitaip perrinkimas tęstųsi), atsakymas tas pats.
- *    Kaip prisijungime: ribos atmesti bandymai – be žurnalo eilutės ir be perspėjimo.
+ *    Kaip prisijungime: ribos atmesti bandymai – be veiksmų žurnalo eilutės ir be perspėjimo (tik programos žurnale).
  * 3. Kodas – tik per AdminTotp::consume(): žingsnis turi būti naujesnis už paskutinį priimtą, todėl netinka nei
  *    jau panaudotas veiksmui, nei panaudotas prisijungiant.
  * Neteisingas, tuščias kodas ir viršyta riba duoda vieną klaidą; veiksmas neatliekamas.
