@@ -189,7 +189,14 @@ final class TrashPurger
             }
 
             $erased += (int) $this->attempt('export '.$export->id, function () use ($export): void {
-                $this->originals->erase((string) $export->manifest_key);
+                $key = (string) $export->manifest_key;
+
+                // Trynimas negrįžtamas: sugadinta eilutė neturi kainuoti originalo ar ZIP dalies.
+                if (! str_starts_with($key, 'e/')) {
+                    throw new RuntimeException('Not an export data file: '.$key);
+                }
+
+                $this->originals->erase($key);
                 $this->exports->forgetFile($export);
             });
         }

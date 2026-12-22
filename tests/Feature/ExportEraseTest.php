@@ -10,10 +10,13 @@ use App\Models\Photo;
 use App\Models\ZipPart;
 use App\Services\AccountExports;
 use App\Services\PhotoArchiver;
+use App\Services\TrashPurger;
 use App\Storage\ArchiveStore;
+use App\Storage\ExportKey;
 use App\Zip\ZipPartBuilder;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\FakeAlertChannel;
 use Tests\Support\FakeArchiveStore;
@@ -126,10 +129,67 @@ class ExportEraseTest extends TestCase
         $this->assertSame($key, $export->refresh()->manifest_key);
         $channel = app(AlertChannel::class);
         $this->assertInstanceOf(FakeAlertChannel::class, $channel);
-        $this->assertSame(['ftdsk: trash purge failed for 1 item(s), see the log.'], $channel->messages);
+        $this->assertSame(['ftdsk: trash purge failed for 1 item(s), of them exports: 1. See the log.'], $channel->messages);
 
         $this->originals->down = false;
         $this->purge('exports: 1');
+        $this->assertArrayNotHasKey($key, $this->originals->objects);
+    }
+
+    public function test_every_expired_file_is_erased_and_counted(): void
+    {
+        $keys = array_map(fn (int $day): string => (string) $this->expired($day)->manifest_key, [1, 2, 3]);
+
+        $this->purge('exports: 3');
+
+        $this->assertSame([], array_values(array_intersect($keys, array_keys($this->originals->objects))));
+        $this->assertSame(0, app(AccountExports::class)->expired()->count());
+    }
+
+    public function test_after_five_failures_in_a_row_it_stops_and_the_next_run_starts_afresh(): void
+    {
+        foreach (range(1, 7) as $day) {
+            $this->expired($day);
+        }
+        $this->originals->down = true;
+        $purger = app(TrashPurger::class);
+
+        $this->assertSame(['exports' => 0, 'failed' => 5], $purger->purgeExports());
+
+        $this->originals->down = false;
+        $this->assertSame(['exports' => 7, 'failed' => 0], $purger->purgeExports());
+    }
+
+    public function test_an_already_missing_file_is_only_marked(): void
+    {
+        // Ištrinta, bet įrašas bazėje nepavyko: kartojant objekto nebėra.
+        $export = $this->expired(1);
+        unset($this->originals->objects[(string) $export->manifest_key]);
+
+        $this->purge('exports: 1');
+
+        $this->assertNull($export->refresh()->manifest_key);
+    }
+
+    public function test_a_key_outside_the_export_area_is_never_erased(): void
+    {
+        $original = Photo::query()->sole()->original_key;
+        $export = $this->expired(1);
+        $export->forceFill(['manifest_key' => $original])->save();
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('exports: 0')->assertFailed();
+
+        $this->assertArrayHasKey($original, $this->originals->objects);
+    }
+
+    public function test_a_misconfigured_alert_channel_does_not_stop_the_erasing(): void
+    {
+        $export = $this->expired(1);
+        $key = (string) $export->manifest_key;
+        $this->app->bind(AlertChannel::class, fn () => throw new InvalidArgumentException('No token.'));
+
+        $this->purge('exports: 1');
+
         $this->assertArrayNotHasKey($key, $this->originals->objects);
     }
 
@@ -166,6 +226,18 @@ class ExportEraseTest extends TestCase
     public static function operatorReasons(): array
     {
         return ['closure' => [ExportReason::Closure], 'termination' => [ExportReason::Termination]];
+    }
+
+    /** Pasibaigęs eksportas be viso paruošimo: failas saugykloje ir eilutė. */
+    private function expired(int $daysAgo): AccountExport
+    {
+        $export = new AccountExport;
+        $export->forceFill(['account_id' => $this->account->id, 'reason' => ExportReason::Regular, 'requested_at' => now()->subDays($daysAgo + 7),
+            'ready_at' => now()->subDays($daysAgo + 7), 'expires_at' => now()->subDays($daysAgo)])->save();
+        $export->forceFill(['manifest_key' => (new ExportKey($export))->value])->save();
+        $this->originals->putContents((string) $export->manifest_key, 'ona@example.test');
+
+        return $export;
     }
 
     private function purge(string $output): void

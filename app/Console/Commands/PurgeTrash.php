@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Alerts\AlertChannel;
+use App\Alerts\AlertSender;
 use App\Services\TrashPurger;
 use Illuminate\Console\Command;
 
@@ -18,7 +18,7 @@ class PurgeTrash extends Command
 
     protected $description = 'Fiziškai ištrina pasenusį šiukšlinės turinį';
 
-    public function handle(TrashPurger $purger, AlertChannel $alerts): int
+    public function handle(TrashPurger $purger, AlertSender $alerts): int
     {
         if ((bool) $this->option('dry-run')) {
             $pending = $purger->pending();
@@ -45,7 +45,7 @@ class PurgeTrash extends Command
         }
 
         // Tylus gedimas reikštų neįvykdytą pažadą ištrinti: operatorius turi sužinoti. Be vardų – tik skaičius.
-        $alerts->send('ftdsk: trash purge failed for '.$failed.' item(s), see the log.');
+        $alerts->send('ftdsk: trash purge failed for '.$failed.' item(s), of them exports: '.$exports['failed'].'. See the log.', 'Trash purge alert not delivered.', ['failed' => $failed]);
 
         return self::FAILURE;
     }

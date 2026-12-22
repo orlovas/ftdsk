@@ -129,7 +129,7 @@ Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
    Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased from the trash`.
    Senos duomenų bazės kopijos (`database dumps: N`) ir pasibaigusių eksportų duomenų failai (`exports: N`, D-502) trinami ir su išjungtu jungikliu.
 
-Gamyboje, prieš įjungiant (vieną kartą):
+Gamyboje. 2 punktas – prieš išleidžiant eksporto failų trynimą (D-502): jis veikia iškart, be jungiklio, o su įjungtomis versijomis failas su svečių adresais liktų. Kiti – prieš įjungiant `FTDSK_TRASH_PURGE` (vieną kartą):
 
 2. OVH: kibire išjungtos versijos (versioning), o programos rakto politika leidžia `DeleteObject`.
 3. Hetzner Storage Box: automatiniai momentiniai vaizdai (snapshots) laikomi ne ilgiau kaip 45 dienas (60 dienų skaičiuojama nuo ištrynimo, o 14 jų praeina šiukšlinėje); rankiniai senesni ištrinti.
