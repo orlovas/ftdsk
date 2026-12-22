@@ -50,16 +50,15 @@ class DeviceTest extends TestCase
         $device = $this->activateInvite($this->issueInvite()['token']);
         $request = Request::create('/app/example');
         $request->cookies->set(DeviceCookie::name(), $device);
+        $downstream = new Response('ok', 200, ['Cache-Control' => $cacheControl]);
+        $expected = $downstream->headers->get('Cache-Control');
 
         $response = (new AuthenticateDevice)->handle(
             $request,
-            fn (): Response => new Response('ok', 200, ['Cache-Control' => $cacheControl]),
+            fn (): Response => $downstream,
         );
 
-        $this->assertFalse($response->headers->hasCacheControlDirective('no-store'));
-        foreach (array_map('trim', explode(',', $cacheControl)) as $directive) {
-            $this->assertStringContainsString($directive, (string) $response->headers->get('Cache-Control'));
-        }
+        $this->assertSame($expected, $response->headers->get('Cache-Control'));
     }
 
     /**
@@ -72,6 +71,33 @@ class DeviceTest extends TestCase
             'private max-age' => ['private, max-age=60'],
             'public max-age' => ['public, max-age=3600'],
             's-maxage' => ['s-maxage=60'],
+        ];
+    }
+
+    #[DataProvider('defaultedCacheHeaders')]
+    public function test_authenticate_device_sets_no_store_private_when_caching_is_not_explicit(string $cacheControl): void
+    {
+        $device = $this->activateInvite($this->issueInvite()['token']);
+        $request = Request::create('/app/example');
+        $request->cookies->set(DeviceCookie::name(), $device);
+
+        $response = (new AuthenticateDevice)->handle(
+            $request,
+            fn (): Response => new Response('ok', 200, ['Cache-Control' => $cacheControl]),
+        );
+
+        $this->assertNoStorePrivate($response->headers->get('Cache-Control'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function defaultedCacheHeaders(): array
+    {
+        return [
+            'private' => ['private'],
+            'private must-revalidate' => ['private, must-revalidate'],
+            'no-store without private' => ['no-store'],
         ];
     }
 
@@ -143,7 +169,6 @@ class DeviceTest extends TestCase
 
     private function assertNoStorePrivate(?string $header): void
     {
-        $this->assertStringContainsString('no-store', (string) $header);
-        $this->assertStringContainsString('private', (string) $header);
+        $this->assertSame('no-store, private', $header);
     }
 }

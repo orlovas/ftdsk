@@ -39,7 +39,7 @@ class AuthenticateDevice
             $response->headers->setCookie(DeviceCookie::make(is_string($token) ? $token : ''));
         }
 
-        // Kabineto atsakymai pagal nutylėjimą nekešuojami, nebent atsakyme jau nustatytas viešas podėlis ar max-age.
+        // Kabineto atsakymai pagal nutylėjimą nekešuojami, nebent atsakyme jau nustatytas viešas podėlis, max-age arba s-maxage.
         if (! $this->allowsCaching($response)) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
