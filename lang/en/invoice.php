@@ -1,6 +1,6 @@
 <?php
 
-// PDF visada lietuviškas (InvoicePdf::LOCALE); vertimas – kad kalbų failai sutaptų.
+// PDF visada lietuviškas (ftdsk.billing.invoice.locale). Angliškai rodomi title, list ir mail; kiti raktai – kad kalbų failai sutaptų.
 return [
     'title' => [
         'invoice' => 'Invoice',
@@ -29,5 +29,21 @@ return [
     'payment' => [
         'invoice' => 'Paid by card.',
         'credit_note' => 'The amount is refunded to the card.',
+    ],
+    'list' => [
+        'title' => 'Invoices',
+        'about' => ':title, :date, :amount',
+        'preparing' => 'Being prepared',
+        'download' => 'Download PDF',
+    ],
+    'mail' => [
+        'invoice' => [
+            'subject' => 'ftdsk+ invoice :number',
+            'text' => 'We have received your payment. Invoice :number is attached (in Lithuanian). You can also find it any time in your account, under ftdsk+.',
+        ],
+        'credit_note' => [
+            'subject' => 'ftdsk+ credit note :number',
+            'text' => 'We are refunding the money to your card. Credit note :number is attached (in Lithuanian). You can also find it any time in your account, under ftdsk+.',
+        ],
     ],
 ];

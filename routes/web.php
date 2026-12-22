@@ -20,6 +20,7 @@ use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GalleryPinController;
 use App\Http\Controllers\GuestLocaleController;
 use App\Http\Controllers\InviteController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LightroomController;
@@ -186,6 +187,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:billing-checkout')->name('app.billing.checkout');
     Route::get('/billing/return', [BillingController::class, 'returned'])->name('app.billing.return');
+    // Sąskaitos PDF (ToS 5.7): tik savo; valdiklis nukreipia į pasirašytą saugyklos adresą.
+    Route::get('/billing/invoices/{invoice}', [InvoiceController::class, 'show'])->middleware('throttle:signed-links')->name('app.billing.invoice');
     // Prenumeratos kabinetas: atšaukti, tęsti, kortelė, mėnuo ↔ metai. Tos pačios vėliavos ir užklausų riba kaip pirkimas; planą keičia tik atsisakymas per 14 dienų.
     Route::post('/billing/cancel', [BillingSubscriptionController::class, 'cancel'])->middleware('throttle:billing-checkout')->name('app.billing.cancel');
     Route::post('/billing/withdraw', [BillingSubscriptionController::class, 'withdraw'])->middleware('throttle:billing-checkout')->name('app.billing.withdraw');

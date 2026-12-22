@@ -148,6 +148,18 @@ class Invoice extends Model
         $this->save();
     }
 
+    /** Kaip rodoma žmogui: kreditinio dokumento suma duomenų bazėje teigiama (D-478), o popieriuje ir ekrane – su minusu (D-505). */
+    public function signedCents(): int
+    {
+        return $this->kind === InvoiceKind::CreditNote ? -$this->amount_gross : $this->amount_gross;
+    }
+
+    /** Išrašymo diena žmogaus, ne UTC, laiku. */
+    public function issuedOn(): string
+    {
+        return $this->issued_at->copy()->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d');
+    }
+
     /**
      * @return BelongsTo<Account, $this>
      */

@@ -9,6 +9,7 @@ use App\Http\CurrentDevice;
 use App\Http\Middleware\EnsureBillingEnabled;
 use App\Models\Account;
 use App\Models\BillingProfile;
+use App\Models\Invoice;
 use App\Services\Billing\SubscriptionOverview;
 use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
@@ -77,7 +78,25 @@ class BillingController extends Controller implements HasMiddleware
             ]),
             'profile' => BillingProfile::query()->find($account->id),
             'countries' => $this->countries($locale),
+            'invoices' => $this->invoices($account, $locale),
         ]);
+    }
+
+    /**
+     * @return list<array{number: string, about: string, url: ?string}>
+     */
+    private function invoices(Account $account, string $locale): array
+    {
+        return array_values(Invoice::query()->where('account_id', $account->id)->orderByDesc('issued_at')->orderByDesc('id')->get()
+            ->map(fn (Invoice $invoice): array => [
+                'number' => $invoice->full_number,
+                'about' => __('invoice.list.about', [
+                    'title' => __('invoice.title.'.$invoice->kind->value),
+                    'date' => $invoice->issuedOn(),
+                    'amount' => Euro::exact($invoice->signedCents(), $locale),
+                ]),
+                'url' => $invoice->pdf_path === null ? null : route('app.billing.invoice', ['invoice' => $invoice->id]),
+            ])->all());
     }
 
     /**

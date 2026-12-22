@@ -170,6 +170,9 @@
   `pdf_path` и `pdf_sha256`. Минус у кредитного документа только в PDF. Реквизиты — `LANDING_COMPANY_NAME`, `_CODE`, `_ADDRESS`,
   `LANDING_CONTACT_EMAIL`; без любого из них PDF не создаётся; через час без PDF оператору сообщение, раз в сутки на документ. Пока `BILLING_INVOICE_DRAFT` не
   `false`, на PDF стоит «JUODRAŠTIS»; при `STRIPE_ALLOW_LIVE_EVENTS=true` черновик не создаётся совсем (исправить его было бы нельзя).
+- Доставка (ToS 5.7): в той же транзакции, где записан `pdf_path`, ставится `SendInvoice` — одно письмо с PDF во вложении; перед отправкой
+  сверяется `pdf_sha256`. В кабинете `/app/billing` — список документов и ссылка (`InvoiceController`): только свои, через подписанный
+  адрес OVH на 15 минут.
 - Модели `BillingProfile`, `Invoice`, `StripeEvent`; таблица `document_sequences` — только через
   `App\Services\DocumentNumbers` (`next()` берёт номер под `lockForUpdate`, `format()` печатает `FTD-000001`).
 - `Invoice` не обновляется и не удаляется: единственное допустимое изменение — `attachPdf()` (из null, один раз).

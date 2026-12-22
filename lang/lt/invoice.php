@@ -31,4 +31,20 @@ return [
         'invoice' => 'Apmokėta mokėjimo kortele.', // RU: Оплачено картой.
         'credit_note' => 'Suma grąžinama į mokėjimo kortelę.', // RU: Сумма возвращается на карту.
     ],
+    'list' => [
+        'title' => 'Sąskaitos', // RU: Счета
+        'about' => ':title, :date, :amount', // RU: вид документа, дата, сумма
+        'preparing' => 'Ruošiama', // RU: Готовится
+        'download' => 'Atsisiųsti PDF', // RU: Скачать PDF
+    ],
+    'mail' => [
+        'invoice' => [
+            'subject' => 'ftdsk+ sąskaita :number', // RU: Счёт ftdsk+ …
+            'text' => 'Mokėjimą gavome. Sąskaita :number – priede. Ją bet kada rasi ir kabinete, skiltyje ftdsk+.', // RU: Оплату получили. Счёт … — во вложении. Он всегда есть и в кабинете, в разделе ftdsk+.
+        ],
+        'credit_note' => [
+            'subject' => 'ftdsk+ kreditinis dokumentas :number', // RU: Кредитный документ ftdsk+ …
+            'text' => 'Pinigus grąžiname į mokėjimo kortelę. Kreditinis dokumentas :number – priede. Jį bet kada rasi ir kabinete, skiltyje ftdsk+.', // RU: Деньги возвращаем на карту. Кредитный документ … — во вложении. Он всегда есть и в кабинете, в разделе ftdsk+.
+        ],
+    ],
 ];

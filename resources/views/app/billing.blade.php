@@ -130,4 +130,8 @@
             <button class="button" type="submit">{{ __('billing.submit') }}</button>
         </form>
     @endif
+
+    @if ($invoices !== [])
+        @include('app._billing-invoices')
+    @endif
 @endsection
