@@ -42,7 +42,7 @@ class DatabaseRole extends Command
             $connection->transaction(fn () => $this->grant($connection, $role, $password));
         } catch (Throwable $exception) {
             // Klaidos tekste būtų visas SQL sakinys su slaptažodžiu, o išvestis patenka į išleidimo žurnalą.
-            $this->error('the application role was not set up (SQLSTATE '.$exception->getCode().')');
+            $this->error('the application role was not set up: '.$exception::class.' (SQLSTATE '.$exception->getCode().')');
 
             return self::FAILURE;
         }
@@ -57,6 +57,9 @@ class DatabaseRole extends Command
         $name = '"'.$role.'"';
         $secret = $connection->getPdo()->quote($password, PDO::PARAM_STR);
         $database = '"'.str_replace('"', '""', (string) $connection->getDatabaseName()).'"';
+
+        // Nepavykęs sakinys su slaptažodžiu nepatenka ir į PostgreSQL žurnalą (galioja iki transakcijos galo).
+        $connection->statement("set local log_min_error_statement = 'panic'");
 
         if ($connection->selectOne('select 1 from pg_roles where rolname = ?', [$role]) === null) {
             $connection->statement("create role {$name}");

@@ -14,8 +14,9 @@
 Права роли выставляет `php artisan ftdsk:database-role` после каждой миграции. Таблицу `migrations` `ftdsk_app`
 только читает.
 
-`ftdsk:backup-env` копирует только `.env`, `db-owner.env` в копию не входит. Для восстановления он не нужен: на новом
-сервере без этого файла `deploy.sh` по `.env` (`DB_USERNAME=ftdsk_app`) сам создаёт владельца с новым паролем.
+`ftdsk:backup-env` копирует только `.env`, `db-owner.env` в копию не входит. Для восстановления он не нужен: если
+файла нет (новый сервер или файл потерян), `deploy.sh` по `.env` (`DB_USERNAME=ftdsk_app`) создаёт его с новым паролем
+и ставит этот пароль владельцу в базе. Дамп на выкладке тоже снимается под владельцем.
 
 ## Восстановление базы на сервере из копии
 
@@ -30,11 +31,15 @@ age --decrypt --identity ~/age-ftdsk.key ftdsk.dump.age > ftdsk.dump && scp ftds
 ```
 
 ```
-ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk stop caddy app scheduler worker zip-worker archive-worker && docker compose -p ftdsk exec -T postgres dropdb -U ftdsk --force ftdsk && docker compose -p ftdsk exec -T postgres createdb -U ftdsk ftdsk && docker compose -p ftdsk exec -T postgres pg_restore -U ftdsk -d ftdsk --single-transaction --no-owner < ftdsk.dump && rm ftdsk.dump && sh current/deploy.sh --restart'
+ssh deploy@SERVER 'cd /srv/ftdsk && docker compose -p ftdsk stop caddy app scheduler worker zip-worker archive-worker && docker compose -p ftdsk exec -T postgres dropdb -U ftdsk --force ftdsk && docker compose -p ftdsk exec -T postgres createdb -U ftdsk ftdsk && docker compose -p ftdsk exec -T postgres pg_restore -U ftdsk -d ftdsk --single-transaction --no-owner --no-privileges < ftdsk.dump && rm ftdsk.dump && sh current/deploy.sh --restart'
 ```
 
-`dropdb` удаляет текущую базу — выполнять только когда она потеряна или испорчена. Права роли приложения приезжают
-вместе с копией, поэтому `--no-privileges` здесь не добавлять: без прав сервисы не запустятся. Роль `ftdsk_app` должна
-уже существовать — на новом сервере сначала одна обычная выкладка, потом восстановление.
+`dropdb` удаляет текущую базу — выполнять только когда она потеряна или испорчена. Права роли приложения из копии не
+берутся (`--no-privileges`): их заново выставляет `deploy.sh --restart`. На новом сервере сначала одна обычная выкладка,
+потом восстановление.
+
+Если цепочка оборвалась, сервисы могут остаться остановленными: исправить причину и запустить всю вторую команду ещё раз
+(если `ftdsk.dump` на сервере уже удалён, нужен только `sh current/deploy.sh --restart`).
+Если восстановление откладывается, убрать расшифрованный файл: `ssh deploy@SERVER 'rm /srv/ftdsk/ftdsk.dump'`.
 
 Проверка копии без сервера (`ftdsk:check-database-dump`, README) не изменилась: локально пользователь один.
