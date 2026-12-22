@@ -945,6 +945,9 @@ a {
     pointer-events: none;
 }
 
+/* gestures.js: braukimas į šoną – mūsų, vertikalus slinkimas ir priartinimas lieka naršyklei. */
+.viewer { overscroll-behavior: none; touch-action: pan-y pinch-zoom; }
+
 /* viewer.js: naujas kadras išryškėja virš savo miniatiūros; .viewer__frame judesys – grįžimas po braukimo. */
 .viewer__frame { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 

@@ -68,6 +68,7 @@
         <script src="{{ asset('js/download-sheet.js') }}" defer></script>
     @endif
     <script src="{{ asset('js/viewer.js') }}" defer></script>
+    <script src="{{ asset('js/gestures.js') }}" defer></script>
     @isset($pin)
         @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
     @endisset

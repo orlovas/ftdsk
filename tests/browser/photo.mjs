@@ -1,5 +1,5 @@
 /*
- * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js, download-sheet.js ir viewer.js, tikras CSP,
+ * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js, download-sheet.js, viewer.js ir gestures.js, tikras CSP,
  * tas pats žymėjimas kaip šablone. Tikrina tris išdėstymus (telefonas stačiai ir gulsčiai, kompiuteris).
  *
  *   CHROME=/kelias/iki/chrome node photo.mjs        (SHOTS=/aplankas – išsaugo ekrano nuotraukas)
@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
-const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/download-sheet.js', 'js/viewer.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
+const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/download-sheet.js', 'js/viewer.js', 'js/gestures.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 const TEXTS = {
@@ -51,7 +51,7 @@ function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false
     <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script><script src="/js/favorites.js" defer></script>` : ''}
     ${download ? `<script type="application/json" id="photo-config">${JSON.stringify({ saving: 'Ruošiama…', ready: 'Paruošta. Bakstelėk dar kartą', retryAfterMs: 4000, lockMs: 1500 })}</script>
     <script src="/js/photo.js" defer></script><script src="/js/download-sheet.js" defer></script>` : ''}
-    <script src="/js/viewer.js" defer></script>
+    <script src="/js/viewer.js" defer></script><script src="/js/gestures.js" defer></script>
     </body></html>`;
 }
 
@@ -454,11 +454,11 @@ export async function photoChecks(browser) {
             while (Date.now() < end && wrong(now).length) { await new Promise((r) => setTimeout(r, 30)); now = await state(page); }
             check(wrong(now).length === 0, `${what}: ${wrong(now).map(([k, v]) => `${k} = ${JSON.stringify(now[k])}, laukta ${JSON.stringify(v)}`).join('; ')}`);
         };
-        const start = async (page, n = 1, marks = ['p2']) => {
+        const start = async (page, n = 1, marks = ['p2'], touch = false) => {
             mock.marks = marks;
             mock.list = list(false);
             mock.gone = null;
-            await page.setViewport({ width: 390, height: 844 });
+            await page.setViewport({ width: 390, height: 844, hasTouch: touch });
             await page.goto(`${baseUrl}/p/${n}`, { waitUntil: 'networkidle0' });
             await page.evaluate(() => { window.same = true; });
         };
@@ -509,6 +509,57 @@ export async function photoChecks(browser) {
             await page.keyboard.press('Escape');
             await page.keyboard.press('ArrowRight');
             await expect(page, check, { path: '/p/2' }, 'uždarius');
+        });
+
+        // Pirštas: nuo [x, y] per [dx, dy]; rest – kiek ms palaikomas vietoje prieš atleidžiant.
+        const swipe = async (page, [x, y], [dx, dy], rest = 0, during = null) => {
+            await page.touchscreen.touchStart(x, y);
+            for (let step = 1; step <= 4; step++) await page.touchscreen.touchMove(x + (dx * step) / 4, y + (dy * step) / 4);
+            const seen = during ? await during() : null;
+            if (rest) await new Promise((r) => setTimeout(r, rest));
+            await page.touchscreen.touchEnd();
+
+            return seen;
+        };
+        const moved = (page) => page.$eval('.viewer__frame', (e) => e.style.transform);
+        const wait = () => new Promise((r) => setTimeout(r, 300));
+
+        await run('braukimas: kadras seka pirštą ir perverčia į abi puses be perkrovimo', async ({ page, check }) => {
+            await start(page, 1, ['p2'], true);
+            const during = await swipe(page, [300, 400], [-160, 4], 0, () => moved(page));
+            check(during === 'translateX(-160px)', `seka pirštą: ${during}`);
+            await expect(page, check, { same: true, path: '/p/2', position: '2 / 3', heart: 'p2', marked: 'true' }, 'į kairę');
+            await swipe(page, [100, 400], [160, 0]);
+            await expect(page, check, { same: true, path: '/p/1' }, 'į dešinę');
+            await wait();
+            check(await moved(page) === '', 'kadras liko pastumtas');
+        });
+
+        await run('braukimas: trumpas lėtas grįžta, greitas perverčia, krašte priešinasi', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await swipe(page, [300, 400], [-60, 0], 200);
+            await wait();
+            await expect(page, check, { path: '/p/1' }, 'trumpas lėtas');
+            check(await moved(page) === '', 'negrįžo');
+            const during = await swipe(page, [100, 400], [200, 0], 0, () => moved(page));
+            check(during === 'translateX(50px)', `kraštas: ${during}`);
+            await wait();
+            await expect(page, check, { path: '/p/1' }, 'kraštas');
+            await swipe(page, [300, 400], [-70, 0]);
+            await expect(page, check, { same: true, path: '/p/2' }, 'greitas');
+        });
+
+        await run('braukimas: nuo kairio krašto, žemyn, ant valdiklio ir su atidarytu lapu neverčia', async ({ page, check }) => {
+            await start(page, 2, [], true);
+            await swipe(page, [10, 400], [200, 0]);
+            await swipe(page, [200, 300], [30, 250]);
+            const next = await page.$eval('a.viewer__next', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            await swipe(page, next, [-200, 0]);
+            await page.click('#viewer-get');
+            await swipe(page, [300, 300], [-200, 0]);
+            await wait();
+            await expect(page, check, { same: true, path: '/p/2' }, 'neturėjo persiversti');
+            check(await moved(page) === '', 'kadras pastumtas');
         });
 
         if (process.env.SHOTS) {
