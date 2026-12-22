@@ -14,6 +14,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingSubscriptionController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\EmailChangeController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GalleryPinController;
@@ -174,6 +175,12 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/lightroom', [LightroomController::class, 'index'])->name('app.lightroom');
     Route::post('/lightroom/tokens', [LightroomController::class, 'store'])->name('app.lightroom.tokens.store');
     Route::post('/lightroom/tokens/{token}/revoke', [LightroomController::class, 'revoke'])->name('app.lightroom.tokens.revoke');
+
+    // Visų albumų eksportas (D-450…D-452): tik šios paskyros; failai – pasirašytomis saugyklos nuorodomis.
+    Route::get('/export', [ExportController::class, 'show'])->name('app.export');
+    Route::post('/export', [ExportController::class, 'store'])->middleware('throttle:10,1')->name('app.export.store');
+    Route::get('/export/data', [ExportController::class, 'data'])->middleware('throttle:signed-links')->name('app.export.data');
+    Route::get('/export/parts/{part}', [ExportController::class, 'part'])->middleware('throttle:signed-links')->name('app.export.part');
 
     // ftdsk+ pirkimas (B4, B10): forma, Checkout Session, grįžimas iš Stripe. Planą keičia tik Stripe vebhukas.
     Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');

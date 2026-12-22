@@ -69,4 +69,7 @@
     @endif
 
     <p class="muted small">{{ $usage }}</p>
+    @if ($albums->isNotEmpty())
+        <p><a class="link" href="{{ route('app.export') }}">{{ __('export.link') }}</a></p>
+    @endif
 @endsection
