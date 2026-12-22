@@ -205,6 +205,20 @@ class AdminAccountingTest extends TestCase
         $this->assertSame(['data.source'], $stripe->requests[0]['params']['expand']);
     }
 
+    public function test_the_refunds_of_a_charge_come_with_the_stripe_invoice(): void
+    {
+        ApiRequestor::setHttpClient(new RecordedStripe([
+            'get /v1/charges/ch_1' => ['id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_1'],
+            'get /v1/invoice_payments' => ['object' => 'list', 'has_more' => false, 'url' => '/v1/invoice_payments', 'data' => [['id' => 'inpay_1', 'object' => 'invoice_payment', 'invoice' => 'in_1']]],
+            'get /v1/refunds' => ['object' => 'list', 'has_more' => false, 'url' => '/v1/refunds', 'data' => [['id' => 're_1', 'object' => 'refund', 'amount' => 500, 'currency' => 'eur', 'status' => 'succeeded']]],
+        ]));
+
+        $found = (new StripePaymentGateway('sk_test_example'))->refundsOfCharge('ch_1');
+
+        $this->assertSame('in_1', $found->stripeInvoiceId);
+        $this->assertSame(['re_1'], array_column($found->refunds, 'id'));
+    }
+
     // ------------------------------------------------------------ „atvedė“
 
     public function test_the_owner_writes_who_referred_the_account_and_the_log_has_no_name(): void
