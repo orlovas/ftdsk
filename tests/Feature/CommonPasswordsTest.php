@@ -54,11 +54,11 @@ class CommonPasswordsTest extends TestCase
 
     public function test_lookup_matches_common_international_and_lithuanian_passwords_case_insensitively(): void
     {
-        foreach (['password', 'PASSWORD', '123456', 'Vestuves', 'VESTUVĖS', 'Slaptažodis', 'QWERTY123456', '  Vestuves  '] as $common) {
+        foreach (['password', 'PASSWORD', '123456', 'Vestuves', 'VESTUVĖS', "vestuve\u{0307}s", "VESTUVE\u{0307}S", 'Slaptažodis', 'QWERTY123456', '  Vestuves  '] as $common) {
             $this->assertTrue(CommonPasswords::contains($common), "Expected common password to match: {$common}");
         }
 
-        foreach (['z9k2p7', 'z9k2p7m4q8w3', 'misku-takas-2026'] as $uncommon) {
+        foreach (['z9k2p7', 'z9k2p7m4q8w3', 'misku-takas-2026', "\x80\x81\x82\x83\x84\x85"] as $uncommon) {
             $this->assertFalse(CommonPasswords::contains($uncommon), "Unexpected match for: {$uncommon}");
         }
     }
@@ -90,7 +90,7 @@ class CommonPasswordsTest extends TestCase
         $this->assertNull($fresh->temp_password_hash);
     }
 
-    public function test_gallery_keeps_minimum_length_of_six_for_uncommon_passwords(): void
+    public function test_gallery_keeps_minimum_length_of_six_and_preserves_existing_hash_on_common_replacement(): void
     {
         $action = route('app.albums.access.update', ['album' => $this->album->id]);
 
@@ -106,11 +106,32 @@ class CommonPasswordsTest extends TestCase
         $this->assertNotNull($fresh);
         $this->assertTrue(Hash::check('z9k2p7', (string) $fresh->password_hash));
         $this->assertTrue(Hash::check('v7n4r2', (string) $fresh->temp_password_hash));
+
+        $previousHash = $fresh->password_hash;
+        $previousTempHash = $fresh->temp_password_hash;
+
+        $this->asDevice($this->device)
+            ->post($action, ['mode' => 'password', 'password' => 'Password'])
+            ->assertSessionHasErrors(['password' => __('ftdsk.access.password_common')]);
+
+        $this->asDevice($this->device)
+            ->post($action, ['mode' => 'temporary', 'temporary_password' => 'Vestuves', 'temporary_days' => '7'])
+            ->assertSessionHasErrors(['temporary_password' => __('ftdsk.access.password_common')]);
+
+        $after = $this->album->fresh();
+        $this->assertNotNull($after);
+        $this->assertSame($previousHash, $after->password_hash);
+        $this->assertSame($previousTempHash, $after->temp_password_hash);
     }
 
     public function test_admin_create_rejects_common_passwords_and_keeps_minimum_length_of_twelve(): void
     {
-        foreach (['QWERTY123456', 'Vestuves2026'] as $common) {
+        $this->artisan('ftdsk:admin-create', ['email' => 'owner@example.lt'])
+            ->expectsQuestion('password', 'z9k2p7m4q8w')
+            ->expectsOutputToContain('at least 12 characters')
+            ->assertFailed();
+
+        foreach (['QWERTY123456', '  QWERTY123456  ', 'Vestuves2026'] as $common) {
             $this->artisan('ftdsk:admin-create', ['email' => 'owner@example.lt'])
                 ->expectsQuestion('password', $common)
                 ->expectsOutputToContain('too common')

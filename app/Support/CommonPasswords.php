@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Normalizer;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -21,7 +22,9 @@ final class CommonPasswords
 
     public static function contains(#[SensitiveParameter] string $password): bool
     {
-        return isset(self::entries()[mb_strtolower(trim($password), 'UTF-8')]);
+        $normalized = self::normalize($password);
+
+        return $normalized !== null && isset(self::entries()[$normalized]);
     }
 
     /**
@@ -54,11 +57,27 @@ final class CommonPasswords
                 continue;
             }
 
-            $entries[mb_strtolower($trimmed, 'UTF-8')] = true;
+            $normalized = self::normalize($trimmed);
+
+            if ($normalized !== null) {
+                $entries[$normalized] = true;
+            }
         }
 
         self::$entries = $entries;
 
         return self::$entries;
+    }
+
+    private static function normalize(#[SensitiveParameter] string $value): ?string
+    {
+        if (! mb_check_encoding($value, 'UTF-8')) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        $nfc = Normalizer::normalize($trimmed, Normalizer::FORM_C);
+
+        return mb_strtolower(is_string($nfc) ? $nfc : $trimmed, 'UTF-8');
     }
 }
