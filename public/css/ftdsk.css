@@ -33,6 +33,9 @@
     --viewer-shade-foot: 140px;
     --viewer-heart-icon: 32px;
     --viewer-heart-off: 0.4;
+    --viewer-line: rgba(255, 255, 255, 0.32);
+    --viewer-scrim: rgba(0, 0, 0, 0.62);
+    --viewer-row: 56px;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-display: 'Archivo', system-ui, sans-serif;
@@ -1037,6 +1040,12 @@ a {
     column-gap: var(--space-3);
 }
 
+.viewer__get { grid-area: 4 / 2; justify-self: end; min-height: var(--control-height); border: 0; background: none; color: inherit; font: inherit; }
+
+.viewer__px { display: none; }
+
+.viewer__chrome--no-marks .viewer__get { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
+
 /* Be širdelių atsisiuntimai stovi per vidurį, be atsisiuntimo (laikinas slaptažodis) – širdelė: be skylės. */
 .viewer__chrome--no-marks .viewer__downloads { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
 
@@ -1096,6 +1105,8 @@ a {
     .viewer__chrome .viewer__downloads { grid-area: 5 / 3; flex-direction: column; align-items: flex-end; align-self: end; text-align: right; }
 
     .viewer__chrome .favorites__bar { grid-area: 5 / 2; align-self: end; }
+
+    .viewer__chrome .viewer__get { grid-area: 5 / 3; justify-self: end; align-self: end; padding-right: max(var(--space-3), env(safe-area-inset-right)); }
 }
 
 /* Kompiuteris: juodos juostos viršuje ir apačioje, kadras tarp jų. */
@@ -1131,7 +1142,55 @@ a {
 
     .viewer__web { grid-area: 4 / 4; }
 
+    .viewer__chrome .viewer__get,
+    .viewer__chrome .viewer__cancel { display: none; }
+
     .viewer__chrome .favorites__bar { grid-area: 3 / 1 / 4 / -1; }
+}
+
+/* Atsisiuntimų lapas: tik telefone ir tik kai veikia viewer.js (be jo nuorodos lieka juostoje). */
+@media (max-width: 999.98px), (orientation: landscape) and (max-height: 500px) {
+    .viewer__chrome.viewer__chrome--sheet .viewer__downloads { display: none; }
+
+    .viewer__backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        background: var(--viewer-scrim);
+        pointer-events: auto;
+    }
+
+    .viewer__chrome.viewer__chrome--open .viewer__downloads {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-self: stretch;
+        padding: 0 var(--space-4) max(var(--space-2), env(safe-area-inset-bottom));
+        border-top: var(--line) solid var(--viewer-line);
+        background: var(--color-viewer);
+        text-align: center;
+        pointer-events: auto;
+        animation: viewer-sheet 180ms ease-out;
+    }
+
+    .viewer__downloads .link { justify-content: center; min-height: var(--viewer-row); font-weight: 600; }
+
+    .viewer__downloads .viewer__cancel { min-height: var(--touch-min); border: 0; background: none; color: inherit; font: inherit; font-size: var(--text-small); }
+
+    .viewer__chrome--sheet .viewer__px { display: inline; white-space: pre; }
+
+    .viewer__downloads .viewer__save.is-ready { background: var(--color-bg); color: var(--color-viewer); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewer__chrome .viewer__downloads { animation: none !important; }
+}
+
+@keyframes viewer-sheet {
+    from { transform: translateY(100%); }
 }
 
 /* Skaidrių peržiūra svečio galerijoje (D-078). */

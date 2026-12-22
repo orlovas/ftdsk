@@ -37,11 +37,36 @@
     var fetchStartedAt = 0;
     var aborter = null;
 
+    // „Paruošta“ lape rodoma kitaip (ftdsk.css).
+    function caption(text) {
+        link.textContent = text;
+        link.classList.toggle('is-ready', text === config.ready);
+    }
+
+    // Atsisiuntimų lapą (viewer.js) galima uždaryti: failas jau atiduotas.
+    function handedOver() {
+        link.dispatchEvent(new window.CustomEvent('ftdsk:handed-over', { bubbles: true }));
+    }
+
     function plainDownload() {
         ready = null;
         phase = 'idle';
-        link.textContent = label;
+        caption(label);
         window.location.assign(link.href);
+        handedOver();
+    }
+
+    // Svečias atsisakė (viewer.js): siuntimas nutraukiamas, pavėlavęs atsakymas nieko nebekeičia.
+    function reset() {
+        turn += 1;
+
+        if (aborter) {
+            aborter.abort();
+        }
+
+        aborter = ready = null;
+        phase = 'idle';
+        caption(label);
     }
 
     function succeeded(response) {
@@ -135,9 +160,15 @@
             }
         }, config.lockMs);
 
+        // Antras paspaudimas („Paruošta“): meniu atsidaro iš karto, lapas nebereikalingas.
+        if (!fetched) {
+            handedOver();
+        }
+
         waiting.then(function () {
             if (current()) {
                 phase = 'idle';
+                handedOver();
             }
         }, function (error) {
             if (!current()) {
@@ -149,10 +180,11 @@
             if (name === 'AbortError') {
                 ready = file;
                 phase = 'idle';
+                handedOver();
             } else if (name === 'NotAllowedError' && fetched && Date.now() - clickedAt > config.retryAfterMs) {
                 ready = file;
                 phase = 'idle';
-                link.textContent = config.ready;
+                caption(config.ready);
             } else {
                 plainDownload();
             }
@@ -164,7 +196,7 @@
     }
 
     // PIN langui (pin.js): originalas ruošiamas jame, o ne šiuo mygtuku.
-    window.ftdskPhoto = { link: link, load: load, supported: supported, lockMs: config.lockMs };
+    window.ftdskPhoto = { link: link, load: load, supported: supported, reset: reset, lockMs: config.lockMs };
 
     link.addEventListener('click', function (event) {
         // Jei naršyklė nuotraukų failų meniu neperduoda, paliekame įprastą nuorodą: ji pati pradeda atsisiuntimą.
@@ -198,7 +230,7 @@
         if (ready !== null) {
             var file = ready;
             ready = null;
-            link.textContent = label;
+            caption(label);
             offer(file, owner, clickedAt, false);
 
             return;
@@ -207,10 +239,10 @@
         phase = 'fetching';
         fetchStartedAt = clickedAt;
         aborter = window.AbortController ? new window.AbortController() : null;
-        link.textContent = config.saving;
+        caption(config.saving);
         fetchFile(false, owner).then(function (fetched) {
             if (turn === owner) {
-                link.textContent = label;
+                caption(label);
                 offer(fetched, owner, clickedAt, true);
             }
         }, function (error) {
@@ -220,7 +252,7 @@
 
             if (error && error.cancelled) {
                 phase = 'idle';
-                link.textContent = label;
+                caption(label);
 
                 return;
             }

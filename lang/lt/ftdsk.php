@@ -514,6 +514,10 @@ return [
         'save_web' => 'Web size', // RU: Web size (2048 px)
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
+        // Telefone abu atsisiuntimai – po vienu mygtuku, lape iš apačios. Juodraštis (Q-055).
+        'download_menu' => 'Atsisiųsti',
+        'download_cancel' => 'Atšaukti',
+        'save_web_size' => ', :size px',
         // D-078: skaidrių peržiūra svečio galerijoje. Juodraštis (Q-055).
         'slideshow' => [
             'start' => 'Peržiūrėti', // RU: Смотреть (слайдшоу)
