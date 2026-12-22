@@ -390,6 +390,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vienos nuotraukos peržiūros judesiai telefone
+    |--------------------------------------------------------------------------
+    |
+    | Atiduodami naršyklei (#viewer-config).
+    |
+    */
+
+    'viewer' => [
+        // Kiek ms atsidaręs ar užsidaręs atsisiuntimų lapas nepriima bakstelėjimų: po pirštu atsiduria kita
+        // nuoroda, ir dvigubo bakstelėjimo antras smūgis ją paspaustų.
+        'sheet_quiet_ms' => 350,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | ZIP dalys
     |--------------------------------------------------------------------------
     |
