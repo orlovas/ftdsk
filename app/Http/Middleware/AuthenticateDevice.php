@@ -22,7 +22,7 @@ class AuthenticateDevice
         $device = DeviceCookie::device($request);
 
         if ($device === null) {
-            return $this->deny();
+            return $this->deny($request);
         }
 
         $this->touch($device);
@@ -42,11 +42,18 @@ class AuthenticateDevice
         return $response;
     }
 
-    private function deny(): Response
+    private function deny(Request $request): Response
     {
-        return response()
+        $response = response()
             ->view('auth.required', [], 401)
             ->withCookie(DeviceCookie::forget());
+
+        // Tik kai slapukas buvo: kitaip svečias, netyčia atidaręs kabineto adresą, netektų savo nustatymų.
+        if ($request->cookies->has(DeviceCookie::name())) {
+            $response->headers->add(DeviceCookie::CLEAR_STORAGE);
+        }
+
+        return $response;
     }
 
     private function touch(DeviceSession $device): void

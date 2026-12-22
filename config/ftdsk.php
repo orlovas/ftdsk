@@ -68,6 +68,9 @@ return [
         'lifetime_minutes' => 60 * 24 * 365,
         'touch_after_minutes' => 5,
 
+        // Tiek dienų nenaudotas įrenginys ir Lightroom tokenas nebegalioja (ExpiresWhenIdle); absoliučios ribos nėra.
+        'idle_days' => 180,
+
         'max_per_account' => $maxDevices,
         // ftdsk+: sąlygose „neribojamas“ (D-299, 24-LEGAL-PROD.md 3.2); techninė riba nuo klaidos ar nutekėjusios paskyros (Sergej, 2026-12-21).
         'max_per_account_plus' => 100,

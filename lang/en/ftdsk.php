@@ -534,6 +534,8 @@ return [
     'devices' => [
         'title' => 'Devices',
         'lead' => 'Devices connected to your account.',
+        // Draft (Q-055).
+        'idle_note' => 'A device that is not used for :days days is signed out automatically.',
         // Draft (Q-055). Q-136: signing out a device does not revoke Lightroom tokens; a link "Lightroom" follows the text.
         'tokens_note' => 'When a device is signed out, Lightroom tokens are not revoked. Revoke them on the page',
         'current' => 'this device',

@@ -130,6 +130,7 @@ class LoginController extends Controller
         }
 
         $previous?->revoke();
+        $request->session()->regenerate(true);
 
         return redirect()
             ->route('app.albums')

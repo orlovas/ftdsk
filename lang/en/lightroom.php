@@ -3,6 +3,7 @@
 return [
     'title' => 'Lightroom',
     'lead' => 'The plugin uploads photos from Lightroom Classic straight to your galleries. Uploading works with ftdsk+. Create a token for each computer and paste it into the plugin settings.',
+    'idle_note' => 'A token that is not used for :days days stops working.',
     'download' => 'Download the plugin',
     'download_soon' => 'The plugin download will appear here later.',
     'new_token' => 'New token',

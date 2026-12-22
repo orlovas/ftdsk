@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ExpiresWhenIdle;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +23,7 @@ use Illuminate\Support\Carbon;
  */
 class ApiToken extends Model
 {
+    use ExpiresWhenIdle;
     use HasUlids;
 
     /** Ilgiausias pavadinimas: stulpelio dydis, formos ir jos patikra. */
@@ -46,6 +49,16 @@ class ApiToken extends Model
             'last_used_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Galiojantys tokenai: neatšaukti ir neapleisti (ExpiresWhenIdle).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('revoked_at')->where(fn (Builder $query) => $this->whereUsedRecently($query, 'last_used_at'));
     }
 
     /**

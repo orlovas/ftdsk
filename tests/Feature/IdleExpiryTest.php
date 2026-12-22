@@ -17,6 +17,7 @@ use App\Support\SecretToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -155,7 +156,7 @@ class IdleExpiryTest extends TestCase
         $session = $this->startStoredSession();
 
         $this->asNewBrowser()->withCookie((string) config('session.cookie'), $session)
-            ->post(route('gallery.unlock', ['photographer' => 'jonas', 'album' => $album->slug]), ['password' => 'slaptas'])
+            ->post(route('gallery.unlock', ['photographer' => 'jonas', 'gallery' => $album->slug]), ['password' => 'slaptas'])
             ->assertRedirect();
 
         $this->assertSessionRowGone($session);
@@ -263,7 +264,7 @@ class IdleExpiryTest extends TestCase
         return [$account, $issued['token'], $issued['secret']];
     }
 
-    private function api(string $secret): \Illuminate\Testing\TestResponse
+    private function api(string $secret): TestResponse
     {
         return $this->asNewBrowser()->withHeader('Authorization', 'Bearer '.$secret)->getJson('/api/v1/me');
     }

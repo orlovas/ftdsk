@@ -10,6 +10,7 @@
 @section('content')
     <h1 class="title">{{ __('lightroom.title') }}</h1>
     <p class="muted">{{ __('lightroom.lead') }}</p>
+    <p class="muted small">{{ __('lightroom.idle_note', ['days' => $idleDays]) }}</p>
 
     @if ($downloadUrl === null)
         <p class="muted">{{ __('lightroom.download_soon') }}</p>

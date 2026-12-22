@@ -355,7 +355,7 @@ class GalleryController extends Controller
 
         RateLimiter::clear($limit);
         // Naujas sesijos identifikatorius: iš anksto pakištas slapukas negauna įvesto slaptažodžio teisių.
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
 
         // Atėjęs iš nuorodos į vieną nuotrauką ar ZIP puslapį grįžta į ten, bet tik jei tai šios galerijos adresas.
         $return = $this->intended($request, $back);

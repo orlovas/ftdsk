@@ -24,8 +24,8 @@ use Illuminate\Http\Request;
 
 /**
  * C1: vienos paskyros ekranas (ADR-B17, D-198). Tik skaito: laukai, albumai (kaip C2), kvietimai, įrenginiai.
- * Įrenginių sąrašas mažas (ribojamas paskyros įrenginių limito), todėl skaičiai ir paskutinis apsilankymas
- * imami iš jo, ne atskiromis užklausomis.
+ * Paskutinis apsilankymas imamas iš įrenginių sąrašo; galiojančių skaičius – tuo
+ * pačiu scope „active“, kaip visur.
  */
 final class AccountController
 {
@@ -73,7 +73,7 @@ final class AccountController
                 $account->plan->value,
                 AccountTable::gigabytes($account->bytes_originals),
                 (string) $albums->total(),
-                (string) $devices->whereNull('revoked_at')->count(),
+                (string) DeviceSession::query()->where('account_id', $account->id)->active()->count(),
                 DisplayTime::format($lastSeen instanceof CarbonInterface ? $lastSeen : null) ?? $none,
             ]],
             'albumColumns' => AlbumTable::columns(),
