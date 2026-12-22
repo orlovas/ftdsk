@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Lang;
 
+use App\Enums\InvoiceKind;
 use App\Enums\ReportStatus;
 use App\Mail\AlbumBlocked;
 use App\Mail\EmailChanged;
 use App\Mail\EmailChangeLink;
 use App\Mail\GuestListSubmitted;
+use App\Mail\InvoiceIssued;
 use App\Mail\LoginLink;
 use App\Mail\PlanEnding;
 use App\Mail\RawErasing;
@@ -43,6 +45,8 @@ class EnglishMailsTest extends TestCase
             'guest-list-submitted' => [fn () => new GuestListSubmitted('Wedding', 'guest@example.com', 12, 20, 'https://ftd.sk/app/albums/1/guests')],
             'plan-ending' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com')],
             'plan-ending-with-raw' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com', ['Wedding'], 90)],
+            'invoice' => [fn () => new InvoiceIssued(InvoiceKind::Invoice, 'FTD-000001', '%PDF-')],
+            'credit-note' => [fn () => new InvoiceIssued(InvoiceKind::CreditNote, 'FTDK-000001', '%PDF-')],
             'raw-erasing' => [fn () => new RawErasing(7, '2027-03-25', ['Wedding'], 'hello@example.com')],
         ];
     }
