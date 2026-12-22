@@ -17,6 +17,8 @@ enum LoggedAction: string
     case StepUpFailed = 'step_up_failed';
     // Administratorius išdavė kvietimą (W3, D-209); taikinys – kvietimas, meta: plan, valid_days. Nuoroda nerašoma.
     case InviteIssued = 'invite_issued';
+    // Operatorius atsisiuntė mėnesio CSV buhalterijai (D-490); taikinys – jis pats, meta: month.
+    case AccountingExported = 'accounting_exported';
     // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
     case LoginLinkSent = 'login_link_sent';
     // Administratorius paprašė pakeisti paskyros el. paštą (W5a, D-208); taikinys – paskyra, be meta (adresas nerašomas).
@@ -40,8 +42,6 @@ enum LoggedAction: string
     case DisputeCleared = 'dispute_cleared';
     // Operatorius pradėjo visų albumų eksportą (D-452); taikinys – paskyra, be meta: priežastis – account_exports.reason.
     case ExportRequested = 'export_requested';
-    // Operatorius atsisiuntė mėnesio CSV buhalterijai (D-490); taikinys – jis pats, meta: month.
-    case AccountingExported = 'accounting_exported';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
     // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';
