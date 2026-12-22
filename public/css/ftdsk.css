@@ -25,7 +25,10 @@
     /* Vienos nuotraukos peržiūra: šešėliai po valdikliais, jų matmenys ir antraeilis tekstas. */
     --viewer-shade-top: rgba(0, 0, 0, 0.64);
     --viewer-shade-bottom: rgba(0, 0, 0, 0.72);
+    --viewer-shade-side: rgba(0, 0, 0, 0.6);
     --viewer-muted: rgba(255, 255, 255, 0.6);
+    --viewer-side: 128px;
+    --viewer-side-content: 96px;
     --viewer-shade-head: 72px;
     --viewer-shade-foot: 140px;
     --viewer-heart-icon: 32px;
@@ -900,12 +903,12 @@ a {
 }
 
 /* Vieta rezervuojama iš proporcijos (--ratio), kol kadras neužsikrovė. Pirmoji eilutė – naršyklėms
-   be konteinerio vienetų. */
+   be konteinerio vienetų: iš aukščio atimamos tik juostos, kurios kadro neuždengia (kompiuteryje). */
 .viewer__image,
 .viewer__thumb {
     display: block;
     aspect-ratio: var(--ratio);
-    width: min(100%, calc(100vh * var(--ratio)));
+    width: min(100%, calc((100vh - var(--viewer-bars, 0px)) * var(--ratio)));
     width: min(100cqw, 100cqh * var(--ratio));
     height: auto;
 }
@@ -925,7 +928,7 @@ a {
     background-color: transparent !important;
 }
 
-/* Telefono išdėstymas: viršuje „atgal“ ir numeris, apačioje dvi eilės. */
+/* Telefonas stačiai (ir viskas, kas netelpa į du kitus atvejus). */
 .viewer__chrome {
     position: absolute;
     inset: 0;
@@ -1038,6 +1041,98 @@ a {
 .viewer__chrome--no-marks .viewer__downloads { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
 
 .viewer__chrome--no-download .viewer__mark { grid-area: 4 / 1 / 5 / -1; justify-self: center; margin-left: 0; }
+
+/* Gulsčias telefonas: šoninės kolonos, kadras per visą aukštį tarp jų. */
+@media (orientation: landscape) and (max-height: 500px) {
+    .viewer__frame {
+        margin: 0 max(var(--viewer-side), calc(env(safe-area-inset-right) + var(--viewer-side-content)))
+            0 max(var(--viewer-side), calc(env(safe-area-inset-left) + var(--viewer-side-content)));
+    }
+
+    .viewer__chrome {
+        grid-template-columns:
+            max(var(--viewer-side), calc(env(safe-area-inset-left) + var(--viewer-side-content))) minmax(0, 1fr)
+            max(var(--viewer-side), calc(env(safe-area-inset-right) + var(--viewer-side-content)));
+        grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+        column-gap: 0;
+        padding: max(var(--space-2), env(safe-area-inset-top)) 0 max(var(--space-2), env(safe-area-inset-bottom));
+    }
+
+    .viewer__chrome::before,
+    .viewer__chrome::after {
+        inset: 0 auto 0 0;
+        width: var(--viewer-side);
+        height: auto;
+        background: linear-gradient(90deg, var(--viewer-shade-side), transparent);
+    }
+
+    .viewer__chrome::after {
+        inset: 0 0 0 auto;
+        background: linear-gradient(270deg, var(--viewer-shade-side), transparent);
+    }
+
+    .viewer__back,
+    .viewer__nav,
+    .viewer__report { justify-self: start; padding-left: max(var(--space-3), env(safe-area-inset-left)); padding-right: var(--space-2); }
+
+    .viewer__position,
+    .viewer__chrome .viewer__mark,
+    .viewer__chrome .viewer__downloads { justify-self: end; margin: 0; padding-right: max(var(--space-3), env(safe-area-inset-right)); }
+
+    .viewer__back { grid-area: 1 / 1; }
+
+    .viewer__nav { grid-area: 3 / 1; flex-direction: column; align-items: flex-start; justify-content: center; }
+
+    .viewer__next { margin-left: 0; }
+
+    .viewer__report { grid-area: 5 / 1; align-self: end; }
+
+    .viewer__position { grid-area: 1 / 3; min-height: var(--touch-min); display: flex; align-items: center; }
+
+    .viewer__chrome .viewer__mark { grid-area: 3 / 3; flex-direction: column; align-items: flex-end; }
+
+    .viewer__tally { align-items: flex-end; }
+
+    .viewer__chrome .viewer__downloads { grid-area: 5 / 3; flex-direction: column; align-items: flex-end; align-self: end; text-align: right; }
+
+    .viewer__chrome .favorites__bar { grid-area: 5 / 2; align-self: end; }
+}
+
+/* Kompiuteris: juodos juostos viršuje ir apačioje, kadras tarp jų. */
+@media (min-width: 1000px) and (not ((orientation: landscape) and (max-height: 500px))) {
+    .viewer { --viewer-bars: calc(2 * var(--space-6)); }
+
+    .viewer__frame { margin: var(--space-6) 0; }
+
+    .viewer__chrome {
+        grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+        grid-template-rows: var(--space-6) minmax(0, 1fr) auto var(--space-6);
+        column-gap: var(--space-4);
+        align-items: center;
+        padding: 0 var(--space-4);
+    }
+
+    .viewer__chrome::before,
+    .viewer__chrome::after { content: none; }
+
+    .viewer__back { grid-area: 1 / 1; }
+
+    .viewer__info { grid-area: 1 / 5; justify-self: end; display: flex; align-items: center; gap: var(--space-4); }
+
+    .viewer__nav { grid-area: 4 / 1 / 5 / -1; }
+
+    .viewer__downloads { display: contents; }
+
+    .viewer__save { grid-area: 4 / 2; }
+
+    .viewer__chrome .viewer__mark { grid-area: 4 / 3; margin: 0; }
+
+    .viewer__tally { flex-direction: row; gap: var(--space-2); align-items: baseline; }
+
+    .viewer__web { grid-area: 4 / 4; }
+
+    .viewer__chrome .favorites__bar { grid-area: 3 / 1 / 4 / -1; }
+}
 
 /* Skaidrių peržiūra svečio galerijoje (D-078). */
 .is-slideshow-open { overflow: hidden; }
