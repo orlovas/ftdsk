@@ -119,15 +119,26 @@ final class S3OriginalStore implements OriginalStore
 
     public function writeExport(ExportKey $key, string $file): void
     {
+        $this->put($key->value, $file, 'application/json');
+    }
+
+    public function writeInvoice(InvoiceKey $key, string $file): void
+    {
+        $this->put($key->value, $file, 'application/pdf');
+    }
+
+    /** Perrašo. Raktą duoda tik ExportKey ir InvoiceKey, todėl originalo čia būti negali (1 invariantas). */
+    private function put(string $key, string $file, string $contentType): void
+    {
         try {
             $this->internalClient()->putObject([
                 'Bucket' => $this->config['bucket'],
-                'Key' => $key->value,
+                'Key' => $key,
                 'SourceFile' => $file,
-                'ContentType' => 'application/json',
+                'ContentType' => $contentType,
             ]);
         } catch (AwsException $e) {
-            $message = 'Writing '.$key->value.' failed: '.$e->getMessage();
+            $message = 'Writing '.$key.' failed: '.$e->getMessage();
 
             throw HttpStatus::isRefusal($e->getStatusCode())
                 ? new RuntimeException($message, previous: $e)

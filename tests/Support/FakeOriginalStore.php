@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Storage\ExportKey;
+use App\Storage\InvoiceKey;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\ZipKey;
@@ -157,6 +158,15 @@ final class FakeOriginalStore implements OriginalStore
     }
 
     public function writeExport(ExportKey $key, string $file): void
+    {
+        if ($this->down) {
+            throw new OriginalStoreUnavailable('The fake store is down.');
+        }
+
+        $this->putContents($key->value, (string) file_get_contents($file));
+    }
+
+    public function writeInvoice(InvoiceKey $key, string $file): void
     {
         if ($this->down) {
             throw new OriginalStoreUnavailable('The fake store is down.');

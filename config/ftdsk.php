@@ -945,9 +945,12 @@ return [
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).
-        'invoice' => ['series' => 'FTD'],
+        // draft: PDF pažymimas „JUODRAŠTIS“, kol VMI neatsakė; su gyvais mokėjimais juodraščio PDF nekuriamas (InvoicePdf).
+        'invoice' => ['series' => 'FTD', 'draft' => (bool) env('BILLING_INVOICE_DRAFT', true)],
         'credit_note' => ['series' => 'FTDK'],
         'number_digits' => 6,
+        // Kas tiek minučių sukuriami išduotų dokumentų PDF (ftdsk:invoice-pdfs).
+        'pdf_every_minutes' => 5,
         // Stripe slaptas raktas (test režimas: sk_test_…). Tik iš aplinkos; skaito tik AppServiceProvider (StripeSdkTest).
         'stripe_secret' => env('STRIPE_SECRET'),
         // Kurią /salygos redakciją pirkėjas priėmė (billing_profiles.terms_version): keisti kartu su sąlygų tekstu. Juodraštis.
