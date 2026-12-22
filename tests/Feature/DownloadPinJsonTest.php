@@ -71,6 +71,7 @@ class DownloadPinJsonTest extends TestCase
 
     public function test_the_dialog_and_the_page_share_the_attempts(): void
     {
+        $this->freezeTime();
         $max = (int) config('ftdsk.download_pin.max_attempts');
         for ($i = 0; $i < $max; $i++) {
             $i % 2 === 0 ? $this->enter('0000')->assertUnprocessable() : $this->post($this->pinUrl(), ['pin' => '0000'])->assertRedirect($this->pinUrl());
