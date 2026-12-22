@@ -12,6 +12,7 @@ import puppeteer from 'puppeteer-core';
 import { slideshowChecks } from './slideshow.mjs';
 import { favoritesChecks } from './favorites.mjs';
 import { downloadEmailChecks } from './download-email.mjs';
+import { downloadPinChecks } from './download-pin.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -112,6 +113,7 @@ for (const picker of [false, true]) {
 failed += await slideshowChecks(browser);
 failed += await favoritesChecks(browser);
 failed += await downloadEmailChecks(browser);
+failed += await downloadPinChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);

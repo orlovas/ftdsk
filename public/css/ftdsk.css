@@ -51,6 +51,10 @@
     --cover-small: 48px;
     --cover-current: 160px;
     --choice-size: 20px;
+    --text-dialog: 24px;
+    --pin-height: 64px;
+    --pin-text: 32px;
+    --pin-tracking: 0.4em;
     --heart-icon: 22px;
     --heart-disabled-opacity: 0.5;
     /* Galerijos eilės aukštis prieš ištempiant. Telefone žemesnis: į eilę telpa trys vertikalūs kadrai, o vertikalus
@@ -256,6 +260,53 @@ a {
 }
 
 .dialog__body > * { margin: 0; }
+
+/* Atsisiuntimo PIN langas: telefone prie viršaus, kad skaitmenų klaviatūra jo neuždengtų. */
+
+.dialog--pin {
+    width: 100%;
+    margin-top: var(--space-6);
+}
+
+.dialog--pin::backdrop { background: var(--landing-overlay-scrim); }
+
+.dialog__title {
+    font-size: var(--text-dialog);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: var(--display-tracking);
+}
+
+.dialog__field {
+    width: 100%;
+    display: grid;
+    gap: var(--space-2);
+}
+
+.dialog__field[hidden] { display: none; }
+
+.dialog .field--pin {
+    width: 100%;
+    height: var(--pin-height);
+    font-size: var(--pin-text);
+    font-weight: 600;
+    letter-spacing: var(--pin-tracking);
+}
+
+/* Mažesnį nei 16 px lauką Safari telefone priartina kartu su puslapiu. */
+.dialog .field--email {
+    width: 100%;
+    font-size: var(--landing-text-md);
+}
+
+.dialog--pin .button:disabled {
+    background: var(--color-muted);
+    cursor: default;
+}
+
+@media (min-width: 744px) {
+    .dialog--pin { margin: auto; }
+}
 
 .link--button {
     padding: 0;

@@ -38,9 +38,9 @@
         @if ($download !== null)
             {{-- D-283: du atsisiuntimai – originalas (photo.js: telefono meniu „Pasidalinti“) ir web size (paprasta nuoroda). --}}
             <span class="viewer__downloads">
-                <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow">{{ __('ftdsk.gallery.save') }}</a>
+                <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow"@if ($pin['needs']['original'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save') }}</a>
                 @if ($webSize !== null)
-                    <a class="link" href="{{ $webSize }}" rel="nofollow">{{ __('ftdsk.gallery.save_web') }}</a>
+                    <a class="link" href="{{ $webSize }}" rel="nofollow"@if ($pin['needs']['web'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save_web') }}</a>
                 @endif
             </span>
         @endif
@@ -60,4 +60,7 @@
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
     @endif
+    @isset($pin)
+        @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
+    @endisset
 @endsection
