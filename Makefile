@@ -1,4 +1,4 @@
-.PHONY: up down test lint fix invite
+.PHONY: up down test lint fix invite plugin-zip
 
 up:
 	docker compose up -d --build
@@ -19,3 +19,8 @@ fix:
 # make invite ARGS="--slug=jonas --plan=free"
 invite:
 	docker compose exec app php artisan ftdsk:invite $(ARGS)
+
+# Lightroom įskiepio ZIP į public/downloads (D-501). Pakeitus įskiepį – pakelti versiją (Info.lua, FtdskTransport.lua,
+# config/ftdsk.php), paleisti šitą, įtraukti naują failą ir ištrinti seną.
+plugin-zip:
+	docker compose exec app php artisan ftdsk:plugin-zip

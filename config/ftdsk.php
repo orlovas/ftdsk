@@ -25,6 +25,9 @@ $archiveCopyTimeout = 10 * 60;
 // FTDSK_COOKIE_PREFIX); tikrina tests/Feature/SubdomainRoutingTest.
 $cookiePrefix = env('FTDSK_COOKIE_PREFIX', '__Host-');
 
+// Lightroom įskiepio versija (L11): iš jos sudaromas ir ZIP vardas (D-501).
+$pluginVersion = '0.1.0';
+
 return [
 
     // Kokiu laiku fotografui rodomos datos (programa ir duomenų bazė dirba UTC).
@@ -171,7 +174,7 @@ return [
             // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
             // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
             'en', 'lt',
-            'invite', 'login', 'tv', 'css', 'js', 'fonts', 'vendor', 'storage', 'salygos', 'pranesti',
+            'invite', 'login', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
             'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
@@ -558,11 +561,12 @@ return [
         'touch_after_minutes' => 5,
     ],
 
-    // Įskiepio versijos (L11): įskiepis paleidžiamas tikrina ir duoda nuorodą į naują. download_url – kol įskiepio nėra, null.
+    // Įskiepio versijos (L11): įskiepis paleidžiamas tikrina ir duoda nuorodą į naują. Ta pati versija – Info.lua ir FtdskTransport.lua.
+    // Failas (D-501) sukuriamas `make plugin-zip` ir guli public/; versija varde, kad naršyklė neduotų seno iš podėlio.
     'plugin' => [
-        'latest_version' => '0.1.0',
+        'latest_version' => $pluginVersion,
         'minimum_version' => '0.1.0',
-        'download_url' => null,
+        'download_url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/downloads/ftdsk-lightroom-'.$pluginVersion.'.zip',
     ],
 
     /*

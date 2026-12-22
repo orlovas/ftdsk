@@ -46,7 +46,7 @@ API служит только плагину (D-437). `/api/v1` может ме�
 
 ```json
 {"account": {"email": "jonas@example.com", "name": "Jonas"}, "plus_active": true, "file_limit_bytes": 26214400,
- "plugin": {"latest_version": "0.1.0", "minimum_version": "0.1.0", "download_url": null}}
+ "plugin": {"latest_version": "0.1.0", "minimum_version": "0.1.0", "download_url": "https://ftd.sk/downloads/ftdsk-lightroom-0.1.0.zip"}}
 ```
 
 Версия ниже `minimum_version` – не публиковать, показать ссылку; ниже `latest_version` – только предложить обновиться.
