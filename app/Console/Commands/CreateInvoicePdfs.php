@@ -6,6 +6,7 @@ use App\Alerts\AlertSender;
 use App\Models\Invoice;
 use App\Services\Billing\InvoicePdf;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -22,8 +23,7 @@ class CreateInvoicePdfs extends Command
 
     public function handle(InvoicePdf $pdfs, AlertSender $alerts): int
     {
-        $created = 0;
-        $failed = [];
+        $created = $failed = 0;
 
         foreach (Invoice::query()->whereNull('pdf_path')->orderBy('issued_at')->orderBy('id')->get() as $invoice) {
             try {
@@ -31,18 +31,29 @@ class CreateInvoicePdfs extends Command
                 $created++;
             } catch (Throwable $exception) {
                 // Vieno dokumento klaida neturi sustabdyti kitų; ji įrašoma, o komanda baigiasi klaida.
-                Log::error('Creating an invoice PDF failed.', ['invoice' => $invoice->id, 'exception' => $exception]);
-                $failed[] = $invoice->full_number;
+                Log::error('Creating an invoice PDF failed.', ['invoice' => $invoice->id, 'error' => $exception->getMessage()]);
+                $failed++;
+                $this->warnAboutStuck($invoice, $alerts);
             }
         }
 
-        // Klientui pažadėta sąskaita (ToS 5.7). Kartą per parą; žinutėje – tik numeriai, be pirkėjo.
-        if ($failed !== [] && Cache::add('invoice-pdf-failed', true, 86400)) {
-            $alerts->send('ftdsk: no PDF for '.count($failed).' invoice(s), first '.$failed[0].'. See the log.', 'Invoice PDF alert not delivered.');
+        $this->line('created: '.$created.', failed: '.$failed);
+
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** Klientui pažadėta sąskaita (ToS 5.7). Kartą per parą vienam dokumentui; žinutėje – tik numeris, be pirkėjo. */
+    private function warnAboutStuck(Invoice $invoice, AlertSender $alerts): void
+    {
+        $key = 'invoice-pdf-stuck:'.$invoice->id;
+
+        if ($invoice->created_at->isAfter(Carbon::now()->subMinutes((int) config('ftdsk.billing.pdf_alert_after_minutes'))) || ! Cache::add($key, true, 86400)) {
+            return;
         }
 
-        $this->line('created: '.$created.', failed: '.count($failed));
-
-        return $failed === [] ? self::SUCCESS : self::FAILURE;
+        if (! $alerts->send('ftdsk: invoice '.$invoice->full_number.' still has no PDF. See the log.', 'Invoice PDF alert not delivered.', ['invoice' => $invoice->id])) {
+            // Neišsiųsta žinutė neturi užčiaupti kitos visai parai.
+            Cache::forget($key);
+        }
     }
 }

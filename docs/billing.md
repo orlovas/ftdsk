@@ -168,7 +168,7 @@
 - PDF (`InvoicePdf`, D-459, D-500, D-505): каждые 5 минут `ftdsk:invoice-pdfs` берёт документы с `pdf_path = null`, строит PDF
   (dompdf, DejaVu Sans, всегда по-литовски), кладёт в OVH `i/<id>.pdf` через `OriginalStore::writeInvoice()` и один раз пишет
   `pdf_path` и `pdf_sha256`. Минус у кредитного документа только в PDF. Реквизиты — `LANDING_COMPANY_NAME`, `_CODE`, `_ADDRESS`,
-  `LANDING_CONTACT_EMAIL`; без любого из них PDF не создаётся, оператору раз в сутки сообщение. Пока `BILLING_INVOICE_DRAFT` не
+  `LANDING_CONTACT_EMAIL`; без любого из них PDF не создаётся; через час без PDF оператору сообщение, раз в сутки на документ. Пока `BILLING_INVOICE_DRAFT` не
   `false`, на PDF стоит «JUODRAŠTIS»; при `STRIPE_ALLOW_LIVE_EVENTS=true` черновик не создаётся совсем (исправить его было бы нельзя).
 - Модели `BillingProfile`, `Invoice`, `StripeEvent`; таблица `document_sequences` — только через
   `App\Services\DocumentNumbers` (`next()` берёт номер под `lockForUpdate`, `format()` печатает `FTD-000001`).

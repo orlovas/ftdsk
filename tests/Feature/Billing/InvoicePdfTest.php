@@ -146,16 +146,24 @@ class InvoicePdfTest extends TestCase
     {
         $before = config($setting);
         config([$setting => $value]);
-        $invoice = InvoiceFixtures::invoice(overrides: ['full_number' => 'FTD-000009']);
+        $invoice = InvoiceFixtures::invoice(overrides: ['full_number' => 'FTD-000009', 'created_at' => now()]);
 
         $this->artisan('ftdsk:invoice-pdfs')->expectsOutput('created: 0, failed: 1')->assertFailed();
-        $this->artisan('ftdsk:invoice-pdfs')->assertFailed();
 
-        $this->assertNull($invoice->refresh()->pdf_path);
-        $this->assertSame([], $this->store->objects);
         $channel = app(AlertChannel::class);
         $this->assertInstanceOf(FakeAlertChannel::class, $channel);
-        $this->assertSame(['ftdsk: no PDF for 1 invoice(s), first FTD-000009. See the log.'], $channel->messages);
+        // Trumpas sutrikimas susitvarko pats; po valandos – jau ne.
+        $this->assertSame([], $channel->messages);
+        $this->travel(61)->minutes();
+        $channel->down = true;
+        $this->artisan('ftdsk:invoice-pdfs')->assertFailed();
+        $channel->down = false;
+        $this->artisan('ftdsk:invoice-pdfs')->assertFailed();
+        $this->artisan('ftdsk:invoice-pdfs')->assertFailed();
+
+        $this->assertSame(['ftdsk: invoice FTD-000009 still has no PDF. See the log.'], $channel->messages);
+        $this->assertNull($invoice->refresh()->pdf_path);
+        $this->assertSame([], $this->store->objects);
 
         config([$setting => $before]);
         $this->create('created: 1, failed: 0');

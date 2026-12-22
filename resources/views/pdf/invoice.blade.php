@@ -12,7 +12,9 @@
         p { margin: 0; }
         table { width: 100%; border-collapse: collapse; margin-top: 10mm; }
         th, td { text-align: left; vertical-align: top; padding: 2mm 2mm 2mm 0; }
-        .parties td { width: 50%; }
+        /* Ilgas el. paštas ar vardas be tarpų laužomas: išleisto dokumento pataisyti nebegalima. */
+        .parties { table-layout: fixed; }
+        .parties td { width: 50%; word-wrap: break-word; }
         .lines th, .lines td { border-bottom: 0.3mm solid; }
         .lines .number { text-align: right; white-space: nowrap; }
         .notes { margin-top: 10mm; }

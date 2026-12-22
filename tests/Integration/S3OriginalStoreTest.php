@@ -4,6 +4,8 @@ namespace Tests\Integration;
 
 use App\Enums\ZipVariant;
 use App\Models\Album;
+use App\Models\Invoice;
+use App\Storage\InvoiceKey;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\S3OriginalStore;
 use App\Storage\ZipKey;
@@ -54,6 +56,20 @@ class S3OriginalStoreTest extends TestCase
 
         $this->assertSame(200, $response->status(), $response->body());
         $this->assertSame(300_000, $this->store->size($key));
+    }
+
+    public function test_an_invoice_pdf_is_stored_under_its_own_area_and_read_back_unchanged(): void
+    {
+        $invoice = (new Invoice)->forceFill(['id' => (string) Str::ulid()]);
+        $key = new InvoiceKey($invoice);
+        $file = tempnam(sys_get_temp_dir(), 'invoice');
+        file_put_contents($file, '%PDF-test');
+
+        $this->store->writeInvoice($key, $file);
+
+        $this->assertSame('i/'.$invoice->id.'.pdf', $key->value);
+        $this->assertSame('%PDF-test', stream_get_contents($this->store->read($key->value)));
+        unlink($file);
     }
 
     public function test_the_upload_url_signs_the_declared_size_and_not_the_content_type(): void

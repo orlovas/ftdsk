@@ -9,6 +9,7 @@ use App\Services\RestoreOutcome;
 use App\Storage\ArchiveStore;
 use App\Storage\ArchiveStoreUnavailable;
 use App\Storage\ExportKey;
+use App\Storage\InvoiceKey;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\ZipKey;
@@ -173,6 +174,8 @@ class OriginalRestorerAndArchiverMutationTest extends TestCase
             }
 
             public function writeExport(ExportKey $key, string $file): void {}
+
+            public function writeInvoice(InvoiceKey $key, string $file): void {}
 
             public function erase(string $key): void
             {

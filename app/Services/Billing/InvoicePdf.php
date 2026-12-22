@@ -23,9 +23,6 @@ use RuntimeException;
  */
 final class InvoicePdf
 {
-    /** Dokumentas – tik lietuviškai, kad ir kokia paskyros kalba. */
-    private const string LOCALE = 'lt';
-
     public function __construct(private readonly OriginalStore $store) {}
 
     /**
@@ -92,18 +89,20 @@ final class InvoicePdf
         }
 
         $credit = $invoice->kind === InvoiceKind::CreditNote;
+        // Dokumentas – tik lietuviškai, kad ir kokia paskyros kalba.
+        $locale = (string) config('ftdsk.billing.invoice.locale');
         $original = $credit ? Invoice::query()->findOrFail($invoice->credits_invoice_id) : null;
 
         return view('pdf.invoice', [
-            'locale' => self::LOCALE,
+            'locale' => $locale,
             'invoice' => $invoice,
             'original' => $original,
             'draft' => $this->draft(),
             'seller' => $this->seller(),
-            'country' => Locale::getDisplayRegion('-'.$invoice->buyer_country, self::LOCALE),
+            'country' => Locale::getDisplayRegion('-'.$invoice->buyer_country, $locale),
             'issued' => $this->date($invoice),
             'originalIssued' => $original === null ? null : $this->date($original),
-            'amount' => Euro::exact($credit ? -$invoice->amount_gross : $invoice->amount_gross, self::LOCALE),
+            'amount' => Euro::exact($credit ? -$invoice->amount_gross : $invoice->amount_gross, $locale),
         ]);
     }
 

@@ -23,6 +23,9 @@ use Throwable;
  */
 final class S3OriginalStore implements OriginalStore
 {
+    /** Sąskaitos PDF – kelios dešimtys KB. */
+    private const int INVOICE_TIMEOUT_SECONDS = 30;
+
     private ?S3Client $internal = null;
 
     private ?S3Client $public = null;
@@ -124,11 +127,16 @@ final class S3OriginalStore implements OriginalStore
 
     public function writeInvoice(InvoiceKey $key, string $file): void
     {
-        $this->put($key->value, $file, 'application/pdf');
+        // InvoicePdf tuo metu laiko užrakintą sąskaitos eilutę: pakibusi saugykla neturi sustabdyti Stripe vebhukų.
+        $this->put($key->value, $file, 'application/pdf', ['connect_timeout' => 5, 'timeout' => self::INVOICE_TIMEOUT_SECONDS]);
     }
 
-    /** Perrašo. Raktą duoda tik ExportKey ir InvoiceKey, todėl originalo čia būti negali (1 invariantas). */
-    private function put(string $key, string $file, string $contentType): void
+    /**
+     * Perrašo. Raktą duoda tik ExportKey ir InvoiceKey, todėl originalo čia būti negali (1 invariantas).
+     *
+     * @param  array<string, int>  $http
+     */
+    private function put(string $key, string $file, string $contentType, array $http = []): void
     {
         try {
             $this->internalClient()->putObject([
@@ -136,6 +144,7 @@ final class S3OriginalStore implements OriginalStore
                 'Key' => $key,
                 'SourceFile' => $file,
                 'ContentType' => $contentType,
+                '@http' => $http,
             ]);
         } catch (AwsException $e) {
             $message = 'Writing '.$key.' failed: '.$e->getMessage();

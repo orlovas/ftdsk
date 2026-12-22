@@ -946,11 +946,14 @@ return [
         'price_locked_until' => '2030-03-31',
         // Dvi numeracijos (D-276). Serija ir numerio ilgis – juodraštis, galutinis formatas laukia VMI (Q-087).
         // draft: PDF pažymimas „JUODRAŠTIS“, kol VMI neatsakė; su gyvais mokėjimais juodraščio PDF nekuriamas (InvoicePdf).
-        'invoice' => ['series' => 'FTD', 'draft' => (bool) env('BILLING_INVOICE_DRAFT', true)],
+        // Juodraštį nuima tik aiškus „false“: tuščias kintamasis – ne sprendimas. locale – abiejų dokumentų kalba.
+        'invoice' => ['series' => 'FTD', 'draft' => env('BILLING_INVOICE_DRAFT', true) !== false, 'locale' => 'lt'],
         'credit_note' => ['series' => 'FTDK'],
         'number_digits' => 6,
         // Kas tiek minučių sukuriami išduotų dokumentų PDF (ftdsk:invoice-pdfs).
         'pdf_every_minutes' => 5,
+        // Po tiek minučių be PDF – perspėjimas operatoriui: trumpas saugyklos sutrikimas susitvarko pats.
+        'pdf_alert_after_minutes' => 60,
         // Stripe slaptas raktas (test režimas: sk_test_…). Tik iš aplinkos; skaito tik AppServiceProvider (StripeSdkTest).
         'stripe_secret' => env('STRIPE_SECRET'),
         // Kurią /salygos redakciją pirkėjas priėmė (billing_profiles.terms_version): keisti kartu su sąlygų tekstu. Juodraštis.
