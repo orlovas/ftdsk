@@ -39,4 +39,5 @@
 
 1. Поднять версию в трёх местах: `Info.lua`, `FtdskTransport.lua` (`PLUGIN_VERSION`), `config/ftdsk.php` (`$pluginVersion`).
 2. `git rm public/downloads/ftdsk-lightroom-*.zip; make plugin-zip && git add public/downloads`
-3. Забыть шаг нельзя: `tests/Feature/PluginZipTest.php` сверяет содержимое ZIP с исходниками и версии между собой.
+3. Забытый ZIP или разные версии ловит `tests/Feature/PluginZipTest.php`. Не ловит одно: исходники изменены, а версия прежняя. Тогда
+   у фотографов останется старый плагин без подсказки обновиться, поэтому версию поднимать при любой правке `.lua`.

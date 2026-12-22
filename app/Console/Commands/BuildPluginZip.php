@@ -60,9 +60,9 @@ class BuildPluginZip extends Command
             throw new RuntimeException('Cannot write '.$target);
         }
 
-        // File::files() rikiuoja pagal vardą.
-        foreach (File::files(base_path(self::SOURCE)) as $file) {
-            $name = basename(self::SOURCE).'/'.$file->getFilename();
+        // Be paslėptų (.DS_Store); allFiles() rikiuoja pagal vardą.
+        foreach (File::allFiles(base_path(self::SOURCE)) as $file) {
+            $name = basename(self::SOURCE).'/'.str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
 
             $ok = $zip->addFromString($name, $file->getContents())
                 && $zip->setCompressionName($name, ZipArchive::CM_STORE)

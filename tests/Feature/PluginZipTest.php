@@ -15,7 +15,7 @@ class PluginZipTest extends TestCase
     public function test_the_committed_zip_holds_exactly_the_plugin_sources(): void
     {
         $sources = [];
-        foreach (File::allFiles(base_path(BuildPluginZip::SOURCE), true) as $file) {
+        foreach (File::allFiles(base_path(BuildPluginZip::SOURCE)) as $file) {
             $sources['ftdsk.lrplugin/'.$file->getRelativePathname()] = $file->getContents();
         }
 
