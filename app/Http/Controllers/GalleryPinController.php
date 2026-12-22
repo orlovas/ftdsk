@@ -47,6 +47,7 @@ final class GalleryPinController extends GalleryController
     /**
      * Bandymas skaičiuojamas prieš tikrinimą, o pasiekus ribą atmetamas ir teisingas PIN – kaip galerijos slaptažodžio
      * (GalleryController::unlock). Klaida nesako, kas negerai: netinkamas formatas ir neteisingas PIN atsako vienodai.
+     * Langui (pin.js, Accept: application/json) – tie patys sprendimai ir tas pats skaitiklis, tik 204, 422 ir 429 be nukreipimų.
      */
     public function check(Request $request, string $photographer, string $gallery, GalleryAccess $guests): BaseResponse
     {
@@ -60,14 +61,14 @@ final class GalleryPinController extends GalleryController
         $limit = 'download-pin:'.$album->id.'|'.$guests->network((string) $request->ip(), (int) config('ftdsk.download_pin.ipv6_prefix'));
 
         if (RateLimiter::hit($limit, (int) config('ftdsk.download_pin.decay_seconds')) > (int) config('ftdsk.download_pin.max_attempts')) {
-            throw ValidationException::withMessages(['pin' => __('ftdsk.gallery.pin.too_many', ['minutes' => LimitWait::minutes($limit)])])->redirectTo($form);
+            return $this->rejected($request, $form, 'pin_too_many', (string) __('ftdsk.gallery.pin.too_many', ['minutes' => LimitWait::minutes($limit)]), 429, RateLimiter::availableIn($limit));
         }
 
         // Tik iš formos turinio: PIN adrese patektų į serverių žurnalus.
         $pin = $request->post('pin');
 
         if (! is_string($pin) || ! $guests->unlockDownloads($album, $request->session(), $pin)) {
-            throw ValidationException::withMessages(['pin' => __('ftdsk.gallery.pin.wrong')])->redirectTo($form);
+            return $this->rejected($request, $form, 'pin_wrong', (string) __('ftdsk.gallery.pin.wrong'), 422);
         }
 
         RateLimiter::clear($limit);
@@ -91,8 +92,30 @@ final class GalleryPinController extends GalleryController
             : $this->onwards($request, $album, $photographer);
     }
 
+    /** @throws ValidationException naršyklei: atgal į formą su tekstu */
+    private function rejected(Request $request, string $form, string $error, string $message, int $status, ?int $retryAfter = null): BaseResponse
+    {
+        if (! $request->wantsJson()) {
+            throw ValidationException::withMessages(['pin' => $message])->redirectTo($form);
+        }
+
+        return $this->forScript(response()->json(['error' => $error, 'message' => $message], $status, $retryAfter === null ? [] : ['Retry-After' => $retryAfter]));
+    }
+
+    /** Tas pats adresas atsako dviem pavidalais ir vienam žmogui: nei bendros talpyklos, nei sumaišytų atsakymų. */
+    private function forScript(BaseResponse $response): BaseResponse
+    {
+        $response->headers->add(['Cache-Control' => 'no-store, private', 'Vary' => 'Accept']);
+
+        return $this->noindex($response);
+    }
+
     private function onwards(Request $request, Album $album, string $photographer): BaseResponse
     {
+        if ($request->wantsJson()) {
+            return $this->forScript(response()->noContent());
+        }
+
         $page = $this->intended($request, GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]));
         $request->session()->forget('url.intended');
 

@@ -52,37 +52,52 @@
         return response;
     }
 
+    // Serverio atsisakymas: kodas (docs/favorites.md) sako, ko dar paklausti svečio.
+    function refused(response) {
+        return response.json().catch(function () { return null; }).then(function (data) {
+            throw Object.assign(new Error('HTTP ' + response.status), { code: data && data.error, text: data && data.message });
+        });
+    }
+
     // Serveris išduoda naują 15 min. nuorodą, paskui failas parsiunčiamas tiesiai iš saugyklos (jai reikia CORS GET).
-    function fetchFile(retried, owner) {
-        var signal = aborter ? aborter.signal : undefined;
-
+    function load(signal) {
         return fetch(link.href, { headers: { Accept: 'application/json' }, signal: signal })
-            .then(function (response) {
-                if (response.status === 403 && !retried && window.ftdskFavorites && typeof window.ftdskFavorites.askEmail === 'function') {
-                    return response.json().catch(function () { return null; }).then(function (data) {
-                        if (data && data.error === 'download_email_required') {
-                            return window.ftdskFavorites.askEmail(data.message || null).then(function (saved) {
-                                if (!saved || turn !== owner) {
-                                    throw Object.assign(new Error('Email cancelled'), { cancelled: true });
-                                }
-
-                                return fetchFile(true, owner);
-                            });
-                        }
-
-                        throw new Error('HTTP ' + response.status);
+            .then(function (response) { return response.status === 403 ? refused(response) : succeeded(response).json(); })
+            .then(function (issued) {
+                return fetch(issued.url, { credentials: 'omit', signal: signal })
+                    .then(succeeded)
+                    .then(function (fileResponse) { return fileResponse.blob(); })
+                    .then(function (blob) {
+                        return new File([blob], issued.name, { type: issued.type });
                     });
-                }
-
-                return succeeded(response).json().then(function (issued) {
-                    return fetch(issued.url, { credentials: 'omit', signal: signal })
-                        .then(succeeded)
-                        .then(function (fileResponse) { return fileResponse.blob(); })
-                        .then(function (blob) {
-                            return new File([blob], issued.name, { type: issued.type });
-                        });
-                });
             });
+    }
+
+    function cancelled(reason) {
+        return Object.assign(new Error(reason), { cancelled: true });
+    }
+
+    function fetchFile(retried, owner) {
+        return load(aborter ? aborter.signal : undefined).catch(function (error) {
+            if (error.code === 'download_pin_required' && window.ftdskPin && turn === owner) {
+                // Fotografas pakeitė PIN, kol puslapis buvo atidarytas: toliau viską daro langas (pin.js).
+                window.ftdskPin.open(link);
+
+                throw cancelled('PIN required');
+            }
+
+            if (error.code === 'download_email_required' && !retried && window.ftdskFavorites && typeof window.ftdskFavorites.askEmail === 'function') {
+                return window.ftdskFavorites.askEmail(error.text || null).then(function (saved) {
+                    if (!saved || turn !== owner) {
+                        throw cancelled('Email cancelled');
+                    }
+
+                    return fetchFile(true, owner);
+                });
+            }
+
+            throw error;
+        });
     }
 
     // Sistemos meniu atidaromas tik netrukus po paspaudimo. Tą patį NotAllowedError naršyklė meta ir tada, kai failo
@@ -144,9 +159,16 @@
         });
     }
 
+    function supported() {
+        return navigator.canShare({ files: [new File([''], 'photo.jpg', { type: 'image/jpeg' })] });
+    }
+
+    // PIN langui (pin.js): originalas ruošiamas jame, o ne šiuo mygtuku.
+    window.ftdskPhoto = { link: link, load: load, supported: supported, lockMs: config.lockMs };
+
     link.addEventListener('click', function (event) {
         // Jei naršyklė nuotraukų failų meniu neperduoda, paliekame įprastą nuorodą: ji pati pradeda atsisiuntimą.
-        if (!navigator.canShare({ files: [new File([''], 'photo.jpg', { type: 'image/jpeg' })] })) {
+        if (!supported()) {
             return;
         }
 
