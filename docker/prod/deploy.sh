@@ -12,7 +12,7 @@ cd /srv/ftdsk
 exec 9> /srv/ftdsk/.deploy.lock
 flock -n 9 || { echo "Kitas išleidimas dar vyksta."; exit 1; }
 test -f .env || { echo "Nėra /srv/ftdsk/.env (pavyzdys .env.production.example)."; exit 1; }
-setting() { sed -n "s/^$1=//p" .env | tr -d '\r"'; }
+setting() { sed -n "s/^$1=//p" "${2:-.env}" | tr -d '\r"'; }
 domain=$(setting SITE_DOMAIN)
 # CI išleidimą tikrina su SITE_DOMAIN=localhost: sertifikatą tada išduoda vidinis Caddy CA, kuriuo curl nepasitiki.
 insecure=
@@ -21,7 +21,56 @@ insecure=
 compose() {
     tag=$1
     shift
-    FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk -f "releases/$tag/compose.prod.yaml" "$@"
+    if [ -f db-owner.env ]; then
+        set -- --env-file .env --env-file db-owner.env -f "releases/$tag/compose.prod.yaml" "$@"
+    else
+        set -- -f "releases/$tag/compose.prod.yaml" "$@"
+    fi
+    FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk "$@"
+}
+
+random_secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+# Programa jungiasi duomenų bazės role be schemos teisių (docs/server-database.md). Savininko vardas ir slaptažodis –
+# db-owner.env (jį gauna tik postgres ir vienkartinė paslauga „migrate“), o .env – programos rolės. Senas išleidimas
+# (rollback) šios paslaugos neturi.
+separates_roles() { compose "$1" --profile tools config --services | grep -qx migrate; }
+
+# Prieš pirmą „up postgres“: naujame tome savininkas sukuriamas iš šio failo. Pirmą kartą į jį perkeliami .env duomenys.
+owner_file() {
+    [ ! -f db-owner.env ] && separates_roles "$1" || return 0
+    owner=$(setting DB_USERNAME)
+    password=$(setting DB_PASSWORD)
+    # .env iš atsarginės kopijos naujame serveryje: jame jau programos rolė, todėl savininkui – naujas slaptažodis.
+    case $owner in
+        *_app) owner=${owner%_app} password=$(random_secret) ;;
+    esac
+    [ -n "$owner" ] && [ -n "$password" ] || { echo "Tuščias DB_USERNAME arba DB_PASSWORD .env faile."; return 1; }
+    (umask 077 && printf 'DB_OWNER_USERNAME=%s\nDB_OWNER_PASSWORD=%s\n' "$owner" "$password" > db-owner.env.new) \
+        && mv db-owner.env.new db-owner.env
+}
+
+# Migracijos ir programos rolės teisės. Kol .env dar savininko duomenys, programos rolė sukuriama nauju vardu ir
+# slaptažodžiu, o .env perrašomas tik tam pavykus: nepavykus ankstesnis išleidimas veikia kaip veikęs.
+migrate() {
+    if ! separates_roles "$1"; then
+        compose "$1" run --rm --no-deps app php artisan migrate --force
+        return
+    fi
+    user=$(setting DB_USERNAME)
+    if [ "$user" != "$(setting DB_OWNER_USERNAME db-owner.env)" ]; then
+        compose "$1" run --rm --no-deps migrate
+        return
+    fi
+    app_password=$(random_secret)
+    # Slaptažodis – per aplinką, ne per komandinę eilutę.
+    (export DB_APP_USERNAME="${user}_app" DB_APP_PASSWORD="$app_password"
+        compose "$1" run --rm --no-deps -e DB_APP_USERNAME -e DB_APP_PASSWORD migrate) || return 1
+    # „cat >“, ne „mv“: .env teisės ir savininkas lieka.
+    (umask 077 && sed -e "s/^DB_USERNAME=.*/DB_USERNAME=${user}_app/" \
+        -e "s/^DB_PASSWORD=.*/DB_PASSWORD=$app_password/" .env > .env.new) \
+        && cat .env.new > .env && rm .env.new \
+        && echo "Programa nuo šiol jungiasi atskira duomenų bazės role; savininko duomenys – /srv/ftdsk/db-owner.env."
 }
 
 # Ar https://$1$2 per šį serverį atsako kodu $3 (ir, jei nurodyta, antrašte $4). Sertifikatas tikrinamas (išskyrus
@@ -51,9 +100,10 @@ names() {
 # o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“ viduje, kur set -e
 # neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
 bring_up() {
-    compose "$1" up -d --wait postgres \
+    owner_file "$1" \
+        && compose "$1" up -d --wait postgres \
         && { [ "$(setting DATABASE_DUMP_ENABLED)" != true ] || compose "$1" run --rm --no-deps app php artisan ftdsk:dump-database; } \
-        && compose "$1" run --rm --no-deps app php artisan migrate --force \
+        && migrate "$1" \
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans
 }
 
