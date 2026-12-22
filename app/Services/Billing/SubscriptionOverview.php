@@ -18,10 +18,10 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionOverview
 {
-    public function __construct(private readonly PaymentGateway $gateway) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal) {}
 
     /**
-     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool}
+     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int}|null}
      */
     public function for(Account $account, string $locale): array
     {
@@ -55,12 +55,13 @@ final class SubscriptionOverview
             'card' => $details->cardBrand === null || $details->cardLast4 === null ? null : $this->text('billing.sub.card', ['card' => ucfirst($details->cardBrand).' •••• '.$details->cardLast4]),
             'pending' => $pending,
             'canCancel' => $live && ! $cancelled,
-            'canResume' => $live && $cancelled && $account->payment_disputed_at === null && ! in_array($account->subscription_status, ['trialing', 'unpaid'], true) && $account->plan_until !== null && ! $account->plan_until->isPast(),
+            'canResume' => $live && $account->subscription_cancel_at?->isFuture() === true && $account->payment_disputed_at === null && ! in_array($account->subscription_status, ['trialing', 'unpaid'], true) && $account->plan_until !== null && ! $account->plan_until->isPast(),
             'canCard' => $live && $account->stripe_customer_id !== null,
             'switchTo' => $live && ! $cancelled && ! $trialing && $account->subscription_status === 'active' && $pending === null
                 ? ($interval === BillingInterval::Month ? BillingInterval::Year->value : BillingInterval::Month->value)
                 : null,
             'canRevert' => $pending !== null,
+            'withdraw' => $this->withdraw($account, $locale),
         ];
     }
 
@@ -73,6 +74,38 @@ final class SubscriptionOverview
 
             return new SubscriptionDetails;
         }
+    }
+
+    /**
+     * Paaiškinimas prie mygtuko „Atsisakyti per 14 dienų“ (ToS 12.1); null – teisės nėra.
+     * Stripe neatsakė – teisė gali būti, todėl netylima: cents null, mygtuko nėra, bet nurodyta, kur rašyti.
+     *
+     * @return array{text: string, cents: ?int}|null
+     */
+    private function withdraw(Account $account, string $locale): ?array
+    {
+        try {
+            $offer = $this->withdrawal->offer($account);
+        } catch (PaymentGatewayFailed $e) {
+            report($e);
+
+            return ['text' => $this->text('billing.sub.withdraw_unknown', ['email' => (string) config('ftdsk.landing.contact_email')]), 'cents' => null];
+        }
+
+        if ($offer === null) {
+            return null;
+        }
+
+        $text = match (true) {
+            $offer->until === null => $this->text('billing.sub.withdraw_free'),
+            // Terminas – žmogaus laiku, todėl data formatuojama be date(), kuri verčia į UTC.
+            default => $this->text('billing.sub.withdraw_refund', [
+                'amount' => Euro::format($offer->refundCents, $locale),
+                'date' => $offer->until->copy()->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale)),
+            ]),
+        };
+
+        return ['text' => $text, 'cents' => $offer->refundCents];
     }
 
     private function pending(SubscriptionDetails $details, string $locale): ?string

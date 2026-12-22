@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Enums\BillingInterval;
 use App\Models\Account;
+use App\Services\PaymentGateway;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,7 +24,7 @@ final class SubscriptionHandler implements WebhookHandler
 
     public const array ESTABLISHED = ['trialing', 'active', 'past_due', 'unpaid'];
 
-    public function __construct(private readonly BillingAccounts $accounts, private readonly PlanEnder $ender, private readonly DuplicateSubscriptions $duplicates) {}
+    public function __construct(private readonly BillingAccounts $accounts, private readonly PlanEnder $ender, private readonly DuplicateSubscriptions $duplicates, private readonly PaymentGateway $gateway) {}
 
     public function handle(WebhookEvent $event): void
     {
@@ -54,7 +55,8 @@ final class SubscriptionHandler implements WebhookHandler
 
         // Vėlavęs updated/created jau užbaigtos prenumeratos neprikelia jos atgal: id po `deleted` išvalytas, tad be šito
         // `??=` vėl užrištų mirusią prenumeratą ir užblokuotų naują pirkimą.
-        if ($account->stripe_subscription_id === null && $event->type !== 'customer.subscription.deleted' && in_array($status, self::DEAD, true)) {
+        if ($account->stripe_subscription_id === null && $event->type !== 'customer.subscription.deleted'
+            && (in_array($status, self::DEAD, true) || $this->endedMeanwhile($account, $subscriptionId))) {
             return;
         }
 
@@ -108,6 +110,16 @@ final class SubscriptionHandler implements WebhookHandler
         }
 
         return BillingInterval::tryFrom((string) $recurringInterval);
+    }
+
+    /**
+     * Įvykis sako „active“, o ta prenumerata po jo jau baigta (atsisakymas, ginčas): susikeitusių vietomis įvykių būsena sena.
+     * Stripe klausiama tik kai paskyros paskutinė prenumerata atšaukta – tada atėjusi yra arba ji pati, arba naujas pirkimas.
+     */
+    private function endedMeanwhile(Account $account, string $subscriptionId): bool
+    {
+        return in_array($account->subscription_status, self::DEAD, true)
+            && in_array($this->gateway->subscriptionSnapshot($subscriptionId)->status, self::DEAD, true);
     }
 
     private function ended(WebhookEvent $event, Account $account): void

@@ -55,4 +55,19 @@
             </form>
         @endif
     </div>
+
+    {{-- ToS 12.1. Išskleidžiama, kad ftdsk+ nesibaigtų nuo vieno netyčinio paspaudimo. --}}
+    @if ($sub['withdraw'])
+        <details>
+            <summary>{{ __('billing.sub.withdraw') }}</summary>
+            <p>{{ $sub['withdraw']['text'] }}</p>
+            @if ($sub['withdraw']['cents'] !== null)
+                <form method="post" action="{{ route('app.billing.withdraw') }}">
+                    @csrf
+                    <input type="hidden" name="refund" value="{{ $sub['withdraw']['cents'] }}">
+                    <button class="button button--secondary" type="submit">{{ __('billing.sub.withdraw_confirm') }}</button>
+                </form>
+            @endif
+        </details>
+    @endif
 </section>

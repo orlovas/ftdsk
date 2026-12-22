@@ -134,6 +134,16 @@ return [
         'card_sent' => 'Kortelė perduota mokėjimų sistemai; po minutės ji atsiras čia.',
         // RU: «Отменить ftdsk+»
         'cancel' => 'Atšaukti ftdsk+',
+        // RU: «Отказаться в течение 14 дней»
+        'withdraw' => 'Atsisakyti per 14 dienų',
+        // RU: «Вернём :amount на карту, а ftdsk+ закончится сразу. Отказаться можно до :date включительно.»
+        'withdraw_refund' => 'Grąžinsime :amount į kortelę, o ftdsk+ baigsis iš karto. Atsisakyti gali iki :date imtinai.',
+        // RU: «Ничего ещё не списано и не будет списано.»
+        'withdraw_free' => 'Dar nieko nenuskaičiuota ir nebus nuskaičiuota.',
+        // RU: «Сейчас не удалось проверить, сколько вернём. Обнови страницу или напиши на :email: письмо тоже считается отказом.»
+        'withdraw_unknown' => 'Šiuo metu nepavyko patikrinti, kiek grąžinsime. Atnaujink puslapį arba parašyk :email: laiškas taip pat yra atsisakymas.',
+        // RU: «Да, отказываюсь»
+        'withdraw_confirm' => 'Taip, atsisakau',
         // RU: «Продолжить ftdsk+»
         'resume' => 'Tęsti ftdsk+',
         // RU: «Сменить карту»
@@ -149,6 +159,8 @@ return [
         'done' => [
             // RU: «Подписка отменена.»
             'cancelled' => 'Prenumerata atšaukta.',
+            // RU: «Ты отказался от ftdsk+. Если деньги были списаны, вернём их на карту в течение 14 дней.»
+            'withdrawn' => 'ftdsk+ atsisakyta. Jei pinigai buvo nuskaičiuoti, grąžinsime juos į kortelę per 14 dienų.',
             // RU: «Подписка продолжается.»
             'resumed' => 'Prenumerata tęsiasi.',
             // RU: «Смена запланирована.»
@@ -159,6 +171,8 @@ return [
         'error' => [
             // RU: «Сейчас это действие недоступно для твоей подписки.»
             'unavailable' => 'Šiuo metu šis veiksmas tavo prenumeratai negalimas.',
+            // RU: «Пока страница была открыта, прошли ещё сутки, и сумма возврата изменилась. Проверь её и подтверди снова.»
+            'amount_changed' => 'Kol puslapis buvo atidarytas, praėjo dar viena para ir grąžinama suma pasikeitė. Patikrink ją ir patvirtink iš naujo.',
         ],
     ],
 ];

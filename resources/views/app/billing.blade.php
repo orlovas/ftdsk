@@ -20,6 +20,11 @@
         <p>{{ __('billing.disputed') }}</p>
     @endif
 
+    {{-- Po atsisakymo prenumeratos bloko nebėra, todėl žinutė rodoma čia. --}}
+    @if ($sub === null && session('billing_done') === 'withdrawn')
+        <p role="status">{{ __('billing.sub.done.withdrawn') }}</p>
+    @endif
+
     @if ($sub !== null)
         @include('app._billing-subscription')
     @elseif ($incomplete)
