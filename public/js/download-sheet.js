@@ -19,11 +19,16 @@
     // Tas pats sakinys kaip kompiuterio išdėstymo ftdsk.css: ten lapo nėra.
     var desktop = window.matchMedia('(min-width: 1000px) and (not ((orientation: landscape) and (max-height: 500px)))');
 
+    // Lapui pajudėjus po pirštu atsiduria kita nuoroda: antras dvigubo bakstelėjimo smūgis nieko nedaro.
+    var QUIET_MS = 350;
+    var movedAt = 0;
+
     function isOpen() {
         return chrome.classList.contains('viewer__chrome--open');
     }
 
     function set(open) {
+        movedAt = Date.now();
         chrome.classList.toggle('viewer__chrome--open', open);
         opener.setAttribute('aria-expanded', String(open));
         backdrop.hidden = !open;
@@ -56,10 +61,10 @@
         opener.focus();
     }
 
-    // „Atšaukti“, bakstelėjimas šalia ir Esc dar ir nutraukia originalo ruošimą.
+    // Kita eilutė, „Atšaukti“, bakstelėjimas šalia ir Esc dar ir nutraukia originalo ruošimą.
     function dismiss() {
         if (window.ftdskPhoto) {
-            window.ftdskPhoto.reset();
+            window.ftdskPhoto.stop();
         }
 
         close();
@@ -82,17 +87,25 @@
 
     // PIN reikalaujančią nuorodą pin.js sustabdo dar „capture“ fazėje dokumente, todėl lapą uždarome anksčiau – lange.
     window.addEventListener('click', function (event) {
+        // event.detail – tikras bakstelėjimas ar pelė, ne klaviatūra.
+        if (event.detail && Date.now() - movedAt < QUIET_MS && chrome.contains(event.target)) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            return;
+        }
+
         var link = event.target.closest ? event.target.closest('a[data-needs-pin]') : null;
 
         if (link && sheet.contains(link)) {
-            close();
+            dismiss();
         }
     }, true);
 
     // Paprasta nuoroda („Web size“ arba originalas kompiuteryje): atsisiuntimas prasidėjo, lapo nebereikia.
     sheet.addEventListener('click', function (event) {
         if (!event.defaultPrevented && event.target.closest('a')) {
-            close();
+            dismiss();
         }
     });
 

@@ -34,7 +34,6 @@
     --viewer-heart-icon: 32px;
     --viewer-heart-off: 0.4;
     --viewer-line: rgba(255, 255, 255, 0.32);
-    --viewer-scrim: rgba(0, 0, 0, 0.62);
     --viewer-row: 56px;
 
     --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -1173,7 +1172,7 @@ a {
         position: fixed;
         inset: 0;
         z-index: 1;
-        background: var(--viewer-scrim);
+        background: var(--landing-overlay-scrim);
         pointer-events: auto;
     }
 

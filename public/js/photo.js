@@ -43,7 +43,7 @@
         link.classList.toggle('is-ready', text === config.ready);
     }
 
-    // Atsisiuntimų lapą (download-sheet.js) galima uždaryti: failas jau atiduotas.
+    // Atsisiuntimų lapas (download-sheet.js) nebereikalingas: meniu atidarytas arba toliau viską daro kitas langas.
     function handedOver() {
         link.dispatchEvent(new window.CustomEvent('ftdsk:handed-over', { bubbles: true }));
     }
@@ -56,7 +56,7 @@
         handedOver();
     }
 
-    // Svečias atsisakė (download-sheet.js): siuntimas nutraukiamas, pavėlavęs atsakymas nieko nebekeičia.
+    // Siuntimas nutraukiamas, pavėlavęs atsakymas nieko nebekeičia, parsiųstas failas pamirštamas.
     function reset() {
         turn += 1;
 
@@ -67,6 +67,13 @@
         aborter = ready = null;
         phase = 'idle';
         caption(label);
+    }
+
+    // Svečias atsisakė ar pasirinko kitą atsisiuntimą: nutraukiamas tik ruošimas, jau paruoštas failas lieka.
+    function stop() {
+        if (phase === 'fetching') {
+            reset();
+        }
     }
 
     function succeeded(response) {
@@ -106,6 +113,7 @@
         return load(aborter ? aborter.signal : undefined).catch(function (error) {
             if (error.code === 'download_pin_required' && window.ftdskPin && turn === owner) {
                 // Fotografas pakeitė PIN, kol puslapis buvo atidarytas: toliau viską daro langas (pin.js).
+                handedOver();
                 window.ftdskPin.open(link);
 
                 throw cancelled('PIN required');
@@ -196,7 +204,7 @@
     }
 
     // PIN langui (pin.js): originalas ruošiamas jame, o ne šiuo mygtuku.
-    window.ftdskPhoto = { link: link, load: load, supported: supported, reset: reset, lockMs: config.lockMs };
+    window.ftdskPhoto = { link: link, load: load, supported: supported, reset: reset, stop: stop, lockMs: config.lockMs };
 
     link.addEventListener('click', function (event) {
         // Jei naršyklė nuotraukų failų meniu neperduoda, paliekame įprastą nuorodą: ji pati pradeda atsisiuntimą.
