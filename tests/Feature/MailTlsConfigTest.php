@@ -11,7 +11,7 @@ class MailTlsConfigTest extends TestCase
 {
     #[DataProvider('requireTlsCases')]
     public function test_mail_config_sets_require_tls_from_env_and_defaults_on_in_production(
-        string $appEnv,
+        ?string $appEnv,
         ?string $mailRequireTls,
         bool $expected,
     ): void {
@@ -21,41 +21,50 @@ class MailTlsConfigTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, ?string, bool}>
+     * @return array<string, array{?string, ?string, bool}>
      */
     public static function requireTlsCases(): array
     {
         return [
+            'app env unset' => [null, null, true],
             'production unset' => ['production', null, true],
             'production empty' => ['production', '', true],
+            'production whitespace' => ['production', '   ', true],
+            'production invalid nope' => ['production', 'nope', true],
+            'production invalid tru' => ['production', 'tru', true],
+            'production literal null' => ['production', 'null', true],
             'production false' => ['production', 'false', false],
+            'production paren false' => ['production', '(false)', false],
+            'production zero' => ['production', '0', false],
+            'testing unset' => ['testing', null, false],
+            'staging unset' => ['staging', null, false],
             'local unset' => ['local', null, false],
             'local true' => ['local', 'true', true],
+            'local one' => ['local', '1', true],
+            'local yes' => ['local', 'yes', true],
         ];
     }
 
     #[DataProvider('transportCases')]
-    public function test_smtp_transport_applies_require_tls_setting(bool $requireTls): void
+    public function test_smtp_transport_applies_require_tls_setting(string $appEnv, ?string $mailRequireTls, bool $expected): void
     {
-        $transport = app(MailManager::class)->createSymfonyTransport([
-            'transport' => 'smtp',
-            'host' => '127.0.0.1',
-            'port' => 587,
-            'require_tls' => $requireTls,
-        ]);
+        $config = $this->loadMailConfig($appEnv, $mailRequireTls);
+        $transport = app(MailManager::class)->createSymfonyTransport($config['mailers']['smtp']);
 
         $this->assertInstanceOf(EsmtpTransport::class, $transport);
-        $this->assertSame($requireTls, $transport->isTlsRequired());
+        $this->assertSame($expected, $transport->isTlsRequired());
     }
 
     /**
-     * @return array<string, array{bool}>
+     * @return array<string, array{string, ?string, bool}>
      */
     public static function transportCases(): array
     {
         return [
-            'required' => [true],
-            'optional' => [false],
+            'production default required' => ['production', null, true],
+            'production explicit false' => ['production', 'false', false],
+            'local default optional' => ['local', null, false],
+            'local explicit true' => ['local', 'true', true],
         ];
     }
 
@@ -68,9 +77,9 @@ class MailTlsConfigTest extends TestCase
     }
 
     /**
-     * @return array{mailers: array{smtp: array{require_tls: bool}}}
+     * @return array{mailers: array{smtp: array<string, mixed>}}
      */
-    private function loadMailConfig(string $appEnv, ?string $mailRequireTls): array
+    private function loadMailConfig(?string $appEnv, ?string $mailRequireTls): array
     {
         $keys = ['APP_ENV', 'MAIL_REQUIRE_TLS'];
         $previous = [];
@@ -89,7 +98,7 @@ class MailTlsConfigTest extends TestCase
             $this->setEnvValue('APP_ENV', $appEnv);
             $this->setEnvValue('MAIL_REQUIRE_TLS', $mailRequireTls);
 
-            /** @var array{mailers: array{smtp: array{require_tls: bool}}} $config */
+            /** @var array{mailers: array{smtp: array<string, mixed>}} $config */
             $config = require config_path('mail.php');
 
             return $config;

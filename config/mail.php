@@ -1,6 +1,11 @@
 <?php
 
 $mailRequireTls = env('MAIL_REQUIRE_TLS');
+$mailRequireTls = is_string($mailRequireTls) ? trim($mailRequireTls) : $mailRequireTls;
+$defaultRequireTls = env('APP_ENV', 'production') === 'production';
+$parsedRequireTls = $mailRequireTls === null || $mailRequireTls === ''
+    ? null
+    : filter_var($mailRequireTls, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
 
 return [
 
@@ -47,9 +52,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'require_tls' => $mailRequireTls === null || $mailRequireTls === ''
-                ? env('APP_ENV') === 'production'
-                : (bool) filter_var($mailRequireTls, FILTER_VALIDATE_BOOLEAN),
+            'require_tls' => $parsedRequireTls ?? $defaultRequireTls,
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],

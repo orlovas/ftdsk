@@ -22,8 +22,9 @@ final class Heartbeat
         }
 
         $url = is_string($url) ? trim($url) : '';
+        $parts = parse_url($url);
 
-        if (! str_starts_with(strtolower($url), 'https://')) {
+        if ($parts === false || strtolower($parts['scheme'] ?? '') !== 'https' || ($parts['host'] ?? '') === '') {
             Log::warning('Heartbeat URL must use https://.', ['heartbeat' => $setting]);
 
             return;
