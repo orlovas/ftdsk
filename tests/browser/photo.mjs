@@ -1,5 +1,5 @@
 /*
- * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js ir viewer.js, tikras CSP,
+ * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js ir download-sheet.js, tikras CSP,
  * tas pats žymėjimas kaip šablone. Tikrina tris išdėstymus (telefonas stačiai ir gulsčiai, kompiuteris).
  *
  *   CHROME=/kelias/iki/chrome node photo.mjs        (SHOTS=/aplankas – išsaugo ekrano nuotraukas)
@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
-const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/viewer.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
+const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/download-sheet.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 const TEXTS = {
@@ -46,7 +46,7 @@ function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false
     ${marks ? `<dialog class="dialog" id="favorites-dialog"><form class="dialog__body" id="favorites-form"><h2 id="favorites-dialog-title">x</h2><p id="favorites-dialog-lead">x</p><input class="field" id="favorites-email-input" type="email" required><p id="favorites-dialog-error" role="alert" hidden></p><button class="button" type="submit">OK</button><button class="link" type="button" id="favorites-dialog-cancel">X</button></form></dialog>
     <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script><script src="/js/favorites.js" defer></script>` : ''}
     ${download ? `<script type="application/json" id="photo-config">${JSON.stringify({ saving: 'Ruošiama…', ready: 'Paruošta. Bakstelėk dar kartą', retryAfterMs: 4000, lockMs: 1500 })}</script>
-    <script src="/js/photo.js" defer></script><script src="/js/viewer.js" defer></script>` : ''}
+    <script src="/js/photo.js" defer></script><script src="/js/download-sheet.js" defer></script>` : ''}
     </body></html>`;
 }
 
@@ -64,6 +64,11 @@ function startServer() {
             return send('image/svg+xml', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c98a5a"/><stop offset="1" stop-color="#3d5a6b"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
         }
         if (url.pathname === '/g/favorites') return send('application/json', JSON.stringify({ guest: { email: 'a@b.lt' }, ask: 'action', marks: mock.marks, list: mock.list }));
+        if (url.pathname === '/d' && mock.pin) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+
+            return res.end(JSON.stringify({ error: 'download_pin_required' }));
+        }
         if (url.pathname === '/d' && String(req.headers.accept).includes('json')) return send('application/json', JSON.stringify({ url: '/file', name: 'p1.jpg', type: 'image/jpeg' }));
         if (url.pathname === '/file') return setTimeout(() => send('image/jpeg', 'img'), mock.slow);
         if (url.pathname === '/d' || url.pathname === '/w') return send('text/html', 'GAUTA');
@@ -271,6 +276,11 @@ export async function photoChecks(browser) {
                 focus: document.activeElement.id, save: save.textContent, ready: save.classList.contains('is-ready'), shares: window.shares.length, path: location.pathname,
             };
         });
+        // Ką tik pajudėjęs lapas bakstelėjimų dar nepriima (download-sheet.js).
+        const settle = () => new Promise((r) => setTimeout(r, 400));
+        const tap = async (page, selector) => { await settle(); await page.click(selector); };
+        // „Web size“ paspaudžiamas, bet puslapis neišeina: galima žiūrėti, kas vyksta toliau.
+        const stay = (page) => page.evaluate(() => document.addEventListener('click', (e) => { if (e.target.closest('.viewer__web')) e.preventDefault(); }));
         const until = async (page, ok) => {
             const end = Date.now() + 4000;
             let now = await sheet(page);
@@ -285,8 +295,9 @@ export async function photoChecks(browser) {
                 let now = await sheet(page);
                 check(!now.shown, 'nuorodos matomos dar neatidarius');
                 for (const how of ['esc', 'cancel', 'outside']) {
-                    await page.click('#viewer-get');
+                    await tap(page, '#viewer-get');
                     now = await until(page, (s) => s.shown && s.bottom === 0);
+                    await settle();
                     check(now.shown && now.bottom === 0 && now.width === VIEWS[view][0], `lapas ne apačioje: ${JSON.stringify(now)}`);
                     check(JSON.stringify(now.rows) === JSON.stringify([['Originalas', 56], ['Web size, 2048 px', 56], ['Atšaukti', 44]]), `eilės: ${JSON.stringify(now.rows)}`);
                     check(now.focus === 'photo-save', `fokusas ${now.focus}`);
@@ -302,13 +313,13 @@ export async function photoChecks(browser) {
         await run('lapas: originalas ruošiamas lape, meniu atidaromas ir lapas užsidaro; „Atšaukti“ nutraukia', async ({ page, open, check }) => {
             await phone(page, open, 'portrait', 300);
             await page.click('#viewer-get');
-            await page.click('#photo-save');
+            await tap(page, '#photo-save');
             let now = await sheet(page);
             check(now.shown && now.save === 'Ruošiama…', `ruošiama: ${JSON.stringify(now)}`);
             now = await until(page, (s) => !s.shown);
             check(!now.shown && now.shares === 1, `atiduota: ${JSON.stringify(now)}`);
-            await page.click('#viewer-get');
-            await page.click('#photo-save');
+            await tap(page, '#viewer-get');
+            await tap(page, '#photo-save');
             await page.click('#viewer-cancel');
             await new Promise((r) => setTimeout(r, 600));
             now = await sheet(page);
@@ -324,12 +335,16 @@ export async function photoChecks(browser) {
                 Date.now = () => now() + (extra += 5000);
             });
             await page.click('#viewer-get');
-            await page.click('#photo-save');
+            await tap(page, '#photo-save');
             const now = await until(page, (s) => s.ready);
             check(now.shown && now.ready && now.save === 'Paruošta. Bakstelėk dar kartą', `paruošta: ${JSON.stringify(now)}`);
             check(await page.$eval('#photo-save', (e) => getComputedStyle(e).backgroundColor) === 'rgb(255, 255, 255)', 'ne baltas');
             await page.evaluate(() => { navigator.share = () => { window.shares.push('p1'); return new Promise(() => {}); }; });
-            await page.click('#photo-save');
+            // Jau paruoštas failas „Atšaukti“ nepamiršta: kitą kartą meniu atsidaro iš karto.
+            await page.click('#viewer-cancel');
+            await tap(page, '#viewer-get');
+            check((await sheet(page)).ready, 'paruoštas failas pamirštas');
+            await tap(page, '#photo-save');
             const after = await sheet(page);
             check(!after.shown && after.shares === 1, `antras bakstelėjimas: ${JSON.stringify(after)}`);
         });
@@ -343,13 +358,53 @@ export async function photoChecks(browser) {
                 // Taip elgiasi pin.js: sustabdo paspaudimą dokumento „capture“ fazėje.
                 document.addEventListener('click', (e) => { if (e.target.closest('a[data-needs-pin]')) { e.preventDefault(); e.stopPropagation(); } }, true);
             });
-            await page.click('.viewer__web');
+            await tap(page, '.viewer__web');
             let now = await sheet(page);
             check(!now.shown && now.path === '/photo', `PIN: ${JSON.stringify(now)}`);
             await page.$eval('.viewer__web', (e) => e.removeAttribute('data-needs-pin'));
-            await page.click('#viewer-get');
+            await tap(page, '#viewer-get');
+            await settle();
             await Promise.all([page.waitForNavigation(), page.click('.viewer__web')]);
             check(new URL(page.url()).pathname === '/w', 'web neatsisiuntė');
+        });
+
+        await run('lapas: dvigubas bakstelėjimas „Atsisiųsti“ ar „Atšaukti“ nieko nepasirenka', async ({ page, open, check }) => {
+            await phone(page, open);
+            const at = await page.$eval('#viewer-get', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            await page.mouse.click(...at);
+            await page.mouse.click(...at);
+            await new Promise((r) => setTimeout(r, 200));
+            let now = await sheet(page);
+            check(now.shown && now.path === '/photo' && now.save === 'Originalas' && now.shares === 0, `„Atsisiųsti“: ${JSON.stringify(now)}`);
+            await settle();
+            const cancel = await page.$eval('#viewer-cancel', (e) => { const r = e.getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; });
+            await page.mouse.click(...cancel);
+            await page.mouse.click(...cancel);
+            await new Promise((r) => setTimeout(r, 200));
+            now = await sheet(page);
+            check(!now.shown && now.path === '/photo', `„Atšaukti“: ${JSON.stringify(now)}`);
+        });
+
+        await run('lapas: „Web size“ ruošiant originalą jį nutraukia', async ({ page, open, check }) => {
+            await phone(page, open, 'portrait', 600);
+            await stay(page);
+            await page.click('#viewer-get');
+            await tap(page, '#photo-save');
+            await page.click('.viewer__web');
+            await new Promise((r) => setTimeout(r, 900));
+            const now = await sheet(page);
+            check(!now.shown && now.shares === 0 && now.save === 'Originalas', JSON.stringify(now));
+        });
+
+        await run('lapas: serveriui paprašius PIN lapas užsidaro prieš PIN langą', async ({ page, open, check }) => {
+            await phone(page, open);
+            mock.pin = true;
+            await page.evaluate(() => { window.ftdskPin = { open: () => { window.sheetWasOpen = document.querySelector('.viewer__chrome').classList.contains('viewer__chrome--open'); } }; });
+            await page.click('#viewer-get');
+            await tap(page, '#photo-save');
+            const now = await until(page, (s) => !s.shown);
+            mock.pin = false;
+            check(!now.shown && await page.evaluate(() => window.sheetWasOpen === false), JSON.stringify(now));
         });
 
         await run('be JS abi nuorodos matomos juostoje; kompiuteryje „Atsisiųsti“ nėra', async ({ page, open, check }) => {

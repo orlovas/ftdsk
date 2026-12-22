@@ -65,7 +65,7 @@
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
-        <script src="{{ asset('js/viewer.js') }}" defer></script>
+        <script src="{{ asset('js/download-sheet.js') }}" defer></script>
     @endif
     @isset($pin)
         @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
