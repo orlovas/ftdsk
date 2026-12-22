@@ -89,7 +89,7 @@ class ZipWebSizeTest extends TestCase
             ->assertDontSee($part, false);
         $this->get($page.'?size=web')->assertOk()
             ->assertSee('href="'.$part.'"', false)
-            ->assertSee(__('ftdsk.gallery.zip.lead_web'));
+            ->assertSeeInOrder(['href="'.$page.'?size=web"', 'aria-current="page"'], false);
         $this->assertStringContainsString('name='.$this->album->slug.'-web.zip', (string) $this->get($part)->headers->get('Location'));
 
         // Be ?size ta pati eilutė originalų sąraše nerandama: grąžina į sąrašą.
@@ -125,7 +125,7 @@ class ZipWebSizeTest extends TestCase
         // Adresas su ?size=web puslapyje lieka (kalbos forma grąžina į jį), todėl tikrinama, kad nėra paties pasirinkimo.
         $this->get($page.'?size=web')->assertOk()
             ->assertDontSee('gallery__sizes', false)
-            ->assertSee(__('ftdsk.gallery.zip.lead'));
+            ->assertSee(__('ftdsk.gallery.zip.single'));
     }
 
     public function test_a_web_part_is_queued_only_when_no_original_part_is_waiting(): void
