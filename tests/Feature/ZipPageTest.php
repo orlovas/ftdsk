@@ -117,9 +117,22 @@ class ZipPageTest extends TestCase
         $this->page('?size=web')
             ->assertSee('id="zip-copy" data-url="'.$plain.'"', false)
             ->assertSee('src="'.asset('js/zip.js').'"', false);
+        foreach (['id="zip-parts" data-download="'.__('ftdsk.gallery.zip.download').'" data-again="'.__('ftdsk.gallery.zip.again').'"',
+            'data-copied="'.__('ftdsk.gallery.zip.copied').'"', 'id="zip-copied" role="status"'] as $hook) {
+            $this->page()->assertSee($hook, false);
+        }
         $html = (string) $this->page()->getContent();
         $this->assertMatchesRegularExpression('/id="zip-copy"[^>]* hidden>/', $html);
         $this->assertMatchesRegularExpression('/<span[^>]* data-started hidden>/', $html);
+    }
+
+    public function test_the_web_address_without_the_web_size_links_the_original_parts(): void
+    {
+        $this->uploaded('a.jpg');
+        [$part] = $this->parts();
+        app(ZipPartBuilder::class)->build($part);
+
+        $this->page('?size=web')->assertSee('href="'.$this->partUrl($part).'"', false);
     }
 
     private function page(string $query = ''): TestResponse

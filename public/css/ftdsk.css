@@ -51,6 +51,9 @@
     --cover-small: 48px;
     --cover-current: 160px;
     --choice-size: 20px;
+    --page-narrow: 560px;
+    /* ZIP puslapio dalies eilutė: telpa trys teksto eilutės, todėl perėjęs mygtukas sąrašo nestumia. */
+    --zip-row: 88px;
     --text-dialog: 24px;
     --pin-height: 64px;
     --pin-text: 32px;
@@ -179,7 +182,7 @@ a {
 }
 
 .page--narrow {
-    max-width: 560px;
+    max-width: var(--page-narrow);
     padding-top: var(--space-7);
 }
 
@@ -845,7 +848,7 @@ a {
 
 /* ZIP puslapis (maketas 2026-12-22): 560 px kolona, kalba – apačioje kairėje. */
 .page--zip {
-    max-width: calc(560px + 2 * var(--space-4));
+    max-width: calc(var(--page-narrow) + 2 * var(--space-4));
     min-height: 100vh;
     min-height: 100dvh;
     padding-top: var(--space-3);
@@ -925,15 +928,23 @@ a {
     border-top-color: var(--color-line);
 }
 
-/* Eilutės aukštis pastovus, kad perėjęs mygtukas nestumtų sąrašo. */
+/* Eilutės aukštis pastovus, kad perėjęs mygtukas nestumtų sąrašo. Siaurame telefone laužiama ne kairė pusė,
+   o ilga nuoroda dešinėje. */
 .zip__parts .rows__item {
-    min-height: 88px;
+    min-height: var(--zip-row);
     padding: var(--space-2) 0;
     flex-wrap: nowrap;
 }
 
+.zip__parts .rows__main {
+    flex: 1 0 auto;
+    white-space: nowrap;
+}
+
 .zip__parts .rows__item > :last-child {
-    flex: none;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    text-align: right;
 }
 
 .zip__footer {
@@ -944,8 +955,8 @@ a {
 .zip__footer .gallery__lang {
     justify-content: flex-start;
     gap: var(--space-1);
-    /* „LT“ sulygiuojama su kolonos kraštu, nors paspaudimo zona 44 px. */
-    margin-left: -14px;
+    /* „LT“ (apie --space-3 pločio) sulygiuojama su kolonos kraštu, nors paspaudimo zona platesnė. */
+    margin-left: calc((var(--space-3) - var(--touch-min)) / 2);
 }
 
 .zip__footer .gallery__lang-option {
@@ -957,6 +968,8 @@ a {
 
 .zip__footer .gallery__lang-option + .gallery__lang-option::before {
     content: '/';
+    /* Skaitytuvas pasvirojo brūkšnio neskaito; senesnė naršyklė lieka prie eilutės aukščiau. */
+    content: '/' / '';
     position: absolute;
     right: 100%;
     margin-right: calc(var(--space-1) / 2);

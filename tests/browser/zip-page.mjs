@@ -129,6 +129,18 @@ try {
     check('visos pradėtos – juodo mygtuko nėra', (await page.$$('.zip__parts .button')).length === 0);
     check('klaidų konsolėje nėra', errors.length === 0, errors.join(' | '));
 
+    // Siauriausias telefonas: perėjęs mygtukas ir trečia eilutė sąrašo nestumia.
+    for (const width of [320, 390]) {
+        const narrow = await open(await browser.createBrowserContext(), `${origin}/zip`, null, { width, height: 700, hasTouch: true, isMobile: true });
+        const heights = () => narrow.page.$$eval('#zip-parts li', (items) => items.map((item) => item.getBoundingClientRect().height));
+        const before = await heights();
+        await narrow.page.click('[data-part="one"] a');
+        const after = await heights();
+        const scroll = await narrow.page.evaluate(() => document.documentElement.scrollWidth);
+        check(`${width} px: eilutės aukštis nesikeičia`, same(before, after), `${before} -> ${after}`);
+        check(`${width} px: nėra šoninio slinkimo`, scroll === width, String(scroll));
+    }
+
     const phone = { width: 390, height: 844, hasTouch: true, isMobile: true };
     const touch = await open(context, `${origin}/zip?size=web`, null, phone);
     check('telefone patarimas matomas', await visible(touch.page, '.zip__phone'));
