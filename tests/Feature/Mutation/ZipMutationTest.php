@@ -5,6 +5,7 @@ namespace Tests\Feature\Mutation;
 use App\Enums\ZipPartState;
 use App\Enums\ZipVariant;
 use App\Models\Photo;
+use App\Storage\ExportKey;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Storage\PreviewStore;
@@ -111,6 +112,8 @@ class ZipMutationTest extends TestCase
             }
 
             public function writeZip(ZipKey $key, iterable $chunkFiles): void {}
+
+            public function writeExport(ExportKey $key, string $file): void {}
 
             public function erase(string $key): void
             {

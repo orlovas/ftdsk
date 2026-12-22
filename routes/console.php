@@ -5,6 +5,7 @@ use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ExpirePlans;
+use App\Console\Commands\PrepareExports;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PruneEmailChanges;
 use App\Console\Commands\PruneRegistrations;
@@ -45,6 +46,12 @@ Schedule::command(PublishAlbums::class)
 Schedule::command(ReconcileZips::class)
     ->cron('*/'.(int) config('ftdsk.zip.check_every_minutes').' * * * *')
     ->withoutOverlapping(10);
+
+// Visų albumų eksportai laukia, kol paruoštos ZIP dalys (D-450). Fone: didelės paskyros duomenų failas rašomas ilgiau nei minutę.
+Schedule::command(PrepareExports::class)
+    ->cron('*/'.(int) config('ftdsk.export.check_every_minutes').' * * * *')
+    ->withoutOverlapping(60)
+    ->runInBackground();
 
 // Originalai kopijuojami į antrą saugyklą (D-110, jungtis „archive“, vienas darbuotojas). Tik su ARCHIVE_COPY_ENABLED=true;
 // sąlyga tikrinama kiekvieną kartą, todėl pakanka pakeisti nustatymą ir perkrauti scheduler.

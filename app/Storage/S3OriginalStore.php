@@ -117,6 +117,24 @@ final class S3OriginalStore implements OriginalStore
         return $this->size($key) === null && $this->putIfAbsent($key, $file);
     }
 
+    public function writeExport(ExportKey $key, string $file): void
+    {
+        try {
+            $this->internalClient()->putObject([
+                'Bucket' => $this->config['bucket'],
+                'Key' => $key->value,
+                'SourceFile' => $file,
+                'ContentType' => 'application/json',
+            ]);
+        } catch (AwsException $e) {
+            $message = 'Writing '.$key->value.' failed: '.$e->getMessage();
+
+            throw HttpStatus::isRefusal($e->getStatusCode())
+                ? new RuntimeException($message, previous: $e)
+                : new OriginalStoreUnavailable($message, previous: $e);
+        }
+    }
+
     public function writeZip(ZipKey $key, iterable $chunkFiles): void
     {
         if ($this->size($key->value) !== null) {
