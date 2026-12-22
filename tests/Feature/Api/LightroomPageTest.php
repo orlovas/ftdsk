@@ -98,6 +98,7 @@ class LightroomPageTest extends TestCase
 
     public function test_the_download_link_appears_only_when_there_is_a_plugin(): void
     {
+        config(['ftdsk.plugin.download_url' => null]);
         $this->asDevice($this->device)->get(route('app.lightroom'))->assertSee(__('lightroom.download_soon'));
 
         config(['ftdsk.plugin.download_url' => 'https://example.test/ftdsk.zip']);

@@ -2,7 +2,7 @@
 
 ## Установка (macOS и Windows)
 
-1. Скачайте/откройте папку `integrations/lightroom/ftdsk.lrplugin`.
+1. Скачайте ZIP на странице `/app/lightroom` и распакуйте (или возьмите папку `integrations/lightroom/ftdsk.lrplugin`).
 2. В Lightroom Classic откройте **File → Plug-in Manager…** (`Файл → Диспетчер внешних модулей`).
 3. Нажмите **Add** (`Добавить`), выберите папку `ftdsk.lrplugin` и нажмите **Done**.
 4. На левой панели **Publish Services** (`Службы публикации`) нажмите **+** → **ftdsk** (или кликните `ftdsk` → **Set Up…**).
@@ -34,3 +34,9 @@
     - Ожидается: фото попало в корзину ftdsk (хранится 14 дней).
 12. Удалите коллекцию или набор в Lightroom:
     - Ожидается: на ftdsk галерея и разделы остаются на месте, разрывается только локальная связь.
+
+## Новая версия плагина
+
+1. Поднять версию в трёх местах: `Info.lua`, `FtdskTransport.lua` (`PLUGIN_VERSION`), `config/ftdsk.php` (`$pluginVersion`).
+2. `git rm public/downloads/ftdsk-lightroom-*.zip; make plugin-zip && git add public/downloads`
+3. Забыть шаг нельзя: `tests/Feature/PluginZipTest.php` сверяет содержимое ZIP с исходниками и версии между собой.
