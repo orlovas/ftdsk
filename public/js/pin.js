@@ -81,6 +81,7 @@
     function accepted() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-needs-pin]'), function (link) { link.removeAttribute('data-needs-pin'); });
         el.pin.input.value = '';
+        document.dispatchEvent(new window.CustomEvent('ftdsk:pin-accepted'));
     }
 
     function proceed() {
@@ -207,5 +208,6 @@
         open(link);
     }, true);
 
-    window.ftdskPin = { open: open };
+    // viewer.js: nuotrauka pasikeitė be puslapio perkrovimo.
+    window.ftdskPin = { open: open, photo: function (text) { texts.photo = text; } };
 })();

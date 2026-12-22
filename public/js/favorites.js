@@ -305,7 +305,8 @@
                 return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
             }
             setHeartState(id, wasMarked);
-            handleError(res, function () { applyMark(btn, targetMarked); }, btn);
+            // Mygtukas vienas visoms nuotraukoms (viewer.js): kartojama tik tai pačiai.
+            handleError(res, function () { if (btn.getAttribute('data-heart') === id) applyMark(btn, targetMarked); }, btn);
         });
     }
 
@@ -435,6 +436,11 @@
         // PIN langui (pin.js): ta pati užklausa, tie patys klaidų tekstai ir ta pati svečio būsena.
         request: request, messageOf: messageOf, setState: setState, trapTab: trapTab, guestUrl: config.urls.guest,
         hasGuest: function () { return !!(state && state.guest); },
+        // viewer.js: tas pats mygtukas dabar žymi kitą nuotrauką.
+        photoChanged: function () {
+            if (el.reload.hidden) setStatus('', false);
+            render();
+        },
     };
     if (config.page !== 'raw') {
         var afterEmail = isSafeLocalPath(config.afterEmail) ? config.afterEmail : null;

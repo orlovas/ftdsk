@@ -1,109 +1,230 @@
 /*
- * ftdsk: vienos nuotraukos peržiūros valdikliai. Telefone du atsisiuntimai slepiami po „Atsisiųsti“ ir iškyla lapu iš
- * apačios. Lapas – tos pačios nuorodos, ne kopijos: photo.js, pin.js ir leidimai veikia kaip buvę, o be šio failo
- * nuorodos tiesiog matomos apatinėje juostoje. Kompiuteryje lapo nėra (ftdsk.css).
+ * ftdsk: listant vienos nuotraukos peržiūrą (klavišais, nuorodomis ar pirštu) puslapis neperkraunamas: parsiunčiamas
+ * kaimyno puslapis ir iš jo perrašomi šio puslapio atributai bei tekstai – elementai lieka tie patys, todėl kitų
+ * scenarijų klausytojai galioja. Kas nors ne taip – atsidaro įprasta nuoroda.
  */
 (function () {
     'use strict';
 
     var chrome = document.querySelector('.viewer__chrome');
-    var opener = document.getElementById('viewer-get');
-    var sheet = document.getElementById('viewer-downloads');
-    var cancel = document.getElementById('viewer-cancel');
-    var backdrop = document.getElementById('viewer-backdrop');
+    var frame = document.querySelector('.viewer__frame');
 
-    if (!chrome || !opener || !sheet || !window.matchMedia) {
+    if (!chrome || !frame || !window.fetch || !window.DOMParser || !window.history.replaceState) {
         return;
     }
 
-    // Tas pats sakinys kaip kompiuterio išdėstymo ftdsk.css: ten lapo nėra.
-    var desktop = window.matchMedia('(min-width: 1000px) and (not ((orientation: landscape) and (max-height: 500px)))');
+    var sheet = document.getElementById('viewer-downloads');
 
-    function isOpen() {
-        return chrome.classList.contains('viewer__chrome--open');
+    var image = frame.querySelector('.viewer__image');
+    var pages = {};
+    // Kiekvienas perėjimas gauna numerį: pavėlavę atsakymai nebekeičia kadro.
+    var seq = 0;
+
+    function path(url) {
+        return new URL(url, window.location.href).pathname;
     }
 
-    function set(open) {
-        chrome.classList.toggle('viewer__chrome--open', open);
-        opener.setAttribute('aria-expanded', String(open));
-        backdrop.hidden = !open;
+    // Ar tame puslapyje tie patys valdikliai (širdelės, atsisiuntimai): jei ne, jį reikia atidaryti iš naujo.
+    function shape(doc) {
+        var other = doc.querySelector('.viewer__chrome');
 
-        // Kol lapas atidarytas, likę valdikliai nepasiekiami nei pirštu, nei klaviatūra.
-        Array.prototype.forEach.call(chrome.children, function (child) {
-            if (child !== sheet && child !== backdrop) {
-                child.inert = open;
+        return !!other && ['viewer__chrome--no-marks', 'viewer__chrome--no-download'].every(function (name) {
+            return other.classList.contains(name) === chrome.classList.contains(name);
+        });
+    }
+
+    function page(url) {
+        if (!pages[url]) {
+            pages[url] = window.fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+                .then(function (response) {
+                    if (response.status !== 200 || path(response.url) !== path(url)) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+
+                    return response.text();
+                })
+                .then(function (html) {
+                    var doc = new window.DOMParser().parseFromString(html, 'text/html');
+                    var next = doc.querySelector('img.viewer__image');
+
+                    if (!next || !shape(doc)) {
+                        throw new Error('other page');
+                    }
+
+                    [next, doc.querySelector('.viewer__thumb')].forEach(function (img) {
+                        if (img) {
+                            new window.Image().src = img.getAttribute('src');
+                        }
+                    });
+
+                    return doc;
+                });
+            pages[url].catch(function () { delete pages[url]; });
+        }
+
+        return pages[url];
+    }
+
+    function link(name) {
+        return chrome.querySelector('a.viewer__' + name);
+    }
+
+    function preload() {
+        var near = {};
+
+        [link('prev'), link('next')].forEach(function (a) {
+            if (a) {
+                near[a.href] = page(a.href);
             }
         });
+        pages = near;
+    }
 
-        if (open) {
-            sheet.setAttribute('role', 'dialog');
-            sheet.setAttribute('aria-modal', 'true');
-            sheet.setAttribute('aria-label', opener.textContent);
-            sheet.querySelector('a').focus();
-        } else {
-            sheet.removeAttribute('role');
-            sheet.removeAttribute('aria-modal');
-            sheet.removeAttribute('aria-label');
+    function copy(doc, selector, names) {
+        var mine = document.querySelector(selector);
+        var theirs = doc.querySelector(selector);
+
+        if (mine && theirs) {
+            names.forEach(function (name) {
+                if (theirs.hasAttribute(name)) {
+                    mine.setAttribute(name, theirs.getAttribute(name));
+                } else {
+                    mine.removeAttribute(name);
+                }
+            });
         }
     }
 
-    function close() {
-        if (!isOpen()) {
-            return;
-        }
+    // Nuoroda, kurios vienoje nuotraukoje yra, o kitoje ne (kraštai, web dydis).
+    function toggle(doc, selector, parent, before) {
+        var mine = parent && parent.querySelector(selector);
+        var theirs = doc.querySelector(selector);
 
-        set(false);
-        opener.focus();
+        if (mine && !theirs) {
+            mine.parentNode.removeChild(mine);
+        } else if (!mine && theirs && parent) {
+            parent.insertBefore(document.importNode(theirs, true), before);
+        }
     }
 
-    // „Atšaukti“, bakstelėjimas šalia ir Esc dar ir nutraukia originalo ruošimą.
-    function dismiss() {
+    // Kol naujas kadras kraunasi, matyti jo miniatiūra; paskui jis išryškėja (ftdsk.css).
+    function reveal() {
+        image.classList.toggle('is-loading', !image.complete);
+    }
+
+    function apply(doc, url) {
+        var nav = chrome.querySelector('.viewer__nav');
+
+        image.classList.add('is-loading');
+        copy(doc, '.viewer__thumb', ['src', 'style']);
+        copy(doc, '.viewer__image', ['src', 'style', 'width', 'height', 'alt']);
+        reveal();
+        toggle(doc, 'a.viewer__prev', nav, nav.firstChild);
+        toggle(doc, 'a.viewer__next', nav, null);
+        toggle(doc, 'a.viewer__web', sheet, document.getElementById('viewer-cancel'));
+        copy(doc, 'a.viewer__prev', ['href']);
+        copy(doc, 'a.viewer__next', ['href']);
+        copy(doc, 'a.viewer__web', ['href', 'data-needs-pin']);
+        copy(doc, '#photo-save', ['href', 'data-needs-pin']);
+        copy(doc, '.viewer__back', ['href']);
+        copy(doc, '.viewer__report a', ['href']);
+        copy(doc, '[data-heart]', ['data-heart', 'aria-label']);
+        document.querySelector('.viewer__position').textContent = doc.querySelector('.viewer__position').textContent;
+        window.history.replaceState(window.history.state, '', url);
+
+        if (window.ftdskFavorites) {
+            window.ftdskFavorites.photoChanged();
+        }
+
         if (window.ftdskPhoto) {
             window.ftdskPhoto.reset();
         }
 
-        close();
+        var pin = doc.getElementById('pin-config');
+
+        if (pin && window.ftdskPin) {
+            window.ftdskPin.photo(JSON.parse(pin.textContent).texts.photo);
+        }
     }
 
-    chrome.classList.add('viewer__chrome--sheet');
-    opener.hidden = false;
-    cancel.hidden = false;
-    opener.addEventListener('click', function () { set(true); });
-    cancel.addEventListener('click', dismiss);
-    backdrop.addEventListener('click', dismiss);
+    // Kadras atsiranda $from px nuo savo vietos ir grįžta į ją.
+    function slide(from) {
+        frame.classList.add('is-dragging');
+        frame.style.transform = from ? 'translateX(' + from + 'px)' : '';
+        frame.getBoundingClientRect();
+        frame.classList.remove('is-dragging');
+        frame.style.transform = '';
+    }
 
-    document.addEventListener('keydown', function (event) {
-        // Atidarytas langas (el. paštas, PIN) klavišus pasilieka sau.
-        if (event.key === 'Escape' && isOpen() && !document.querySelector('dialog[open]')) {
-            event.preventDefault();
-            dismiss();
-        }
-    });
+    function go(url, from) {
+        var turn = ++seq;
 
-    // PIN reikalaujančią nuorodą pin.js sustabdo dar „capture“ fazėje dokumente, todėl lapą uždarome anksčiau – lange.
-    window.addEventListener('click', function (event) {
-        var link = event.target.closest ? event.target.closest('a[data-needs-pin]') : null;
-
-        if (link && sheet.contains(link)) {
-            close();
-        }
-    }, true);
-
-    // Paprasta nuoroda („Web size“ arba originalas kompiuteryje): atsisiuntimas prasidėjo, lapo nebereikia.
-    sheet.addEventListener('click', function (event) {
-        if (!event.defaultPrevented && event.target.closest('a')) {
-            close();
-        }
-    });
-
-    // photo.js: sistemos meniu atidarytas arba originalas atiduotas įprastu atsisiuntimu.
-    sheet.addEventListener('ftdsk:handed-over', close);
-
-    if (desktop.addEventListener) {
-        desktop.addEventListener('change', function () {
-            if (desktop.matches) {
-                close();
+        page(url).then(function (doc) {
+            if (turn === seq) {
+                apply(doc, url);
+                slide(from);
+                preload();
+            }
+        }, function () {
+            if (turn === seq) {
+                window.location.assign(url);
             }
         });
+    }
+
+    // Atidarytas lapas ar langas klavišus ir pirštus pasilieka sau.
+    function busy() {
+        return chrome.classList.contains('viewer__chrome--open') || !!document.querySelector('dialog[open]');
+    }
+
+    chrome.addEventListener('click', function (event) {
+        var a = event.target.closest('a.viewer__prev, a.viewer__next');
+
+        if (a && !event.defaultPrevented && event.button === 0
+            && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            go(a.href, 0);
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || busy()) {
+            return;
+        }
+
+        var a = { ArrowLeft: link('prev'), ArrowRight: link('next') }[event.key];
+
+        if (a) {
+            event.preventDefault();
+            go(a.href, 0);
+        } else if (event.key === 'Escape') {
+            window.location.assign(chrome.querySelector('.viewer__back').href);
+        }
+    });
+
+    // gestures.js: tas pats perėjimas, kai kadrą perverčia pirštas.
+    window.ftdskViewer = { go: go, link: link, busy: busy, slide: slide };
+
+    // Po PIN ar grįžus į kortelę iš anksto parsiųsti puslapiai pasenę.
+    function refresh() {
+        pages = {};
+        preload();
+    }
+
+    document.addEventListener('ftdsk:pin-accepted', refresh);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+            refresh();
+        }
+    });
+
+    image.addEventListener('load', reveal);
+    image.addEventListener('error', function () { image.classList.remove('is-loading'); });
+    reveal();
+
+    if (document.readyState === 'complete') {
+        preload();
+    } else {
+        window.addEventListener('load', preload);
     }
 })();

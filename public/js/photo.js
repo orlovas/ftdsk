@@ -43,7 +43,7 @@
         link.classList.toggle('is-ready', text === config.ready);
     }
 
-    // Atsisiuntimų lapą (viewer.js) galima uždaryti: failas jau atiduotas.
+    // Atsisiuntimų lapą (download-sheet.js) galima uždaryti: failas jau atiduotas.
     function handedOver() {
         link.dispatchEvent(new window.CustomEvent('ftdsk:handed-over', { bubbles: true }));
     }
@@ -56,7 +56,7 @@
         handedOver();
     }
 
-    // Svečias atsisakė (viewer.js): siuntimas nutraukiamas, pavėlavęs atsakymas nieko nebekeičia.
+    // Svečias atsisakė (download-sheet.js): siuntimas nutraukiamas, pavėlavęs atsakymas nieko nebekeičia.
     function reset() {
         turn += 1;
 

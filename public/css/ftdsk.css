@@ -946,6 +946,20 @@ a {
     pointer-events: none;
 }
 
+/* viewer.js: naujas kadras išryškėja virš savo miniatiūros; .viewer__frame judesys – grįžimas po braukimo. */
+.viewer__frame { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.viewer__frame.is-dragging { transition: none; }
+
+.viewer__image { transition: opacity 180ms; }
+
+.viewer__image.is-loading { opacity: 0; transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .viewer__frame,
+    .viewer__image { transition: none; }
+}
+
 .viewer__chrome::before,
 .viewer__chrome::after {
     content: '';
@@ -1151,7 +1165,7 @@ a {
     .viewer__chrome .favorites__bar { grid-area: 3 / 1 / 4 / -1; }
 }
 
-/* Atsisiuntimų lapas: tik telefone ir tik kai veikia viewer.js (be jo nuorodos lieka juostoje). */
+/* Atsisiuntimų lapas: tik telefone ir tik kai veikia download-sheet.js (be jo nuorodos lieka juostoje). */
 @media (max-width: 999.98px), (orientation: landscape) and (max-height: 500px) {
     .viewer__chrome.viewer__chrome--sheet .viewer__downloads { display: none; }
 
