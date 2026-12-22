@@ -89,7 +89,10 @@ class PhotographerSlugTest extends TestCase
         $min = (int) config('ftdsk.account.slug_min_length');
         $max = (int) config('ftdsk.account.slug_max_length');
 
-        foreach ((array) config('ftdsk.account.reserved_slugs') as $reserved) {
+        $reservedSlugs = (array) config('ftdsk.names.reserved');
+        $this->assertNotEmpty($reservedSlugs);
+
+        foreach ($reservedSlugs as $reserved) {
             $validator = Validator::make(['slug' => $reserved], ['slug' => [new PhotographerSlug]]);
             $this->assertTrue($validator->fails(), "Reserved slug '{$reserved}' passed.");
 
