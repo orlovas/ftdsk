@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AlbumController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PhotoController;
 use App\Http\Controllers\Api\SectionController;
+use App\Http\Controllers\Api\SelectionController;
 use App\Http\Controllers\Api\UploadController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\AuthenticateApiToken;
@@ -28,6 +29,7 @@ Route::middleware(['throttle:api', AuthenticateApiToken::class])->prefix('v1')->
         Route::put('/order', [PhotoController::class, 'order'])->name('api.v1.albums.order');
         Route::post('/uploads', [UploadController::class, 'store'])->name('api.v1.albums.uploads.store');
         Route::post('/uploads/{photo}/complete', [UploadController::class, 'complete'])->name('api.v1.albums.uploads.complete');
+        Route::get('/selections', [SelectionController::class, 'index'])->name('api.v1.albums.selections');
         Route::delete('/photos/{photo}', [PhotoController::class, 'destroy'])->name('api.v1.albums.photos.destroy');
     });
 });
