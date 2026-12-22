@@ -42,32 +42,44 @@ final class WithdrawalStatement
     }
 
     /**
-     * Kada pateiktas dabartinės prenumeratos pareiškimas, jei ji dar neatšaukta; null – nepateiktas arba jau įvykdytas.
+     * Kada pateiktas dabartinės prenumeratos pareiškimas, jei jis dar neįvykdytas; null – nepateiktas arba jau įvykdytas.
+     * Įvykdytas – kai prenumeratos nebėra arba ji baigta po pateikimo: ankstesnis paprastas atšaukimas pinigų negrąžina.
      */
     public function unfinishedSince(Account $account): ?Carbon
     {
-        $finished = $account->stripe_subscription_id === null || $account->subscription_cancel_at?->isFuture() === false;
+        if ($account->stripe_subscription_id === null) {
+            return null;
+        }
 
-        return $finished ? null : $this->log->withdrawalReceivedAt($account, (string) $account->stripe_subscription_id);
+        $since = $this->log->withdrawalReceivedAt($account, $account->stripe_subscription_id);
+        $ended = $account->subscription_cancel_at;
+
+        return $since !== null && $ended?->isFuture() === false && $ended->greaterThanOrEqualTo($since) ? null : $since;
     }
 
     /**
-     * Operatoriui – kartą per parą vienai prenumeratai. Dvigubas paspaudimas, kai pirmasis viską užbaigė, tyli. Žinutėje tik id.
+     * Operatoriui – ne dažniau kaip kartą per parą vienai prenumeratai. Dvigubas paspaudimas, kai pirmasis viską užbaigė, tyli.
+     * Žinutėje tik id; ką daryti – docs/billing.md.
      */
     public function alertIfUnfinished(Account $account): void
     {
         $fresh = Account::query()->findOrFail($account->id);
         $since = $this->unfinishedSince($fresh);
+        $key = 'withdrawal-unfinished:'.$fresh->stripe_subscription_id;
 
-        if ($since === null || ! Cache::add('withdrawal-unfinished:'.$fresh->stripe_subscription_id, true, 86400)) {
+        if ($since === null || ! Cache::add($key, true, 86400)) {
             return;
         }
 
-        $this->alerts->send(
-            'ftdsk: 14-day withdrawal of account '.$fresh->id.' ('.$fresh->stripe_subscription_id.'), submitted '.DisplayTime::exact($since).', is not finished.'
-                .' Look in Stripe. Already cancelled there: nothing to do. Otherwise check the right (first payment, 14 days until the submission) and any refund already made, then refund and cancel by hand.',
+        $sent = $this->alerts->send(
+            'ftdsk: 14-day withdrawal of account '.$fresh->id.' ('.$fresh->stripe_subscription_id.'), submitted '.DisplayTime::exact($since).', is not finished. What to do: docs/billing.md, "Незавершённый отказ".',
             'Unfinished withdrawal alert not delivered.',
             ['account' => $fresh->id],
         );
+
+        if (! $sent) {
+            // Neišsiųsta žinutė neturi užčiaupti kitos visai parai.
+            Cache::forget($key);
+        }
     }
 }

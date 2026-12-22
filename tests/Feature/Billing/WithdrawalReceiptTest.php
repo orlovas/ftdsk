@@ -129,12 +129,53 @@ class WithdrawalReceiptTest extends TestCase
 
         $this->gateway->fails = false;
         $this->travel(3)->hours();
-        $this->page()->assertSee(__('withdrawal.already_received', ['at' => '2027-04-12 12:00:00 (Europe/Vilnius, UTC+03:00)']))
+        $this->page()->assertSee($this->alreadyReceived('2027-04-12 12:00:00'))
             ->assertDontSee(__('withdrawal.sent_to', ['email' => 'ona@example.test']));
         $this->withdraw()->assertSessionHasNoErrors();
 
         $this->assertCount(1, $this->gateway->withdrawalRefunds);
         $this->letter();
+        $this->assertCount(1, $this->alerts());
+    }
+
+    public function test_an_undelivered_alert_is_sent_at_the_next_click(): void
+    {
+        $this->gateway->fails = true;
+        $this->channel()->down = true;
+        $this->withdraw();
+        $this->assertSame([], $this->alerts());
+
+        $this->channel()->down = false;
+        $this->withdraw();
+        $this->assertCount(1, $this->alerts());
+    }
+
+    public function test_a_statement_made_in_time_stays_visible_after_the_last_day(): void
+    {
+        Carbon::setTestNow('2027-04-26 20:50:00');
+        $this->gateway->fails = true;
+        $this->withdraw();
+
+        $this->page()->assertSee($this->alreadyReceived('2027-04-26 23:50:00'))->assertDontSee(route('app.billing.withdraw'), false);
+
+        // Kitą dieną teisės pagal laikrodį nebėra, bet pareiškimas pateiktas laiku.
+        Carbon::setTestNow('2027-04-27 21:10:00');
+        $this->gateway->fails = false;
+        $this->page()->assertSee($this->alreadyReceived('2027-04-26 23:50:00'))->assertDontSee(route('app.billing.withdraw'), false);
+        $this->withdraw()->assertSessionHasErrors('subscription');
+        $this->letter();
+        $this->assertCount(2, $this->alerts());
+    }
+
+    public function test_an_earlier_ordinary_cancellation_does_not_count_as_a_finished_withdrawal(): void
+    {
+        // Atšaukta bandymo laikotarpiu, o nurašymas aplenkė būseną: pinigai dar negrąžinti.
+        $this->account->forceFill(['subscription_status' => 'trialing', 'subscription_cancel_at' => now()])->save();
+        $this->travel(1)->hours();
+        $this->gateway->fails = true;
+
+        $this->withdraw();
+
         $this->assertCount(1, $this->alerts());
     }
 
@@ -268,10 +309,20 @@ class WithdrawalReceiptTest extends TestCase
      */
     private function alerts(): array
     {
+        return $this->channel()->messages;
+    }
+
+    private function channel(): FakeAlertChannel
+    {
         $channel = app(AlertChannel::class);
         $this->assertInstanceOf(FakeAlertChannel::class, $channel);
 
-        return $channel->messages;
+        return $channel;
+    }
+
+    private function alreadyReceived(string $at): string
+    {
+        return (string) __('withdrawal.already_received', ['at' => $at.' (Europe/Vilnius, UTC+03:00)', 'email' => config('ftdsk.landing.contact_email')]);
     }
 
     private function paid(string $subscription, string $invoice): void

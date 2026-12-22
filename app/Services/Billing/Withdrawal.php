@@ -86,6 +86,9 @@ final class Withdrawal
         try {
             // Neturinčiam teisės pareiškimas nefiksuojamas.
             if ($this->offer($account) === null) {
+                // Pateiktas laiku, bet neužbaigtas, o terminas jau praėjo: pirkėjas pats nebeužbaigs.
+                $this->statement->alertIfUnfinished($account);
+
                 throw new SubscriptionActionNotAvailable('The withdrawal is not available.');
             }
         } catch (PaymentGatewayFailed $exception) {
