@@ -9,6 +9,7 @@ use App\Http\Controllers\AlbumDetailsController;
 use App\Http\Controllers\AlbumGuestsController;
 use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\AlbumPhotosController;
+use App\Http\Controllers\AlbumPinController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingSubscriptionController;
 use App\Http\Controllers\DeviceController;
@@ -127,6 +128,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/delete', [TrashController::class, 'trashAlbum'])->name('app.albums.delete.store');
         Route::get('/access', [AlbumAccessController::class, 'edit'])->name('app.albums.access');
         Route::post('/access', [AlbumAccessController::class, 'update'])->name('app.albums.access.update');
+        // PIN atsisiuntimui (D-446…D-449): atskira forma tame pačiame ekrane.
+        Route::post('/access/pin', [AlbumPinController::class, 'update'])->name('app.albums.access.pin');
         // Svečiai ir jų atrankos (D-282, F2). Svečio id ieškomas tik šiame albume.
         Route::get('/guests', [AlbumGuestsController::class, 'index'])->name('app.albums.guests');
         Route::post('/guests', [AlbumGuestsController::class, 'store'])->name('app.albums.guests.store');

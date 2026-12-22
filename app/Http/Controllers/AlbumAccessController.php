@@ -44,6 +44,7 @@ class AlbumAccessController extends Controller
             'hasTemporary' => self::isSet($album->temp_password_hash),
             'days' => is_string($old) ? $old : $this->suggestedDays($album),
             'maxDays' => (int) config('ftdsk.gallery_access.temporary_max_days'),
+            'pinDigits' => (int) config('ftdsk.download_pin.digits'),
         ]);
     }
 
