@@ -26,14 +26,6 @@
             </div>
             <span class="viewer__position">{{ __('ftdsk.gallery.position', ['number' => \Illuminate\Support\Number::format($number), 'count' => \Illuminate\Support\Number::format($count)]) }}</span>
         </div>
-        <nav class="viewer__nav" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
-            @if ($previous !== null)
-                <a class="link viewer__prev" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
-            @endif
-            @if ($next !== null)
-                <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
-            @endif
-        </nav>
         @if ($favorites !== null)
             <div class="viewer__mark">
                 @include('gallery.partials.heart', ['photoId' => $tile['id'], 'photoNumber' => $number])
@@ -57,6 +49,14 @@
                 <button class="link link--button viewer__cancel" type="button" id="viewer-cancel" hidden>{{ __('ftdsk.gallery.download_cancel') }}</button>
             </span>
         @endif
+        <nav class="viewer__nav" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
+            @if ($previous !== null)
+                <a class="link viewer__prev" href="{{ $previous['url'] }}" rel="prev">{{ __('ftdsk.gallery.previous') }}</a>
+            @endif
+            @if ($next !== null)
+                <a class="link viewer__next" href="{{ $next['url'] }}" rel="next">{{ __('ftdsk.gallery.next') }}</a>
+            @endif
+        </nav>
     </div>
 
     @if ($favorites !== null)
