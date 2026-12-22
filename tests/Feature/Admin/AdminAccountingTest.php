@@ -180,7 +180,7 @@ class AdminAccountingTest extends TestCase
 
         // Stripe grąžina nuo naujausių, ataskaita – nuo seniausių.
         $this->assertEquals([new BalanceEntry('charge', 1803981600, 1990, 55, 1935, 'EUR', 'ch_1'), new BalanceEntry('payout', 1804550400, -1435, 0, -1435, 'EUR', 'po_1')], $entries);
-        $this->assertSame(['gte' => 1803852000, 'lt' => 1806526800], $stripe->requests[0]['params']['created']);
+        $this->assertSame(['gte' => 1803852000, 'lte' => 1806526799], $stripe->requests[0]['params']['created']);
     }
 
     // ------------------------------------------------------------ „atvedė“

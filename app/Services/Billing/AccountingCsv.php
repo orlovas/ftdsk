@@ -89,7 +89,7 @@ final class AccountingCsv
         $sign = $invoice->signedCents() < 0 ? -1 : 1;
 
         return [
-            (string) __('invoice.title.'.$invoice->kind->value, locale: 'lt'), $invoice->issuedOn(), $invoice->full_number, $invoice->credits->full_number ?? '',
+            (string) __('invoice.title.'.$invoice->kind->value, locale: (string) config('ftdsk.billing.invoice.locale')), $invoice->issuedOn(), $invoice->full_number, $invoice->credits->full_number ?? '',
             $invoice->buyer_name, (string) $invoice->buyer_company_code, (string) $invoice->buyer_vat_code, (string) $invoice->buyer_address, $invoice->buyer_country,
             $invoice->service_from->format('Y-m-d'), $invoice->service_to->format('Y-m-d'),
             $sign * $invoice->amount_net, $sign * $invoice->vat_amount, $invoice->signedCents(), '', '', '',

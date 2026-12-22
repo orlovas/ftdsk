@@ -108,7 +108,7 @@ final class StripePaymentGateway implements PaymentGateway
         $entries = $this->stripe('return the balance transactions', function (StripeClient $client) use ($from, $to): array {
             $entries = [];
 
-            foreach ($client->balanceTransactions->all(['created' => ['gte' => $from->getTimestamp(), 'lt' => $to->getTimestamp()], 'limit' => 100])->autoPagingIterator() as $row) {
+            foreach ($client->balanceTransactions->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp() - 1], 'limit' => 100])->autoPagingIterator() as $row) {
                 $entries[] = new BalanceEntry($row->type, $row->created, $row->amount, $row->fee, $row->net, strtoupper($row->currency), is_string($row->source) ? $row->source : null);
             }
 
