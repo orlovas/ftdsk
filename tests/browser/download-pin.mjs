@@ -22,22 +22,22 @@ const FAVORITES = {
 };
 const TEXTS = {
     title: 'Atsisiuntimo PIN', both_title: 'Prieš atsisiunčiant', ready_title: 'Nuotrauka paruošta', lead: 'Įvesk PIN.', email_lead: 'Įrašyk paštą.', photo: '1 nuotrauka, originalas',
-    still_open: 'Žiūrėk toliau.', download: 'Atsisiųsti', saving: 'Ruošiama…', ready_save: 'Išsaugoti', close: 'Uždaryti', cancel: 'Atšaukti', expired: 'Paseno.', reload: 'Atnaujinti',
+    still_open: 'Žiūrėk toliau.', download: 'Atsisiųsti', saving: 'Ruošiama…', ready_save: 'Išsaugoti', close: 'Uždaryti', cancel: 'Atšaukti', expired: 'PIN paseno.', reload: 'Atnaujinti', checking: 'Tikrinama…', failed: 'PIN nepatikrintas.',
 };
 
-const pinDialog = (email) => `<dialog class="dialog dialog--pin" id="pin-dialog" aria-labelledby="pin-title">
+const pinDialog = (email, web = false) => `<dialog class="dialog dialog--pin" id="pin-dialog" aria-labelledby="pin-title">
     <form class="dialog__body" id="pin-form" method="post" action="/g/pin">
-        <h2 class="dialog__title display-font" id="pin-title">x</h2><p class="muted" id="pin-lead">x</p>
+        <h2 class="dialog__title display-font" id="pin-title" tabindex="-1">x</h2><p class="muted" id="pin-lead">x</p>
         <div class="dialog__field" id="pin-code"><label class="label" for="pin-input">PIN</label>
-            <input class="field field--pin" id="pin-input" name="pin" type="text" inputmode="numeric" maxlength="4" required autocomplete="off"></div>
+            <input class="field field--pin" id="pin-input" name="pin" type="text" inputmode="numeric" required autocomplete="off"></div>
         <p class="error" id="pin-error" role="alert" hidden></p>
         <div class="dialog__field" id="pin-email" hidden><label class="label" for="pin-email-input">El. paštas</label>
             <input class="field field--email" id="pin-email-input" type="email" maxlength="254" required disabled autocomplete="email"></div>
         <p class="error" id="pin-email-error" role="alert" hidden></p><p class="muted" id="pin-note" hidden></p>
         <p class="visually-hidden" id="pin-status" role="status"></p>
-        <div class="actions"><button class="button" type="submit" id="pin-primary">x</button><button class="link link--button" type="button" id="pin-secondary">x</button></div>
+        <div class="actions"><button class="button" type="submit" id="pin-primary">x</button><button class="link link--button" type="button" id="pin-secondary">x</button></div>${web ? '<a class="link" id="pin-web" href="/g/zip-web">Web</a>' : ''}
     </form></dialog>
-    <script type="application/json" id="pin-config">${JSON.stringify({ url: '/g/pin', csrf: 'test-csrf', email, texts: TEXTS })}</script>
+    <script type="application/json" id="pin-config">${JSON.stringify({ url: '/g/pin', email, digits: 4, texts: TEXTS })}</script>
     <script src="/js/pin.js" defer></script>`;
 
 const favoritesDialog = `<button class="link link--button" type="button" id="favorites-email" hidden></button>
@@ -50,9 +50,9 @@ const favoritesDialog = `<button class="link link--button" type="button" id="fav
 const html = (body) => `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head><body>${body}</body></html>`;
 
 function startServer() {
-    const fresh = () => ({ unlocked: false, guest: null, email: false, tries: 0, limited: false, expired: false, badEmail: false, marked: true, slow: 0, bodies: [], log: [] });
+    const fresh = () => ({ unlocked: false, guest: null, email: false, tries: 0, limited: false, expired: false, badEmail: false, marked: true, slow: 0, slowState: 0, slowPin: 0, broken: false, ask: 'download', bodies: [], log: [] });
     const mock = { ...fresh(), reset(changes = {}) { Object.assign(this, fresh(), changes); } };
-    const state = () => ({ guest: mock.guest ? { email: mock.guest } : null, ask: 'download', marks: [], list: null });
+    const state = () => ({ guest: mock.guest ? { email: mock.guest } : null, ask: mock.ask, marks: [], list: null });
     const body = async (req) => { let raw = ''; for await (const chunk of req) raw += chunk; return raw; };
 
     const server = http.createServer(async (req, res) => {
@@ -64,7 +64,7 @@ function startServer() {
 
         if (ASSETS[p]) return send(200, p.endsWith('.css') ? 'text/css' : 'application/javascript; charset=utf-8', ASSETS[p]);
         if (p.startsWith('/g/')) mock.log.push(`${req.method} ${req.url}`);
-        if (p === '/g/favorites') return json(200, state());
+        if (p === '/g/favorites') { await new Promise((r) => setTimeout(r, mock.slowState)); return json(200, state()); }
         if (p === '/g/favorites/guest') {
             const data = JSON.parse(await body(req));
             if (mock.badEmail) return json(422, { error: 'invalid_email', message: 'Blogas adresas.' });
@@ -75,6 +75,8 @@ function startServer() {
             if (req.method === 'GET') return page('PIN PAGE');
             const raw = await body(req);
             mock.bodies.push(raw);
+            await new Promise((r) => setTimeout(r, mock.slowPin));
+            if (mock.broken) return json(500, { message: 'Server Error' });
             if (mock.expired) return json(419, { message: 'CSRF token mismatch.' });
             if (mock.limited) return json(429, { error: 'pin_too_many', message: 'Per daug bandymų.' }, { 'Retry-After': '600' });
             if (JSON.parse(raw).pin !== PIN) return json(422, { error: 'pin_wrong', message: 'PIN neteisingas.' });
@@ -90,6 +92,7 @@ function startServer() {
             if (p === '/g/zip') return page('ZIP OK');
             return wantsJson ? json(200, { url: '/storage/p1.jpg', name: 'p1.jpg', type: 'image/jpeg' }) : page('ORIGINAL OK');
         }
+        if (p === '/g/zip-web') return page('WEB ZIP OK');
         if (p === '/g/p1/web') return page('WEB OK');
         if (p === '/storage/p1.jpg') { await new Promise((r) => setTimeout(r, mock.slow)); return send(200, 'image/jpeg', 'img'); }
         const mark = mock.marked ? ' data-needs-pin' : '';
@@ -98,7 +101,7 @@ function startServer() {
                 <script type="application/json" id="photo-config">${JSON.stringify({ saving: 'Ruošiama…', ready: 'Dar kartą', retryAfterMs: 4000, lockMs: 1500 })}</script>
                 <script src="/js/photo.js" defer></script>${pinDialog(mock.email)}`);
         }
-        if (p === '/grid') return page(`<a id="zip" class="link" href="/g/zip?size=web"${mark}>ZIP</a>${favoritesDialog}${pinDialog(mock.email)}`);
+        if (p === '/grid') return page(`<a id="zip" class="link" href="/g/zip?size=web"${mark}>ZIP</a>${favoritesDialog}${pinDialog(mock.email, true)}`);
         send(404, 'text/plain', 'Not found');
     });
 
@@ -195,7 +198,8 @@ export async function downloadPinChecks(browser) {
             await page.click('#photo-save');
             await type('pin-input', PIN);
             await page.keyboard.press('Enter');
-            await until({ title: TEXTS.title, lead: TEXTS.photo, pin: false, primary: TEXTS.saving, disabled: true, secondary: TEXTS.cancel, focus: 'pin-secondary' }, 'ruošiama');
+            await until({ title: TEXTS.title, lead: TEXTS.photo, pin: false, primary: TEXTS.saving, disabled: true, secondary: TEXTS.cancel, focus: 'pin-title' }, 'ruošiama');
+            await page.keyboard.press('Enter');
             await until({ title: TEXTS.ready_title, lead: TEXTS.photo, primary: TEXTS.ready_save, disabled: false, secondary: TEXTS.close, focus: 'pin-primary' }, 'paruošta');
             if (await page.evaluate(() => window.shares.length) !== 0) problems.push('meniu atsidarė be paspaudimo');
             await page.evaluate(() => { window.shareResult = 'AbortError'; });
@@ -274,6 +278,35 @@ export async function downloadPinChecks(browser) {
             await until({ error: TEXTS.expired, pin: false, primary: TEXTS.reload }, 'pasenęs');
         });
 
+        await run('įklijuotas PIN, tikrinimas, sutrikimas ir laisvas web ZIP', {}, async ({ page, until, type, problems }) => {
+            mock.reset({ slowPin: 300, broken: true });
+            await page.goto(`${baseUrl}/grid`, { waitUntil: 'load' });
+            await page.click('#zip');
+            await until({ open: true }, 'atidarytas');
+            await page.evaluate((text) => { document.getElementById('pin-input').focus(); document.execCommand('insertText', false, text); }, `PIN: ${PIN}9`);
+            await until({ value: PIN }, 'įklijuota');
+            await page.keyboard.press('Enter');
+            await until({ primary: TEXTS.checking, disabled: true }, 'tikrinama');
+            await until({ error: TEXTS.failed, value: PIN, primary: TEXTS.download, disabled: false, focus: 'pin-input' }, 'sutrikimas');
+            mock.broken = false;
+            await page.click('#pin-web');
+            await page.waitForFunction(() => location.pathname === '/g/zip-web');
+            if (mock.unlocked) problems.push('web ZIP neturi reikalauti PIN');
+        });
+
+        await run('el. pašto langas įeinant laukia, kol užsidarys PIN langas', {}, async ({ page, until, type, problems }) => {
+            mock.reset({ ask: 'entry', slowState: 400 });
+            await page.goto(`${baseUrl}/grid`, { waitUntil: 'load' });
+            await page.click('#zip');
+            await type('pin-input', '04');
+            await new Promise((r) => setTimeout(r, 700));
+            await page.keyboard.type('2');
+            await until({ open: true, value: '042', focus: 'pin-input' }, 'PIN langas');
+            if (await page.evaluate(() => document.getElementById('favorites-dialog').open)) problems.push('langas ant lango');
+            await page.keyboard.press('Escape');
+            await page.waitForSelector('#favorites-dialog[open]');
+        });
+
         await run('telefone langas telpa, laukai neverčia Safari artinti', { phone: true }, async ({ page, until, problems }) => {
             mock.reset({ email: true });
             await page.goto(`${baseUrl}/grid`, { waitUntil: 'load' });
@@ -281,9 +314,9 @@ export async function downloadPinChecks(browser) {
             await until({ open: true }, 'atidarytas');
             const box = await page.evaluate(() => {
                 const r = document.getElementById('pin-dialog').getBoundingClientRect();
-                return { left: r.left, right: r.right, bottom: r.bottom, sizes: [...document.querySelectorAll('#pin-dialog input')].map((i) => parseFloat(getComputedStyle(i).fontSize)), scroll: document.documentElement.scrollWidth };
+                return { left: r.left, right: r.right, bottom: document.querySelector('#pin-dialog .actions').getBoundingClientRect().bottom, sizes: [...document.querySelectorAll('#pin-dialog input')].map((i) => parseFloat(getComputedStyle(i).fontSize)), scroll: document.documentElement.scrollWidth };
             });
-            // iPhone skaitmenų klaviatūra palieka apie 500 px.
+            // iPhone skaitmenų klaviatūra palieka apie 500 px: mygtukai turi tilpti.
             if (box.left < 0 || box.right > 390 || box.scroll > 390 || box.bottom > 500 || box.sizes.some((s) => s < 16)) problems.push(JSON.stringify(box));
         });
 

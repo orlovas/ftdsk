@@ -268,6 +268,14 @@
         showError(msg || texts.failed);
     }
 
+    // Kol atidarytas kitas langas (PIN, pin.js), adreso neklausiama: langas ant lango perimtų rašomus skaitmenis.
+    function askOnEntry() {
+        if (!state || state.ask !== 'entry' || state.guest || el.dialog.open) return;
+        var other = document.querySelector('dialog[open]');
+        if (other) other.addEventListener('close', askOnEntry, { once: true });
+        else openDialog(null, null, null, null);
+    }
+
     function loadState(openOnEntry) {
         var seq = ++stateSeq;
         return request('GET', config.urls.state).then(function (res) {
@@ -276,7 +284,7 @@
                 unavailable = false;
                 state = res.data;
                 render();
-                if (openOnEntry && state.ask === 'entry' && !state.guest && !el.dialog.open) openDialog(null, null, null, null);
+                if (openOnEntry) askOnEntry();
                 return;
             }
             handleError(res, function () { return loadState(openOnEntry); }, null, true);
@@ -342,7 +350,7 @@
 
     function trapTab(dialog, e) {
         if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
-        var items = Array.prototype.filter.call(dialog.querySelectorAll('input:not([type="hidden"]), button'), function (n) { return !n.hidden && !n.disabled; });
+        var items = Array.prototype.filter.call(dialog.querySelectorAll('input:not([type="hidden"]), button, a[href]'), function (n) { return !n.hidden && !n.disabled; });
         if (!items.length) return;
         var first = items[0], last = items[items.length - 1];
         if (e.shiftKey && (e.target === first || e.target === dialog)) { e.preventDefault(); last.focus(); }
@@ -418,7 +426,7 @@
 
     var tracksState = config.page === 'grid' || config.page === 'photo';
     document.addEventListener('visibilitychange', function () {
-        if (tracksState && !document.hidden && !el.dialog.open && !(el.submitDialog && el.submitDialog.open)) loadState(false);
+        if (tracksState && !document.hidden && !document.querySelector('dialog[open]')) loadState(false);
     });
     window.ftdskFavorites = {
         askEmail: function (leadText) {

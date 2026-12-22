@@ -16,7 +16,7 @@
     var config = JSON.parse(configEl.textContent), texts = config.texts;
     var el = {
         title: $('pin-title'), lead: $('pin-lead'), note: $('pin-note'), status: $('pin-status'),
-        primary: $('pin-primary'), secondary: $('pin-secondary'),
+        primary: $('pin-primary'), secondary: $('pin-secondary'), web: $('pin-web'),
         pin: { box: $('pin-code'), input: $('pin-input'), error: $('pin-error') },
         email: { box: $('pin-email'), input: $('pin-email-input'), error: $('pin-email-error') },
     };
@@ -50,12 +50,14 @@
         el.lead.hidden = next === 'limit' || next === 'expired';
         el.note.textContent = texts.still_open;
         el.note.hidden = next !== 'limit';
+        if (el.web) el.web.hidden = next !== 'ask' && next !== 'limit';
         el.status.textContent = next === 'preparing' ? texts.saving : (next === 'ready' ? texts.ready_title : '');
+        // Ruošiant pagrindinis mygtukas išjungtas; fokusas – ant antraštės, kad antras Enter neatšauktų.
         el.primary.textContent = { limit: texts.close, preparing: texts.saving, ready: texts.ready_save, expired: texts.reload }[next] || texts.download;
         el.primary.disabled = next === 'preparing';
         el.secondary.textContent = next === 'ready' ? texts.close : texts.cancel;
         el.secondary.hidden = next === 'limit';
-        ({ ask: el.pin.input, email: el.email.input, preparing: el.secondary }[next] || el.primary).focus();
+        ({ ask: el.pin.input, email: el.email.input, preparing: el.title }[next] || el.primary).focus();
     }
 
     function open(link) {
@@ -112,10 +114,13 @@
 
     function send(url, body, done) {
         var owner = turn;
-        busy = true;
+        busy = el.primary.disabled = true;
+        el.primary.textContent = el.status.textContent = texts.checking;
         favorites.request('POST', url, body).then(function (res) {
             if (turn !== owner) return;
-            busy = false;
+            busy = el.primary.disabled = false;
+            el.primary.textContent = texts.download;
+            el.status.textContent = '';
             if (!handled(res)) done(res);
         });
     }
@@ -145,8 +150,10 @@
             }
             if (res.status === 403) return window.location.reload();
             if (res.data && res.data.error === 'pin_too_many') return show('limit', res.data.message);
-            el.pin.input.value = '';
-            setError(el.pin, favorites.messageOf(res));
+            // Ne PIN klaida (nėra ryšio, 500, dažnio riba): skaitmenys lieka, kad nereikėtų vesti iš naujo.
+            var wrong = res.data && res.data.error === 'pin_wrong';
+            if (wrong) el.pin.input.value = '';
+            setError(el.pin, wrong || res.status === 429 ? favorites.messageOf(res) : texts.failed);
             el.pin.input.focus();
         });
     }
@@ -167,6 +174,11 @@
         });
     }
 
+    // PIN dažnai įklijuojamas iš žinutės: „ 0427“, „PIN: 0427“. maxlength jį nukirstų.
+    el.pin.input.addEventListener('input', function () {
+        var digits = el.pin.input.value.replace(/\D/g, '').slice(0, config.digits);
+        if (digits !== el.pin.input.value) el.pin.input.value = digits;
+    });
     $('pin-form').addEventListener('submit', function (event) {
         event.preventDefault();
         if (busy) return;

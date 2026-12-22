@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ZipVariant;
 use App\Models\Album;
 use App\Services\GalleryAccess;
+use App\Support\DownloadPinScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
-use App\Zip\ZipOffer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -21,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
  */
 final class GalleryPinController extends GalleryController
 {
-    public function form(Request $request, string $photographer, string $gallery, GalleryAccess $guests, ZipOffer $offer): BaseResponse
+    public function form(Request $request, string $photographer, string $gallery, GalleryAccess $guests, DownloadPinScreen $pins): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
 
@@ -37,10 +36,7 @@ final class GalleryPinController extends GalleryController
             'album' => $album,
             'action' => GalleryLinks::route('gallery.pin.check', $address),
             'back' => $back,
-            // Be šios nuorodos svečias be PIN nerastų laisvo web dydžio: į jį veda tik originalų ZIP puslapis, o jam reikia PIN.
-            'web' => $wantsZip && $album->pin_web_free && $offer->of($album, ZipVariant::Web) !== []
-                ? GalleryLinks::route('gallery.zip', $address + ['size' => ZipVariant::Web->value])
-                : null,
+            'web' => $wantsZip ? $pins->webZip($album, $photographer) : null,
         ]));
     }
 

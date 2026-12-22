@@ -1,6 +1,6 @@
 {{-- Atsisiuntimo PIN langas virš nuotraukos ar galerijos (pin.js, docs/favorites.md). Be JavaScript nuorodos veda į gallery.pin. --}}
 @php
-    $pinConfig = Illuminate\Support\Arr::except($pin, 'needs') + ['texts' => [
+    $pinConfig = Illuminate\Support\Arr::only($pin, ['url', 'email']) + ['digits' => (int) config('ftdsk.download_pin.digits')] + ['texts' => [
         'title' => __('ftdsk.gallery.pin.title'),
         'both_title' => __('ftdsk.gallery.pin.both_title'),
         'ready_title' => __('ftdsk.gallery.pin.ready_title'),
@@ -13,18 +13,20 @@
         'ready_save' => __('ftdsk.gallery.pin.ready_save'),
         'close' => __('ftdsk.gallery.pin.close'),
         'cancel' => __('guests.gallery.cancel'),
-        'expired' => __('guests.gallery.expired'),
+        'checking' => __('ftdsk.gallery.pin.checking'),
+        'failed' => __('ftdsk.gallery.pin.failed'),
+        'expired' => __('ftdsk.gallery.pin.expired'),
         'reload' => __('guests.gallery.reload'),
     ]];
 @endphp
 <dialog class="dialog dialog--pin" id="pin-dialog" aria-labelledby="pin-title">
     <form class="dialog__body" id="pin-form" method="post" action="{{ $pin['url'] }}">
         @csrf
-        <h2 class="dialog__title display-font" id="pin-title">{{ __('ftdsk.gallery.pin.title') }}</h2>
+        <h2 class="dialog__title display-font" id="pin-title" tabindex="-1">{{ __('ftdsk.gallery.pin.title') }}</h2>
         <p class="muted" id="pin-lead">{{ __('ftdsk.gallery.pin.lead') }}</p>
         <div class="dialog__field" id="pin-code">
             <label class="label" for="pin-input">{{ __('ftdsk.gallery.pin.label') }}</label>
-            <input class="field field--pin" id="pin-input" name="pin" type="text" inputmode="numeric" maxlength="{{ config('ftdsk.download_pin.digits') }}" required autocomplete="off" aria-describedby="pin-error">
+            <input class="field field--pin" id="pin-input" name="pin" type="text" inputmode="numeric" required autocomplete="off" aria-describedby="pin-error">
         </div>
         <p class="error" id="pin-error" role="alert" hidden></p>
         <div class="dialog__field" id="pin-email" hidden>
@@ -38,6 +40,9 @@
             <button class="button" type="submit" id="pin-primary">{{ __('ftdsk.gallery.pin.download') }}</button>
             <button class="link link--button" type="button" id="pin-secondary">{{ __('guests.gallery.cancel') }}</button>
         </div>
+        @if ($pin['web_zip'] !== null)
+            <a class="link" id="pin-web" href="{{ $pin['web_zip'] }}" rel="nofollow">{{ __('ftdsk.gallery.pin.web') }}</a>
+        @endif
     </form>
 </dialog>
 <script type="application/json" id="pin-config">@json($pinConfig)</script>

@@ -72,7 +72,7 @@ class GalleryController extends Controller
                 ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
             'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
-            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session()) : null,
+            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session(), gallery: true) : null,
         ]));
     }
 
@@ -116,7 +116,7 @@ class GalleryController extends Controller
                 ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
-            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session()) : null,
+            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session(), gallery: false) : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),

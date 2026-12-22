@@ -100,6 +100,21 @@ class DownloadPinDialogTest extends TestCase
         }
     }
 
+    public function test_the_gallery_dialog_offers_the_free_web_zip(): void
+    {
+        $web = 'id="pin-web" href="'.e(route('gallery.zip', ['photographer' => 'jonas', 'gallery' => $this->album->slug, 'size' => 'web'])).'"';
+        $this->get($this->urlOf($this->album))->assertOk()->assertDontSee('pin-web', false);
+
+        $this->album->forceFill(['pin_web_free' => true])->save();
+        $this->get($this->urlOf($this->album))->assertOk()->assertSee($web, false);
+        // Vienos nuotraukos puslapyje web dydžio nuoroda jau yra.
+        $this->get($this->photoUrlOf($this->photo))->assertOk()->assertDontSee('pin-web', false);
+
+        // Be web dydžio „?size=web“ būtų originalai: nesiūloma.
+        Preview::query()->where('variant', 'web')->delete();
+        $this->get($this->urlOf($this->album))->assertOk()->assertDontSee('pin-web', false);
+    }
+
     // ------------------------------------------------------------ kartu su el. paštu
 
     public function test_the_email_field_is_there_only_while_the_address_is_needed(): void
@@ -119,7 +134,7 @@ class DownloadPinDialogTest extends TestCase
     // ------------------------------------------------------------ pagalbininkai
 
     /**
-     * @return array{url: string, csrf: string, email: bool}
+     * @return array{url: string, email: bool}
      */
     private function config(): array
     {

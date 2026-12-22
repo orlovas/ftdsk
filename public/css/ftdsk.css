@@ -277,6 +277,9 @@ a {
     letter-spacing: var(--display-tracking);
 }
 
+/* Fokusą gauna tik iš scenarijaus (pin.js), Tab jos neaplanko. */
+.dialog__title:focus { outline: none; }
+
 .dialog__field {
     width: 100%;
     display: grid;
