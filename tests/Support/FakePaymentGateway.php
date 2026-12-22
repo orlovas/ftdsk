@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Services\PaymentGateway;
 use App\Support\CardUpdateRequest;
+use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
 use App\Support\SubscriptionDetails;
@@ -115,6 +116,16 @@ final class FakePaymentGateway implements PaymentGateway
         }
 
         return $this->chargeCustomers[$chargeId] ?? null;
+    }
+
+    /** @var array<string, ChargeRefunds> Stripe mokėjimo id → kas už jį grąžinta */
+    public array $chargeRefunds = [];
+
+    public function refundsOfCharge(string $chargeId): ChargeRefunds
+    {
+        $this->failIfTold();
+
+        return $this->chargeRefunds[$chargeId] ?? new ChargeRefunds;
     }
 
     public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot

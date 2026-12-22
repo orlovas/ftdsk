@@ -6,8 +6,10 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Services\Billing\SubscriptionHandler;
 use App\Support\CardUpdateRequest;
+use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\StripeRefund;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
 use Illuminate\Support\Arr;
@@ -87,6 +89,59 @@ final class StripePaymentGateway implements PaymentGateway
         $customer = $this->stripe('return the charge', fn (StripeClient $client): mixed => $client->charges->retrieve($chargeId)->customer);
 
         return is_string($customer) && $customer !== '' ? $customer : null;
+    }
+
+    public function refundsOfCharge(string $chargeId): ChargeRefunds
+    {
+        /** @var array{invoice: mixed, refunds: list<array<string, mixed>>} $found */
+        $found = $this->stripe('return the refunds of the charge', function (StripeClient $client) use ($chargeId): array {
+            $intent = $client->charges->retrieve($chargeId)->payment_intent;
+            $invoice = null;
+
+            if (is_string($intent) && $intent !== '') {
+                $payments = $client->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intent], 'limit' => 1])->toArray();
+                $invoice = Arr::get($payments, 'data.0.invoice');
+            }
+
+            $refunds = [];
+
+            foreach ($client->refunds->all(['charge' => $chargeId, 'limit' => 100])->autoPagingIterator() as $refund) {
+                $refunds[] = $refund->toArray();
+            }
+
+            return ['invoice' => $invoice, 'refunds' => $refunds];
+        });
+
+        return self::chargeRefunds($found['invoice'], $found['refunds']);
+    }
+
+    /**
+     * Stripe sąrašas (naujausi pirmi) mūsų pavidalu. Atskira funkcija, kad ją galima patikrinti be Stripe.
+     *
+     * @param  list<array<string, mixed>>  $refunds
+     */
+    public static function chargeRefunds(mixed $invoice, array $refunds): ChargeRefunds
+    {
+        $valid = [];
+
+        foreach (array_reverse($refunds) as $refund) {
+            $id = Arr::get($refund, 'id');
+            $amount = Arr::get($refund, 'amount');
+            $currency = Arr::get($refund, 'currency');
+
+            if (in_array(Arr::get($refund, 'status'), ['failed', 'canceled'], true)) {
+                continue;
+            }
+
+            if (! is_string($id) || ! is_int($amount) || ! is_string($currency)) {
+                // Neperskaitytas grąžinimas reikštų pinigus be dokumento: geriau klaida ir pakartotas įvykis.
+                throw new PaymentGatewayFailed('Stripe returned a refund without an id, amount or currency.');
+            }
+
+            $valid[] = new StripeRefund($id, $amount, strtoupper($currency));
+        }
+
+        return new ChargeRefunds(is_string($invoice) && $invoice !== '' ? $invoice : null, $valid);
     }
 
     public function subscriptionSnapshot(string $subscriptionId): SubscriptionSnapshot

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\BillingInterval;
+use App\Enums\InvoiceKind;
 use App\Models\Account;
 use App\Models\BillingProfile;
 use App\Models\Invoice;
 use App\Services\Billing\StripeInvoice;
+use App\Support\StripeRefund;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -18,6 +20,10 @@ use InvalidArgumentException;
  *
  * Sumos centais, valiuta tik EUR: suma sumokėta = suma su mokesčiu; PVM 0 % (D-256), todėl be mokesčio ta pati. Pirkėjas – paskyros profilis
  * išdavimo akimirką; jo nėra – paskyros el. paštas kaip vardas (sumokėta paskyra neturi likti be dokumento). Šalis tada LT.
+ * Grąžinus pinigus – kreditinis dokumentas (credit): savo serija ir numeris, nuoroda į pradinę sąskaitą, jos pirkėjo ir
+ * laikotarpio kopija. Suma – grąžinta, teigiamas skaičius (D-478); minusą rodo PDF. Viena Stripe grąžinimo operacija – vienas
+ * dokumentas; visi kartu niekada neviršija pradinės sąskaitos.
+ *
  * Paslaugos laikotarpis: nuo kitos sekundės po ankstesnio laikotarpio pabaigos iki naujo pabaigos dienos (UTC data).
  */
 final class InvoiceIssuer
@@ -81,6 +87,53 @@ final class InvoiceIssuer
             ])->save();
 
             return $invoice;
+        });
+    }
+
+    /**
+     * @return Invoice|null null – šiam grąžinimui dokumentas jau išduotas
+     *
+     * @throws InvalidArgumentException jei taisoma ne sąskaita, valiuta ne EUR arba kreditinių suma viršytų sąskaitą
+     */
+    public function credit(Invoice $original, StripeRefund $refund): ?Invoice
+    {
+        return DB::transaction(function () use ($original, $refund): ?Invoice {
+            // Užraktas: du grąžinimai vienu metu nepraeina pro sumos ribą abu.
+            $invoice = Invoice::query()->lockForUpdate()->findOrFail($original->id);
+
+            if (Invoice::query()->where('stripe_refund_id', $refund->id)->exists()) {
+                return null;
+            }
+
+            $credited = (int) Invoice::query()->where('credits_invoice_id', $invoice->id)->sum('amount_gross');
+
+            if ($invoice->kind !== InvoiceKind::Invoice || $refund->currency !== $invoice->currency
+                || $refund->amountCents <= 0 || $credited + $refund->amountCents > $invoice->amount_gross) {
+                throw new InvalidArgumentException('The refund does not fit the invoice: '.$refund->id);
+            }
+
+            $series = (string) config('ftdsk.billing.credit_note.series');
+            $number = $this->numbers->next($series);
+
+            $credit = new Invoice;
+            $credit->forceFill($invoice->only([
+                'account_id', 'service_from', 'service_to', 'interval', 'buyer_type', 'buyer_name', 'buyer_company_code',
+                'buyer_vat_code', 'buyer_address', 'buyer_country', 'buyer_email', 'currency', 'stripe_charge_id',
+            ]) + [
+                'kind' => InvoiceKind::CreditNote,
+                'series' => $series,
+                'number' => $number,
+                'full_number' => $this->numbers->format($series, $number),
+                'credits_invoice_id' => $invoice->id,
+                'issued_at' => Carbon::now(),
+                'amount_net' => $refund->amountCents,
+                'vat_rate_bp' => 0,
+                'vat_amount' => 0,
+                'amount_gross' => $refund->amountCents,
+                'stripe_refund_id' => $refund->id,
+            ])->save();
+
+            return $credit;
         });
     }
 }

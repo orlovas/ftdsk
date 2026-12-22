@@ -6,6 +6,7 @@ use App\Services\Billing\CardUpdateHandler;
 use App\Services\Billing\DisputeHandler;
 use App\Services\Billing\InvoicePaidHandler;
 use App\Services\Billing\InvoicePaymentFailedHandler;
+use App\Services\Billing\RefundFailedHandler;
 use App\Services\Billing\RefundHandler;
 use App\Services\Billing\SubscriptionHandler;
 
@@ -932,6 +933,7 @@ return [
             'charge.dispute.created' => DisputeHandler::class,
             'charge.dispute.closed' => DisputeHandler::class,
             'charge.refunded' => RefundHandler::class,
+            'refund.failed' => RefundFailedHandler::class,
             'checkout.session.completed' => CardUpdateHandler::class,
         ],
         // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).
