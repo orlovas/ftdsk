@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\ApiToken;
 use App\Models\DeviceSession;
 use App\Services\ActionLog;
+use App\Services\ApiTokens;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -25,7 +26,7 @@ class RevokeSessions extends Command
 
     protected $description = 'Atšaukia paskyros arba visų paskyrų įrenginių sesijas ir API tokenus';
 
-    public function handle(ActionLog $log): int
+    public function handle(ActionLog $log, ApiTokens $apiTokens): int
     {
         $rawAccount = $this->argument('account');
         $identifier = is_string($rawAccount) ? trim($rawAccount) : '';
@@ -44,18 +45,18 @@ class RevokeSessions extends Command
         }
 
         if ($all) {
-            return $this->revokeAll($log);
+            return $this->revokeAll($log, $apiTokens);
         }
 
-        return $this->revokeOne($identifier, $log);
+        return $this->revokeOne($identifier, $log, $apiTokens);
     }
 
-    private function revokeAll(ActionLog $log): int
+    private function revokeAll(ActionLog $log, ApiTokens $apiTokens): int
     {
         $withoutEmail = Account::query()
             ->select(['id', 'slug'])
             ->where(function (Builder $query): void {
-                $query->whereNull('email')->orWhere('email', '');
+                $query->whereNull('email')->orWhereRaw("TRIM(email) = ''");
             })
             ->where(function (Builder $query): void {
                 $query->whereHas('deviceSessions', fn (Builder $sessions) => $sessions->whereNull('revoked_at'))
@@ -66,7 +67,7 @@ class RevokeSessions extends Command
 
         if ($withoutEmail->isNotEmpty()) {
             $list = $withoutEmail
-                ->map(fn (Account $account): string => $account->slug !== null && $account->slug !== ''
+                ->map(fn (Account $account): string => filled($account->slug)
                     ? $account->id.' ('.$account->slug.')'
                     : $account->id)
                 ->implode(', ');
@@ -84,11 +85,22 @@ class RevokeSessions extends Command
         }
 
         /** @var array{int, int} $counts */
-        $counts = DB::transaction(function () use ($log): array {
+        $counts = DB::transaction(function () use ($log, $apiTokens): array {
+            // Užrakiname visas paskyras id tvarka, kad lygiagretus ApiTokens::issue() ar aktyvavimas neįrašytų naujos sesijos tarp patikros ir atšaukimo.
+            $accounts = Account::query()->orderBy('id')->lockForUpdate()->get(['id']);
+            $devices = 0;
+            $tokens = 0;
             $now = Carbon::now();
-            $devices = DeviceSession::query()->whereNull('revoked_at')->update(['revoked_at' => $now]);
-            $tokens = ApiToken::query()->whereNull('revoked_at')->update(['revoked_at' => $now]);
-            $log->cli(LoggedAction::SessionsRevoked);
+
+            foreach ($accounts as $account) {
+                [$accountDevices, $accountTokens] = $this->revokeAccountLocked($account, $apiTokens, $now);
+                $devices += $accountDevices;
+                $tokens += $accountTokens;
+            }
+
+            if ($devices > 0 || $tokens > 0) {
+                $log->cli(LoggedAction::SessionsRevoked);
+            }
 
             return [$devices, $tokens];
         });
@@ -98,7 +110,7 @@ class RevokeSessions extends Command
         return self::SUCCESS;
     }
 
-    private function revokeOne(string $identifier, ActionLog $log): int
+    private function revokeOne(string $identifier, ActionLog $log, ApiTokens $apiTokens): int
     {
         $account = $this->findAccount($identifier);
 
@@ -113,18 +125,13 @@ class RevokeSessions extends Command
         }
 
         /** @var array{int, int} $counts */
-        $counts = DB::transaction(function () use ($account, $log): array {
+        $counts = DB::transaction(function () use ($account, $log, $apiTokens): array {
             $locked = Account::query()->lockForUpdate()->findOrFail($account->id);
-            $now = Carbon::now();
-            $devices = DeviceSession::query()
-                ->where('account_id', $locked->id)
-                ->whereNull('revoked_at')
-                ->update(['revoked_at' => $now]);
-            $tokens = ApiToken::query()
-                ->where('account_id', $locked->id)
-                ->whereNull('revoked_at')
-                ->update(['revoked_at' => $now]);
-            $log->cli(LoggedAction::SessionsRevoked, $locked);
+            [$devices, $tokens] = $this->revokeAccountLocked($locked, $apiTokens, Carbon::now());
+
+            if ($devices > 0 || $tokens > 0) {
+                $log->cli(LoggedAction::SessionsRevoked, $locked);
+            }
 
             return [$devices, $tokens];
         });
@@ -134,6 +141,27 @@ class RevokeSessions extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * Kviečiama tik turint paskyros eilutės užraktą (lockForUpdate).
+     *
+     * @return array{int, int}
+     */
+    private function revokeAccountLocked(Account $account, ApiTokens $apiTokens, Carbon $now): array
+    {
+        $devices = DeviceSession::query()
+            ->where('account_id', $account->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => $now]);
+
+        $tokens = $account->apiTokens()->whereNull('revoked_at')->count();
+
+        if ($tokens > 0) {
+            $apiTokens->revokeAll($account);
+        }
+
+        return [$devices, $tokens];
+    }
+
     private function findAccount(string $identifier): ?Account
     {
         if (str_contains($identifier, '@')) {
@@ -141,9 +169,20 @@ class RevokeSessions extends Command
         }
 
         $lower = Str::lower($identifier);
+        $byLowerKey = Account::query()->whereKey($lower)->first();
 
-        return Account::query()->whereKey($lower)->first()
-            ?? Account::query()->whereKey($identifier)->first()
-            ?? Account::query()->where('slug', $lower)->first();
+        if ($byLowerKey !== null) {
+            return $byLowerKey;
+        }
+
+        if ($identifier !== $lower) {
+            $byExactKey = Account::query()->whereKey($identifier)->first();
+
+            if ($byExactKey !== null) {
+                return $byExactKey;
+            }
+        }
+
+        return Account::query()->where('slug', $lower)->first();
     }
 }

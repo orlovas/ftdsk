@@ -31,6 +31,10 @@ class RevokeSessionsCommandTest extends TestCase
             ->expectsOutputToContain('specify an account')
             ->assertFailed();
 
+        $this->artisan('ftdsk:revoke-sessions', ['account' => '   '])
+            ->expectsOutputToContain('specify an account')
+            ->assertFailed();
+
         $this->artisan('ftdsk:revoke-sessions', ['account' => $account->id, '--all' => true])
             ->expectsOutputToContain('cannot specify both')
             ->assertFailed();
@@ -53,6 +57,7 @@ class RevokeSessionsCommandTest extends TestCase
         $target = $this->accountOf($targetDevice);
         $target->forceFill(['email' => 'jonas@example.lt'])->save();
         $targetToken = app(ApiTokens::class)->issue($target, 'Desktop');
+        $targetDeviceHash = (string) DeviceSession::findActiveByToken($targetDevice)?->token_hash;
 
         $alreadyRevokedDevice = DeviceSession::query()->create([
             'account_id' => $target->id,
@@ -76,51 +81,60 @@ class RevokeSessionsCommandTest extends TestCase
         $this->asDevice($targetDevice)->get(route('app.albums'))->assertOk();
         $this->withToken($targetToken['secret'])->getJson(route('api.v1.me'))->assertOk();
 
-        // Lookup by mixed-case email with whitespace.
+        // Lookup by mixed-case email with whitespace; no warning for accounts with email.
         $this->artisan('ftdsk:revoke-sessions', ['account' => '  JONAS@Example.LT  '])
+            ->doesntExpectOutputToContain('has no email')
             ->expectsOutputToContain('revoked 1 device session(s) and 1 API token(s) for account '.$target->id)
             ->assertSuccessful();
 
         $this->asDevice($targetDevice)->get(route('app.albums'))->assertUnauthorized();
         $this->withToken($targetToken['secret'])->getJson(route('api.v1.me'))->assertUnauthorized();
 
-        // Lookup by uppercase ID and slug still succeed cleanly with zero active left.
-        $this->artisan('ftdsk:revoke-sessions', ['account' => strtoupper($target->id)])
-            ->expectsOutputToContain('revoked 0 device session(s) and 0 API token(s) for account '.$target->id)
-            ->assertSuccessful();
+        // Repeating on already-revoked account logs nothing additional.
         $this->artisan('ftdsk:revoke-sessions', ['account' => 'JONAS'])
             ->expectsOutputToContain('revoked 0 device session(s) and 0 API token(s) for account '.$target->id)
             ->assertSuccessful();
+
+        // Lookup by uppercase ID works while sessions are active.
+        $this->artisan('ftdsk:revoke-sessions', ['account' => strtoupper($other->id)])
+            ->doesntExpectOutputToContain('has no email')
+            ->expectsOutputToContain('revoked 1 device session(s) and 1 API token(s) for account '.$other->id)
+            ->assertSuccessful();
+
+        $this->asDevice($otherDevice)->get(route('app.albums'))->assertUnauthorized();
+        $this->withToken($otherToken['secret'])->getJson(route('api.v1.me'))->assertUnauthorized();
 
         // Previously revoked timestamps remain untouched.
         $this->assertTrue($alreadyRevokedDevice->fresh()?->revoked_at?->equalTo($oldRevokedAt));
         $this->assertTrue($alreadyRevokedToken->fresh()?->revoked_at?->equalTo($oldRevokedAt));
 
-        // Other account remains active.
-        $this->asDevice($otherDevice)->get(route('app.albums'))->assertOk();
-        $this->withToken($otherToken['secret'])->getJson(route('api.v1.me'))->assertOk();
-
-        $entries = ActionLogEntry::query()->where('action', LoggedAction::SessionsRevoked->value)->get();
-        $this->assertCount(3, $entries);
+        $entries = ActionLogEntry::query()->where('action', LoggedAction::SessionsRevoked->value)->orderBy('id')->get();
+        $this->assertCount(2, $entries);
+        $this->assertSame([$target->id, $other->id], $entries->pluck('target_id')->all());
 
         foreach ($entries as $entry) {
             $this->assertSame(ActorType::Cli, $entry->actor_type);
             $this->assertNull($entry->actor_id);
             $this->assertSame('account', $entry->target_type);
-            $this->assertSame($target->id, $entry->target_id);
             $this->assertNull($entry->meta);
             $this->assertNull($entry->ip);
+            $this->assertNull($entry->user_agent);
         }
 
         $rawLog = json_encode(DB::table('action_log')->get(), JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString('jonas@example.lt', $rawLog);
+        $this->assertStringNotContainsString('jonas', $rawLog);
         $this->assertStringNotContainsString($targetToken['secret'], $rawLog);
+        $this->assertStringNotContainsString($targetToken['token']->token_hash, $rawLog);
+        $this->assertStringNotContainsString($targetDevice, $rawLog);
+        $this->assertStringNotContainsString($targetDeviceHash, $rawLog);
     }
 
-    public function test_it_warns_before_revoking_a_single_account_without_email(): void
+    public function test_it_warns_before_revoking_a_single_account_without_email_or_with_whitespace_email(): void
     {
         $device = $this->activateInvite($this->issueInvite(Plan::Free, 'noemail')['token']);
         $account = $this->accountOf($device);
+        $account->forceFill(['email' => '   '])->save();
         app(ApiTokens::class)->issue($account, 'Plugin');
 
         $this->artisan('ftdsk:revoke-sessions', ['account' => $account->slug])
@@ -157,10 +171,11 @@ class RevokeSessionsCommandTest extends TestCase
 
         $noEmailDevice = $this->activateInvite($this->issueInvite(Plan::Free, 'be-pasto')['token']);
         $noEmail = $this->accountOf($noEmailDevice);
-        $noEmailToken = app(ApiTokens::class)->issue($noEmail, 'Lightroom A');
+        $noEmail->forceFill(['email' => '   '])->save();
 
-        $noEmailNoSlugDevice = $this->activateInvite($this->issueInvite(Plan::Free)['token']);
-        $noEmailNoSlug = $this->accountOf($noEmailNoSlugDevice);
+        // Account without email and with only an active API token (no active device session).
+        $tokenOnlyNoEmail = Account::query()->create(['plan' => Plan::Free]);
+        $tokenOnlySecret = app(ApiTokens::class)->issue($tokenOnlyNoEmail, 'Token Only');
 
         $withEmailDevice = $this->activateInvite($this->issueInvite(Plan::Free, 'su-pastu')['token']);
         $withEmail = $this->accountOf($withEmailDevice);
@@ -175,22 +190,25 @@ class RevokeSessionsCommandTest extends TestCase
         $alreadyRevoked->forceFill(['revoked_at' => $oldRevokedAt])->save();
 
         // Account without email and without active sessions/tokens should not appear in warning.
-        $inactiveNoEmail = Account::query()->create(['plan' => $withEmail->plan]);
+        $inactiveNoEmail = Account::query()->create(['plan' => Plan::Free]);
 
         $this->artisan('ftdsk:revoke-sessions', ['--all' => true])
             ->expectsOutputToContain('2 account(s) have no email and will not be able to sign back in on their own:')
             ->expectsOutputToContain($noEmail->id.' (be-pasto)')
-            ->expectsOutputToContain($noEmailNoSlug->id)
+            ->expectsOutputToContain($tokenOnlyNoEmail->id)
+            ->doesntExpectOutputToContain($withEmail->id)
             ->doesntExpectOutputToContain($inactiveNoEmail->id)
-            ->expectsConfirmation('Revoke 3 active device session(s) and 2 active API token(s) for all accounts?', 'yes')
-            ->expectsOutputToContain('revoked 3 device session(s) and 2 API token(s) for all accounts')
+            ->expectsConfirmation('Revoke 2 active device session(s) and 2 active API token(s) for all accounts?', 'yes')
+            ->expectsOutputToContain('revoked 2 device session(s) and 2 API token(s) for all accounts')
             ->assertSuccessful();
 
         $this->assertSame(0, DeviceSession::query()->whereNull('revoked_at')->count());
         $this->assertSame(0, ApiToken::query()->whereNull('revoked_at')->count());
         $this->assertTrue($alreadyRevoked->fresh()?->revoked_at?->equalTo($oldRevokedAt));
-        $this->assertNotNull($noEmailToken['token']->fresh()?->revoked_at);
-        $this->assertNotNull($withEmailToken['token']->fresh()?->revoked_at);
+        $this->asDevice($noEmailDevice)->get(route('app.albums'))->assertUnauthorized();
+        $this->asDevice($withEmailDevice)->get(route('app.albums'))->assertUnauthorized();
+        $this->withToken($tokenOnlySecret['secret'])->getJson(route('api.v1.me'))->assertUnauthorized();
+        $this->withToken($withEmailToken['secret'])->getJson(route('api.v1.me'))->assertUnauthorized();
 
         $entry = ActionLogEntry::query()->where('action', LoggedAction::SessionsRevoked->value)->sole();
         $this->assertSame(ActorType::Cli, $entry->actor_type);
@@ -198,6 +216,14 @@ class RevokeSessionsCommandTest extends TestCase
         $this->assertNull($entry->target_type);
         $this->assertNull($entry->target_id);
         $this->assertNull($entry->meta);
+
+        // Running --all when nothing is active prints no warning and writes no second log entry.
+        $this->artisan('ftdsk:revoke-sessions', ['--all' => true])
+            ->doesntExpectOutputToContain('have no email')
+            ->expectsConfirmation('Revoke 0 active device session(s) and 0 active API token(s) for all accounts?', 'yes')
+            ->expectsOutputToContain('revoked 0 device session(s) and 0 API token(s) for all accounts')
+            ->assertSuccessful();
+        $this->assertSame(1, ActionLogEntry::query()->where('action', LoggedAction::SessionsRevoked->value)->count());
 
         $this->createAdmin();
         $this->loginAsAdmin();
