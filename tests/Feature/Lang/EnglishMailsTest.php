@@ -12,6 +12,7 @@ use App\Mail\PlanEnding;
 use App\Mail\RawErasing;
 use App\Mail\ReportDecided;
 use App\Mail\VerifyEmail;
+use App\Mail\WithdrawalReceived;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
@@ -43,6 +44,7 @@ class EnglishMailsTest extends TestCase
             'guest-list-submitted' => [fn () => new GuestListSubmitted('Wedding', 'guest@example.com', 12, 20, 'https://ftd.sk/app/albums/1/guests')],
             'plan-ending' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com')],
             'plan-ending-with-raw' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com', ['Wedding'], 90)],
+            'withdrawal-received' => [fn () => new WithdrawalReceived('jonas@example.com (jonas)', 'sub_1', '2026-12-22 09:41:07 (Europe/Vilnius, UTC+02:00)', 'hello@example.com')],
             'raw-erasing' => [fn () => new RawErasing(7, '2027-03-25', ['Wedding'], 'hello@example.com')],
         ];
     }
