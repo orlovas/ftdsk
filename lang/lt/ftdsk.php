@@ -555,6 +555,18 @@ return [
             'wrong' => 'PIN neteisingas.', // RU: PIN неверный.
             'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.', // RU: Слишком много попыток. Повтори через … мин.
             'web' => 'Atsisiųsti „Web size“ be PIN', // RU: Скачать Web size без PIN
+            // PIN langas (pin.js).
+            'title' => 'Atsisiuntimo PIN', // RU: PIN для скачивания
+            'download' => 'Atsisiųsti', // RU: Скачать
+            'checking' => 'Tikrinama…', // RU: Проверяем…
+            'failed' => 'Nepavyko patikrinti. Pabandyk dar kartą.', // RU: Не получилось проверить. Попробуй ещё раз.
+            'expired' => 'Puslapis paseno. Atnaujink jį ir įvesk PIN dar kartą.', // RU: Страница устарела. Обнови её и введи PIN ещё раз.
+            'both_title' => 'Prieš atsisiunčiant', // RU: Перед скачиванием
+            'still_open' => 'Galeriją gali žiūrėti toliau.', // RU: Галерею можно смотреть дальше.
+            'ready_title' => 'Nuotrauka paruošta', // RU: Фото готово
+            'ready_photo' => ':number nuotrauka, originalas', // RU: Фото …, оригинал
+            'ready_save' => 'Išsaugoti', // RU: Сохранить
+            'close' => 'Uždaryti', // RU: Закрыть
         ],
         'closed' => 'Galerija uždaryta: fotografas jos dabar nerodo.',
         'locale' => [

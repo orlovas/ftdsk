@@ -13,6 +13,7 @@ use App\Services\GalleryAccess;
 use App\Services\GuestDownloads;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\DownloadPinScreen;
 use App\Support\FavoritesScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
@@ -42,7 +43,7 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
  */
 class GalleryController extends Controller
 {
-    public function show(Request $request, string $photographer, string $gallery, PreviewStore $previews, GalleryAccess $guests): BaseResponse
+    public function show(Request $request, string $photographer, string $gallery, PreviewStore $previews, GalleryAccess $guests, DownloadPinScreen $pins): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -71,6 +72,7 @@ class GalleryController extends Controller
                 ? GalleryLinks::route('gallery.zip', ['photographer' => $photographer, 'gallery' => $album->slug])
                 : null,
             'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
+            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session(), gallery: true) : null,
         ]));
     }
 
@@ -78,7 +80,7 @@ class GalleryController extends Controller
      * Viena nuotrauka ant juodo fono (D-121), be JS: kaimynai – paprastos nuorodos. Kaimynus duoda tas pats sąrašas
      * kaip tinkleliui, todėl tvarka ir tai, kurios nuotraukos matomos, abiejuose puslapiuose niekada neišsiskiria.
      */
-    public function photo(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests): BaseResponse
+    public function photo(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests, DownloadPinScreen $pins): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
@@ -114,6 +116,7 @@ class GalleryController extends Controller
                 ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
             'favorites' => $guests->acceptsMarks($album, $access) ? FavoritesScreen::config($album, $photographer) : null,
+            'pin' => $access->canDownload() ? $pins->config($album, $photographer, $request->session(), gallery: false) : null,
             // public/js/photo.js: tekstai ir laikas, po kurio naršyklės atsisakymas reiškia „paspaudimas pasibaigė“.
             'script' => [
                 'saving' => __('ftdsk.gallery.saving'),

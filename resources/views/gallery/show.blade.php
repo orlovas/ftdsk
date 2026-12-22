@@ -36,7 +36,7 @@
                     <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</span>
                     <button class="link link--button" type="button" data-slideshow-open hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
                     @if ($zip !== null)
-                        <a class="link" href="{{ $zip }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
+                        <a class="link" href="{{ $zip }}" rel="nofollow"@if ($pin['needs']['zip'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.zip.download') }}</a>
                     @endif
                     @if ($favorites !== null)
                         <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
@@ -168,5 +168,8 @@
         @if ($favorites !== null)
             @include('gallery.partials.favorites', ['page' => 'grid'])
         @endif
+        @isset($pin)
+            @include('gallery.partials.pin-dialog', ['photoNumber' => null])
+        @endisset
     @endif
 @endsection
