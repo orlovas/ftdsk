@@ -48,6 +48,7 @@ use InvalidArgumentException;
  * @property string|null $pdf_sha256
  * @property Carbon $created_at
  * @property-read Account|null $account
+ * @property-read Invoice|null $credits
  */
 class Invoice extends Model
 {
@@ -166,5 +167,15 @@ class Invoice extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * Sąskaita, kurią taiso šis kreditinis dokumentas.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function credits(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'credits_invoice_id');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
+use App\Support\BalanceEntry;
 use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
@@ -11,6 +12,7 @@ use App\Support\CheckoutSessionRequest;
 use App\Support\FirstPayment;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
+use Carbon\CarbonInterface;
 
 /**
  * Vienintelė siena tarp programos ir mokėjimų tiekėjo (D-482): testuose – Tests\Support\FakePaymentGateway, gamyboje –
@@ -64,6 +66,16 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function refundsOfCharge(string $chargeId): ChargeRefunds;
+
+    /**
+     * Stripe balanso judėjimas nuo $from (imtinai) iki $to (neimtinai), nuo seniausio: mokėjimai su mokesčiais, grąžinimai,
+     * išmokėjimai (D-490).
+     *
+     * @return list<BalanceEntry>
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function balanceEntries(CarbonInterface $from, CarbonInterface $to): array;
 
     /**
      * Pirmasis prenumeratos mokėjimas, didesnis už 0; null – dar nemokėta.

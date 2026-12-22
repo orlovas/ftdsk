@@ -7,6 +7,7 @@ use App\Exceptions\PaymentGatewayFailed;
 use App\Services\Billing\StripeInvoice;
 use App\Services\Billing\SubscriptionHandler;
 use App\Services\Billing\WebhookEvent;
+use App\Support\BalanceEntry;
 use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
@@ -15,6 +16,7 @@ use App\Support\FirstPayment;
 use App\Support\StripeRefund;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
@@ -100,17 +102,35 @@ final class StripePaymentGateway implements PaymentGateway
         return is_string($customer) && $customer !== '' ? $customer : null;
     }
 
+    public function balanceEntries(CarbonInterface $from, CarbonInterface $to): array
+    {
+        /** @var list<BalanceEntry> $entries */
+        $entries = $this->stripe('return the balance transactions', function (StripeClient $client) use ($from, $to): array {
+            $entries = [];
+
+            $period = ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp() - 1];
+
+            foreach ($client->balanceTransactions->all(['created' => $period, 'limit' => 100, 'expand' => ['data.source']])->autoPagingIterator() as $row) {
+                $source = Arr::wrap($row->toArray()['source'] ?? null);
+                $id = $source['id'] ?? $source[0] ?? null;
+                // Grąžinimą atpažįsta jo paties id: pagal mokėjimą jis rodytų į sąskaitą, ne į kreditinį dokumentą.
+                $intent = in_array($source['object'] ?? null, ['charge', 'dispute'], true) ? $source['payment_intent'] ?? null : null;
+                $entries[] = new BalanceEntry($row->type, $row->created, $row->amount, $row->fee, $row->net, strtoupper($row->currency),
+                    is_string($id) ? $id : null, self::invoiceOfIntent($client, $intent));
+            }
+
+            return $entries;
+        });
+
+        return array_reverse($entries);
+    }
+
     public function refundsOfCharge(string $chargeId): ChargeRefunds
     {
         /** @var array{invoice: mixed, refunds: list<array<string, mixed>>} $found */
         $found = $this->stripe('return the refunds of the charge', function (StripeClient $client) use ($chargeId): array {
             $intent = $client->charges->retrieve($chargeId)->payment_intent;
-            $invoice = null;
-
-            if (is_string($intent) && $intent !== '') {
-                $payments = $client->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intent], 'limit' => 1])->toArray();
-                $invoice = Arr::get($payments, 'data.0.invoice');
-            }
+            $invoice = self::invoiceOfIntent($client, $intent);
 
             $refunds = [];
 
@@ -122,6 +142,19 @@ final class StripePaymentGateway implements PaymentGateway
         });
 
         return self::chargeRefunds($found['invoice'], $found['refunds']);
+    }
+
+    /** Stripe sąskaita, kurią apmokėjo šis PaymentIntent: naujesnė API jos prie mokėjimo neberašo. */
+    private static function invoiceOfIntent(StripeClient $client, mixed $intent): ?string
+    {
+        if (! is_string($intent) || $intent === '') {
+            return null;
+        }
+
+        $payments = $client->invoicePayments->all(['payment' => ['type' => 'payment_intent', 'payment_intent' => $intent], 'limit' => 1])->toArray();
+        $invoice = Arr::get($payments, 'data.0.invoice');
+
+        return is_string($invoice) ? $invoice : null;
     }
 
     /**

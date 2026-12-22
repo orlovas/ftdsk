@@ -950,6 +950,8 @@ return [
         // Juodraštį nuima tik aiškus „false“: tuščias kintamasis – ne sprendimas. locale – abiejų dokumentų kalba.
         'invoice' => ['series' => 'FTD', 'draft' => env('BILLING_INVOICE_DRAFT', true) !== false, 'locale' => 'lt'],
         'credit_note' => ['series' => 'FTDK'],
+        // Pirmasis mėnuo buhalterijos CSV (D-490): anksčiau mokėjimų nebuvo.
+        'first_month' => '2026-12',
         'number_digits' => 6,
         // Kas tiek minučių sukuriami išduotų dokumentų PDF (ftdsk:invoice-pdfs).
         'pdf_every_minutes' => 5,

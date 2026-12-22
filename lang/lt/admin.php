@@ -20,6 +20,7 @@ return [
         'photos' => 'Nuotraukos', // RU: Фото
         'jobs' => 'Užduotys', // RU: Задачи
         'zip' => 'ZIP', // RU: ZIP
+        'accounting' => 'Buhalterija', // RU: Бухгалтерия
         'log' => 'Žurnalas', // RU: Журнал
         'reports' => 'Pranešimai', // RU: Жалобы (DSA)
     ],
@@ -178,6 +179,7 @@ return [
         'max_file_mb' => 'Vieno failo riba, MB', // RU: Лимит одного файла, МБ
         'max_devices' => 'Įrenginių skaičius', // RU: Число устройств
         'note' => 'Pastaba (kodėl sutarta kitaip; į žurnalą nerašoma)', // RU: Заметка (почему договорились иначе; в журнал не пишется)
+        'referred_by' => 'Atvedė (neprivaloma; matoma mėnesio ataskaitoje, į žurnalą nerašoma)', // RU: Привёл (необязательно; видно в месячном отчёте, в журнал не пишется)
         'submit' => 'Išsaugoti sąlygas', // RU: Сохранить условия
         'saved' => 'Sąlygos išsaugotos.', // RU: Условия сохранены.
         'unchanged' => 'Nieko nepakeista.', // RU: Ничего не изменено.
@@ -192,6 +194,7 @@ return [
             'max_file_mb' => 'Failo riba: skaičius nuo 0,01 iki 999999 MB, ne daugiau kaip 2 skaitmenys po kablelio.', // RU: Лимит файла: число от 0,01 до 999999 МБ, не больше 2 знаков после запятой.
             'max_devices' => 'Įrenginių skaičius: sveikas skaičius nuo 1 iki :max.', // RU: Число устройств: целое от 1 до :max.
             'limits_note' => 'Pastaba: ne daugiau kaip 200 ženklų.', // RU: Заметка: не больше 200 знаков.
+            'referred_by' => 'Atvedė: ne daugiau kaip 100 ženklų.', // RU: Привёл: не больше 100 знаков.
         ],
         'file_too_big' => 'Failas turi tilpti į vieną ZIP dalį: mažiau nei :mb MB.', // RU: Файл должен помещаться в одну часть ZIP: не больше N МБ.
     ],
@@ -201,6 +204,53 @@ return [
         'submit' => 'Nuimti ginčo žymą', // RU: Снять метку спора
         'cleared' => 'Ginčo žyma nuimta.', // RU: Метка спора снята.
         'unchanged' => 'Ginčo žymos nėra.', // RU: Метки спора нет.
+    ],
+    'accounting' => [
+        'title' => 'Buhalterija', // RU: Бухгалтерия
+        'hint' => 'Mėnesio CSV: sąskaitos, kreditiniai dokumentai, Stripe mokesčiai ir išmokėjimai. Mėnuo – Vilniaus laiku. Faile yra pirkėjų rekvizitai.', // RU: CSV за месяц: счета, кредитные документы, комиссии и выплаты Stripe. Месяц — по Вильнюсу. В файле реквизиты покупателей.
+        'month' => 'Mėnuo (YYYY-MM)', // RU: Месяц
+        'submit' => 'Atsisiųsti CSV', // RU: Скачать CSV
+        'owner_only' => 'Failą gali atsisiųsti tik savininkas.', // RU: Файл может скачать только владелец.
+        'bad_month' => 'Pasirinkite mėnesį iki dabartinio.', // RU: Выберите месяц не позже текущего.
+        'stripe_failed' => 'Stripe neatsakė, todėl failas nesukurtas. Pabandykite vėliau.', // RU: Stripe не ответил, файл не создан. Попробуйте позже.
+        // Stulpelių tvarka – AccountingCsv.
+        'columns' => [
+            'Eilutė', // RU: Строка (вид)
+            'Data', // RU: Дата
+            'Dokumentas', // RU: Документ
+            'Taiso dokumentą', // RU: Исправляет документ
+            'Pirkėjas', // RU: Покупатель
+            'Įmonės kodas', // RU: Код фирмы
+            'PVM kodas', // RU: Код PVM
+            'Adresas', // RU: Адрес
+            'Šalis', // RU: Страна
+            'Laikotarpis nuo', // RU: Период с
+            'Laikotarpis iki', // RU: Период по
+            'Suma be PVM', // RU: Сумма без PVM
+            'PVM', // RU: PVM
+            'Suma', // RU: Сумма
+            'Stripe suma', // RU: Сумма Stripe
+            'Stripe mokestis', // RU: Комиссия Stripe
+            'Stripe į balansą', // RU: На баланс Stripe
+            'Valiuta', // RU: Валюта
+            'Stripe ID', // RU: Stripe ID
+            'Atvedė', // RU: Привёл
+        ],
+        // Stripe balanso eilutės tipas; nežinomas rodomas kaip Stripe jį vadina.
+        'stripe' => [
+            'charge' => 'mokėjimas', // RU: платёж
+            'payment' => 'mokėjimas', // RU: платёж
+            'refund' => 'grąžinimas', // RU: возврат
+            'payment_refund' => 'grąžinimas', // RU: возврат
+            'payout' => 'išmokėjimas į banką', // RU: выплата в банк
+            'payout_failure' => 'nepavykęs išmokėjimas', // RU: неудавшаяся выплата
+            'payout_cancel' => 'atšauktas išmokėjimas', // RU: отменённая выплата
+            'refund_failure' => 'nepavykęs grąžinimas', // RU: неудавшийся возврат
+            'adjustment' => 'ginčas arba koregavimas', // RU: спор или корректировка
+            'stripe_fee' => 'atskiras mokestis', // RU: отдельная комиссия
+            'stripe_fx_fee' => 'valiutos keitimo mokestis', // RU: комиссия за обмен валюты
+            'tax_fee' => 'mokestis nuo Stripe paslaugų', // RU: налог на услуги Stripe
+        ],
     ],
     'export' => [
         'title' => 'Visų albumų eksportas', // RU: Выгрузка всех альбомов

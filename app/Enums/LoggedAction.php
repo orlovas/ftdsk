@@ -17,6 +17,8 @@ enum LoggedAction: string
     case StepUpFailed = 'step_up_failed';
     // Administratorius išdavė kvietimą (W3, D-209); taikinys – kvietimas, meta: plan, valid_days. Nuoroda nerašoma.
     case InviteIssued = 'invite_issued';
+    // Operatorius atsisiuntė mėnesio CSV buhalterijai (D-490); taikinys – jis pats, meta: month.
+    case AccountingExported = 'accounting_exported';
     // Administratorius išsiuntė prisijungimo nuorodą į išsaugotą paskyros el. paštą (W4, D-204); taikinys – paskyra, be meta.
     case LoginLinkSent = 'login_link_sent';
     // Administratorius paprašė pakeisti paskyros el. paštą (W5a, D-208); taikinys – paskyra, be meta (adresas nerašomas).
@@ -34,7 +36,7 @@ enum LoggedAction: string
     // Pasibaigė ftdsk+ galiojimas, paskyra perkelta į Free (D-327, LIM2); veikėjas – komanda, taikinys – paskyra, be meta.
     case PlanExpired = 'plan_expired';
     // Administratorius pakeitė paskyros sąlygas (LIM3, D-326); taikinys – paskyra, meta: tik pakeisti laukai
-    // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
+    // (plan, plan_until, quota_bytes, max_file_bytes, max_devices, note_changed, referred_changed). Pastabos tekstas nerašomas (laisvas tekstas, WP-10).
     case AccountTermsChanged = 'account_terms_changed';
     // Operatorius nuėmė ginčo žymą (D-495); taikinys – paskyra, be meta.
     case DisputeCleared = 'dispute_cleared';

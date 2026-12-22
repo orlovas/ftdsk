@@ -135,6 +135,11 @@
             @error('limits_note')
                 <p class="error" role="alert">{{ $message }}</p>
             @enderror
+            <label class="label" for="terms-referred">{{ __('admin.terms.referred_by') }}</label>
+            <input class="field" id="terms-referred" name="referred_by" type="text" maxlength="100" value="{{ old('referred_by', $terms['referred_by']) }}" autocomplete="off">
+            @error('referred_by')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
             @include('admin._step_up', ['id' => 'terms-code'])
             <button class="button" type="submit">{{ __('admin.terms.submit') }}</button>
         </form>

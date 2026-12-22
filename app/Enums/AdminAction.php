@@ -27,6 +27,8 @@ enum AdminAction: string
     case ClearDispute = 'clear_dispute';
     // D-452: pradėti visų albumų eksportą uždarant paslaugą ar nutraukiant sutartį.
     case RequestExport = 'request_export';
+    // D-490: mėnesio CSV buhalterijai – jame pirkėjų rekvizitai.
+    case ExportAccounting = 'export_accounting';
 
     /**
      * owner gali viską, support – tik išsiųsti prisijungimo nuorodą (D-204).
@@ -36,7 +38,7 @@ enum AdminAction: string
         // Ir čia match be default: naujo atvejio teisės nustatomos aiškiai.
         return match ($this) {
             self::SendLoginLink => true,
-            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport => $role === AdminRole::Owner,
+            self::IssueInvite, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport, self::ExportAccounting => $role === AdminRole::Owner,
         };
     }
 
@@ -47,7 +49,7 @@ enum AdminAction: string
     public function needsStepUp(): bool
     {
         return match ($this) {
-            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport => true,
+            self::IssueInvite, self::SendLoginLink, self::ChangeEmail, self::BlockAlbum, self::UnblockAlbum, self::ChangeTerms, self::ClearDispute, self::RequestExport, self::ExportAccounting => true,
         };
     }
 }

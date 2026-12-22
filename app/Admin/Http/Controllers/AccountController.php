@@ -32,7 +32,7 @@ final class AccountController
     public function __invoke(Request $request, ActionLog $log, AccountExports $exports, string $id): View
     {
         $account = Account::query()
-            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'bytes_originals', 'payment_disputed_at'])
+            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'referred_by', 'bytes_originals', 'payment_disputed_at'])
             ->findOrFail($id);
 
         // Peržiūra – iškart po taikinio užkrovimo, prieš kitus duomenis (brifo 12 taisyklė, D-205).
@@ -110,6 +110,7 @@ final class AccountController
                 'max_file_mb' => AccountTerms::units($account->max_file_bytes, AccountTerms::BYTES_PER_MB),
                 'max_devices' => $account->max_devices,
                 'limits_note' => $account->limits_note ?? '',
+                'referred_by' => $account->referred_by ?? '',
             ],
             'effectiveLimits' => [
                 'plan' => $account->effectivePlan()->value,
