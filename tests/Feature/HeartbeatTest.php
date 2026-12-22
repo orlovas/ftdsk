@@ -101,6 +101,51 @@ class HeartbeatTest extends TestCase
         );
     }
 
+    #[DataProvider('nonHttpsUrls')]
+    public function test_a_non_https_heartbeat_url_is_skipped_and_logged_without_the_url(mixed $url): void
+    {
+        Http::fake();
+        config(['ftdsk.heartbeat.scheduler_url' => $url]);
+        Log::spy();
+
+        $this->finish($this->event('heartbeat'), 0);
+
+        Http::assertNothingSent();
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context): bool => $context === ['heartbeat' => 'scheduler_url']
+                && ! str_contains($message, 'secret-uuid')
+                && ! str_contains($message, 'hc-ping.com')
+        );
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function nonHttpsUrls(): array
+    {
+        return [
+            'http' => ['http://hc-ping.com/secret-uuid'],
+            'padded http' => ['  http://hc-ping.com/secret-uuid  '],
+            'ftp' => ['ftp://hc-ping.com/secret-uuid'],
+            'missing scheme' => ['hc-ping.com/secret-uuid'],
+            'https without host' => ['https://'],
+            'https triple slash' => ['https:///secret-uuid'],
+            'https port only' => ['https://:443'],
+            'non-string' => [123],
+        ];
+    }
+
+    public function test_an_uppercase_https_heartbeat_url_is_still_sent(): void
+    {
+        Http::fake(['*' => Http::response('OK')]);
+        config(['ftdsk.heartbeat.scheduler_url' => '  HTTPS://hc-ping.com/Ok  ']);
+
+        $this->finish($this->event('heartbeat'), 0);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && $request->url() === 'https://hc-ping.com/Ok');
+    }
+
     public function test_the_scheduler_heartbeat_fails_without_the_database_and_then_does_not_ping(): void
     {
         Http::fake();

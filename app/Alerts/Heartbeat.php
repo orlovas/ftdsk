@@ -21,8 +21,17 @@ final class Heartbeat
             return;
         }
 
+        $url = is_string($url) ? trim($url) : '';
+        $parts = parse_url($url);
+
+        if ($parts === false || strtolower($parts['scheme'] ?? '') !== 'https' || ($parts['host'] ?? '') === '') {
+            Log::warning('Heartbeat URL must use https://.', ['heartbeat' => $setting]);
+
+            return;
+        }
+
         try {
-            Http::timeout((int) config('ftdsk.heartbeat.timeout_seconds'))->get((string) $url)->throw();
+            Http::timeout((int) config('ftdsk.heartbeat.timeout_seconds'))->get($url)->throw();
         } catch (Throwable $exception) {
             Log::warning('Heartbeat ping failed.', ['heartbeat' => $setting, 'error' => $exception::class]);
         }
