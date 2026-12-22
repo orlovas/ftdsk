@@ -20,7 +20,7 @@ use RuntimeException;
  * Išduotos sąskaitos ar kreditinio dokumento PDF (D-276, D-459, D-500): lietuviškai, vieną kartą, į privačią saugyklą. Viskas,
  * ką jis rodo, imama iš eilutės `invoices` ir pardavėjo rekvizitų konfigūracijoje; profilis nebeskaitomas.
  *
- * Kreditinio dokumento suma duomenų bazėje teigiama (D-478), minusas atsiranda tik čia (D-505).
+ * Kreditinio dokumento suma duomenų bazėje teigiama (D-478), minusas atsiranda tik rodant (Invoice::signedCents, D-505).
  */
 final class InvoicePdf
 {

@@ -131,7 +131,7 @@
         </form>
     @endif
 
-    @if ($invoices !== [])
-        @include('app._billing-invoices')
+    @if ($hasInvoices)
+        <p><a class="link" href="{{ route('app.billing.invoices') }}">{{ __('invoice.list.title') }}</a></p>
     @endif
 @endsection

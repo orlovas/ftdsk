@@ -21,20 +21,33 @@ final class SendInvoice implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    public int $tries = 3;
+    public int $tries = 6;
 
-    public int $backoff = 60;
+    /** Toje pačioje eilėje – prisijungimo laiškai: pakibusi saugykla jų ilgiau nestabdo. */
+    public int $timeout = 30;
 
     public function __construct(public readonly string $invoiceId)
     {
         $this->onQueue((string) config('ftdsk.login.mail_queue'));
     }
 
+    /**
+     * Kartu apie 5 val.: trumpas saugyklos ar pašto sutrikimas neturi reikalauti žmogaus.
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [60, 300, 900, 3600, 14400];
+    }
+
     /** Visi bandymai nepavyko: dokumentas kabinete yra, bet laiškas pažadėtas (ToS 5.7). */
     public function failed(): void
     {
+        $number = Invoice::query()->whereKey($this->invoiceId)->value('full_number') ?? $this->invoiceId;
+
         app(AlertSender::class)->send(
-            'ftdsk: invoice '.$this->invoiceId.' was not emailed. See failed_jobs; after fixing the cause run php artisan queue:retry.',
+            'ftdsk: invoice '.$number.' was not emailed. See failed_jobs; after fixing the cause run php artisan queue:retry.',
             'Undelivered invoice alert not delivered.',
             ['invoice' => $this->invoiceId],
         );
@@ -44,10 +57,10 @@ final class SendInvoice implements ShouldQueue
     {
         $invoice = Invoice::query()->with('account')->findOrFail($this->invoiceId);
         // Paskyros gali nebebūti (D-480): tada – adresas iš paties dokumento.
-        $to = $invoice->account?->email === null ? $invoice->buyer_email : $invoice->account;
+        $to = $invoice->account->email ?? $invoice->buyer_email;
 
         if ($to === '') {
-            return;
+            throw new RuntimeException('No address for the invoice: '.$invoice->id);
         }
 
         $pdf = stream_get_contents($store->read((string) $invoice->pdf_path));
@@ -56,7 +69,7 @@ final class SendInvoice implements ShouldQueue
             throw new RuntimeException('The stored PDF differs from the issued one: '.$invoice->id);
         }
 
-        // Paskyrai laiškas eina jos kalba (Account::preferredLocale); pats dokumentas visada lietuviškas.
-        Mail::to($to)->send(new InvoiceIssued($invoice->kind, $invoice->full_number, $pdf));
+        // Laiškas – paskyros kalba; pats dokumentas visada lietuviškas.
+        Mail::to($to)->locale($invoice->account?->preferredLocale())->send(new InvoiceIssued($invoice->kind, $invoice->full_number, $pdf));
     }
 }

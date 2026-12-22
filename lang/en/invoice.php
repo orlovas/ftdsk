@@ -33,17 +33,18 @@ return [
     'list' => [
         'title' => 'Invoices',
         'about' => ':title, :date, :amount',
+        'empty' => 'No invoices yet.',
         'preparing' => 'Being prepared',
         'download' => 'Download PDF',
     ],
     'mail' => [
         'invoice' => [
             'subject' => 'ftdsk+ invoice :number',
-            'text' => 'We have received your payment. Invoice :number is attached (in Lithuanian). You can also find it any time in your account, under ftdsk+.',
+            'text' => 'We have received your payment. Invoice :number is attached (in Lithuanian). All your invoices: :url',
         ],
         'credit_note' => [
             'subject' => 'ftdsk+ credit note :number',
-            'text' => 'We are refunding the money to your card. Credit note :number is attached (in Lithuanian). You can also find it any time in your account, under ftdsk+.',
+            'text' => 'We are refunding the money to your card. Credit note :number is attached (in Lithuanian). All your invoices: :url',
         ],
     ],
 ];

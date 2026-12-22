@@ -34,17 +34,18 @@ return [
     'list' => [
         'title' => 'Sąskaitos', // RU: Счета
         'about' => ':title, :date, :amount', // RU: вид документа, дата, сумма
+        'empty' => 'Sąskaitų dar nėra.', // RU: Счетов пока нет.
         'preparing' => 'Ruošiama', // RU: Готовится
         'download' => 'Atsisiųsti PDF', // RU: Скачать PDF
     ],
     'mail' => [
         'invoice' => [
             'subject' => 'ftdsk+ sąskaita :number', // RU: Счёт ftdsk+ …
-            'text' => 'Mokėjimą gavome. Sąskaita :number – priede. Ją bet kada rasi ir kabinete, skiltyje ftdsk+.', // RU: Оплату получили. Счёт … — во вложении. Он всегда есть и в кабинете, в разделе ftdsk+.
+            'text' => 'Mokėjimą gavome. Sąskaita :number – priede. Visos sąskaitos kabinete: :url', // RU: Оплату получили. Счёт … — во вложении. Все документы в кабинете: адрес.
         ],
         'credit_note' => [
             'subject' => 'ftdsk+ kreditinis dokumentas :number', // RU: Кредитный документ ftdsk+ …
-            'text' => 'Pinigus grąžiname į mokėjimo kortelę. Kreditinis dokumentas :number – priede. Jį bet kada rasi ir kabinete, skiltyje ftdsk+.', // RU: Деньги возвращаем на карту. Кредитный документ … — во вложении. Он всегда есть и в кабинете, в разделе ftdsk+.
+            'text' => 'Pinigus grąžiname į mokėjimo kortelę. Kreditinis dokumentas :number – priede. Visi dokumentai kabinete: :url', // RU: Деньги возвращаем на карту. Кредитный документ … — во вложении. Все документы в кабинете: адрес.
         ],
     ],
 ];

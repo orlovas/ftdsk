@@ -187,7 +187,8 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
     Route::get('/billing', [BillingController::class, 'show'])->name('app.billing');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:billing-checkout')->name('app.billing.checkout');
     Route::get('/billing/return', [BillingController::class, 'returned'])->name('app.billing.return');
-    // Sąskaitos PDF (ToS 5.7): tik savo; valdiklis nukreipia į pasirašytą saugyklos adresą.
+    // Sąskaitos (ToS 5.7): tik savo; veikia ir išjungus pirkimą; PDF – per pasirašytą saugyklos adresą.
+    Route::get('/billing/invoices', [InvoiceController::class, 'index'])->name('app.billing.invoices');
     Route::get('/billing/invoices/{invoice}', [InvoiceController::class, 'show'])->middleware('throttle:signed-links')->name('app.billing.invoice');
     // Prenumeratos kabinetas: atšaukti, tęsti, kortelė, mėnuo ↔ metai. Tos pačios vėliavos ir užklausų riba kaip pirkimas; planą keičia tik atsisakymas per 14 dienų.
     Route::post('/billing/cancel', [BillingSubscriptionController::class, 'cancel'])->middleware('throttle:billing-checkout')->name('app.billing.cancel');

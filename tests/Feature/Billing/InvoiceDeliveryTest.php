@@ -8,6 +8,7 @@ use App\Mail\InvoiceIssued;
 use App\Models\Account;
 use App\Models\Invoice;
 use App\Storage\OriginalStore;
+use App\Storage\OriginalStoreUnavailable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -89,15 +90,51 @@ class InvoiceDeliveryTest extends TestCase
         Mail::assertNothingSent();
         $channel = app(AlertChannel::class);
         $this->assertInstanceOf(FakeAlertChannel::class, $channel);
-        $this->assertStringContainsString($invoice->id.' was not emailed', $channel->messages[0]);
+        $this->assertStringContainsString($invoice->full_number.' was not emailed', $channel->messages[0]);
         $this->assertStringNotContainsString('ona@example.test', $channel->messages[0]);
+    }
+
+    public function test_without_any_address_the_job_fails_loudly(): void
+    {
+        $this->account->forceFill(['email' => null])->save();
+        InvoiceFixtures::invoice($this->account, ['buyer_email' => '']);
+        $this->createPdfs();
+
+        $this->expectExceptionMessage('No address for the invoice');
+        $this->letters();
+    }
+
+    public function test_the_letter_keeps_the_account_language_when_the_address_comes_from_the_document(): void
+    {
+        $this->account->forceFill(['email' => null, 'locale' => 'en'])->save();
+        InvoiceFixtures::invoice($this->account, ['buyer_email' => 'ona@example.test']);
+        $this->createPdfs();
+
+        $this->assertSame('en', $this->letters()[0]->locale);
+    }
+
+    public function test_when_the_storage_is_down_nothing_is_sent_and_the_job_retries_for_hours(): void
+    {
+        InvoiceFixtures::invoice($this->account);
+        $this->createPdfs();
+        $this->store->down = true;
+        Mail::fake();
+        $job = Queue::pushed(SendInvoice::class)->sole();
+
+        $this->assertThrows(fn () => $job->handle($this->store), OriginalStoreUnavailable::class);
+        Mail::assertNothingSent();
+        $this->assertCount($job->tries - 1, $job->backoff());
+        $this->assertGreaterThan(3 * 3600, array_sum($job->backoff()));
     }
 
     // ------------------------------------------------------------ kabinetas
 
     public function test_the_page_lists_own_documents_and_the_link_leads_to_a_signed_address(): void
     {
-        $this->page()->assertDontSee(__('invoice.list.title'));
+        $this->page()->assertSee(__('invoice.list.empty'));
+        foreach (['app.billing', 'app.profile'] as $route) {
+            $this->asDevice($this->device)->get(route($route))->assertOk()->assertDontSee(route('app.billing.invoices'), false);
+        }
 
         [$invoice, $credit] = $this->documents();
         $this->page()->assertSee(__('invoice.list.title'))->assertSee(__('invoice.list.preparing'));
@@ -106,6 +143,10 @@ class InvoiceDeliveryTest extends TestCase
         $this->page()->assertSeeInOrder(['FTDK-000001', "−5,00\u{a0}€", 'FTD-000001', "19,90\u{a0}€"])
             ->assertDontSee(__('invoice.list.preparing'))
             ->assertSee(route('app.billing.invoice', ['invoice' => $credit->id]), false);
+
+        foreach (['app.billing', 'app.profile'] as $route) {
+            $this->asDevice($this->device)->get(route($route))->assertOk()->assertSee(route('app.billing.invoices'), false);
+        }
 
         $response = $this->download($invoice)->assertRedirect();
         $location = (string) $response->headers->get('Location');
@@ -128,14 +169,20 @@ class InvoiceDeliveryTest extends TestCase
         $this->assertSame(0, $this->store->downloadUrlsIssued);
     }
 
-    public function test_a_document_without_a_pdf_and_a_closed_billing_answer_not_found(): void
+    public function test_a_document_without_a_pdf_answers_not_found(): void
+    {
+        $this->download(InvoiceFixtures::invoice($this->account))->assertNotFound();
+    }
+
+    public function test_issued_documents_stay_available_when_buying_is_switched_off(): void
     {
         $invoice = InvoiceFixtures::invoice($this->account);
-        $this->download($invoice)->assertNotFound();
-
         $this->createPdfs();
         config(['ftdsk.billing.enabled' => false]);
-        $this->download($invoice)->assertNotFound();
+
+        $this->page()->assertSee($invoice->full_number);
+        $this->download($invoice)->assertRedirect();
+        $this->assertStringContainsString(route('app.billing.invoices'), $this->letters()[0]->render());
     }
 
     // ------------------------------------------------------------ pagalbininkai
@@ -175,7 +222,7 @@ class InvoiceDeliveryTest extends TestCase
      */
     private function page(): TestResponse
     {
-        return $this->asDevice($this->device)->get(route('app.billing'))->assertOk();
+        return $this->asDevice($this->device)->get(route('app.billing.invoices'))->assertOk();
     }
 
     /**

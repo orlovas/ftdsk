@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\CurrentDevice;
 use App\Models\Account;
+use App\Models\Invoice;
 use App\Services\AlbumPublisher;
 use App\Support\AccountEmail;
 use App\Support\PlainText;
@@ -49,7 +50,9 @@ class AccountController extends Controller
     /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121). */
     public function profile(Request $request): View
     {
-        return view('app.profile', ['account' => CurrentDevice::of($request)->account]);
+        $account = CurrentDevice::of($request)->account;
+
+        return view('app.profile', ['account' => $account, 'hasInvoices' => Invoice::query()->where('account_id', $account->id)->exists()]);
     }
 
     /**
