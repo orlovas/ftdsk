@@ -26,6 +26,7 @@ class RateLimitsTest extends TestCase
             'login link activation' => ['login.activate', 'throttle:10,1'],
             'original download' => ['gallery.photo.download', 'throttle:signed-links'],
             'zip part download' => ['gallery.zip.download', 'throttle:signed-links'],
+            'invoice download' => ['app.billing.invoice', 'throttle:signed-links'],
             'upload links' => ['app.albums.uploads.open', 'throttle:upload-links'],
         ];
     }

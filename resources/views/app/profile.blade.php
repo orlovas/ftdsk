@@ -23,4 +23,8 @@
         @include('app._profile-field', ['name' => 'booking_url', 'inputmode' => 'url', 'label' => __('ftdsk.profile.booking'), 'hint' => __('ftdsk.profile.booking_hint')])
         <button class="button" type="submit">{{ __('ftdsk.profile.save') }}</button>
     </form>
+
+    @if ($hasInvoices)
+        <p><a class="link" href="{{ route('app.billing.invoices') }}">{{ __('invoice.list.title') }}</a></p>
+    @endif
 @endsection

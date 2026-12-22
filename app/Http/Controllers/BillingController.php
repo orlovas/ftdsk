@@ -77,6 +77,7 @@ class BillingController extends Controller implements HasMiddleware
             ]),
             'profile' => BillingProfile::query()->find($account->id),
             'countries' => $this->countries($locale),
+            'hasInvoices' => $account->invoices()->exists(),
         ]);
     }
 

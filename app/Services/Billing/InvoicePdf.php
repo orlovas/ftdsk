@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Enums\InvoiceKind;
+use App\Jobs\SendInvoice;
 use App\Models\Invoice;
 use App\Storage\InvoiceKey;
 use App\Storage\OriginalStore;
@@ -19,7 +20,7 @@ use RuntimeException;
  * Išduotos sąskaitos ar kreditinio dokumento PDF (D-276, D-459, D-500): lietuviškai, vieną kartą, į privačią saugyklą. Viskas,
  * ką jis rodo, imama iš eilutės `invoices` ir pardavėjo rekvizitų konfigūracijoje; profilis nebeskaitomas.
  *
- * Kreditinio dokumento suma duomenų bazėje teigiama (D-478), minusas atsiranda tik čia (D-505).
+ * Kreditinio dokumento suma duomenų bazėje teigiama (D-478), minusas atsiranda tik rodant (Invoice::signedCents, D-505).
  */
 final class InvoicePdf
 {
@@ -56,6 +57,9 @@ final class InvoicePdf
             $key = new InvoiceKey($locked);
             $this->store->writeInvoice($key, $path);
             $locked->attachPdf($key->value, hash('sha256', $pdf));
+
+            // Toje pačioje transakcijoje (eilė – duomenų bazėje): PDF prisegamas kartą, todėl ir laiškas vienas.
+            SendInvoice::dispatch($locked->id);
         });
     }
 
@@ -100,9 +104,9 @@ final class InvoicePdf
             'draft' => $this->draft(),
             'seller' => $this->seller(),
             'country' => Locale::getDisplayRegion('-'.$invoice->buyer_country, $locale),
-            'issued' => $this->date($invoice),
-            'originalIssued' => $original === null ? null : $this->date($original),
-            'amount' => Euro::exact($credit ? -$invoice->amount_gross : $invoice->amount_gross, $locale),
+            'issued' => $invoice->issuedOn(),
+            'originalIssued' => $original?->issuedOn(),
+            'amount' => Euro::exact($invoice->signedCents(), $locale),
         ]);
     }
 
@@ -132,11 +136,5 @@ final class InvoicePdf
         }
 
         return $seller;
-    }
-
-    /** Išrašymo diena – žmogaus, ne UTC. */
-    private function date(Invoice $invoice): string
-    {
-        return $invoice->issued_at->copy()->setTimezone((string) config('ftdsk.display_timezone'))->format('Y-m-d');
     }
 }

@@ -130,4 +130,8 @@
             <button class="button" type="submit">{{ __('billing.submit') }}</button>
         </form>
     @endif
+
+    @if ($hasInvoices)
+        <p><a class="link" href="{{ route('app.billing.invoices') }}">{{ __('invoice.list.title') }}</a></p>
+    @endif
 @endsection

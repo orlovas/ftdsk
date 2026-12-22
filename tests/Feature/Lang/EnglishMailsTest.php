@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Lang;
 
+use App\Enums\InvoiceKind;
 use App\Enums\ReportStatus;
 use App\Mail\AlbumBlocked;
 use App\Mail\EmailChanged;
 use App\Mail\EmailChangeLink;
 use App\Mail\GuestListSubmitted;
+use App\Mail\InvoiceIssued;
 use App\Mail\LoginLink;
 use App\Mail\PlanEnding;
 use App\Mail\RawErasing;
@@ -38,6 +40,8 @@ class EnglishMailsTest extends TestCase
             'email-change-link' => [fn () => new EmailChangeLink('https://ftd.sk/email/abc', 24)],
             'email-changed' => [fn () => new EmailChanged],
             'verify-email' => [fn () => new VerifyEmail('https://ftd.sk/login/abc', 15)],
+            'invoice' => [fn () => new InvoiceIssued(InvoiceKind::Invoice, 'FTD-000001', '%PDF-')],
+            'credit-note' => [fn () => new InvoiceIssued(InvoiceKind::CreditNote, 'FTDK-000001', '%PDF-')],
             'album-blocked' => [fn () => new AlbumBlocked('Wedding', 'https://ftd.sk/jonas/wedding', Carbon::parse('2026-12-18 10:00:00'), 'copyright; basis - notice')],
             'report-decided-actioned' => [fn () => new ReportDecided('https://ftd.sk/jonas/wedding', ReportStatus::Actioned, 'copyright')],
             'report-decided-rejected' => [fn () => new ReportDecided('https://ftd.sk/jonas/wedding', ReportStatus::Rejected, 'not illegal')],

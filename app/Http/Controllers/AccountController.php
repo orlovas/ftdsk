@@ -49,7 +49,9 @@ class AccountController extends Controller
     /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121). */
     public function profile(Request $request): View
     {
-        return view('app.profile', ['account' => CurrentDevice::of($request)->account]);
+        $account = CurrentDevice::of($request)->account;
+
+        return view('app.profile', ['account' => $account, 'hasInvoices' => $account->invoices()->exists()]);
     }
 
     /**
