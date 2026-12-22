@@ -10,6 +10,7 @@ use App\Services\ActionLog;
 use App\Services\AdminTotp;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -60,7 +61,10 @@ final class AuthorizeAdminAction
             throw new LogicException('AuthorizeAdminAction runs only after AuthenticateAdmin.');
         }
 
-        abort_unless($action->allows($admin->role), 403);
+        if (! $action->allows($admin->role)) {
+            Log::warning('access.admin_role_refused', ['admin' => $admin->getKey(), 'action' => $action->value]);
+            abort(403);
+        }
 
         if ($action->needsStepUp()) {
             $this->stepUp($request, $admin, $action);
@@ -76,7 +80,7 @@ final class AuthorizeAdminAction
         $failures = RateLimiter::hit($key, 60 * (int) config('ftdsk.admin.step_up_lockout_minutes'));
 
         if ($failures > $limit) {
-            $this->refuse();
+            $this->refuse($admin, $action);
         }
 
         if ($this->totp->consume($admin, AdminTotp::codeFrom($request->input('code')))) {
@@ -95,11 +99,13 @@ final class AuthorizeAdminAction
         $this->log->admin($request, $admin, LoggedAction::StepUpFailed, null, $meta);
         defer(fn () => $this->alerts->stepUpFailed(), always: true);
 
-        $this->refuse();
+        $this->refuse($admin, $action);
     }
 
-    private function refuse(): never
+    private function refuse(Admin $admin, AdminAction $action): never
     {
+        Log::warning('access.admin_code_refused', ['admin' => $admin->getKey(), 'action' => $action->value]);
+
         throw ValidationException::withMessages(['code' => __('admin.step_up.failed')]);
     }
 }

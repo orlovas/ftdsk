@@ -8,6 +8,7 @@ use App\Support\DownloadPinScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,7 @@ final class GalleryPinController extends GalleryController
         $back = GalleryLinks::route('gallery.show', $address);
         $wantsZip = Str::before($this->intended($request, $back), '?') === GalleryLinks::route('gallery.zip', $address);
 
-        return $this->noindex(response()->view('gallery.pin', [
+        return $this->guestPage($album, response()->view('gallery.pin', [
             'album' => $album,
             'action' => GalleryLinks::route('gallery.pin.check', $address),
             'back' => $back,
@@ -64,6 +65,8 @@ final class GalleryPinController extends GalleryController
         $pin = $request->post('pin');
 
         if (! is_string($pin) || ! $guests->unlockDownloads($album, $request->session(), $pin)) {
+            Log::warning('access.gallery_pin_wrong', ['album' => $album->id]);
+
             return $this->rejected($request, $form, 'pin_wrong', (string) __('ftdsk.gallery.pin.wrong'), 422);
         }
 

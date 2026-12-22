@@ -7,6 +7,7 @@ use App\Http\CurrentApiToken;
 use App\Services\ApiTokens;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -24,6 +25,11 @@ final class AuthenticateApiToken
         $token = $this->tokens->authenticate($request->bearerToken());
 
         if ($token === null) {
+            // Užklausa be tokeno – ne atmestas tokenas, jos nerašome.
+            if (! empty($request->bearerToken())) {
+                Log::warning('access.api_token_refused');
+            }
+
             return ApiError::json('unauthorized', 401);
         }
 
