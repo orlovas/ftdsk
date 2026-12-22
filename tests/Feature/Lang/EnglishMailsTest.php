@@ -39,14 +39,14 @@ class EnglishMailsTest extends TestCase
             'email-change-link' => [fn () => new EmailChangeLink('https://ftd.sk/email/abc', 24)],
             'email-changed' => [fn () => new EmailChanged],
             'verify-email' => [fn () => new VerifyEmail('https://ftd.sk/login/abc', 15)],
+            'invoice' => [fn () => new InvoiceIssued(InvoiceKind::Invoice, 'FTD-000001', '%PDF-')],
+            'credit-note' => [fn () => new InvoiceIssued(InvoiceKind::CreditNote, 'FTDK-000001', '%PDF-')],
             'album-blocked' => [fn () => new AlbumBlocked('Wedding', 'https://ftd.sk/jonas/wedding', Carbon::parse('2026-12-18 10:00:00'), 'copyright; basis - notice')],
             'report-decided-actioned' => [fn () => new ReportDecided('https://ftd.sk/jonas/wedding', ReportStatus::Actioned, 'copyright')],
             'report-decided-rejected' => [fn () => new ReportDecided('https://ftd.sk/jonas/wedding', ReportStatus::Rejected, 'not illegal')],
             'guest-list-submitted' => [fn () => new GuestListSubmitted('Wedding', 'guest@example.com', 12, 20, 'https://ftd.sk/app/albums/1/guests')],
             'plan-ending' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com')],
             'plan-ending-with-raw' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com', ['Wedding'], 90)],
-            'invoice' => [fn () => new InvoiceIssued(InvoiceKind::Invoice, 'FTD-000001', '%PDF-')],
-            'credit-note' => [fn () => new InvoiceIssued(InvoiceKind::CreditNote, 'FTDK-000001', '%PDF-')],
             'raw-erasing' => [fn () => new RawErasing(7, '2027-03-25', ['Wedding'], 'hello@example.com')],
         ];
     }
