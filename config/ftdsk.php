@@ -938,6 +938,8 @@ return [
         ],
         // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).
         'grace_days' => 15,
+        // Vartotojas gali atsisakyti per tiek dienų nuo pirmo mokėjimo (D-463, ToS 12.1): įstatymo terminas, netrumpinti.
+        'withdrawal_days' => 14,
         // Metiniam prenumeratoriui priminimas apie pratęsimą išeina likus tiek dienų iki plan_until (D-292); turi būti iš plan.notice_days.
         'renewal_reminder_days' => 30,
         // Kainos garantija pakviestiems (D-269, D-481): nustatoma migracija esamiems ir aktyvuojant naują pakvietimą su ftdsk+.

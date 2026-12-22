@@ -8,6 +8,7 @@ use App\Support\CardUpdateRequest;
 use App\Support\ChargeRefunds;
 use App\Support\CheckoutRedirect;
 use App\Support\CheckoutSessionRequest;
+use App\Support\FirstPayment;
 use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
 
@@ -63,6 +64,21 @@ interface PaymentGateway
      * @throws PaymentGatewayFailed
      */
     public function refundsOfCharge(string $chargeId): ChargeRefunds;
+
+    /**
+     * Pirmasis prenumeratos mokėjimas, didesnis už 0; null – dar nemokėta.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function firstPayment(string $subscriptionId): ?FirstPayment;
+
+    /**
+     * Grąžina dalį už šią Stripe sąskaitą sumokėtų pinigų, kai vartotojas atsisakė per 14 dienų (D-463). Kartoti saugu: jei už
+     * šios prenumeratos atsisakymą jau grąžinta, antrą kartą negrąžinama, net jei suma tuo tarpu pasikeitė.
+     *
+     * @throws PaymentGatewayFailed
+     */
+    public function refundWithdrawal(string $stripeInvoiceId, int $amountCents, string $subscriptionId): void;
 
     /**
      * Kada Stripe sukūrė prenumeratą (unix sekundės) ir jos tikroji būsena: iš dviejų prenumeratų paliekama ankstesnė (D-491).

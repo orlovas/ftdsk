@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * - Atidarytas (`created`): pirmiausia iš Stripe paimama dabartinė būsena (`disputes->retrieve`). Jei jau uždarytas be nuostolio
  *   (`won`, `warning_closed`, `prevented`) – žyma nededama ir prenumerata neliečiama. Jei `lost` – pralaimėjimo kelias. Kitaip
  *   uždedama `payment_disputed_at`, prenumerata stabdoma laikotarpio pabaigoje (`cancel_at_period_end`), ftdsk+ iki `plan_until`.
- * - Uždarytas (`closed`): `lost` – prenumerata Stripe atšaukiama iškart be grąžinimo, `plan_until` = dabar (`PlanEnder`, D-485),
+ * - Uždarytas (`closed`): `lost` – prenumerata Stripe atšaukiama iškart be grąžinimo, `plan_until` = dabar (`SubscriptionCloser`, D-485),
  *   `payment_disputed_at` lieka (nuima tik operatorius per admin su `ActionLog`). `won`/`warning_closed`/`prevented` – žyma nuimama,
  *   prenumerata lieka atšaukta laikotarpio pabaigoje (klientas gali paspausti „Tęsti“).
  * Paskyra randama pagal mūsų dokumento mokėjimo id (charge arba basil+ payment_intent), kitaip klausiant Stripe (PaymentGateway).
@@ -24,7 +24,7 @@ final class DisputeHandler implements WebhookHandler
 
     public function __construct(
         private readonly BillingAccounts $accounts,
-        private readonly PlanEnder $ender,
+        private readonly SubscriptionCloser $closer,
         private readonly PaymentGateway $gateway,
         private readonly AfterCommitAlerts $alerts,
     ) {}
@@ -99,22 +99,7 @@ final class DisputeHandler implements WebhookHandler
     {
         $account->payment_disputed_at ??= Carbon::now();
 
-        if ($account->stripe_subscription_id !== null) {
-            $subStatus = $this->gateway->subscriptionSnapshot($account->stripe_subscription_id)->status;
-
-            if (! in_array($subStatus, SubscriptionHandler::DEAD, true)) {
-                // Prieš tiesioginį atšaukimą nuimame galimą Schedule (mėnuo ↔ metai), kitaip Stripe atsako HTTP 400.
-                $this->gateway->revertIntervalChange($account->stripe_subscription_id);
-                $this->gateway->cancelSubscription($account->stripe_subscription_id, true);
-            }
-
-            $account->stripe_subscription_id = null;
-            $account->subscription_status = 'canceled';
-            $account->subscription_cancel_at = null;
-            $account->subscription_interval = null;
-        }
-
-        $this->ender->endNow($account);
+        $this->closer->closeNow($account);
         $account->save();
         $this->alerts->send('Stripe ginčas '.$disputeId.' pralaimėtas; prenumerata atšaukta ir plan_until baigtas, patikrink kreditinę sąskaitą.', 'Could not deliver the lost dispute alert.', ['dispute' => $disputeId]);
     }
