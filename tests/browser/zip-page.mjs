@@ -139,6 +139,12 @@ try {
         const scroll = await narrow.page.evaluate(() => document.documentElement.scrollWidth);
         check(`${width} px: eilutės aukštis nesikeičia`, same(before, after), `${before} -> ${after}`);
         check(`${width} px: nėra šoninio slinkimo`, scroll === width, String(scroll));
+        const outside = await narrow.page.$$eval('#zip-parts li', (items) => items.filter((item) => {
+            const action = item.lastElementChild.getBoundingClientRect();
+
+            return action.right > item.getBoundingClientRect().right + 0.5;
+        }).length);
+        check(`${width} px: veiksmas neišlenda už kolonos`, outside === 0, String(outside));
     }
 
     const phone = { width: 390, height: 844, hasTouch: true, isMobile: true };
