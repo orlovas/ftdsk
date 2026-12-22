@@ -133,6 +133,7 @@ class InvoiceDeliveryTest extends TestCase
 
     public function test_the_page_lists_own_documents_and_the_link_leads_to_a_signed_address(): void
     {
+        $this->freezeTime();
         $this->page()->assertSee(__('invoice.list.empty'));
         foreach (['app.billing', 'app.profile'] as $route) {
             $this->asDevice($this->device)->get(route($route))->assertOk()->assertDontSee(route('app.billing.invoices'), false);
