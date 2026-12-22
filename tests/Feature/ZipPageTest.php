@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Http\GuestLocale;
 use App\Models\Photo;
 use App\Models\Preview;
 use App\Models\ZipPart;
 use App\Storage\PreviewStore;
-use App\Http\GuestLocale;
 use App\Zip\ZipPartBuilder;
 use App\Zip\ZipReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;

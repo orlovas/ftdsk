@@ -843,11 +843,125 @@ a {
     margin-top: var(--space-5);
 }
 
-/* ZIP puslapis: originalai arba web dydis (WS2). */
+/* ZIP puslapis (maketas 2026-12-22): 560 px kolona, kalba – apačioje kairėje. */
+.page--zip {
+    max-width: calc(560px + 2 * var(--space-4));
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-2);
+}
+
+.zip__head {
+    display: grid;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+}
+
+.page--zip .zip__head {
+    margin-top: calc(-1 * var(--space-2));
+}
+
+.zip__head > * {
+    margin: 0;
+}
+
+/* Originalai arba web dydis (WS2): dvi lygios kolonos, pasirinktą žymi linija ir pusjuodis vardas. */
 .gallery__sizes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.zip__size {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-4);
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-2) 0 var(--space-3);
+    border-bottom: var(--line-strong) solid var(--color-line);
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.zip__size-name {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.zip__size[aria-current='page'] {
+    border-bottom-color: var(--color-text);
+}
+
+.zip__size[aria-current='page'] .zip__size-name {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Patarimas apie kompiuterį – tik ten, kur liečiama pirštu. */
+.zip__phone {
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.zip__phone > * {
+    margin: 0;
+}
+
+@media (pointer: coarse) {
+    .zip__phone {
+        display: flex;
+    }
+}
+
+.zip__parts {
+    border-top-color: var(--color-line);
+}
+
+/* Eilutės aukštis pastovus, kad perėjęs mygtukas nestumtų sąrašo. */
+.zip__parts .rows__item {
+    min-height: 88px;
+    padding: var(--space-2) 0;
+    flex-wrap: nowrap;
+}
+
+.zip__parts .rows__item > :last-child {
+    flex: none;
+}
+
+.zip__footer {
+    margin-top: auto;
+    font-size: var(--text-small);
+}
+
+.zip__footer .gallery__lang {
+    justify-content: flex-start;
+    gap: var(--space-1);
+    /* „LT“ sulygiuojama su kolonos kraštu, nors paspaudimo zona 44 px. */
+    margin-left: -14px;
+}
+
+.zip__footer .gallery__lang-option {
+    position: relative;
+    min-width: var(--touch-min);
+    justify-content: center;
+    color: var(--color-text);
+}
+
+.zip__footer .gallery__lang-option + .gallery__lang-option::before {
+    content: '/';
+    position: absolute;
+    right: 100%;
+    margin-right: calc(var(--space-1) / 2);
+    transform: translateX(50%);
+    color: var(--color-muted);
+}
+
+@media (min-width: 744px) {
+    .page--zip {
+        padding-top: var(--space-5);
+        padding-bottom: var(--space-3);
+    }
 }
 
 .gallery__lang {

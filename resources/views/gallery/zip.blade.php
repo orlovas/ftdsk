@@ -9,8 +9,14 @@
 @endif
 
 @section('content')
-    <main class="page page--narrow">
-        <h1 class="title">{{ $album->title }}</h1>
+    <main class="page page--narrow page--zip">
+        <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
+        <div class="zip__head">
+            <h1 class="title display-font">{{ $album->title }}</h1>
+            @if ($parts !== [])
+                <p class="muted">{{ trans_choice('ftdsk.gallery.count', $count, ['count' => \Illuminate\Support\Number::format($count)]) }}</p>
+            @endif
+        </div>
 
         @if ($parts === [])
             <p class="muted">{{ __('ftdsk.gallery.empty') }}</p>
@@ -18,38 +24,43 @@
             @if ($sizes !== [])
                 <nav class="gallery__sizes" aria-label="{{ __('ftdsk.gallery.zip.size') }}">
                     @foreach ($sizes as $value => $url)
-                        <a class="link" href="{{ $url }}" rel="nofollow" @if ($variant->value === $value) aria-current="page" @endif>{{ __($value === 'web' ? 'ftdsk.gallery.save_web' : 'ftdsk.gallery.save') }}</a>
+                        <a class="zip__size" href="{{ $url }}" rel="nofollow" @if ($variant->value === $value) aria-current="page" @endif>
+                            <span class="zip__size-name">{{ __($value === 'web' ? 'ftdsk.gallery.save_web' : 'ftdsk.gallery.save') }}</span>
+                            <span>{{ $weights[$value] }}</span>
+                            <span class="muted small">{{ __($value === 'web' ? 'ftdsk.gallery.zip.note_web' : 'ftdsk.gallery.zip.note_original') }}</span>
+                        </a>
                     @endforeach
                 </nav>
             @endif
 
-            @php($lead = count($parts) === 1 ? 'ftdsk.gallery.zip.lead' : 'ftdsk.gallery.zip.several')
-            <p class="muted">{{ __($variant->value === 'web' ? $lead.'_web' : $lead) }}</p>
+            <div class="zip__phone">
+                <p class="muted">{{ __('ftdsk.gallery.zip.phone_hint') }}</p>
+            </div>
 
             @if ($refresh !== null)
                 <p role="status">{{ __('ftdsk.gallery.zip.waiting') }}</p>
             @endif
 
-            <ul class="rows">
-                @foreach ($parts as $part)
-                    <li class="rows__item">
+            @php($lead = collect($parts)->search(fn (array $part) => $part['url'] !== null))
+            <ul class="rows zip__parts">
+                @foreach ($parts as $index => $part)
+                    <li class="rows__item" @if ($part['id'] !== null) data-part="{{ $part['id'] }}" @endif>
                         <span class="rows__main">
-                            <strong>{{ count($parts) === 1 ? __('ftdsk.gallery.zip.single') : __('ftdsk.gallery.zip.part', ['number' => \Illuminate\Support\Number::format($loop->iteration), 'count' => \Illuminate\Support\Number::format($loop->count)]) }}</strong>
+                            <strong id="zip-part-{{ $loop->iteration }}">{{ count($parts) === 1 ? __('ftdsk.gallery.zip.single') : __('ftdsk.gallery.zip.part', ['number' => \Illuminate\Support\Number::format($loop->iteration), 'count' => \Illuminate\Support\Number::format($loop->count)]) }}</strong>
                             <span class="muted small">{{ trans_choice('ftdsk.gallery.count', $part['files'], ['count' => \Illuminate\Support\Number::format($part['files'])]) }}, {{ $part['size'] }}</span>
                         </span>
                         @if ($part['url'] === null)
                             <span class="muted">{{ __('ftdsk.gallery.saving') }}</span>
                         @else
-                            <a class="link" href="{{ $part['url'] }}" rel="nofollow">{{ __('ftdsk.gallery.zip.download') }}</a>
+                            <a class="{{ $index === $lead ? 'button' : 'link' }}" href="{{ $part['url'] }}" rel="nofollow" aria-describedby="zip-part-{{ $loop->iteration }}">{{ __('ftdsk.gallery.zip.download') }}</a>
                         @endif
                     </li>
                 @endforeach
             </ul>
         @endif
 
-        <a class="link" href="{{ $back }}">{{ __('ftdsk.gallery.back') }}</a>
+        <footer class="zip__footer">
+            @include('gallery.partials.locale')
+        </footer>
     </main>
-    <footer class="gallery__footer">
-        @include('gallery.partials.locale')
-    </footer>
 @endsection

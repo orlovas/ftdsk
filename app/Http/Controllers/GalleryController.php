@@ -233,20 +233,26 @@ class GalleryController extends Controller
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
         $query = $variant === ZipVariant::Web ? ['size' => $variant->value] : [];
+        $original = $offer->of($album);
+        $weight = fn (array $offered) => Number::fileSize(array_sum(array_column($offered, 'bytes')), maxPrecision: 1);
         $parts = array_map(fn (array $offered) => [
+            'id' => $offered['part']?->id,
             'files' => $offered['files'],
-            'size' => Number::fileSize($offered['bytes'], precision: 1),
+            'size' => Number::fileSize($offered['bytes'], maxPrecision: 1),
             'url' => $offered['part'] === null ? null : GalleryLinks::route('gallery.zip.download', $address + ['part' => $offered['part']->id] + $query),
-        ], $variant === ZipVariant::Web ? $web : $offer->of($album));
+        ], $variant === ZipVariant::Web ? $web : $original);
 
         return $this->noindex(response()->view('gallery.zip', [
             'album' => $album,
             'parts' => $parts,
             'variant' => $variant,
+            'count' => array_sum(array_column($parts, 'files')),
             'sizes' => $web === [] ? [] : [
                 ZipVariant::Original->value => GalleryLinks::route('gallery.zip', $address),
                 ZipVariant::Web->value => GalleryLinks::route('gallery.zip', $address + ['size' => ZipVariant::Web->value]),
             ],
+            // Abiejų dydžių svoris matomas, kad ir kuris pasirinktas.
+            'weights' => [ZipVariant::Original->value => $weight($original), ZipVariant::Web->value => $weight($web)],
             'refresh' => in_array(null, array_column($parts, 'url'), true) ? (int) config('ftdsk.zip.page_refresh_seconds') : null,
             'back' => GalleryLinks::route('gallery.show', $address),
         ]));
