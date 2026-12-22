@@ -158,6 +158,26 @@ export async function photoChecks(browser) {
             check(Math.abs(middle({ left: m.controls.save.left, right: m.controls.web.right }) - m.width / 2) < 3, 'atsisiuntimai ne per vidurį');
         });
 
+        for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) {
+            await run(`siauras telefonas ${width}: ilga paruošimo eilutė ir klaidos pranešimas nieko neišstumia`, async ({ page, open, check }) => {
+                await open('portrait', '', list(false), ['p1']);
+                await page.setViewport({ width, height });
+                await page.evaluate(() => {
+                    document.getElementById('photo-save').textContent = 'Paruošta. Bakstelėk dar kartą';
+                    document.getElementById('favorites-bar').hidden = false;
+                    const status = document.getElementById('favorites-status');
+                    status.hidden = false;
+                    status.textContent = 'Puslapis paseno. Atnaujink jį, kad galėtum žymėti toliau.';
+                    document.getElementById('favorites-reload').hidden = false;
+                });
+                const m = await page.evaluate(measure);
+                common(check, m, `${width}`);
+                for (const name of ['back', 'counter']) check(m.controls[name].height <= 44, `${name} laužomas`);
+                const bar = await page.$eval('#favorites-bar', (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, shade: getComputedStyle(e).backgroundColor }; });
+                check(bar.left >= 0 && bar.right <= width && bar.shade !== 'rgba(0, 0, 0, 0)', `pranešimas: ${JSON.stringify(bar)}`);
+            });
+        }
+
         await run('pirmas ir paskutinis kadras: likusi nuoroda savo gale', async ({ open, check }) => {
             const first = await open('portrait', 'first=1', list(false));
             common(check, first, 'pirmas');

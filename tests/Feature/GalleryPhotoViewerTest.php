@@ -65,4 +65,22 @@ class GalleryPhotoViewerTest extends TestCase
             ->assertSee('id="photo-save"', false)
             ->assertDontSee('viewer__web', false);
     }
+
+    public function test_without_hearts_the_controls_are_marked_so_the_downloads_can_be_centred(): void
+    {
+        $photo = $this->ready('a.jpg');
+
+        $html = view('gallery.photo', [
+            'album' => $this->album,
+            'tile' => [
+                'id' => $photo->id, 'url' => '/p', 'thumb' => '/t.jpg', 'view' => '/v.jpg', 'web' => false,
+                'width' => 600, 'height' => 400, 'style' => '--ratio: 1.5', 'section' => '', 'seq' => 1, 'color' => null,
+            ],
+            'number' => 1, 'count' => 1, 'previous' => null, 'next' => null, 'back' => '/g',
+            'download' => '/d', 'webSize' => null, 'favorites' => null, 'script' => [],
+        ])->render();
+
+        $this->assertStringContainsString('class="viewer__chrome viewer__chrome--no-marks"', $html);
+        $this->assertStringNotContainsString('viewer__mark', $html);
+    }
 }
