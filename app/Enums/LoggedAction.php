@@ -40,6 +40,9 @@ enum LoggedAction: string
     case DisputeCleared = 'dispute_cleared';
     // Operatorius pradėjo visų albumų eksportą (D-452); taikinys – paskyra, be meta: priežastis – account_exports.reason.
     case ExportRequested = 'export_requested';
+    // Pirkėjas pateikė atsisakymo per 14 dienų pareiškimą (D-503, ToS 12); veikėjas – sistema, taikinys – paskyra,
+    // meta: subscription. Pateikimo laikas – eilutės created_at; IP nerašomas. Ar pinigai grąžinti – ne čia, o invoices.
+    case WithdrawalReceived = 'withdrawal_received';
     // Fotografas pats pakeitė adreso dalį, kol neturėjo paskelbtų galerijų (D-346); taikinys – paskyra,
     // meta nėra: senas ir naujas adresas į žurnalą nerašomi (D-377).
     case SlugChanged = 'slug_changed';

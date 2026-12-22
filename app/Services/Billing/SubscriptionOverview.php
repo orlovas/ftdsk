@@ -6,6 +6,7 @@ use App\Enums\BillingInterval;
 use App\Exceptions\PaymentGatewayFailed;
 use App\Models\Account;
 use App\Services\PaymentGateway;
+use App\Support\DisplayTime;
 use App\Support\Euro;
 use App\Support\Locales;
 use App\Support\SubscriptionDetails;
@@ -18,10 +19,10 @@ use Illuminate\Support\Carbon;
  */
 final class SubscriptionOverview
 {
-    public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal, private readonly WithdrawalStatement $statement) {}
 
     /**
-     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int}|null}
+     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int, receipt: ?string}|null}
      */
     public function for(Account $account, string $locale): array
     {
@@ -78,22 +79,25 @@ final class SubscriptionOverview
 
     /**
      * Paaiškinimas prie mygtuko „Atsisakyti per 14 dienų“ (ToS 12.1); null – teisės nėra.
-     * Stripe neatsakė – teisė gali būti, todėl netylima: cents null, mygtuko nėra, bet nurodyta, kur rašyti.
+     * Stripe neatsakė – teisė gali būti, todėl netylima: cents null, mygtuko nėra, bet nurodyta, kur rašyti. Taip pat ir tada,
+     * kai pareiškimas pateiktas laiku, o užbaigti jo mygtuku nebegalima (D-503).
      *
-     * @return array{text: string, cents: ?int}|null
+     * @return array{text: string, cents: ?int, receipt: ?string}|null
      */
     private function withdraw(Account $account, string $locale): ?array
     {
+        $received = $this->received($account);
+
         try {
             $offer = $this->withdrawal->offer($account);
         } catch (PaymentGatewayFailed $e) {
             report($e);
 
-            return ['text' => $this->text('billing.sub.withdraw_unknown', ['email' => (string) config('ftdsk.landing.contact_email')]), 'cents' => null];
+            return ['text' => $this->text('billing.sub.withdraw_unknown', ['email' => (string) config('ftdsk.landing.contact_email')]), 'cents' => null, 'receipt' => $received];
         }
 
         if ($offer === null) {
-            return null;
+            return $received === null ? null : ['text' => $received, 'cents' => null, 'receipt' => null];
         }
 
         $text = match (true) {
@@ -105,7 +109,19 @@ final class SubscriptionOverview
             ]),
         };
 
-        return ['text' => $text, 'cents' => $offer->refundCents];
+        return [
+            'text' => $text,
+            'cents' => $offer->refundCents,
+            // Kur išsiųsime patvirtinimą; jau gautam pareiškimui antro laiško nebus.
+            'receipt' => $received ?? ($account->email === null ? null : $this->text('withdrawal.sent_to', ['email' => $account->email])),
+        ];
+    }
+
+    private function received(Account $account): ?string
+    {
+        $since = $this->statement->unfinishedSince($account);
+
+        return $since === null ? null : $this->text('withdrawal.already_received', ['at' => DisplayTime::exact($since), 'email' => (string) config('ftdsk.landing.contact_email')]);
     }
 
     private function pending(SubscriptionDetails $details, string $locale): ?string

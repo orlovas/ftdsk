@@ -15,6 +15,7 @@ use App\Support\WithdrawalOffer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Vartotojo atsisakymas per 14 dienų (D-463, ToS 12). Tik privačiam pirkėjui (D-460): žiūrima į išduotos sąskaitos kopiją, nes
@@ -26,7 +27,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class Withdrawal
 {
-    public function __construct(private readonly PaymentGateway $gateway, private readonly SubscriptionCloser $closer) {}
+    public function __construct(
+        private readonly PaymentGateway $gateway,
+        private readonly SubscriptionCloser $closer,
+        private readonly WithdrawalStatement $statement,
+    ) {}
 
     /**
      * Null – atsisakyti dabar negalima. Ar jau nurašyta, sprendžia tik Stripe sąskaitos: paskyros būsena gali vėluoti
@@ -65,6 +70,9 @@ final class Withdrawal
     }
 
     /**
+     * Pareiškimas užfiksuojamas ir patvirtinamas laišku prieš bet kokį Stripe veiksmą (D-503): jis pateiktas, net jei grąžinti
+     * pinigų dabar nepavyks. Nebaigtą atsisakymą turi matyti operatorius: laišką pirkėjas jau turi, o terminas eina.
+     *
      * @param  int|null  $shownCents  suma, kurią klientas matė spausdamas: mažesnės be jo žinios negrąžiname
      *
      * @throws SubscriptionActionNotAvailable
@@ -72,6 +80,43 @@ final class Withdrawal
      * @throws PaymentGatewayFailed
      */
     public function withdraw(Account $account, ?int $shownCents = null): void
+    {
+        $unanswered = null;
+
+        try {
+            // Neturinčiam teisės pareiškimas nefiksuojamas.
+            if ($this->offer($account) === null) {
+                // Pateiktas laiku, bet neužbaigtas, o terminas jau praėjo: pirkėjas pats nebeužbaigs.
+                $this->statement->alertIfUnfinished($account);
+
+                throw new SubscriptionActionNotAvailable('The withdrawal is not available.');
+            }
+        } catch (PaymentGatewayFailed $exception) {
+            // Stripe klausiama paskutinio: mūsų duomenimis teisė gali būti, todėl pareiškimas priimamas.
+            $unanswered = $exception;
+        }
+
+        $this->statement->receive($account);
+
+        try {
+            if ($unanswered !== null) {
+                throw $unanswered;
+            }
+
+            $this->execute($account, $shownCents);
+        } catch (Throwable $exception) {
+            $this->statement->alertIfUnfinished($account);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @throws SubscriptionActionNotAvailable
+     * @throws WithdrawalAmountChanged
+     * @throws PaymentGatewayFailed
+     */
+    private function execute(Account $account, ?int $shownCents): void
     {
         DB::transaction(function () use ($account, $shownCents): void {
             $locked = Account::query()->lockForUpdate()->findOrFail($account->id);
