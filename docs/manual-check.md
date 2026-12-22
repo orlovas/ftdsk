@@ -127,7 +127,7 @@ Vietoje. Į `.env`: `FTDSK_TRASH_PURGE=false` (numatyta).
 
 1. Kabinete ištrinti vieną nuotrauką, tada: `docker compose exec app php artisan ftdsk:purge-trash --dry-run`
    Ką tik ištrinta dar neskaičiuojama: `photos: 0`. `ftdsk:purge-trash` be `--dry-run` atsako `nothing erased from the trash`.
-   Senos duomenų bazės kopijos (`database dumps: N`) trinamos ir su išjungtu jungikliu.
+   Senos duomenų bazės kopijos (`database dumps: N`) ir pasibaigusių eksportų duomenų failai (`exports: N`, D-502) trinami ir su išjungtu jungikliu.
 
 Gamyboje, prieš įjungiant (vieną kartą):
 

@@ -8,7 +8,8 @@ use Illuminate\Console\Command;
 
 /**
  * Fiziškai ištrina tai, kas šiukšlinėje išbuvo terminą (D-358). Pagal tvarkaraštį kartą per parą. Be
- * FTDSK_TRASH_PURGE=true iš šiukšlinės netrinama nieko; pasenusios duomenų bazės kopijos trinamos visada (D-365).
+ * FTDSK_TRASH_PURGE=true iš šiukšlinės netrinama nieko; pasenusios duomenų bazės kopijos (D-365) ir pasibaigusių eksportų
+ * duomenų failai (D-502) trinami visada.
  * --dry-run tik suskaičiuoja.
  */
 class PurgeTrash extends Command
@@ -21,25 +22,30 @@ class PurgeTrash extends Command
     {
         if ((bool) $this->option('dry-run')) {
             $pending = $purger->pending();
-            $this->line('would erase – photos: '.$pending['photos'].', RAW files: '.$pending['raw'].', galleries: '.$pending['albums'].', database dumps: '.$pending['dumps']);
+            $this->line('would erase – photos: '.$pending['photos'].', RAW files: '.$pending['raw'].', galleries: '.$pending['albums'].', database dumps: '.$pending['dumps'].', exports: '.$pending['exports']);
 
             return self::SUCCESS;
         }
 
+        // Pirma eksportai: nuotraukų ar antros saugyklos klaidos jų neturi stabdyti.
+        $exports = $purger->purgeExports();
+
         if (! (bool) config('ftdsk.trash.purge_enabled')) {
             $result = $purger->rotateDumps();
-            $this->warn('erasing is off (FTDSK_TRASH_PURGE=false), nothing erased from the trash; database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
+            $this->warn('erasing is off (FTDSK_TRASH_PURGE=false), nothing erased from the trash; database dumps: '.$result['dumps'].', exports: '.$exports['exports'].'; failed: '.($result['failed'] + $exports['failed']));
         } else {
             $result = $purger->purge();
-            $this->line('erased – photos: '.$result['photos'].', RAW files: '.$result['raw'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].'; failed: '.$result['failed']);
+            $this->line('erased – photos: '.$result['photos'].', RAW files: '.$result['raw'].', galleries: '.$result['albums'].', database dumps: '.$result['dumps'].', exports: '.$exports['exports'].'; failed: '.($result['failed'] + $exports['failed']));
         }
 
-        if ($result['failed'] === 0) {
+        $failed = $result['failed'] + $exports['failed'];
+
+        if ($failed === 0) {
             return self::SUCCESS;
         }
 
         // Tylus gedimas reikštų neįvykdytą pažadą ištrinti: operatorius turi sužinoti. Be vardų – tik skaičius.
-        $alerts->send('ftdsk: trash purge failed for '.$result['failed'].' item(s), see the log.');
+        $alerts->send('ftdsk: trash purge failed for '.$failed.' item(s), see the log.');
 
         return self::FAILURE;
     }

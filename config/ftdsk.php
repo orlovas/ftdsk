@@ -429,6 +429,7 @@ return [
     |
     | ToS 7.4, D-452: fotografas pats prašo ne dažniau kaip kartą per tiek dienų. Uždarymas ir nutraukimas – be ribos.
     | Paruošto eksporto nuorodos galioja link_days (D-450); daugiau nei 7 dienų S3 parašas neleidžia.
+    | Joms pasibaigus, duomenų failą su svečių adresais ištrina ftdsk:purge-trash (D-502).
     |
     */
 

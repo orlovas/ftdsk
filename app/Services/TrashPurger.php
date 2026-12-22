@@ -28,6 +28,9 @@ use Throwable;
  * originalas, antra kopija ir albumo ZIP dalys, kuriose ji galėjo būti; RAW failas – tik objektas saugykloje. Bet kuri
  * klaida palieka juos kitam kartui.
  * Eilutės duomenų bazėje lieka.
+ *
+ * Trečia išimtis (D-502): eksporto duomenų failas („e/“, jame svečių el. paštai), kai baigėsi jo nuorodos. Yra tik originalų
+ * saugykloje. Nuo šiukšlinės jungiklio nepriklauso, nes nuotraukų neliečia ir eksportą galima paruošti iš naujo.
  */
 final class TrashPurger
 {
@@ -45,12 +48,13 @@ final class TrashPurger
         private readonly AlbumTrash $albums,
         private readonly ZipPartTransitions $parts,
         private readonly RawTransitions $raw,
+        private readonly AccountExports $exports,
     ) {}
 
     /**
      * Ką trintų: skaičiai be jokių pakeitimų.
      *
-     * @return array{photos: int, raw: int, albums: int, dumps: int}
+     * @return array{photos: int, raw: int, albums: int, dumps: int, exports: int}
      */
     public function pending(): array
     {
@@ -59,6 +63,7 @@ final class TrashPurger
             'raw' => RawFile::query()->dueForPurge()->count() + $this->raw->expired()->count(),
             'albums' => $this->dueAlbums()->count(),
             'dumps' => count($this->expiredDumps()),
+            'exports' => $this->exports->expired()->count(),
         ];
     }
 
@@ -164,6 +169,32 @@ final class TrashPurger
         $this->failures = $this->consecutive = 0;
 
         return ['dumps' => $this->purgeDumps(), 'failed' => $this->failures];
+    }
+
+    /**
+     * Pasibaigusių eksportų duomenų failai (D-502). ZIP dalių neliečia: jas siunčiasi svečiai. Raktas nuimamas tik ištrynus,
+     * todėl po klaidos failas lieka kitam kartui.
+     *
+     * @return array{exports: int, failed: int}
+     */
+    public function purgeExports(): array
+    {
+        $this->failures = $this->consecutive = 0;
+        $erased = 0;
+
+        // Tvarka atsitiktinė, kaip nuotraukų: nuolat krentantys objektai neužstoja likusių.
+        foreach ($this->exports->expired()->get()->shuffle() as $export) {
+            if ($this->stopped()) {
+                break;
+            }
+
+            $erased += (int) $this->attempt('export '.$export->id, function () use ($export): void {
+                $this->originals->erase((string) $export->manifest_key);
+                $this->exports->forgetFile($export);
+            });
+        }
+
+        return ['exports' => $erased, 'failed' => $this->failures];
     }
 
     private function purgeDumps(): int
