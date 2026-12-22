@@ -285,8 +285,8 @@ export async function downloadPinChecks(browser) {
             await until({ open: true }, 'atidarytas');
             await page.evaluate((text) => { document.getElementById('pin-input').focus(); document.execCommand('insertText', false, text); }, `PIN: ${PIN}9`);
             await until({ value: PIN }, 'įklijuota');
-            await page.keyboard.press('Enter');
-            await until({ primary: TEXTS.checking, disabled: true }, 'tikrinama');
+            await page.click('#pin-primary');
+            await until({ primary: TEXTS.checking, disabled: true, error: null, focus: 'pin-title' }, 'tikrinama');
             await until({ error: TEXTS.failed, value: PIN, primary: TEXTS.download, disabled: false, focus: 'pin-input' }, 'sutrikimas');
             mock.broken = false;
             await page.click('#pin-web');

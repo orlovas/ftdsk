@@ -29,14 +29,16 @@ final class DownloadPinScreen
             return null;
         }
 
+        $needsZip = $this->guests->needsPin($album, $session, single: false, web: false);
+
         return [
             'url' => GalleryLinks::route('gallery.pin.check', ['photographer' => $photographer, 'gallery' => $album->slug]),
             'email' => $this->taken->needsName($album, $session),
-            'web_zip' => $gallery ? $this->webZip($album, $photographer) : null,
+            'web_zip' => $gallery && $needsZip ? $this->webZip($album, $photographer) : null,
             'needs' => [
                 'original' => $this->guests->needsPin($album, $session, single: true, web: false),
                 'web' => $this->guests->needsPin($album, $session, single: true, web: true),
-                'zip' => $this->guests->needsPin($album, $session, single: false, web: false),
+                'zip' => $needsZip,
             ],
         ];
     }

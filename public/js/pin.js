@@ -114,6 +114,10 @@
 
     function send(url, body, done) {
         var owner = turn;
+        setError(el.pin, '');
+        setError(el.email, '');
+        // Išjungtas mygtukas fokusą prarastų.
+        if (document.activeElement === el.primary) el.title.focus();
         busy = el.primary.disabled = true;
         el.primary.textContent = el.status.textContent = texts.checking;
         favorites.request('POST', url, body).then(function (res) {
