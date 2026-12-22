@@ -14,4 +14,10 @@ final class Euro
     {
         return (string) Number::currency($cents / 100, 'EUR', $locale, $cents % 100 === 0 ? 0 : 2);
     }
+
+    /** Dokumentams: centai visada („199,00 €“). */
+    public static function exact(int $cents, string $locale): string
+    {
+        return (string) Number::currency($cents / 100, 'EUR', $locale, 2);
+    }
 }

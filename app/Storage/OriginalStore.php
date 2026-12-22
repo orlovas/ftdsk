@@ -9,8 +9,8 @@ use RuntimeException;
 /**
  * Originalų saugykla. Vienintelis kelias prie jos iš programos kodo (B-02, 0.4, 6 invariantas).
  * Perrašančių metodų čia nėra tyčia (1 invariantas); vienintelis trinantis – erase() (2 invarianto išimtis,
- * D-364). Iš programos rašoma tik trimis būdais: writeZip() į „z/“ ir restore() į „o/“ (dingusio originalo atkūrimas) – tik
- * tada, kai objekto dar nėra; writeExport() į „e/“ savo paties failą gali perrašyti.
+ * D-364). Iš programos rašoma tik keturiais būdais: writeZip() į „z/“ ir restore() į „o/“ (dingusio originalo atkūrimas) – tik
+ * tada, kai objekto dar nėra; writeExport() į „e/“ ir writeInvoice() į „i/“ savo paties failą gali perrašyti.
  */
 interface OriginalStore
 {
@@ -90,6 +90,16 @@ interface OriginalStore
      * @throws RuntimeException kai saugykla atsisako (4xx)
      */
     public function writeExport(ExportKey $key, string $file): void;
+
+    /**
+     * Įrašo sąskaitos PDF (D-459). Perrašyti galima tik tol, kol hašas neužrašytas: tai saugo InvoicePdf.
+     *
+     * @param  string  $file  vietinio failo kelias
+     *
+     * @throws OriginalStoreUnavailable kai saugykla neatsako ar klysta (ryšys, 5xx)
+     * @throws RuntimeException kai saugykla atsisako (4xx)
+     */
+    public function writeInvoice(InvoiceKey $key, string $file): void;
 
     /**
      * Fiziškai ištrina objektą (D-358, D-364). Kviečia TIK App\Services\TrashPurger (tikrina architektūros testas).

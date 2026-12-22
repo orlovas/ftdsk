@@ -23,6 +23,9 @@ use Throwable;
  */
 final class S3OriginalStore implements OriginalStore
 {
+    /** Sąskaitos PDF – kelios dešimtys KB. */
+    private const int INVOICE_TIMEOUT_SECONDS = 30;
+
     private ?S3Client $internal = null;
 
     private ?S3Client $public = null;
@@ -119,15 +122,32 @@ final class S3OriginalStore implements OriginalStore
 
     public function writeExport(ExportKey $key, string $file): void
     {
+        $this->put($key->value, $file, 'application/json');
+    }
+
+    public function writeInvoice(InvoiceKey $key, string $file): void
+    {
+        // InvoicePdf tuo metu laiko užrakintą sąskaitos eilutę: pakibusi saugykla neturi sustabdyti Stripe vebhukų.
+        $this->put($key->value, $file, 'application/pdf', ['connect_timeout' => 5, 'timeout' => self::INVOICE_TIMEOUT_SECONDS]);
+    }
+
+    /**
+     * Perrašo. Raktą duoda tik ExportKey ir InvoiceKey, todėl originalo čia būti negali (1 invariantas).
+     *
+     * @param  array<string, int>  $http
+     */
+    private function put(string $key, string $file, string $contentType, array $http = []): void
+    {
         try {
             $this->internalClient()->putObject([
                 'Bucket' => $this->config['bucket'],
-                'Key' => $key->value,
+                'Key' => $key,
                 'SourceFile' => $file,
-                'ContentType' => 'application/json',
+                'ContentType' => $contentType,
+                '@http' => $http,
             ]);
         } catch (AwsException $e) {
-            $message = 'Writing '.$key->value.' failed: '.$e->getMessage();
+            $message = 'Writing '.$key.' failed: '.$e->getMessage();
 
             throw HttpStatus::isRefusal($e->getStatusCode())
                 ? new RuntimeException($message, previous: $e)

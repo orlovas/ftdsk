@@ -3,6 +3,7 @@
 use App\Alerts\Heartbeat;
 use App\Console\Commands\ArchiveOriginals;
 use App\Console\Commands\CheckSecondCopy;
+use App\Console\Commands\CreateInvoicePdfs;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ExpirePlans;
 use App\Console\Commands\PrepareExports;
@@ -106,6 +107,11 @@ Schedule::command(ServerStarted::class)
 // Pranešimai apie turinį ištrinami po reports.keep_years (D-304).
 Schedule::command(PruneReports::class)
     ->dailyAt((string) config('ftdsk.reports.prune_at'))
+    ->withoutOverlapping(10);
+
+// Išduotų sąskaitų ir kreditinių dokumentų PDF (D-459).
+Schedule::command(CreateInvoicePdfs::class)
+    ->cron('*/'.(int) config('ftdsk.billing.pdf_every_minutes').' * * * *')
     ->withoutOverlapping(10);
 
 // Pasibaigęs ftdsk+ ir laiškai prieš pabaigą (D-327).
