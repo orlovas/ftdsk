@@ -35,6 +35,8 @@
 
             <div class="zip__phone">
                 <p class="muted">{{ __('ftdsk.gallery.zip.phone_hint') }}</p>
+                <button class="link link--button" type="button" id="zip-copy" data-url="{{ $link }}" data-copied="{{ __('ftdsk.gallery.zip.copied') }}" hidden>{{ __('ftdsk.gallery.zip.copy') }}</button>
+                <p class="zip__copied" id="zip-copied" role="status"></p>
             </div>
 
             @if ($refresh !== null)
@@ -42,12 +44,13 @@
             @endif
 
             @php($lead = collect($parts)->search(fn (array $part) => $part['url'] !== null))
-            <ul class="rows zip__parts">
+            <ul class="rows zip__parts" id="zip-parts" data-download="{{ __('ftdsk.gallery.zip.download') }}" data-again="{{ __('ftdsk.gallery.zip.again') }}">
                 @foreach ($parts as $index => $part)
                     <li class="rows__item" @if ($part['id'] !== null) data-part="{{ $part['id'] }}" @endif>
                         <span class="rows__main">
                             <strong id="zip-part-{{ $loop->iteration }}">{{ count($parts) === 1 ? __('ftdsk.gallery.zip.single') : __('ftdsk.gallery.zip.part', ['number' => \Illuminate\Support\Number::format($loop->iteration), 'count' => \Illuminate\Support\Number::format($loop->count)]) }}</strong>
                             <span class="muted small">{{ trans_choice('ftdsk.gallery.count', $part['files'], ['count' => \Illuminate\Support\Number::format($part['files'])]) }}, {{ $part['size'] }}</span>
+                            <span class="muted small" data-started hidden>{{ __('ftdsk.gallery.zip.started') }}</span>
                         </span>
                         @if ($part['url'] === null)
                             <span class="muted">{{ __('ftdsk.gallery.saving') }}</span>
@@ -57,6 +60,10 @@
                     </li>
                 @endforeach
             </ul>
+        @endif
+
+        @if ($parts !== [])
+            <script src="{{ asset('js/zip.js') }}" defer></script>
         @endif
 
         <footer class="zip__footer">

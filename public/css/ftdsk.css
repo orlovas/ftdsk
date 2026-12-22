@@ -908,6 +908,13 @@ a {
     margin: 0;
 }
 
+.zip__copied:not(:empty) {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+
 @media (pointer: coarse) {
     .zip__phone {
         display: flex;

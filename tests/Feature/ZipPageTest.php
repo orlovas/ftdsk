@@ -107,6 +107,21 @@ class ZipPageTest extends TestCase
             ->assertSee('name="locale"', false);
     }
 
+    public function test_the_hooks_of_the_script_are_hidden_without_it(): void
+    {
+        $this->withWebSize($this->uploaded('a.jpg'), 1024);
+        app(ZipPartBuilder::class)->build($this->parts()[0]);
+        $plain = route('gallery.zip', ['photographer' => 'jonas', 'gallery' => $this->album->slug]);
+
+        // Kopijuojamas puslapis be ?size, net kai rodomas web dydis.
+        $this->page('?size=web')
+            ->assertSee('id="zip-copy" data-url="'.$plain.'"', false)
+            ->assertSee('src="'.asset('js/zip.js').'"', false);
+        $html = (string) $this->page()->getContent();
+        $this->assertMatchesRegularExpression('/id="zip-copy"[^>]* hidden>/', $html);
+        $this->assertMatchesRegularExpression('/<span[^>]* data-started hidden>/', $html);
+    }
+
     private function page(string $query = ''): TestResponse
     {
         return $this->get(route('gallery.zip', ['photographer' => 'jonas', 'gallery' => $this->album->slug]).$query)->assertOk();

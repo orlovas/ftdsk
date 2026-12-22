@@ -533,6 +533,10 @@ return [
             'note_original' => 'Spausdinimui ir archyvui', // RU: Для печати и архива
             'note_web' => '2048 px, socialiniams tinklams ir žinutėms', // RU: 2048 px, для соцсетей и сообщений
             'phone_hint' => 'Archyvą patogiau atsisiųsti kompiuteryje.', // RU: Архив удобнее скачать на компьютере.
+            'copy' => 'Kopijuoti nuorodą', // RU: Скопировать ссылку
+            'copied' => 'Nuoroda nukopijuota', // RU: Ссылка скопирована
+            'started' => 'Atsisiuntimas pradėtas', // RU: Скачивание начато
+            'again' => 'Atsisiųsti dar kartą', // RU: Скачать ещё раз
             'size' => 'Nuotraukų dydis', // RU: Размер фотографий
             'single' => 'ZIP archyvas',
             'part' => ':number dalis iš :count',

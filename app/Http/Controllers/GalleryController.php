@@ -255,6 +255,8 @@ class GalleryController extends Controller
             'weights' => [ZipVariant::Original->value => $weight($original), ZipVariant::Web->value => $weight($web)],
             'refresh' => in_array(null, array_column($parts, 'url'), true) ? (int) config('ftdsk.zip.page_refresh_seconds') : null,
             'back' => GalleryLinks::route('gallery.show', $address),
+            // „Kopijuoti nuorodą“: puslapis be ?size.
+            'link' => GalleryLinks::route('gallery.zip', $address),
         ]));
     }
 
