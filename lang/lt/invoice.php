@@ -39,13 +39,14 @@ return [
         'download' => 'Atsisiųsti PDF', // RU: Скачать PDF
     ],
     'mail' => [
+        'cabinet' => 'Visi dokumentai kabinete: :url', // RU: Все документы в кабинете: адрес.
         'invoice' => [
             'subject' => 'ftdsk+ sąskaita :number', // RU: Счёт ftdsk+ …
-            'text' => 'Mokėjimą gavome. Sąskaita :number – priede. Visos sąskaitos kabinete: :url', // RU: Оплату получили. Счёт … — во вложении. Все документы в кабинете: адрес.
+            'text' => 'Mokėjimą gavome. Sąskaita :number – priede.', // RU: Оплату получили. Счёт … — во вложении.
         ],
         'credit_note' => [
             'subject' => 'ftdsk+ kreditinis dokumentas :number', // RU: Кредитный документ ftdsk+ …
-            'text' => 'Pinigus grąžiname į mokėjimo kortelę. Kreditinis dokumentas :number – priede. Visi dokumentai kabinete: :url', // RU: Деньги возвращаем на карту. Кредитный документ … — во вложении. Все документы в кабинете: адрес.
+            'text' => 'Pinigus grąžiname į mokėjimo kortelę. Kreditinis dokumentas :number – priede.', // RU: Деньги возвращаем на карту. Кредитный документ … — во вложении.
         ],
     ],
 ];

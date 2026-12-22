@@ -73,7 +73,9 @@ class InvoiceDeliveryTest extends TestCase
         InvoiceFixtures::invoice(null, ['buyer_email' => 'buvusi@example.test']);
         $this->createPdfs();
 
-        $this->assertTrue($this->letters()[0]->hasTo('buvusi@example.test'));
+        $letter = $this->letters()[0];
+        $this->assertTrue($letter->hasTo('buvusi@example.test'));
+        $this->assertStringNotContainsString(route('app.billing.invoices'), $letter->render());
     }
 
     public function test_a_file_that_differs_from_the_issued_one_is_not_sent_and_the_operator_knows(): void

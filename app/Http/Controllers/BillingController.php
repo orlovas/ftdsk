@@ -9,7 +9,6 @@ use App\Http\CurrentDevice;
 use App\Http\Middleware\EnsureBillingEnabled;
 use App\Models\Account;
 use App\Models\BillingProfile;
-use App\Models\Invoice;
 use App\Services\Billing\SubscriptionOverview;
 use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
@@ -78,7 +77,7 @@ class BillingController extends Controller implements HasMiddleware
             ]),
             'profile' => BillingProfile::query()->find($account->id),
             'countries' => $this->countries($locale),
-            'hasInvoices' => Invoice::query()->where('account_id', $account->id)->exists(),
+            'hasInvoices' => $account->invoices()->exists(),
         ]);
     }
 

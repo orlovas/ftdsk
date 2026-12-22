@@ -70,6 +70,6 @@ final class SendInvoice implements ShouldQueue
         }
 
         // Laiškas – paskyros kalba; pats dokumentas visada lietuviškas.
-        Mail::to($to)->locale($invoice->account?->preferredLocale())->send(new InvoiceIssued($invoice->kind, $invoice->full_number, $pdf));
+        Mail::to($to)->locale($invoice->account?->preferredLocale())->send(new InvoiceIssued($invoice->kind, $invoice->full_number, $pdf, cabinet: $invoice->account !== null));
     }
 }

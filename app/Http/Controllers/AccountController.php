@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\CurrentDevice;
 use App\Models\Account;
-use App\Models\Invoice;
 use App\Services\AlbumPublisher;
 use App\Support\AccountEmail;
 use App\Support\PlainText;
@@ -52,7 +51,7 @@ class AccountController extends Controller
     {
         $account = CurrentDevice::of($request)->account;
 
-        return view('app.profile', ['account' => $account, 'hasInvoices' => Invoice::query()->where('account_id', $account->id)->exists()]);
+        return view('app.profile', ['account' => $account, 'hasInvoices' => $account->invoices()->exists()]);
     }
 
     /**

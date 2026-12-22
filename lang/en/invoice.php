@@ -38,13 +38,14 @@ return [
         'download' => 'Download PDF',
     ],
     'mail' => [
+        'cabinet' => 'All documents are in your account: :url',
         'invoice' => [
             'subject' => 'ftdsk+ invoice :number',
-            'text' => 'We have received your payment. Invoice :number is attached (in Lithuanian). All your invoices: :url',
+            'text' => 'We have received your payment. Invoice :number is attached (in Lithuanian).',
         ],
         'credit_note' => [
             'subject' => 'ftdsk+ credit note :number',
-            'text' => 'We are refunding the money to your card. Credit note :number is attached (in Lithuanian). All your invoices: :url',
+            'text' => 'We are refunding the money to your card. Credit note :number is attached (in Lithuanian).',
         ],
     ],
 ];

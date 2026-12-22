@@ -20,7 +20,7 @@ final class InvoiceController extends Controller
     {
         $locale = app()->getLocale();
 
-        return view('app.invoices', ['invoices' => Invoice::query()->where('account_id', CurrentDevice::of($request)->account->id)
+        return view('app.invoices', ['invoices' => CurrentDevice::of($request)->account->invoices()
             ->orderByDesc('issued_at')->orderByDesc('id')->get()
             ->map(fn (Invoice $invoice): array => [
                 'number' => $invoice->full_number,

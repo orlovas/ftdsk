@@ -1,3 +1,7 @@
-{!! __('invoice.mail.'.$kind->value.'.text', ['number' => $number, 'url' => route('app.billing.invoices')]) !!}
+{!! __('invoice.mail.'.$kind->value.'.text', ['number' => $number]) !!}
+@if ($cabinet)
+
+{!! __('invoice.mail.cabinet', ['url' => route('app.billing.invoices')]) !!}
+@endif
 
 {!! __('ftdsk.report.mail.signature') !!}
