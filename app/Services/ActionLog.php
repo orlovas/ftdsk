@@ -7,10 +7,12 @@ use App\Enums\AdminAction;
 use App\Enums\AdminRole;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
+use App\Models\Account;
 use App\Models\ActionLogEntry;
 use App\Models\Admin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -105,6 +107,18 @@ final class ActionLog
     }
 
     /**
+     * Kada pateiktas šios prenumeratos atsisakymo pareiškimas (D-503); null – nepateiktas. Grąžinamas tik laikas, ne eilutė.
+     */
+    public function withdrawalReceivedAt(Account $account, string $subscriptionId): ?Carbon
+    {
+        return ActionLogEntry::query()->where('action', LoggedAction::WithdrawalReceived->value)
+            ->where('target_type', self::targetType($account))->where('target_id', $account->id)
+            ->orderBy('id')->get()
+            ->first(fn (ActionLogEntry $entry): bool => ($entry->meta['subscription'] ?? null) === $subscriptionId)
+            ?->created_at;
+    }
+
+    /**
      * @param  array<string, int|bool|string|null>  $meta
      */
     private function write(ActorType $actorType, ?string $actorId, LoggedAction $action, ?Model $target, array $meta, ?Request $request): void
@@ -164,6 +178,8 @@ final class ActionLog
             'note_changed' => is_bool($value),
             // Pranešimas apie turinį, pagal kurį užblokuota galerija (D-272): tik jo ULID.
             'report_id' => is_string($value) && Str::isUlid($value),
+            // Atsisakymo pareiškimas (D-503): kurios prenumeratos. Tik Stripe prenumeratos id.
+            'subscription' => is_string($value) && preg_match('/^sub_\w+$/D', $value) === 1,
             default => false,
         };
     }

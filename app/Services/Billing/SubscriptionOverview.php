@@ -21,7 +21,7 @@ final class SubscriptionOverview
     public function __construct(private readonly PaymentGateway $gateway, private readonly Withdrawal $withdrawal) {}
 
     /**
-     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int}|null}
+     * @return array{plan: string, lines: list<string>, card: ?string, pending: ?string, canCancel: bool, canResume: bool, canCard: bool, switchTo: ?string, canRevert: bool, withdraw: array{text: string, cents: ?int, receipt: ?string}|null}
      */
     public function for(Account $account, string $locale): array
     {
@@ -80,7 +80,7 @@ final class SubscriptionOverview
      * Paaiškinimas prie mygtuko „Atsisakyti per 14 dienų“ (ToS 12.1); null – teisės nėra.
      * Stripe neatsakė – teisė gali būti, todėl netylima: cents null, mygtuko nėra, bet nurodyta, kur rašyti.
      *
-     * @return array{text: string, cents: ?int}|null
+     * @return array{text: string, cents: ?int, receipt: ?string}|null
      */
     private function withdraw(Account $account, string $locale): ?array
     {
@@ -89,7 +89,7 @@ final class SubscriptionOverview
         } catch (PaymentGatewayFailed $e) {
             report($e);
 
-            return ['text' => $this->text('billing.sub.withdraw_unknown', ['email' => (string) config('ftdsk.landing.contact_email')]), 'cents' => null];
+            return ['text' => $this->text('billing.sub.withdraw_unknown', ['email' => (string) config('ftdsk.landing.contact_email')]), 'cents' => null, 'receipt' => null];
         }
 
         if ($offer === null) {
@@ -105,7 +105,12 @@ final class SubscriptionOverview
             ]),
         };
 
-        return ['text' => $text, 'cents' => $offer->refundCents];
+        return [
+            'text' => $text,
+            'cents' => $offer->refundCents,
+            // Kur išsiųsime patvirtinimą, kad atsisakymas gautas (D-503).
+            'receipt' => $account->email === null ? null : $this->text('withdrawal.sent_to', ['email' => $account->email]),
+        ];
     }
 
     private function pending(SubscriptionDetails $details, string $locale): ?string

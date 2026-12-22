@@ -61,6 +61,9 @@
         <details>
             <summary>{{ __('billing.sub.withdraw') }}</summary>
             <p>{{ $sub['withdraw']['text'] }}</p>
+            @if ($sub['withdraw']['receipt'] !== null)
+                <p>{{ $sub['withdraw']['receipt'] }}</p>
+            @endif
             @if ($sub['withdraw']['cents'] !== null)
                 <form method="post" action="{{ route('app.billing.withdraw') }}">
                     @csrf

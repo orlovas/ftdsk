@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Alerts\AlertSender;
 use App\Enums\BuyerType;
 use App\Enums\InvoiceKind;
 use App\Exceptions\PaymentGatewayFailed;
@@ -26,7 +27,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class Withdrawal
 {
-    public function __construct(private readonly PaymentGateway $gateway, private readonly SubscriptionCloser $closer) {}
+    public function __construct(
+        private readonly PaymentGateway $gateway,
+        private readonly SubscriptionCloser $closer,
+        private readonly WithdrawalStatement $statement,
+        private readonly AlertSender $alerts,
+    ) {}
 
     /**
      * Null – atsisakyti dabar negalima. Ar jau nurašyta, sprendžia tik Stripe sąskaitos: paskyros būsena gali vėluoti
@@ -65,6 +71,9 @@ final class Withdrawal
     }
 
     /**
+     * Pareiškimas užfiksuojamas ir patvirtinamas laišku prieš bet kokį Stripe veiksmą (D-503): jis pateiktas, net jei grąžinti
+     * pinigų dabar nepavyks. Nebaigtą atsisakymą turi matyti operatorius: laišką pirkėjas jau turi, o terminas eina.
+     *
      * @param  int|null  $shownCents  suma, kurią klientas matė spausdamas: mažesnės be jo žinios negrąžiname
      *
      * @throws SubscriptionActionNotAvailable
@@ -72,6 +81,55 @@ final class Withdrawal
      * @throws PaymentGatewayFailed
      */
     public function withdraw(Account $account, ?int $shownCents = null): void
+    {
+        $this->receive($account);
+
+        try {
+            $this->execute($account, $shownCents);
+        } catch (PaymentGatewayFailed|WithdrawalAmountChanged $exception) {
+            $this->alertUnfinished($account);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Neturinčiam teisės pareiškimas nefiksuojamas. Jei Stripe neatsakė, offer() mūsų duomenis jau patikrino ir teisė gali būti.
+     *
+     * @throws SubscriptionActionNotAvailable
+     * @throws PaymentGatewayFailed
+     */
+    private function receive(Account $account): void
+    {
+        try {
+            if ($this->offer($account) === null) {
+                throw new SubscriptionActionNotAvailable('The withdrawal is not available.');
+            }
+        } catch (PaymentGatewayFailed $exception) {
+            $this->statement->receive($account);
+            $this->alertUnfinished($account);
+
+            throw $exception;
+        }
+
+        $this->statement->receive($account);
+    }
+
+    private function alertUnfinished(Account $account): void
+    {
+        $this->alerts->send(
+            'ftdsk: withdrawal (14 days) of account '.$account->id.' is received but not finished. If the customer does not repeat it today, refund and cancel in Stripe by hand.',
+            'Unfinished withdrawal alert not delivered.',
+            ['account' => $account->id],
+        );
+    }
+
+    /**
+     * @throws SubscriptionActionNotAvailable
+     * @throws WithdrawalAmountChanged
+     * @throws PaymentGatewayFailed
+     */
+    private function execute(Account $account, ?int $shownCents): void
     {
         DB::transaction(function () use ($account, $shownCents): void {
             $locked = Account::query()->lockForUpdate()->findOrFail($account->id);

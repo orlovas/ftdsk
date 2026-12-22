@@ -38,13 +38,19 @@ class BillingSubscriptionController extends Controller implements HasMiddleware
     public function withdraw(Request $request, Withdrawal $withdrawal): RedirectResponse
     {
         try {
-            return $this->act($request, 'withdrawn', fn () => $withdrawal->withdraw(
-                CurrentDevice::of($request)->account,
-                $request->has('refund') ? $request->integer('refund') : null,
-            ));
+            $withdrawal->withdraw(CurrentDevice::of($request)->account, $request->has('refund') ? $request->integer('refund') : null);
         } catch (WithdrawalAmountChanged) {
             return redirect()->route('app.billing')->withErrors(['subscription' => __('billing.sub.error.amount_changed')]);
+        } catch (SubscriptionActionNotAvailable) {
+            return $this->unavailable();
+        } catch (PaymentGatewayFailed $e) {
+            report($e);
+
+            // Pareiškimas jau gautas (D-503): bendras „pabandyk dar kartą“ nutylėtų, kad laiškas išsiųstas.
+            return redirect()->route('app.billing')->withErrors(['gateway' => __('withdrawal.received_not_finished', ['email' => (string) config('ftdsk.landing.contact_email')])]);
         }
+
+        return redirect()->route('app.billing')->with('billing_done', 'withdrawn');
     }
 
     public function resume(Request $request, SubscriptionManager $manager): RedirectResponse
