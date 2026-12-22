@@ -390,6 +390,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vienos nuotraukos peržiūros judesiai telefone
+    |--------------------------------------------------------------------------
+    |
+    | Atiduodami naršyklei (#viewer-config).
+    |
+    */
+
+    'viewer' => [
+        // Kiek ms atsidaręs ar užsidaręs atsisiuntimų lapas nepriima bakstelėjimų: po pirštu atsiduria kita
+        // nuoroda, ir dvigubo bakstelėjimo antras smūgis ją paspaustų.
+        'sheet_quiet_ms' => 350,
+
+        // Braukimas į šoną perverčia, kai kadras nutemptas toliau nei ši pločio dalis arba greičiau nei tiek px/ms.
+        // Kraštinėje nuotraukoje kadras seka pirštą tik šia dalimi.
+        'swipe_distance' => 0.22,
+        'swipe_speed' => 0.45,
+        'edge_resistance' => 0.25,
+
+        // Juosta nuo kairio krašto paliekama iOS „atgal“; nuo kiek px aišku, į kurią pusę pirštas juda.
+        'back_edge_px' => 24,
+        'drag_slop_px' => 8,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | ZIP dalys
     |--------------------------------------------------------------------------
     |

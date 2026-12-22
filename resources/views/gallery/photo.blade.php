@@ -62,6 +62,7 @@
     @if ($favorites !== null)
         @include('gallery.partials.favorites', ['page' => 'photo'])
     @endif
+    <script type="application/json" id="viewer-config">@json(config('ftdsk.viewer'))</script>
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>

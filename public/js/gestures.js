@@ -7,18 +7,14 @@
 
     var viewer = window.ftdskViewer;
     var frame = document.querySelector('.viewer__frame');
+    var configElement = document.getElementById('viewer-config');
 
-    if (!viewer || !frame) {
+    if (!viewer || !frame || !configElement) {
         return;
     }
 
-    // Kiek pločio ar kokiu greičiu (px/ms) reikia perversti, pasipriešinimas krašte, iOS „atgal“ juosta nuo krašto
-    // ir nuo kiek px aišku, į kurią pusę pirštas juda.
-    var DISTANCE = 0.22;
-    var SPEED = 0.45;
-    var RESISTANCE = 0.25;
-    var EDGE = 24;
-    var SLOP = 8;
+    // config/ftdsk.php 'viewer'.
+    var config = JSON.parse(configElement.textContent);
 
     var drag = null;
 
@@ -37,7 +33,7 @@
         var touch = event.touches[0];
 
         // Antras pirštas, valdiklis, iOS „atgal“ nuo krašto ar naršyklės priartinimas – ne mūsų reikalas.
-        if (event.touches.length !== 1 || viewer.busy() || touch.clientX < EDGE || event.target.closest('a, button')
+        if (event.touches.length !== 1 || viewer.busy() || touch.clientX < config.back_edge_px || event.target.closest('a, button')
             || (window.visualViewport && window.visualViewport.scale > 1.01)) {
             release();
 
@@ -57,7 +53,7 @@
         var dy = touch.clientY - drag.y;
 
         if (!drag.axis) {
-            if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) {
+            if (Math.abs(dx) < config.drag_slop_px && Math.abs(dy) < config.drag_slop_px) {
                 return;
             }
 
@@ -74,7 +70,7 @@
         drag.at = event.timeStamp;
         drag.dx = dx;
         frame.classList.add('is-dragging');
-        frame.style.transform = 'translateX(' + (viewer.link(dx < 0 ? 'next' : 'prev') ? dx : dx * RESISTANCE) + 'px)';
+        frame.style.transform = 'translateX(' + (viewer.link(dx < 0 ? 'next' : 'prev') ? dx : dx * config.edge_resistance) + 'px)';
     }, { passive: false });
 
     document.addEventListener('touchend', function (event) {
@@ -87,12 +83,13 @@
         var side = drag.dx < 0 ? 1 : -1;
         var a = viewer.link(side > 0 ? 'next' : 'prev');
         // Greitis skaičiuojamas tik iš ką tik buvusio judesio: sustabdytas pirštas neperverčia.
-        var flick = event.timeStamp - drag.at < 100 && drag.speed * side < -SPEED;
+        var flick = event.timeStamp - drag.at < 100 && drag.speed * side < -config.swipe_speed;
 
-        if (a && (flick || Math.abs(drag.dx) > window.innerWidth * DISTANCE)) {
+        if (a && (flick || Math.abs(drag.dx) > window.innerWidth * config.swipe_distance)) {
             var from = drag.dx + side * window.innerWidth;
 
-            drag = null;
+            // Lėtame ryšyje puslapis dar kelyje: kadras tuo metu grįžta į vietą.
+            release();
             viewer.go(a.href, from);
         } else {
             release();
@@ -100,4 +97,6 @@
     });
 
     document.addEventListener('touchcancel', release);
+    // Puslapis atėjo vidury naujo judesio: jis pradėtas ant seno kadro.
+    document.addEventListener('ftdsk:photo-changed', function () { drag = null; });
 })();

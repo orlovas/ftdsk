@@ -291,10 +291,11 @@
         });
     }
 
-    function applyMark(btn, targetMarked) {
-        var id = btn.getAttribute('data-heart');
+    // id atskirai: viewer.js tą patį mygtuką atiduoda kitai nuotraukai, o pakartojimas skirtas tai, kurią bakstelėjo.
+    function applyMark(btn, targetMarked, id) {
+        id = id || btn.getAttribute('data-heart');
         if (!id || inFlight[id] || unavailable || isListLocked()) return;
-        var wasMarked = btn.getAttribute('aria-pressed') === 'true';
+        var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
         inFlight[id] = true;
         setHeartState(id, targetMarked);
         setStatus('', false);
@@ -305,8 +306,7 @@
                 return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
             }
             setHeartState(id, wasMarked);
-            // Mygtukas vienas visoms nuotraukoms (viewer.js): kartojama tik tai pačiai.
-            handleError(res, function () { if (btn.getAttribute('data-heart') === id) applyMark(btn, targetMarked); }, btn);
+            handleError(res, function () { applyMark(btn, targetMarked, id); }, btn);
         });
     }
 
@@ -438,7 +438,9 @@
         hasGuest: function () { return !!(state && state.guest); },
         // viewer.js: tas pats mygtukas dabar žymi kitą nuotrauką.
         photoChanged: function () {
-            if (el.reload.hidden) setStatus('', false);
+            // Būsena dar neatėjo (ar nepavyko): kitame puslapyje ji būtų paprašyta iš naujo, tai prašome ir čia.
+            if (!state && !unavailable) return loadState(true);
+            if (!unavailable && el.reload.hidden) setStatus('', false);
             render();
         },
     };
