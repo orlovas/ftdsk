@@ -39,13 +39,26 @@ class AuthenticateDevice
             $response->headers->setCookie(DeviceCookie::make(is_string($token) ? $token : ''));
         }
 
+        // Kabineto atsakymai pagal nutylėjimą nekešuojami, nebent atsakyme jau nustatytas viešas podėlis, max-age arba s-maxage.
+        if (! $this->allowsCaching($response)) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
+
         return $response;
+    }
+
+    private function allowsCaching(Response $response): bool
+    {
+        return $response->headers->hasCacheControlDirective('public')
+            || $response->headers->hasCacheControlDirective('max-age')
+            || $response->headers->hasCacheControlDirective('s-maxage');
     }
 
     private function deny(): Response
     {
         return response()
             ->view('auth.required', [], 401)
+            ->header('Cache-Control', 'no-store, private')
             ->withCookie(DeviceCookie::forget());
     }
 
