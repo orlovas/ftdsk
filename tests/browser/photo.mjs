@@ -19,6 +19,8 @@ const TEXTS = {
     mark: 'Pažymėti nuotrauką :number', email_title: 'Tavo el. paštas', email_lead: 'Įrašyk el. paštą.', change: ':email · Keisti', gone: 'Nebėra.',
     expired: 'Paseno.', reload: 'Atnaujinti', wait: 'Palauk :seconds s.', failed: 'Nepavyko išsaugoti. Bandyk dar kartą.', counter: ':count / :limit', submitted_short: 'Pateikta',
 };
+// config/ftdsk.php 'viewer'.
+const VIEWER = { sheet_quiet_ms: 350 };
 const VIEWS = { portrait: [390, 844], landscape: [844, 390], desktop: [1440, 900] };
 
 function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false, last = false }) {
@@ -46,7 +48,7 @@ function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false
     ${marks ? `<dialog class="dialog" id="favorites-dialog"><form class="dialog__body" id="favorites-form"><h2 id="favorites-dialog-title">x</h2><p id="favorites-dialog-lead">x</p><input class="field" id="favorites-email-input" type="email" required><p id="favorites-dialog-error" role="alert" hidden></p><button class="button" type="submit">OK</button><button class="link" type="button" id="favorites-dialog-cancel">X</button></form></dialog>
     <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script><script src="/js/favorites.js" defer></script>` : ''}
     ${download ? `<script type="application/json" id="photo-config">${JSON.stringify({ saving: 'Ruošiama…', ready: 'Paruošta. Bakstelėk dar kartą', retryAfterMs: 4000, lockMs: 1500 })}</script>
-    <script src="/js/photo.js" defer></script><script src="/js/download-sheet.js" defer></script>` : ''}
+    <script src="/js/photo.js" defer></script><script type="application/json" id="viewer-config">${JSON.stringify(VIEWER)}</script><script src="/js/download-sheet.js" defer></script>` : ''}
     </body></html>`;
 }
 
