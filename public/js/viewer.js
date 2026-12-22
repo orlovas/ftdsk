@@ -16,6 +16,8 @@
     var sheet = document.getElementById('viewer-downloads');
 
     var image = frame.querySelector('.viewer__image');
+    // Ekrano skaitytuvas perskaito naują numerį.
+    document.querySelector('.viewer__position').setAttribute('aria-live', 'polite');
     var pages = {};
     // Kiekvienas perėjimas gauna numerį: pavėlavę atsakymai nebekeičia kadro.
     var seq = 0;
@@ -71,6 +73,12 @@
 
     function preload() {
         var near = {};
+        var here = window.location.href;
+
+        // Ką tik parsiųstas dabartinis puslapis bus kaimynas po kito žingsnio.
+        if (pages[here]) {
+            near[here] = pages[here];
+        }
 
         [link('prev'), link('next')].forEach(function (a) {
             if (a) {
@@ -114,7 +122,10 @@
 
     function apply(doc, url) {
         var nav = chrome.querySelector('.viewer__nav');
+        var focused = document.activeElement;
 
+        // Pirmiausia: Safari per dažną replaceState meta klaidą, ir tada dar niekas nepakeista (žr. go).
+        window.history.replaceState(window.history.state, '', url);
         image.classList.add('is-loading');
         copy(doc, '.viewer__thumb', ['src', 'style']);
         copy(doc, '.viewer__image', ['src', 'style', 'width', 'height', 'alt']);
@@ -130,8 +141,12 @@
         copy(doc, '.viewer__report a', ['href']);
         copy(doc, '[data-heart]', ['data-heart', 'aria-label']);
         document.querySelector('.viewer__position').textContent = doc.querySelector('.viewer__position').textContent;
-        window.history.replaceState(window.history.state, '', url);
-        // gestures.js: priartinimas lieka senam kadrui.
+        // Kraštinėje nuotraukoje nuoroda, ant kurios buvo fokusas, dingsta.
+        if (focused && focused !== document.body && !focused.isConnected && (link('next') || link('prev'))) {
+            (link('next') || link('prev')).focus();
+        }
+
+        // gestures.js: nebaigtas judesys liko senam kadrui.
         document.dispatchEvent(new window.CustomEvent('ftdsk:photo-changed'));
 
         if (window.ftdskFavorites) {
@@ -163,7 +178,14 @@
 
         page(url).then(function (doc) {
             if (turn === seq) {
-                apply(doc, url);
+                try {
+                    apply(doc, url);
+                } catch (error) {
+                    window.location.assign(url);
+
+                    return;
+                }
+
                 slide(from);
                 preload();
             }
@@ -205,7 +227,7 @@
     });
 
     // gestures.js: tas pats perėjimas, kai kadrą perverčia pirštas.
-    window.ftdskViewer = { go: go, link: link, busy: busy, slide: slide };
+    window.ftdskViewer = { go: go, link: link, busy: busy };
 
     // Po PIN ar grįžus į kortelę iš anksto parsiųsti puslapiai pasenę.
     function refresh() {

@@ -9,26 +9,14 @@
     var viewer = window.ftdskViewer;
     var chrome = document.querySelector('.viewer__chrome');
     var frame = document.querySelector('.viewer__frame');
+    var configElement = document.getElementById('viewer-config');
 
-    if (!viewer || !chrome || !frame) {
+    if (!viewer || !chrome || !frame || !configElement) {
         return;
     }
 
-    // Kiek pločio ar kokiu greičiu (px/ms) reikia perversti, pasipriešinimas krašte, iOS „atgal“ juosta nuo krašto
-    // ir nuo kiek px aišku, į kurią pusę pirštas juda.
-    var DISTANCE = 0.22;
-    var SPEED = 0.45;
-    var RESISTANCE = 0.25;
-    var EDGE = 24;
-    var SLOP = 8;
-    // Kiek px žemyn grąžina į tinklelį; kiek ilgai pirštas laikomas, kad tai dar būtų bakstelėjimas; per kiek ms ir
-    // px du bakstelėjimai yra vienas dvigubas; didžiausias priartinimas; kiek ms matoma širdelė po piršto.
-    var DOWN = 100;
-    var TAP_MS = 500;
-    var DOUBLE_MS = 320;
-    var DOUBLE_PX = 40;
-    var MAX_ZOOM = 4;
-    var BURST_MS = 420;
+    // config/ftdsk.php 'viewer'.
+    var config = JSON.parse(configElement.textContent);
 
     var drag = null;
     var pinch = null;
@@ -36,8 +24,20 @@
     var lastTap = null;
     var tapTimer = null;
 
+    // Naršyklė jau priartino puslapį (pvz., iOS – adreso lauke): pirštai lieka jai, kad būtų galima atitraukti.
+    function zoomedByBrowser() {
+        return !!window.visualViewport && window.visualViewport.scale > 1.01;
+    }
+
+    function ownTouches() {
+        frame.classList.toggle('viewer__frame--gestures', !zoomedByBrowser());
+    }
+
+    // Priartinami patys vaizdai: kadro rėmas juos apkerpa, o braukiant juda jis.
     function draw() {
-        frame.style.transform = zoom.s > 1 ? 'translate(' + zoom.x + 'px, ' + zoom.y + 'px) scale(' + zoom.s + ')' : '';
+        var transform = zoom.s > 1 ? 'translate(' + zoom.x + 'px, ' + zoom.y + 'px) scale(' + zoom.s + ')' : '';
+
+        Array.prototype.forEach.call(frame.querySelectorAll('img'), function (img) { img.style.transform = transform; });
     }
 
     // Priartinto kadro negalima nutempti toliau nei jo kraštas.
@@ -50,17 +50,23 @@
         zoom.y = Math.min(my, Math.max(-my, zoom.y));
     }
 
-    // Nebaigtas judesys: kadras grįžta į vietą (arba lieka priartintas).
+    // Nebaigtas judesys: kadras grįžta į vietą (priartinimas lieka).
     function release() {
         drag = null;
         frame.classList.remove('is-dragging');
-        draw();
+        frame.style.transform = '';
+    }
+
+    function forgetTap() {
+        window.clearTimeout(tapTimer);
+        lastTap = null;
     }
 
     function reset() {
         zoom = { s: 1, x: 0, y: 0 };
         pinch = null;
         release();
+        draw();
     }
 
     // Du pirštai: atstumas ir vidurys tarp jų, skaičiuojant nuo kadro centro.
@@ -73,11 +79,6 @@
             x: (a.clientX + b.clientX) / 2 - frame.offsetLeft - frame.offsetWidth / 2,
             y: (a.clientY + b.clientY) / 2 - frame.offsetTop - frame.offsetHeight / 2,
         };
-    }
-
-    function forgetTap() {
-        window.clearTimeout(tapTimer);
-        lastTap = null;
     }
 
     // Dvigubas bakstelėjimas tik pažymi: pažymėta lieka pažymėta, uždarame sąraše nieko nevyksta.
@@ -93,17 +94,28 @@
         burst.className = 'viewer__burst';
         burst.style.left = x + 'px';
         burst.style.top = y + 'px';
+        burst.style.animationDuration = config.burst_ms + 'ms';
         burst.appendChild(heart.querySelector('svg').cloneNode(true));
         document.body.appendChild(burst);
-        window.setTimeout(function () { burst.parentNode.removeChild(burst); }, BURST_MS);
+        window.setTimeout(function () { burst.parentNode.removeChild(burst); }, config.burst_ms);
 
         if (heart.getAttribute('aria-pressed') !== 'true') {
             heart.click();
         }
     }
 
+    // Žymėjimo klaida: ją rodanti juosta turi būti matoma.
+    var bar = document.getElementById('favorites-bar');
+
+    function toggleControls() {
+        if (!viewer.busy() && !(bar && !bar.hidden)) {
+            chrome.classList.toggle('viewer__chrome--bare');
+        }
+    }
+
     function tap(x, y, at) {
-        if (lastTap && at - lastTap.at < DOUBLE_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_PX) {
+        if (lastTap && at - lastTap.at < config.double_tap_ms
+            && Math.hypot(x - lastTap.x, y - lastTap.y) < config.double_tap_px) {
             forgetTap();
             love(x, y);
 
@@ -111,15 +123,18 @@
         }
 
         lastTap = { x: x, y: y, at: at };
-        window.clearTimeout(tapTimer);
-        tapTimer = window.setTimeout(function () { chrome.classList.toggle('viewer__chrome--bare'); }, DOUBLE_MS);
+        tapTimer = window.setTimeout(toggleControls, config.double_tap_ms);
     }
 
     document.addEventListener('touchstart', function (event) {
         var touch = event.touches[0];
 
+        // Laukiantis bakstelėjimas neslepia valdiklių, kol pirštas vėl daro kažką kita.
+        window.clearTimeout(tapTimer);
+
         // Valdiklis ar atidarytas langas – ne mūsų reikalas.
-        if (viewer.busy() || event.target.closest('a, button')) {
+        if (viewer.busy() || event.target.closest('a, button') || zoomedByBrowser()) {
+            forgetTap();
             release();
 
             return;
@@ -133,16 +148,16 @@
             return;
         }
 
-        // iOS „atgal“ nuo krašto ar naršyklės priartinimas.
-        if (event.touches.length !== 1 || touch.clientX < EDGE
-            || (window.visualViewport && window.visualViewport.scale > 1.01)) {
+        if (event.touches.length !== 1) {
             release();
 
             return;
         }
 
+        // Nuo kairio krašto – iOS „atgal“: tempti negalima, bakstelėti galima.
         drag = {
             x: touch.clientX, y: touch.clientY, dx: 0, dy: 0, axis: null, start: event.timeStamp,
+            edge: touch.clientX < config.back_edge_px,
             at: event.timeStamp, lastX: touch.clientX, speed: 0, from: { x: zoom.x, y: zoom.y },
         };
     }, { passive: true });
@@ -152,12 +167,11 @@
             var now = fingers(event.touches);
 
             event.preventDefault();
-            zoom.s = Math.min(MAX_ZOOM, Math.max(1, pinch.s * now.d / pinch.from.d));
+            zoom.s = Math.min(config.max_zoom, Math.max(1, pinch.s * now.d / pinch.from.d));
             // Kas buvo po pirštų viduriu, ten ir lieka.
             zoom.x = now.x - (pinch.from.x - pinch.x) * zoom.s / pinch.s;
             zoom.y = now.y - (pinch.from.y - pinch.y) * zoom.s / pinch.s;
             clamp();
-            frame.classList.add('is-dragging');
             draw();
 
             return;
@@ -172,7 +186,16 @@
         var dy = touch.clientY - drag.y;
 
         if (!drag.axis) {
-            if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) {
+            if (Math.abs(dx) < config.drag_slop_px && Math.abs(dy) < config.drag_slop_px) {
+                return;
+            }
+
+            // Tai jau ne bakstelėjimas.
+            lastTap = null;
+
+            if (drag.edge) {
+                drag = null;
+
                 return;
             }
 
@@ -185,7 +208,6 @@
             zoom.x = drag.from.x + dx;
             zoom.y = drag.from.y + dy;
             clamp();
-            frame.classList.add('is-dragging');
             draw();
 
             return;
@@ -204,7 +226,7 @@
         drag.at = event.timeStamp;
         drag.dx = dx;
         frame.classList.add('is-dragging');
-        frame.style.transform = 'translateX(' + (viewer.link(dx < 0 ? 'next' : 'prev') ? dx : dx * RESISTANCE) + 'px)';
+        frame.style.transform = 'translateX(' + (viewer.link(dx < 0 ? 'next' : 'prev') ? dx : dx * config.edge_resistance) + 'px)';
     }, { passive: false });
 
     document.addEventListener('touchend', function (event) {
@@ -214,8 +236,6 @@
 
                 if (zoom.s < 1.05) {
                     reset();
-                } else {
-                    release();
                 }
             }
 
@@ -226,7 +246,7 @@
             return;
         }
 
-        if (!drag.axis && event.timeStamp - drag.start < TAP_MS) {
+        if (!drag.axis && event.timeStamp - drag.start < config.tap_ms) {
             var at = drag;
             drag = null;
 
@@ -240,7 +260,7 @@
             return;
         }
 
-        if (drag.axis === 'y' && drag.dy > DOWN) {
+        if (drag.axis === 'y' && drag.dy > config.down_px) {
             drag = null;
             window.location.assign(chrome.querySelector('.viewer__back').href);
 
@@ -256,12 +276,13 @@
         var side = drag.dx < 0 ? 1 : -1;
         var a = viewer.link(side > 0 ? 'next' : 'prev');
         // Greitis skaičiuojamas tik iš ką tik buvusio judesio: sustabdytas pirštas neperverčia.
-        var flick = event.timeStamp - drag.at < 100 && drag.speed * side < -SPEED;
+        var flick = event.timeStamp - drag.at < 100 && drag.speed * side < -config.swipe_speed;
 
-        if (a && (flick || Math.abs(drag.dx) > window.innerWidth * DISTANCE)) {
+        if (a && (flick || Math.abs(drag.dx) > window.innerWidth * config.swipe_distance)) {
             var from = drag.dx + side * window.innerWidth;
 
-            drag = null;
+            // Lėtame ryšyje puslapis dar kelyje: kadras tuo metu grįžta į vietą.
+            release();
             viewer.go(a.href, from);
         } else {
             release();
@@ -285,8 +306,35 @@
         }
     });
 
-    document.addEventListener('ftdsk:photo-changed', reset);
-    window.addEventListener('resize', reset);
+    if (bar && window.MutationObserver) {
+        new window.MutationObserver(function () {
+            if (!bar.hidden) {
+                chrome.classList.remove('viewer__chrome--bare');
+            }
+        }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
+    }
+
+    // Puslapis atėjo vidury judesio ar priartinus: visa tai liko senam kadrui.
+    document.addEventListener('ftdsk:photo-changed', function () {
+        forgetTap();
+        reset();
+    });
+
+    // Telefono naršyklė „resize“ praneša ir slėpdama savo juostas: priartinimas nutrūksta tik pasisukus.
+    var width = window.innerWidth;
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth !== width) {
+            width = window.innerWidth;
+            reset();
+        }
+    });
     // Grįžus naršyklės „atgal“, puslapis iš atminties neturi likti nutemptas.
     window.addEventListener('pageshow', reset);
+
+    ownTouches();
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', ownTouches);
+    }
 })();

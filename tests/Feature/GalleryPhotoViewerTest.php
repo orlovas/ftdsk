@@ -41,6 +41,14 @@ class GalleryPhotoViewerTest extends TestCase
             ->assertSeeInOrder(['class="viewer__frame"', 'class="viewer__chrome"', 'class="link viewer__back"', 'class="viewer__report"', 'data-heart=', 'id="photo-save"'], false);
     }
 
+    public function test_the_page_loads_the_scripts_that_turn_photos_without_a_reload(): void
+    {
+        $photo = $this->ready('a.jpg');
+
+        $this->get($this->photoUrlOf($photo))
+            ->assertSeeInOrder(['js/favorites.js', 'id="viewer-config"', 'js/photo.js', 'js/download-sheet.js', 'js/viewer.js', 'js/gestures.js'], false);
+    }
+
     public function test_without_downloads_the_controls_are_marked_so_the_heart_can_be_centred(): void
     {
         $photo = $this->ready('a.jpg');

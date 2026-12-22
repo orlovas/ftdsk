@@ -11,8 +11,9 @@
     var sheet = document.getElementById('viewer-downloads');
     var cancel = document.getElementById('viewer-cancel');
     var backdrop = document.getElementById('viewer-backdrop');
+    var configElement = document.getElementById('viewer-config');
 
-    if (!chrome || !opener || !sheet || !window.matchMedia) {
+    if (!chrome || !opener || !sheet || !configElement || !window.matchMedia) {
         return;
     }
 
@@ -20,7 +21,7 @@
     var desktop = window.matchMedia('(min-width: 1000px) and (not ((orientation: landscape) and (max-height: 500px)))');
 
     // Lapui pajudėjus po pirštu atsiduria kita nuoroda: antras dvigubo bakstelėjimo smūgis nieko nedaro.
-    var QUIET_MS = 350;
+    var quietMs = JSON.parse(configElement.textContent).sheet_quiet_ms;
     var movedAt = 0;
 
     function isOpen() {
@@ -88,7 +89,7 @@
     // PIN reikalaujančią nuorodą pin.js sustabdo dar „capture“ fazėje dokumente, todėl lapą uždarome anksčiau – lange.
     window.addEventListener('click', function (event) {
         // event.detail – tikras bakstelėjimas ar pelė, ne klaviatūra.
-        if (event.detail && Date.now() - movedAt < QUIET_MS && chrome.contains(event.target)) {
+        if (event.detail && Date.now() - movedAt < quietMs && chrome.contains(event.target)) {
             event.preventDefault();
             event.stopPropagation();
 
