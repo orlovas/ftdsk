@@ -15,7 +15,7 @@ use App\Services\UploadCompletion;
 use App\Services\UploadIntake;
 use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
-use App\Support\DisplayTime;
+use App\Support\BlockedText;
 use App\Support\Limits;
 use App\Uploads\DeclaredFile;
 use App\Uploads\StoredContent;
@@ -157,12 +157,7 @@ class UploadController extends Controller
             // RAW: tik ftdsk+, o pasibaigus planui – kol dar yra failų.
             'rawUrl' => $album !== null && ($accountLimits->rawQuotaBytes() > 0 || $album->rawFiles()->whereNull('purged_at')->exists())
                 ? route('app.albums.raw', ['album' => $album->id]) : null,
-            // Operatoriaus blokavimas (D-272): data ir priežastis, kaip laiške fotografui.
-            'blocked' => $album?->blocked_at === null ? null : __('ftdsk.blocked.owner', [
-                'date' => DisplayTime::format($album->blocked_at),
-                'reason' => (string) $album->blocked_reason,
-                'email' => (string) config('ftdsk.landing.contact_email'),
-            ]),
+            'blocked' => BlockedText::owner($album),
             // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [
                 'album' => $album === null ? null : ['id' => $album->id, 'title' => $album->title],

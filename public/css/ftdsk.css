@@ -70,6 +70,8 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
+    /* Failų vardai po nuotraukomis albumo ekrane (album.css). */
+    --text-file: 12px;
     --cover-current: 160px;
     --choice-size: 20px;
     --button-wide: 200px;

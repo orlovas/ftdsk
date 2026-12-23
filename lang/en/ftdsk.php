@@ -351,14 +351,22 @@ return [
         'published' => 'Published',
         // F2: deleting photos. Draft (Q-055).
         'photos' => [
-            'title' => 'Delete photos',
-            'lead' => 'Select the photos you want to remove from the gallery.',
+            'title' => 'Photos',
             'confirm' => 'I understand: the selected photos will disappear from the gallery.',
             'delete' => 'Delete selected',
             'deleted' => 'Photos deleted: :count',
             'none_selected' => 'No photo selected.',
             'not_confirmed' => 'Tick the box to say you understand.',
             'empty' => 'Ready photos will appear here.',
+        ],
+        // Album screen. Draft (Q-055).
+        'screen' => [
+            'open_guest' => 'Open as a guest',
+            'add' => 'Add photos',
+            'all' => 'All',
+            'all_photos' => 'All photos',
+            'no_section' => 'No section',
+            'processing' => 'Processing: :count.',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [

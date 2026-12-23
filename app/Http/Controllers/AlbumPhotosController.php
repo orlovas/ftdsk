@@ -4,36 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Enums\PhotoStatus;
 use App\Models\Album;
-use App\Models\Photo;
+use App\Services\AlbumScreen;
 use App\Services\PhotoTransitions;
-use App\Storage\PreviewStore;
-use App\Support\PhotoOrder;
-use App\Support\Sections;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Fotografo ekranas: vienos ar kelių nuotraukų trynimas (F2). Rodoma tai, ką mato svečias (Album::visiblePhotos);
- * trina tik PhotoTransitions. Savininką tikrina EnsureAlbumOwner.
+ * Fotografo albumo ekranas: nuotraukos skyriais, kaip jas mato svečias, ir pažymėtų trynimas (F2). Ką ekranas rodo,
+ * surenka AlbumScreen; trina tik PhotoTransitions. Savininką tikrina EnsureAlbumOwner.
  */
 class AlbumPhotosController extends Controller
 {
-    public function index(Album $album, PreviewStore $previews): View
+    /** „?section=“ – vienas skyrius; tuščia reikšmė – nuotraukos be aplanko. */
+    public function index(Request $request, Album $album, AlbumScreen $screen): View
     {
-        return view('app.photos', [
-            'album' => $album,
-            // Ta pati tvarka kaip galerijoje: pasirinktas rikiavimas, tada skyriai (D-367).
-            'tiles' => Sections::sort(PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode)->map(fn (Photo $photo) => [
-                'id' => $photo->id,
-                'name' => $photo->original_name,
-                'section' => Sections::of($photo->original_name),
-                'thumb' => $previews->url($photo->variantKey('thumb')),
-                'width' => (int) $photo->width,
-                'height' => (int) $photo->height,
-                'style' => $photo->tileStyle(),
-            ]), $album->section_order ?? []),
-        ]);
+        $section = null;
+
+        if ($request->query->has('section')) {
+            $value = $request->query->all()['section'];
+            abort_unless($value === null || is_string($value), 404);
+            $section = (string) $value;
+        }
+
+        return view('app.photos', $screen->of($album, $section));
     }
 
     public function destroy(Request $request, Album $album, PhotoTransitions $transitions): RedirectResponse

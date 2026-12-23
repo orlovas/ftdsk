@@ -7,7 +7,7 @@
     <title>@yield('title') · {{ __('ftdsk.brand') }}</title>
     <script src="{{ asset('js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
-</head>
+@stack('styles')</head>
 <body>
 <header class="bar">
     <a class="bar__brand" href="{{ route('home') }}">{{ __('ftdsk.brand') }}</a>

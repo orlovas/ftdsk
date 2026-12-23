@@ -1,0 +1,159 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AccessMode;
+use App\Support\BlockedText;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\GalleryFixtures;
+use Tests\TestCase;
+
+/**
+ * Fotografo albumo ekranas (app.albums.photos): skyriai, „?section=“, antraštės būsenos ir nuorodos.
+ */
+class AlbumScreenTest extends TestCase
+{
+    use GalleryFixtures;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpGallery();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownGallery();
+        parent::tearDown();
+    }
+
+    public function test_photos_are_grouped_by_section_and_the_address_narrows_to_one(): void
+    {
+        [$loose, $ceremony, $party] = [$this->ready('a.jpg'), $this->ready('Ceremonija/b.jpg'), $this->ready('Vakarėlis/c.jpg')];
+
+        $this->screen()->assertOk()
+            ->assertSeeInOrder([$loose->id, 'Ceremonija', $ceremony->id, 'Vakarėlis', $party->id])
+            ->assertSee(__('ftdsk.albums.screen.no_section'))
+            ->assertSee(__('ftdsk.albums.order.sections'))
+            ->assertSee('>b.jpg</span>', false);
+
+        $this->screen(['section' => 'Vakarėlis'])->assertOk()
+            ->assertSee($party->id)->assertDontSee($loose->id)->assertDontSee($ceremony->id);
+        $this->screen(['section' => ''])->assertOk()
+            ->assertSee($loose->id)->assertDontSee($party->id);
+        $this->screen(['section' => 'Nėra tokio'])->assertNotFound();
+        $this->get(route('app.albums.photos', ['album' => $this->album->id]).'?section[]=Ceremonija')->assertNotFound();
+    }
+
+    public function test_a_folder_whose_name_ends_with_a_space_can_still_be_opened(): void
+    {
+        $photo = $this->ready('Ceremonija /a.jpg');
+
+        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($photo->id);
+    }
+
+    public function test_without_folders_there_are_no_sections_and_no_section_order(): void
+    {
+        $this->ready('a.jpg');
+
+        $this->screen()->assertOk()
+            ->assertDontSee(__('ftdsk.albums.screen.no_section'))
+            ->assertDontSee(__('ftdsk.albums.order.sections'));
+        $this->screen(['section' => ''])->assertOk();
+    }
+
+    public function test_an_empty_album_offers_only_adding_photos(): void
+    {
+        $this->screen()->assertOk()
+            ->assertSee(__('ftdsk.albums.photos.empty'))
+            ->assertSee($this->uploadLink(), false)
+            ->assertDontSee($this->urlOf($this->album))
+            ->assertDontSee('name="photos[]"', false);
+    }
+
+    public function test_the_guest_link_is_offered_only_when_a_guest_can_get_in(): void
+    {
+        $this->ready('a.jpg');
+        $link = 'href="'.$this->urlOf($this->album).'"';
+
+        $this->screen()->assertOk()->assertSee($link, false)->assertSee(__('ftdsk.share.state.published'));
+
+        $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
+        $this->screen()->assertOk()->assertDontSee($link, false)->assertSee(__('ftdsk.share.state.closed'));
+
+        $this->album->forceFill(['access_mode' => AccessMode::Open, 'published_at' => null])->save();
+        $this->screen()->assertOk()->assertDontSee($link, false);
+    }
+
+    public function test_photos_still_processing_or_failed_are_counted_after_the_status(): void
+    {
+        $this->ready('a.jpg');
+        $this->accepted('b.jpg');
+        $this->transitions->reject($this->accepted('c.jpg'), 'type');
+
+        $this->screen()->assertOk()->assertSee(implode(' ', [
+            __('ftdsk.share.state.updating'),
+            __('ftdsk.albums.screen.processing', ['count' => 1]),
+            __('ftdsk.albums.problems', ['count' => 1]),
+        ]));
+    }
+
+    public function test_a_blocked_album_shows_the_reason_and_keeps_only_the_photos(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'pranešimas'])->save();
+
+        $this->screen()->assertOk()
+            ->assertSee(BlockedText::owner($this->album))
+            ->assertSee(__('ftdsk.blocked.label').'.')
+            ->assertSee('value="'.$photo->id.'"', false)
+            ->assertSee(__('ftdsk.albums.photos.delete'))
+            ->assertDontSee($this->urlOf($this->album))
+            ->assertDontSee($this->uploadLink(), false);
+    }
+
+    public function test_the_number_of_queries_does_not_grow_with_photos_or_sections(): void
+    {
+        $this->ready('A/a.jpg');
+        $few = $this->queries();
+
+        foreach (['B/b.jpg', 'C/c.jpg', 'C/d.jpg', 'e.jpg'] as $name) {
+            $this->ready($name);
+        }
+
+        $this->assertSame($few, $this->queries());
+    }
+
+    public function test_another_photographer_does_not_see_the_screen(): void
+    {
+        $this->ready('A/a.jpg');
+
+        $this->asDevice($this->signIn())
+            ->get(route('app.albums.photos', ['album' => $this->album->id, 'section' => 'A']))
+            ->assertNotFound();
+    }
+
+    private function queries(): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->screen()->assertOk();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+
+    /** @param array<string, string> $query */
+    private function screen(array $query = []): TestResponse
+    {
+        return $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id] + $query));
+    }
+
+    private function uploadLink(): string
+    {
+        return 'href="'.route('app.albums.show', ['album' => $this->album->id]).'"';
+    }
+}

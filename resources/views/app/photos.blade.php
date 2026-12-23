@@ -1,43 +1,97 @@
 @extends('layouts.app')
 
 @section('title', $album->title)
-@section('page-class', 'page--cover')
+@section('page-class', 'page--album')
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
+@endpush
 
 @section('nav')
     @include('app._nav')
 @endsection
 
 @section('content')
-    <a class="link" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ __('ftdsk.access.back') }}</a>
-    <p class="label">{{ __('ftdsk.albums.photos.title') }}</p>
-    <h1 class="title">{{ $album->title }}</h1>
-
-    @if (session('photos_deleted') !== null)
-        <p role="status">{{ __('ftdsk.albums.photos.deleted', ['count' => session('photos_deleted')]) }}</p>
+    <div class="album__head">
+        <div class="album__name">
+            <h1 class="album__title display-font">{{ $album->title }}</h1>
+            <p class="muted small">{{ $date }} · {{ $status }}</p>
+        </div>
+        {{-- Užblokuotoje galerijoje veiksmų nėra – be tuščio bloko ir jo tarpo. --}}
+        @if ($uploadUrl !== null)
+        <div class="album__actions">
+            @if ($guestUrl !== null)
+                <a class="link" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a>
+            @endif
+            <a class="button button--outline" href="{{ $uploadUrl }}">{{ __('ftdsk.albums.screen.add') }}</a>
+        </div>
+        @endif
+    </div>
+    @if ($blocked !== null)
+        <p class="error prewrap album__blocked" role="status">{{ $blocked }}</p>
     @endif
-    @foreach ($errors->all() as $message)
-        <p class="error" role="alert">{{ $message }}</p>
-    @endforeach
 
-    @if ($tiles->isEmpty())
-        <p class="muted">{{ __('ftdsk.albums.photos.empty') }}</p>
-    @else
-        <p class="muted">{{ __('ftdsk.albums.photos.lead') }}</p>
-        <form class="stack" method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}">
-            @csrf
-            <ul class="grid grid--picker">
-                @foreach ($tiles as $tile)
-                    <li class="grid__item" style="{{ $tile['style'] }}">
-                        <label class="pick">
-                            <i class="grid__ratio"></i>
-                            <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="{{ $tile['name'] }}" loading="lazy">
-                            <input type="checkbox" name="photos[]" value="{{ $tile['id'] }}">
-                        </label>
-                    </li>
+    <div class="album__body">
+        <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
+            <h2 class="label">{{ __('ftdsk.gallery.sections') }}</h2>
+            <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null) aria-current="page" @endif>
+                <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small">{{ $total }}</span>
+            </a>
+            @foreach ($sections as $section)
+                <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id, 'section' => $section['name']]) }}" @if ($section['current']) aria-current="page" @endif>
+                    <span>{{ $section['name'] === '' ? __('ftdsk.albums.screen.no_section') : $section['name'] }}</span> <span class="muted small">{{ $section['count'] }}</span>
+                </a>
+            @endforeach
+            @if ($sections !== [])
+                <a class="link small album__order" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a>
+            @endif
+        </nav>
+
+        <div class="album__main">
+            @if ($total > 0)
+                <div class="album__tools">
+                    <h2 class="album__heading">{{ match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
+                </div>
+            @endif
+            <div class="album__scroll">
+                @if (session('photos_deleted') !== null)
+                    <p role="status">{{ __('ftdsk.albums.photos.deleted', ['count' => session('photos_deleted')]) }}</p>
+                @endif
+                @foreach ($errors->all() as $message)
+                    <p class="error" role="alert">{{ $message }}</p>
                 @endforeach
-            </ul>
-            <label><input type="checkbox" name="confirm" value="1" required> {{ __('ftdsk.albums.photos.confirm') }}</label>
-            <button class="button" type="submit">{{ __('ftdsk.albums.photos.delete') }}</button>
-        </form>
-    @endif
+
+                @if ($total === 0)
+                    <p class="muted">{{ __('ftdsk.albums.photos.empty') }}</p>
+                @else
+                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}">
+                        @csrf
+                        @foreach ($groups as $group)
+                            @if ($group['name'] !== '')
+                                <h3 class="album__group">{{ $group['name'] }} <span class="muted small">{{ count($group['tiles']) }}</span></h3>
+                            @endif
+                            <ul class="grid">
+                                @foreach ($group['tiles'] as $tile)
+                                    <li class="grid__item" style="{{ $tile['style'] }}">
+                                        <label class="album__tile">
+                                            <span class="pick album__frame">
+                                                <i class="grid__ratio"></i>
+                                                <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="" loading="lazy">
+                                                <input type="checkbox" name="photos[]" value="{{ $tile['id'] }}">
+                                            </span>
+                                            <span class="album__file">{{ $tile['name'] }}</span>
+                                        </label>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endforeach
+                        <div class="actions album__delete">
+                            <label><input type="checkbox" name="confirm" value="1" required> {{ __('ftdsk.albums.photos.confirm') }}</label>
+                            <button class="button" type="submit">{{ __('ftdsk.albums.photos.delete') }}</button>
+                        </div>
+                    </form>
+                @endif
+            </div>
+        </div>
+    </div>
 @endsection
