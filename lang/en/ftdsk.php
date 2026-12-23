@@ -258,6 +258,9 @@ return [
             'section' => 'This section',
             'error' => 'Could not load the photo.',
         ],
+        'share' => [
+            'start' => 'Share',
+        ],
         'zip' => [
             'note_original' => 'original',
             'note_web' => ':size px',

@@ -49,6 +49,9 @@
     --text-body: 15px;
     --text-large: 17px;
     --text-title: 32px;
+    --text-gallery: 48px;
+    --gallery-name-min: 480px;
+    --gallery-sections-gap: 32px;
     --text-figure: clamp(56px, 9vw, 112px);
 
     --space-1: 4px;
@@ -68,6 +71,7 @@
     --cover-small: 48px;
     --cover-current: 160px;
     --choice-size: 20px;
+    --button-wide: 200px;
     --page-narrow: 560px;
     /* ZIP puslapio dalies eilutė: telpa trys teksto eilutės, todėl perėjęs mygtukas sąrašo nestumia. */
     --zip-row: 88px;
@@ -259,6 +263,13 @@ a {
     display: inline-flex;
     align-items: center;
     text-decoration: none;
+}
+
+/* Antraeilis mygtukas šalia juodo. */
+.button--outline {
+    border: var(--line) solid var(--color-text);
+    background: transparent;
+    color: var(--color-text);
 }
 
 .button--block {
@@ -718,31 +729,167 @@ a {
     padding: var(--space-4);
 }
 
+/* Galerijos antraštė (maketai Main ir KompGalerija): telefone juodas mygtukas per visą plotį ir po juo du kontūriniai,
+   kompiuteryje visi trys pavadinimo dešinėje. */
 .gallery__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-4);
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
 }
 
-.gallery__meta {
+.gallery__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.gallery__title {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.gallery__facts,
+.gallery__shared {
+    margin: 0;
+}
+
+.gallery__facts {
+    margin-top: var(--space-2);
+}
+
+.gallery__guest {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) var(--space-4);
+    column-gap: var(--space-4);
+}
+
+.gallery__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.gallery__buttons .button {
+    flex: 1;
+    justify-content: center;
+}
+
+.gallery__buttons .gallery__download {
+    flex-basis: 100%;
+}
+
+.gallery__shared {
+    overflow-wrap: anywhere;
+}
+
+.gallery__shared:not(:empty) {
+    margin-top: var(--space-2);
 }
 
 .gallery__sections {
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--space-4);
-    margin-bottom: var(--space-4);
+}
+
+.gallery__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-4) 0 var(--space-2);
 }
 
 .gallery__section {
-    margin: var(--space-5) 0 var(--space-3);
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-large);
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.gallery__section-play {
+    flex: none;
+    font-size: var(--text-small);
+}
+
+@media (max-width: 743.98px) {
+    /* Nuotraukos telefone – nuo krašto iki krašto. */
+    .gallery__main {
+        padding: var(--space-4) var(--space-3);
+    }
+
+    .gallery__main .grid {
+        margin: 0 calc(-1 * var(--space-3));
+    }
+
+    .gallery__sections + .gallery__section-head {
+        margin-top: var(--space-2);
+    }
+}
+
+@media (min-width: 744px) {
+    .gallery__main {
+        padding-top: var(--space-5);
+    }
+
+    /* Kur pavadinimui šalia mygtukų per ankšta (planšetė, gulsčias telefonas), mygtukai nusileidžia po juo. */
+    .gallery__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0 var(--space-5);
+        margin-bottom: 0;
+    }
+
+    .gallery__name {
+        flex: 1 1 var(--gallery-name-min);
+        margin-bottom: var(--space-4);
+    }
+
+    .gallery__title {
+        font-size: var(--text-gallery);
+        line-height: 1.1;
+    }
+
+    .gallery__actions {
+        margin-left: auto;
+    }
+
+    .gallery__buttons {
+        flex-direction: row-reverse;
+        flex-wrap: nowrap;
+    }
+
+    .gallery__buttons .button--outline {
+        padding: 0 var(--space-3);
+    }
+
+    .gallery__buttons .gallery__download {
+        flex: none;
+        min-width: var(--button-wide);
+    }
+
+    /* Viena pranešimo eilutė telpa į antraštės apatinį tarpą, todėl mygtukų nepastumia; ilgas adresas jį praplečia. */
+    .gallery__shared,
+    .gallery__shared:not(:empty) {
+        width: 0;
+        min-width: 100%;
+        min-height: calc(var(--space-4) - var(--space-1));
+        margin-top: var(--space-1);
+        text-align: right;
+    }
+
+    .gallery__sections {
+        column-gap: var(--gallery-sections-gap);
+        margin-inline: calc(-1 * var(--space-4));
+        margin-bottom: var(--space-4);
+        padding: 0 var(--space-4);
+        border: solid var(--color-line);
+        border-width: var(--line) 0;
+    }
 }
 
 .grid {
@@ -1475,8 +1622,6 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 /* Skaidrių peržiūra svečio galerijoje (D-078). */
 .is-slideshow-open { overflow: hidden; }
-.gallery__section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-5) 0 var(--space-3); }
-.gallery__section-head .gallery__section { margin: 0; }
 .slideshow { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-on-dark); }
 .slideshow:focus { outline: none; }
 .slideshow__bar { position: relative; z-index: 2; background: var(--landing-overlay-scrim); transition: opacity var(--slideshow-fade) ease; }

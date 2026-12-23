@@ -28,20 +28,31 @@
 
         <main class="gallery__main">
             <div class="gallery__head">
-                <h1 class="title">{{ $album->title }}</h1>
-                <div class="gallery__meta">
-                    @if ($album->shot_on !== null)
-                        <time class="muted" datetime="{{ $album->shot_on->format('Y-m-d') }}">{{ $album->shot_on->format('Y-m-d') }}</time>
-                    @endif
-                    <span class="muted">{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</span>
-                    <button class="link link--button" type="button" data-slideshow-open hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
-                    @if ($zip !== null)
-                        <a class="link" href="{{ $zip }}" rel="nofollow"@if ($pin['needs']['zip'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.zip.download') }}</a>
-                    @endif
+                <div class="gallery__name">
+                    <h1 class="gallery__title display-font">{{ $album->title }}</h1>
+                    <p class="gallery__facts muted">
+                        @if ($album->shot_on !== null)
+                            <time datetime="{{ $album->shot_on->format('Y-m-d') }}">{{ $album->shot_on->format('Y-m-d') }}</time> ·
+                        @endif
+                        {{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}
+                    </p>
                     @if ($favorites !== null)
-                        <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
-                        <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                        <div class="gallery__guest">
+                            <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
+                            <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+                        </div>
                     @endif
+                </div>
+                <div class="gallery__actions">
+                    {{-- Tvarka kaip telefone: pagrindinis veiksmas pirmas; kompiuteryje jis dešinėje (row-reverse). --}}
+                    <div class="gallery__buttons">
+                        @if ($zip !== null)
+                            <a class="button gallery__download" href="{{ $zip }}" rel="nofollow"@if ($pin['needs']['zip'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.zip.download') }}</a>
+                        @endif
+                        <button class="button button--outline" type="button" data-slideshow-open hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
+                        <button class="button button--outline" type="button" id="gallery-share" data-url="{{ App\Support\GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]) }}" data-title="{{ $album->title }}" data-copied="{{ __('ftdsk.gallery.zip.copied') }}" hidden>{{ __('ftdsk.gallery.share.start') }}</button>
+                    </div>
+                    <p class="gallery__shared muted small" id="gallery-shared" role="status"></p>
                 </div>
             </div>
 
@@ -73,8 +84,8 @@
             @foreach ($tiles->groupBy('section', preserveKeys: true) as $name => $inSection)
                 @if ((string) $name !== '')
                     <div class="gallery__section-head">
-                        <h2 class="gallery__section title" id="{{ $anchors[$name] }}">{{ $name }}</h2>
-                        <button class="link link--button" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
+                        <h2 class="gallery__section display-font" id="{{ $anchors[$name] }}">{{ $name }}</h2>
+                        <button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
                     </div>
                 @endif
                 <ul class="grid" data-section="{{ (string) $name }}">
@@ -165,6 +176,7 @@
         @endphp
         <script type="application/json" id="slideshow-config">@json($slideshowConfig)</script>
         <script src="{{ asset('js/slideshow.js') }}" defer></script>
+        <script src="{{ asset('js/gallery-share.js') }}" defer></script>
         @if ($favorites !== null)
             @include('gallery.partials.favorites', ['page' => 'grid'])
         @endif

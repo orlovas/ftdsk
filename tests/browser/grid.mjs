@@ -15,6 +15,7 @@ import { downloadEmailChecks } from './download-email.mjs';
 import { downloadPinChecks } from './download-pin.mjs';
 import { photoChecks } from './photo.mjs';
 import { themeChecks } from './theme.mjs';
+import { galleryShareChecks } from './gallery-share.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -118,6 +119,7 @@ failed += await downloadEmailChecks(browser);
 failed += await downloadPinChecks(browser);
 failed += await photoChecks(browser);
 failed += await themeChecks(browser);
+failed += await galleryShareChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);
