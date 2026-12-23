@@ -1887,6 +1887,8 @@ html:has(.viewer) { overscroll-behavior: none; }
 /* Siaurame telefone su triženkliu sąrašu vietos vienai eilutei nėra: laužomas filtro tekstas, o ne išstumiamas „Pateikti“. */
 .picks__row .link {
     line-height: 1.2;
+    /* Šriftas yra telefono, jo plotis nežinomas: kraštutiniu atveju laužomas ir žodis. */
+    overflow-wrap: anywhere;
     white-space: normal;
 }
 
