@@ -22,13 +22,16 @@ class LegalRoutesTest extends TestCase
 
     public function test_the_pages_open_when_their_texts_exist_and_until_then_the_terms_are_the_beta_terms(): void
     {
-        // Abi būsenos tikrinamos visada: be tekstų (dabar) ir su jais (po PR legal-pages). Šalinti kartu su beta sąlygomis.
-        if (! Lang::has('legal.tos')) {
-            $this->get('/salygos')->assertOk()->assertSeeText(__('ftdsk.beta_terms.title'));
-        }
+        $pages = [
+            'tos' => '/salygos',
+            'dpa' => '/salygos/duomenu-tvarkymas',
+            'privacy' => '/privatumas',
+            'subprocessors' => '/subtvarkytojai',
+        ];
 
-        foreach (['dpa' => '/salygos/duomenu-tvarkymas', 'privacy' => '/privatumas', 'subprocessors' => '/subtvarkytojai'] as $key => $path) {
-            Lang::has('legal.'.$key) ? $this->get($path)->assertOk() : $this->get($path)->assertNotFound();
+        foreach ($pages as $key => $path) {
+            $this->assertTrue(Lang::has('legal.'.$key));
+            $this->get($path)->assertOk()->assertSeeText((string) __('legal.'.$key.'.title'));
         }
     }
 

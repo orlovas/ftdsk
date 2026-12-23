@@ -95,14 +95,25 @@ class GalleryFooterTest extends TestCase
         $this->withCookie(GuestLocale::cookieName(), $locale);
 
         foreach ($pages as $page) {
-            $this->assertSame([$text, $text], $this->shownNotes($page));
-        }
-
-        Lang::addLines(['legal.privacy' => 'x'], $locale);
-        foreach ($pages as $page) {
             $this->assertSame([$text.' '.$more, $text.' '.$more], $this->shownNotes($page));
         }
         $this->get($this->urlOf($this->album))->assertSee('<a href="'.rtrim((string) config('app.url'), '/').'/privatumas" target="_blank" rel="noopener">', false);
+
+        // Kai legal.privacy rakto dar nėra (nei aktyvioje, nei atsarginėje kalboje), nuoroda į politiką nerodoma.
+        $translator = $this->app->make('translator');
+        $loadedProperty = new \ReflectionProperty($translator, 'loaded');
+        /** @var array<string, array<string, array<string, array<string, mixed>>>> $loaded */
+        $loaded = $loadedProperty->getValue($translator);
+        $fallback = (string) config('app.fallback_locale');
+        foreach (array_unique([$locale, $fallback]) as $checkedLocale) {
+            $loaded['*']['legal'][$checkedLocale] = (array) trans('legal', [], $checkedLocale);
+            unset($loaded['*']['legal'][$checkedLocale]['privacy']);
+        }
+        $translator->setLoaded($loaded);
+        $this->assertFalse(Lang::has('legal.privacy', $locale));
+        foreach ($pages as $page) {
+            $this->assertSame([$text, $text], $this->shownNotes($page));
+        }
     }
 
     /** @return array<string, array{string, string, string}> */
