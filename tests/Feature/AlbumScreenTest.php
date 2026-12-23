@@ -159,6 +159,7 @@ class AlbumScreenTest extends TestCase
 
     public function test_guests_are_listed_with_their_counts_and_hearts_are_on_the_photos(): void
     {
+        $this->freezeTime();
         [$first, $second] = [$this->ready('a.jpg'), $this->ready('Ceremonija/b.jpg')];
         $this->screen()->assertOk()->assertSee(__('guests.none'))->assertDontSee('album__hearts', false);
 
@@ -186,6 +187,22 @@ class AlbumScreenTest extends TestCase
         $this->screen(['guest' => $none->id])->assertOk()
             ->assertSee(__('ftdsk.albums.screen.guest_empty'))
             ->assertDontSee($first->id)->assertDontSee('name="confirm"', false);
+    }
+
+    public function test_marks_on_deleted_or_unprepared_photos_are_not_called_no_marks(): void
+    {
+        $this->ready('z.jpg');
+        $gone = $this->ready('a.jpg');
+        $waiting = $this->accepted('b.jpg');
+        $deleted = $this->guest('istrinta@example.test', [$gone]);
+        $pending = $this->guest('ruosiama@example.test', [$waiting]);
+        $this->transitions->delete($this->album, [$gone->id]);
+
+        $this->screen(['guest' => $deleted->id])->assertOk()
+            ->assertSee(__('guests.deleted', ['count' => 1]))->assertDontSee(__('ftdsk.albums.screen.guest_empty'));
+        $this->screen(['guest' => $pending->id])->assertOk()
+            ->assertSee('<p class="muted">'.__('ftdsk.albums.screen.processing', ['count' => 1]).'</p>', false)
+            ->assertDontSee(__('ftdsk.albums.screen.guest_empty'));
     }
 
     public function test_an_unknown_guest_or_a_guest_of_another_album_is_not_found(): void

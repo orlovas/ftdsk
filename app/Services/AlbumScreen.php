@@ -38,6 +38,8 @@ final class AlbumScreen
         // Albume be aplankų „be skyriaus“ – tai visos nuotraukos.
         $current = $requested === '' && $names->all() === [''] ? null : $requested;
         abort_unless($current === null || $names->containsStrict($current), 404);
+        // Svečio atranka – per visus skyrius.
+        $current = $guest === null ? $current : null;
         $marked = MarkedPhotos::byGuest($album);
         $picked = $guest === null ? null : DB::table('guest_marks')->where('guest_id', $guest->id)->pluck('photo_id')->flip();
 
@@ -65,7 +67,7 @@ final class AlbumScreen
             ])->all(),
             'current' => $current,
             'guest' => $guest,
-            'names' => $guest === null ? '' : ($marked[$guest->id]['names'] ?? ''),
+            'picks' => $guest === null ? null : ($marked[$guest->id] ?? ['names' => '', 'count' => 0, 'deleted' => 0]),
             'guests' => $album->guests()->orderBy('created_at')->orderBy('id')->get()->map(fn (Guest $row) => [
                 'id' => $row->id,
                 'email' => $row->email,

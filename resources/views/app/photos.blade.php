@@ -36,7 +36,7 @@
     @endif
 
     <div class="album__body">
-        <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
+        <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}, {{ __('ftdsk.albums.screen.guests') }}">
             <h2 class="label album__wide">{{ __('ftdsk.gallery.sections') }}</h2>
             <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null && $guest === null) aria-current="page" @endif>
                 <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small">{{ $total }}</span>
@@ -54,7 +54,7 @@
             @forelse ($guests as $person)
                 <a class="album__section album__guest" href="{{ route('app.albums.photos', ['album' => $album->id, 'guest' => $person['id']]) }}" @if ($person['current']) aria-current="page" @endif>
                     <span class="album__email">{{ $person['email'] }}</span>
-                    <span class="muted small album__wide">{{ $person['limit'] === null ? $person['count'] : $person['count'].' / '.$person['limit'] }}</span>
+                    <span class="muted small">{{ $person['limit'] === null ? $person['count'] : $person['count'].' / '.$person['limit'] }}</span>
                     <span class="muted small album__wide album__state">{{ $person['submitted'] === null ? __('ftdsk.albums.screen.choosing') : __('guests.submitted', ['when' => $person['submitted']]) }}</span>
                 </a>
             @empty
@@ -67,10 +67,10 @@
             @if ($total > 0)
                 <div @class(['album__tools', 'album__wide' => $guest === null])>
                     <h2 class="album__heading">{{ $guest !== null ? __('ftdsk.albums.screen.marked_by', ['email' => $guest->email]) : match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
-                    @if ($names !== '')
+                    @if ($picks !== null && $picks['names'] !== '')
                         <details class="album__names">
                             <summary class="link">{{ __('guests.files') }}</summary>
-                            <p class="small">{{ $names }}</p>
+                            <p class="small">{{ $picks['names'] }}</p>
                         </details>
                     @endif
                 </div>
@@ -86,7 +86,12 @@
                 @if ($total === 0)
                     <p class="muted">{{ __('ftdsk.albums.photos.empty') }}</p>
                 @elseif ($groups === [])
-                    <p class="muted">{{ __('ftdsk.albums.screen.guest_empty') }}</p>
+                    {{-- Atranka yra, bet rodyti dar nėra ko (ruošiama) arba jau nėra ko (ištrinta). --}}
+                    <p class="muted">{{ match (true) {
+                        $picks['count'] > 0 => __('ftdsk.albums.screen.processing', ['count' => $picks['count']]),
+                        $picks['deleted'] > 0 => __('guests.deleted', ['count' => $picks['deleted']]),
+                        default => __('ftdsk.albums.screen.guest_empty'),
+                    } }}</p>
                 @else
                     <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf

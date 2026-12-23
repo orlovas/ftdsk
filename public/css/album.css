@@ -135,7 +135,15 @@
     flex-basis: 100%;
 }
 
+/* Vardų gali būti tūkstančiai: sąrašas slenka pats ir tinklelio neišstumia. */
+.album__names > p {
+    max-height: var(--album-names-height);
+    overflow-y: auto;
+}
+
 .album__heading {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--text-body);
 }
 
@@ -148,7 +156,7 @@
     align-items: center;
     gap: var(--space-1);
     padding: 0 var(--space-1);
-    background: var(--color-badge);
+    background: var(--landing-overlay-scrim);
     color: var(--color-on-dark);
     font-size: var(--text-file);
 }
