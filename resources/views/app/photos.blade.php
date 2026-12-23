@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
     <script src="{{ asset('js/album.js') }}?v={{ filemtime(public_path('js/album.js')) }}"></script>
     <script src="{{ asset('js/album-select.js') }}?v={{ filemtime(public_path('js/album-select.js')) }}" defer></script>
+    <script src="{{ asset('js/album-viewer.js') }}?v={{ filemtime(public_path('js/album-viewer.js')) }}" defer></script>
 @endpush
 
 @section('nav')
@@ -78,6 +79,9 @@
             {{-- Pažymėjus juosta uždengia įrankių eilutę: tinklelis nepajuda. --}}
             <div class="album__tools album__selection" data-album-selection data-count="{{ __('ftdsk.albums.screen.selected') }}" hidden>
                 <span class="album__heading" data-album-count role="status"></span>
+                <button class="link link--button" type="button" data-album-move="start">{{ __('ftdsk.albums.order.to_start') }}</button>
+                <button class="link link--button" type="button" data-album-move="end">{{ __('ftdsk.albums.order.to_end') }}</button>
+                <button class="link link--button" type="button" data-album-cover-set>{{ __('ftdsk.cover.mark') }}</button>
                 <button class="link link--button" type="button" data-album-delete>{{ __('ftdsk.albums.screen.delete') }}</button>
                 <button class="link link--button album__clear" type="button" data-album-clear>{{ __('ftdsk.albums.screen.clear') }}</button>
             </div>
@@ -93,6 +97,15 @@
                     @endif
                     @if ($groups !== [])
                         <div class="album__controls album__wide" data-album-js>
+                            {{-- Svečio atrankoje tvarkos keisti nėra ko: rodoma tik jo dalis. --}}
+                            @if ($guest === null)
+                                <label class="album__control">{{ __('ftdsk.albums.screen.order') }}
+                                    <select class="field album__order-mode" data-album-mode>
+                                        @foreach ($orderModes as $mode)
+                                            <option value="{{ $mode }}" @selected($album->sort_mode === $mode)>{{ __('ftdsk.albums.order.mode.'.$mode) }}</option>
+                                        @endforeach
+                                    </select></label>
+                            @endif
                             <label class="album__control"><input type="checkbox" data-album-files checked> {{ __('guests.files') }}</label>
                             <label class="album__control">{{ __('ftdsk.albums.screen.size') }}
                                 <input class="album__size" type="range" min="{{ $rowMin }}" max="{{ $rowMax }}" value="{{ $row }}" data-album-size></label>
@@ -120,6 +133,8 @@
                     } }}</p>
                 @else
                     <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid data-corner="{{ $corner }}" data-guest="{{ $guest?->id }}"
+                        data-order-url="{{ route('app.albums.order.update', ['album' => $album->id]) }}" data-move-url="{{ route('app.albums.order.photos', ['album' => $album->id]) }}"
+                        data-cover-url="{{ route('app.albums.cover.update', ['album' => $album->id]) }}" data-cover-changed="{{ __('ftdsk.albums.screen.cover_changed') }}"
                         data-restore-url="{{ route('app.albums.trash.restore', ['album' => $album->id]) }}" data-undo="{{ $undoSeconds }}" data-failed="{{ __('guests.failed') }}"
                         data-deleted="{{ __('ftdsk.albums.photos.deleted') }}" data-restore="{{ __('ftdsk.albums.trash.restore') }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
@@ -130,7 +145,7 @@
                             <ul class="grid @if ($group['name'] === '') album__loose @endif">
                                 @foreach ($group['tiles'] as $tile)
                                     <li class="grid__item" style="{{ $tile['style'] }}">
-                                        <label class="album__tile">
+                                        <label class="album__tile" data-view="{{ $tile['view'] }}">
                                             <span class="pick album__frame">
                                                 <i class="grid__ratio"></i>
                                                 <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="" loading="lazy">
@@ -138,6 +153,7 @@
                                                 @if ($tile['hearts'] > 0)
                                                     <span class="album__hearts">@include('partials.heart-icon') {{ $tile['hearts'] }}</span>
                                                 @endif
+                                                <span class="album__cover-mark" @if ($tile['id'] !== ($cover['id'] ?? null)) hidden @endif>{{ __('ftdsk.cover.mark') }}</span>
                                             </span>
                                             <span class="album__file">{{ $tile['name'] }}</span>
                                         </label>
@@ -223,6 +239,21 @@
         </aside>
     </div>
     {{-- Visada puslapyje (tik nematomas): kitaip ekrano skaitytuvas naujo pranešimo nepaskelbtų. --}}
+    @if ($groups !== [])
+    <dialog class="album__viewer" data-album-viewer aria-label="{{ __('ftdsk.albums.screen.viewer') }}" data-position="{{ __('ftdsk.gallery.position') }}">
+        <div class="album__viewer-bar">
+            <span class="album__viewer-name" data-album-viewer-name></span>
+            <span data-album-viewer-count></span>
+            <button class="link link--button" type="button" data-album-viewer-close autofocus>{{ __('ftdsk.gallery.slideshow.close') }}</button>
+        </div>
+        <img class="album__viewer-image" alt="" data-album-viewer-image>
+        <div class="album__viewer-bar">
+            <button class="link link--button" type="button" data-album-viewer-prev>{{ __('ftdsk.gallery.previous') }}</button>
+            <button class="link link--button" type="button" data-album-viewer-next>{{ __('ftdsk.gallery.next') }}</button>
+        </div>
+    </dialog>
+    @endif
+
     <div class="album__notice" role="status" data-album-notice data-idle data-seconds="{{ $noticeSeconds }}" data-manual="{{ __('ftdsk.share.copying.copy_manually') }}">
         <span data-album-said></span>
         <button class="link link--button" type="button" data-album-action hidden></button>

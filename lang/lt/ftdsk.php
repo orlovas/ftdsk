@@ -270,6 +270,9 @@ return [
             'selected' => 'Pažymėta: :count', // RU: Выделено: :count
             'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
+            'order' => 'Tvarka', // RU: Порядок
+            'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
+            'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

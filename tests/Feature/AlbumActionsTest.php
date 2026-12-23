@@ -117,6 +117,70 @@ class AlbumActionsTest extends TestCase
         $this->assertSame(1000, DB::table('photos')->whereNotNull('deleted_at')->count());
     }
 
+    public function test_moving_and_sorting_answer_the_mode_and_give_the_order_the_screen_shows(): void
+    {
+        [$a, $b, $c, $d] = [$this->ready('a.jpg'), $this->ready('b.jpg'), $this->ready('Ceremonija/c.jpg'), $this->ready('Ceremonija/d.jpg')];
+        $move = fn (array $ids, string $to): TestResponse => $this->asDevice($this->ownerDevice)
+            ->postJson(route('app.albums.order.photos', ['album' => $this->album->id]), ['photos' => $ids, 'to' => $to]);
+
+        // Kiekviena lieka savo skyriuje – taip pat perkelia ir album-select.js.
+        $move([$b->id, $d->id], 'start')->assertOk()->assertExactJson(['mode' => 'manual']);
+        $this->assertSame([$b->id, $a->id, $d->id, $c->id], $this->shown());
+        $move([$b->id], 'end')->assertOk();
+        $this->assertSame([$a->id, $b->id, $d->id, $c->id], $this->shown());
+
+        $this->postJson(route('app.albums.order.update', ['album' => $this->album->id]), ['mode' => 'name'])->assertOk()->assertExactJson(['mode' => 'name']);
+        $this->assertSame([$a->id, $b->id, $c->id, $d->id], $this->shown());
+        $this->postJson(route('app.albums.order.update', ['album' => $this->album->id]), ['mode' => 'kita'])->assertUnprocessable();
+        $move([], 'start')->assertUnprocessable();
+    }
+
+    public function test_the_cover_answers_with_the_photo_that_is_now_shown(): void
+    {
+        [$a, $b] = [$this->ready('a.jpg'), $this->ready('Ceremonija/b.jpg')];
+        $url = route('app.albums.cover.update', ['album' => $this->album->id]);
+
+        $this->asDevice($this->ownerDevice)->postJson($url, ['photo' => $b->id])->assertOk()
+            ->assertJsonPath('cover.id', $b->id)->assertJsonPath('cover.name', 'b.jpg');
+        $this->assertSame($b->id, $this->album->refresh()->cover_photo_id);
+        $this->postJson($url, ['photo' => null])->assertOk()->assertJsonPath('cover.id', $a->id);
+    }
+
+    /** Be JS formos grįžta į savo puslapius ir įrašo tą patį. */
+    public function test_the_plain_forms_still_redirect_to_their_pages(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $album = ['album' => $this->album->id];
+        $this->asDevice($this->ownerDevice);
+
+        $this->post(route('app.albums.order.photos', $album), ['photos' => [$photo->id], 'to' => 'end'])->assertRedirect(route('app.albums.order', $album));
+        $this->assertSame('manual', $this->album->refresh()->sort_mode);
+        $this->post(route('app.albums.order.update', $album), ['mode' => 'name'])->assertRedirect(route('app.albums.order', $album));
+        $this->post(route('app.albums.cover.update', $album), ['photo' => $photo->id])->assertRedirect(route('app.albums.cover', $album));
+        $this->assertSame($photo->id, $this->album->refresh()->cover_photo_id);
+    }
+
+    public function test_another_photographer_cannot_reorder_or_set_the_cover(): void
+    {
+        $photo = $this->ready('a.jpg');
+        $album = ['album' => $this->album->id];
+        $this->asDevice($this->signIn());
+
+        $this->postJson(route('app.albums.order.photos', $album), ['photos' => [$photo->id], 'to' => 'start'])->assertNotFound();
+        $this->postJson(route('app.albums.order.update', $album), ['mode' => 'name'])->assertNotFound();
+        $this->postJson(route('app.albums.cover.update', $album), ['photo' => $photo->id])->assertNotFound();
+        $this->assertNull($this->album->refresh()->cover_photo_id);
+    }
+
+    /** @return list<string> plytelės ta tvarka, kokia jas rodo ekranas */
+    private function shown(): array
+    {
+        $html = (string) $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id]))->assertOk()->getContent();
+        preg_match_all('/name="photos\[\]" value="([^"]+)"/', $html, $matches);
+
+        return $matches[1];
+    }
+
     /** @param  list<string>  $ids */
     private function delete_(array $ids): TestResponse
     {

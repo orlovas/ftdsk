@@ -11,6 +11,7 @@ use App\Support\PhotoOrder;
 use App\Support\Sections;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -43,7 +44,7 @@ class AlbumOrderController extends Controller
         ]);
     }
 
-    public function update(Request $request, Album $album): RedirectResponse
+    public function update(Request $request, Album $album): RedirectResponse|JsonResponse
     {
         $invalid = __('ftdsk.albums.order.invalid');
         $data = $request->validate(['mode' => ['required', 'string', Rule::in(PhotoOrder::MODES)]], ['mode.*' => $invalid]);
@@ -51,14 +52,14 @@ class AlbumOrderController extends Controller
         $album->sort_mode = $data['mode'];
         $album->save();
 
-        return $this->saved($album);
+        return $this->saved($request, $album);
     }
 
     /**
      * Pažymėtos nuotraukos perkeliamos į pradžią, pabaigą arba prieš nurodytą („before“, tempimui pele). Tvarka
      * tampa rankine. Skyriaus nuotrauka nekeičia: pradžia ir pabaiga galioja jos skyriuje.
      */
-    public function photos(Request $request, Album $album, ManualOrder $manual): RedirectResponse
+    public function photos(Request $request, Album $album, ManualOrder $manual): RedirectResponse|JsonResponse
     {
         $invalid = __('ftdsk.albums.order.pick');
         $data = $request->validate([
@@ -88,14 +89,16 @@ class AlbumOrderController extends Controller
 
             $manual->save($album, $order);
         });
+        // ManualOrder rašo užklausa, ne per šį modelį.
+        $album->refresh();
 
-        return $this->saved($album);
+        return $this->saved($request, $album);
     }
 
     /**
      * Skyrius pakeliamas arba nuleidžiamas per vieną vietą.
      */
-    public function sections(Request $request, Album $album): RedirectResponse
+    public function sections(Request $request, Album $album): RedirectResponse|JsonResponse
     {
         $names = $this->names($this->displayed($album));
         $invalid = __('ftdsk.albums.order.invalid');
@@ -111,7 +114,7 @@ class AlbumOrderController extends Controller
         $album->section_order = array_values($names);
         $album->save();
 
-        return $this->saved($album);
+        return $this->saved($request, $album);
     }
 
     /**
@@ -148,8 +151,11 @@ class AlbumOrderController extends Controller
             ->all());
     }
 
-    private function saved(Album $album): RedirectResponse
+    /** Forma be JS grįžta į tvarkos puslapį; albumo ekranas (JSON) sužino, kokia tvarka dabar. */
+    private function saved(Request $request, Album $album): RedirectResponse|JsonResponse
     {
-        return redirect()->route('app.albums.order', ['album' => $album->id])->with('order_saved', true);
+        return $request->wantsJson()
+            ? response()->json(['mode' => $album->sort_mode])
+            : redirect()->route('app.albums.order', ['album' => $album->id])->with('order_saved', true);
     }
 }
