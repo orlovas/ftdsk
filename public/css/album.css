@@ -248,6 +248,10 @@ body:has(> .page--album) > .footer {
     color: var(--color-bg);
 }
 
+.album__notice .link {
+    justify-content: center;
+}
+
 .album__notice[data-idle] {
     opacity: 0;
     pointer-events: none;
@@ -641,6 +645,11 @@ body:has(> .page--album) > .footer {
 
 [data-album-mouse] .album__tile {
     user-select: none;
+}
+
+/* Trinama iš pažymėjimo juostos, be patvirtinimo; forma apačioje – ten, kur juostos nėra. */
+[data-album-mouse] .album__delete {
+    display: none;
 }
 
 /* Fokuso rėmelis – tik klaviatūrai: paspaudus pele jis atrodytų kaip antras pažymėjimas. */

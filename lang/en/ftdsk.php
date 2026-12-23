@@ -384,6 +384,7 @@ return [
             'copy_names' => 'Copy file names',
             'size' => 'Size',
             'selected' => 'Selected: :count',
+            'delete' => 'Delete',
             'clear' => 'Clear selection',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.

@@ -7,6 +7,7 @@ use App\Models\Album;
 use App\Services\AlbumScreen;
 use App\Services\PhotoTransitions;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -28,7 +29,8 @@ class AlbumPhotosController extends Controller
         return view('app.photos', $screen->of($album, $section, $guest));
     }
 
-    public function destroy(Request $request, Album $album, PhotoTransitions $transitions): RedirectResponse
+    /** Forma be JS grįžta į ekraną; album-select.js (JSON) gauna ištrintų skaičių ir naujus ekrano skaičius. */
+    public function destroy(Request $request, Album $album, PhotoTransitions $transitions, AlbumScreen $screen): RedirectResponse|JsonResponse
     {
         $none = __('ftdsk.albums.photos.none_selected');
 
@@ -51,6 +53,10 @@ class AlbumPhotosController extends Controller
         );
 
         $deleted = $ids === [] ? 0 : $transitions->delete($album, $ids);
+
+        if ($request->wantsJson()) {
+            return response()->json(['deleted' => $deleted] + $screen->numbers($album));
+        }
 
         return redirect()->route('app.albums.photos', ['album' => $album->id])->with('photos_deleted', $deleted);
     }
