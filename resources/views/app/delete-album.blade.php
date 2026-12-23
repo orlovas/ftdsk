@@ -7,7 +7,7 @@
 @endsection
 
 @section('content')
-    <a class="link" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ __('ftdsk.access.back') }}</a>
+    <a class="link" href="{{ \App\Support\AlbumHome::url($album) }}">{{ __('ftdsk.access.back') }}</a>
     <p class="label">{{ __('ftdsk.albums.trash.delete_album') }}</p>
     <h1 class="title">{{ $album->title }}</h1>
     <p>{{ __('ftdsk.albums.trash.delete_lead', ['days' => $days]) }}</p>

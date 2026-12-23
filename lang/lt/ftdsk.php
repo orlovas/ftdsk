@@ -257,6 +257,11 @@ return [
             'choosing' => 'Dar renkasi', // RU: Ещё выбирает
             'marked_by' => 'Pažymėjo :email', // RU: Отметил :email
             'guest_empty' => 'Šis svečias dar nieko nepažymėjo.', // RU: Гость ещё ничего не отметил.
+            'settings' => 'Nustatymai', // RU: Настройки
+            'change' => 'Keisti', // RU: Изменить
+            'show' => 'Rodyti', // RU: Показать
+            'raw_none' => 'Neįkelta', // RU: Не загружено
+            'raw_count' => 'Įkelta: :count', // RU: Загружено: :count
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

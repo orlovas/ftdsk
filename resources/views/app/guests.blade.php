@@ -8,7 +8,7 @@
 @endsection
 
 @section('content')
-    <a class="link" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ __('guests.back') }}</a>
+    <a class="link" href="{{ \App\Support\AlbumHome::url($album) }}">{{ __('guests.back') }}</a>
     <p class="label">{{ __('guests.title') }}</p>
     <h1 class="title">{{ $album->title }}</h1>
 

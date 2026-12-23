@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
+use App\Enums\Plan;
 use App\Models\Guest;
 use App\Models\Photo;
+use App\Services\RawTransitions;
 use App\Support\BlockedText;
 use App\Support\DisplayTime;
+use App\Uploads\DeclaredFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -45,9 +48,9 @@ class AlbumScreenTest extends TestCase
             ->assertSee('>b.jpg</span>', false);
 
         $this->screen(['section' => 'Vakarėlis'])->assertOk()
-            ->assertSee($party->id)->assertDontSee($loose->id)->assertDontSee($ceremony->id);
+            ->assertSee($this->tile($party), false)->assertDontSee($this->tile($loose), false)->assertDontSee($this->tile($ceremony), false);
         $this->screen(['section' => ''])->assertOk()
-            ->assertSee($loose->id)->assertDontSee($party->id);
+            ->assertSee($this->tile($loose), false)->assertDontSee($this->tile($party), false);
         $this->screen(['section' => 'Nėra tokio'])->assertNotFound();
         $this->get(route('app.albums.photos', ['album' => $this->album->id]).'?section[]=Ceremonija')->assertNotFound();
     }
@@ -56,12 +59,12 @@ class AlbumScreenTest extends TestCase
     {
         $photo = $this->ready('Ceremonija /a.jpg');
 
-        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($photo->id);
+        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($this->tile($photo), false);
 
         $twin = $this->ready('Ceremonija/b.jpg');
 
-        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($photo->id)->assertDontSee($twin->id);
-        $this->screen(['section' => 'Ceremonija'])->assertOk()->assertSee($twin->id)->assertDontSee($photo->id);
+        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($this->tile($photo), false)->assertDontSee($this->tile($twin), false);
+        $this->screen(['section' => 'Ceremonija'])->assertOk()->assertSee($this->tile($twin), false)->assertDontSee($this->tile($photo), false);
     }
 
     public function test_without_folders_there_are_no_sections_and_no_section_order(): void
@@ -81,6 +84,7 @@ class AlbumScreenTest extends TestCase
             ->assertSee(__('ftdsk.albums.photos.empty'))
             ->assertSee($this->uploadLink(), false)
             ->assertDontSee($this->urlOf($this->album))
+            ->assertDontSee('<img', false)
             ->assertDontSee('name="photos[]"', false);
     }
 
@@ -181,12 +185,12 @@ class AlbumScreenTest extends TestCase
         $none = $this->guest('niekas@example.test', []);
 
         $this->screen(['guest' => $ona->id])->assertOk()
-            ->assertSee($first->id)->assertSee($second->id)->assertDontSee($third->id)
+            ->assertSee($this->tile($first), false)->assertSee($this->tile($second), false)->assertDontSee($this->tile($third), false)
             ->assertSee(__('ftdsk.albums.screen.marked_by', ['email' => 'ona@example.test']))
             ->assertSee('<p class="small">a.jpg, b.jpg</p>', false);
         $this->screen(['guest' => $none->id])->assertOk()
             ->assertSee(__('ftdsk.albums.screen.guest_empty'))
-            ->assertDontSee($first->id)->assertDontSee('name="confirm"', false);
+            ->assertDontSee($this->tile($first), false)->assertDontSee('name="confirm"', false);
     }
 
     public function test_marks_on_deleted_or_unprepared_photos_are_not_called_no_marks(): void
@@ -238,6 +242,85 @@ class AlbumScreenTest extends TestCase
         $this->asDevice($this->signIn())
             ->get(route('app.albums.photos', ['album' => $this->album->id, 'section' => 'A']))
             ->assertNotFound();
+    }
+
+    /** Nuotraukos plytelė tinklelyje; vien id yra ir viršelio miniatiūros adrese. */
+    private function tile(Photo $photo): string
+    {
+        return 'value="'.$photo->id.'"';
+    }
+
+    public function test_the_settings_show_what_is_set_and_lead_to_the_pages(): void
+    {
+        $this->ready('a.jpg');
+        $this->album->forceFill(['access_mode' => AccessMode::Open, 'download_pin_encrypted' => '4821'])->save();
+
+        $screen = $this->screen()->assertOk()->assertSee('<dd>4821</dd>', false)->assertSee('<span class="small">a.jpg</span>', false)
+            ->assertSee($this->urlOf($this->album))->assertSee('data-theme-switch', false);
+
+        // Tik nustatymų kolona: „guests“ nuoroda yra ir kairėje.
+        $settings = strstr((string) $screen->getContent(), '<aside class="album__settings"');
+        foreach (['access', 'guests', 'cover', 'details', 'delete'] as $page) {
+            $this->assertStringContainsString('href="'.route('app.albums.'.$page, ['album' => $this->album->id]), $settings);
+        }
+        $this->assertStringContainsString(route('app.albums.access', ['album' => $this->album->id]).'#pin"', $settings);
+        $this->assertStringContainsString('<dd>'.__('guests.ask.'.$this->album->guest_email_ask->value).'</dd>', $settings);
+        $this->assertMatchesRegularExpression('#<textarea[^>]+id="album-message"[^>]*>[^<]*'.preg_quote($this->urlOf($this->album), '#').'#', $settings);
+        $this->assertStringNotContainsString(__('ftdsk.raw.link'), $settings);
+
+        $this->album->forceFill(['access_mode' => AccessMode::Closed, 'download_pin_encrypted' => null])->save();
+        $this->screen()->assertOk()->assertSee(__('pin.off'))->assertDontSee('album-message', false);
+    }
+
+    public function test_the_raw_row_counts_uploaded_files(): void
+    {
+        $this->ready('a.jpg');
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $raw = $this->app->make(RawTransitions::class)->startUpload($this->album, 'IMG_1.CR3', 500, now()->addHour());
+        $link = 'href="'.route('app.albums.raw', ['album' => $this->album->id]).'"';
+
+        $this->screen()->assertOk()->assertSee($link, false)->assertSee('<dd>'.__('ftdsk.albums.screen.raw_none').'</dd>', false);
+
+        $raw->forceFill(['uploaded_at' => now()])->save();
+        $this->screen()->assertOk()->assertSee('<dd>'.__('ftdsk.albums.screen.raw_count', ['count' => 1]).'</dd>', false);
+    }
+
+    public function test_a_missing_email_is_asked_for_next_to_the_status_that_mentions_it(): void
+    {
+        $this->ready('a.jpg');
+        $this->screen()->assertOk()->assertDontSee(__('ftdsk.share.add_email'));
+
+        $this->account->forceFill(['email' => null])->save();
+        $this->album->forceFill(['published_at' => null])->save();
+        $this->screen()->assertOk()->assertSee(__('ftdsk.share.state.needs_email'))->assertSee(__('ftdsk.share.add_email'));
+    }
+
+    public function test_the_list_and_back_links_lead_to_the_screen_only_when_there_is_something_to_show(): void
+    {
+        $album = ['album' => $this->album->id];
+        $screen = 'href="'.route('app.albums.photos', $album).'"';
+        $upload = 'href="'.route('app.albums.show', $album).'"';
+        // RAW puslapis – tik ftdsk+.
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $pages = ['access', 'cover', 'delete', 'details', 'guests', 'order', 'raw', 'trash'];
+        $check = function (string $wanted, string $other) use ($album, $pages): void {
+            foreach ($pages as $page) {
+                $this->asDevice($this->ownerDevice)->get(route('app.albums.'.$page, $album))->assertOk()->assertSee($wanted, false)->assertDontSee($other, false);
+            }
+        };
+
+        $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()->assertSee($upload, false)->assertDontSee($screen, false);
+        $check($upload, $screen);
+
+        $this->ready('a.jpg');
+        $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()->assertSee($screen, false)->assertSee($upload, false);
+        $check($screen, $upload);
+
+        $this->accepted('b.jpg');
+        $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertSee($screen, false);
+        $this->transitions->startUpload($this->album, new DeclaredFile('c.jpg', 10), now()->addHour());
+        $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertDontSee($screen, false);
+        $check($upload, $screen);
     }
 
     private function queries(): int

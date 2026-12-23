@@ -167,6 +167,90 @@
     fill: var(--color-heart);
 }
 
+/* Nustatymai: telefone – po tinkleliu, kompiuteryje – dešinė kolona. Temos perjungiklis čia, puslapio apačios nėra. */
+body:has(> .page--album) > .footer {
+    display: none;
+}
+
+.album__settings {
+    padding: var(--space-3);
+}
+
+.album__settings-title {
+    margin: 0;
+    font-size: var(--text-body);
+}
+
+.album__rows,
+.album__row dd {
+    margin: 0;
+}
+
+.album__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-2);
+    min-height: var(--touch-min);
+    padding: var(--space-2) 0;
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.album__row dt,
+.album__row dd.album__wrap {
+    flex-basis: 100%;
+}
+
+.album__row dd:not(:last-child) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.album__cover {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.album__cover img {
+    flex: none;
+    width: var(--cover-thumb-width);
+    height: var(--cover-thumb-height);
+    object-fit: cover;
+}
+
+.album__links {
+    margin: 0;
+    padding: var(--space-2) 0;
+    list-style: none;
+}
+
+/* „Keisti“ ir „Rodyti“ – trumpi žodžiai: taikinys ne siauresnis už aukštį. */
+.album__row a,
+.album__row summary {
+    min-width: var(--touch-min);
+}
+
+.album__row a {
+    justify-content: flex-end;
+}
+
+/* Be theme.js perjungiklio nėra – nėra ko ir vadinti. */
+.album__theme:has([data-theme-switch][hidden]) {
+    display: none;
+}
+
+.album__theme {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    border-top: var(--line) solid var(--color-line);
+}
+
 @media (max-width: 999.98px) {
     /* Telefone ekrano antraštė – „← Albumai“; kabineto meniu lieka sąraše. */
     body:has(> .page--album) > .bar,
@@ -312,6 +396,13 @@
     .album__section[aria-current='page'],
     .album__section:hover {
         background: var(--color-ground);
+    }
+
+    .album__settings {
+        flex: none;
+        width: var(--album-settings);
+        overflow-y: auto;
+        border-left: var(--line) solid var(--color-line);
     }
 
     .album__main {
