@@ -48,3 +48,7 @@ cd tests/browser && npm ci && node grid.mjs
 `download-email.mjs` tikrina tikrus `favorites.js`, `photo.js` ir `raw-download.js` naršyklėje su CSP antrašte (flash `guest_email_required` su saugia kelio patikra, `guests_full`, `403 download_email_required` su pakartojimu originalui ir RAW). Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node download-email.mjs`).
 
 `download-pin.mjs` tikrina atsisiuntimo PIN langą (`pin.js` kartu su `favorites.js` ir `photo.js`): neteisingas PIN, limitas, originalas telefone per sistemos meniu, atšaukimas, PIN kartu su el. paštu, Esc ir fokusas, be JavaScript. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node download-pin.mjs`).
+
+## Vienos nuotraukos peržiūra
+
+`photo.mjs` tikrina tikrus `ftdsk.css`, `favorites.js`, `photo.js`, `download-sheet.js`, `viewer.js` ir `gestures.js` naršyklėje su CSP antrašte: tris išdėstymus, atsisiuntimų lapą, listavimą be perkrovimo (klavišai, nuorodos, braukimas), bakstelėjimus, du pirštus ir braukimą žemyn. Puslapis sintetinis – pakeitus `gallery/photo.blade.php`, jį reikia atnaujinti ir čia. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node photo.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
