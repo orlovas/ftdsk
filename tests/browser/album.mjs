@@ -56,14 +56,14 @@ function selectPage(n, undo) {
 <div class="album__main">
 <div class="album__bar"><div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
     <button class="link link--button" type="button" data-album-move="start">Į pradžią</button><button class="link link--button" type="button" data-album-move="end">Į pabaigą</button><button class="link link--button" type="button" data-album-cover-set>Viršelis</button><button class="link link--button" type="button" data-album-delete>Ištrinti</button><button class="link link--button album__clear" type="button" data-album-clear>Nuimti žymėjimą</button></div>
-<div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls"><label class="album__control">Tvarka <select class="field album__order-mode" data-album-mode><option value="name" selected>pagal pavadinimą</option><option value="taken">pagal laiką</option><option value="manual">rankinė</option></select></label>${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
+<div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls"><label class="album__control">Tvarka <select class="field album__order-mode" data-album-mode><option value="name" selected>pagal pavadinimą</option><option value="time">pagal laiką</option><option value="manual">rankinė</option></select></label>${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
 <textarea id="album-file-names" hidden>a.jpg</textarea><dl><dd class="album__cover" data-album-cover><img src="/sena.jpg" alt=""><span class="small">sena.jpg</span></dd></dl>
 <div class="album__scroll"><form method="post" action="/delete" data-album-grid data-guest="g1" data-corner="38" data-move-url="/move" data-order-url="/order" data-cover-url="/cover" data-cover-changed="Viršelis pakeistas." data-restore-url="/restore" data-undo="${undo}" data-failed="Nepavyko išsaugoti." data-deleted="Ištrinta nuotraukų: :count" data-restore="Atkurti" style="--album-row: 132px; --album-row-phone: 92px">
     <input type="hidden" name="_token" value="zetonas">
     <ul class="grid album__loose">${all.slice(0, half).join('')}</ul><h3 class="album__group">Ceremonija <span>${n - half}</span></h3><ul class="grid">${all.slice(half).join('')}</ul>
     <div class="album__delete"><label><input type="checkbox" name="confirm" value="1"> Suprantu</label><button class="button button--outline">Ištrinti pažymėtas</button></div>
 </form></div></div></div>
-<dialog class="album__viewer" data-album-viewer aria-label="Peržiūra" data-position=":number iš :count">
+<dialog class="album__viewer" tabindex="-1" data-album-viewer aria-label="Peržiūra" data-position=":number iš :count">
     <div class="album__viewer-bar"><span class="album__viewer-name" data-album-viewer-name></span><span data-album-viewer-count></span><button class="link link--button" type="button" data-album-viewer-close autofocus>Uždaryti</button></div>
     <img class="album__viewer-image" alt="" data-album-viewer-image>
     <div class="album__viewer-bar"><button class="link link--button" type="button" data-album-viewer-prev>Ankstesnė</button><button class="link link--button" type="button" data-album-viewer-next>Kita</button></div>
@@ -458,12 +458,12 @@ export async function albumChecks(browser) {
 
         await run('kita tvarka išsaugoma ir ekranas perkraunamas; po klaidos grįžta buvusi', { path: 'select' }, async (page, problems) => {
             album.fail = [500, {}];
-            await page.select('[data-album-mode]', 'taken');
+            await page.select('[data-album-mode]', 'time');
             await page.waitForFunction(() => document.querySelector('[data-album-mode]').value === 'name', { timeout: 3000 });
             is(problems, 'klaida', await said(page), 'Nepavyko išsaugoti.');
             album.fail = null;
-            await Promise.all([page.waitForNavigation({ timeout: 4000 }), page.select('[data-album-mode]', 'taken')]);
-            is(problems, 'užklausa', `${album.log.at(-1).pathname} ${album.log.at(-1).body.mode}`, '/order taken');
+            await Promise.all([page.waitForNavigation({ timeout: 4000 }), page.select('[data-album-mode]', 'time')]);
+            is(problems, 'užklausa', `${album.log.at(-1).pathname} ${album.log.at(-1).body.mode}`, '/order time');
         });
 
         await run('po perkėlimo „Atkurti“ vietas nupiešia serveris', { path: 'select' }, async (page) => {
@@ -517,6 +517,67 @@ export async function albumChecks(browser) {
             is(problems, 'žymėjimas', await picked(page), 'p5');
             await page.click('[data-album-viewer-close]');
             is(problems, 'uždaryta', await viewer(page), null);
+        });
+
+        const dbl = async (page, i) => { const box = await frame(page, i); await page.mouse.click(box.x + box.w / 2, box.y + box.h / 2, { count: 2 }); };
+
+        await run('peržiūra: nuėjus mygtuku iki krašto klavišai veikia; Esc uždaro', { path: 'select' }, async (page, problems) => {
+            await dbl(page, 10);
+            await page.click('[data-album-viewer-next]');
+            is(problems, 'paskutinė', await viewer(page), '12 iš 12 /view/p11.jpg');
+            await press(page, 'ArrowLeft');
+            is(problems, 'kairėn', await viewer(page), '11 iš 12 /view/p10.jpg');
+            await press(page, 'ArrowRight');
+            await page.focus('[data-album-viewer-prev]');
+            for (let i = 0; i < 11; i += 1) await press(page, 'Enter');
+            is(problems, 'pirma', await viewer(page), '1 iš 12 /view/p0.jpg');
+            await press(page, 'ArrowRight');
+            is(problems, 'dešinėn', await viewer(page), '2 iš 12 /view/p1.jpg');
+            await press(page, 'Escape');
+            is(problems, 'Esc', await viewer(page), null);
+        });
+
+        await run('dvigubas paspaudimas: pažymėtos nenuima, su Ctrl neatidaro; kelių pažymėtų vartymas nenuima', { path: 'select' }, async (page, problems) => {
+            await tap(page, 2);
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            await dbl(page, 2);
+            is(problems, 'atidaryta', await viewer(page), '3 iš 12 /view/p2.jpg');
+            is(problems, 'pažymėta', await picked(page), 'p2');
+            await press(page, 'Escape');
+            await tap(page, 4, { key: 'Control' });
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            await page.keyboard.down('Control');
+            await dbl(page, 6);
+            await page.keyboard.up('Control');
+            is(problems, 'su Ctrl', await viewer(page), null);
+            await press(page, 'Space');
+            await press(page, 'ArrowRight');
+            await press(page, 'Escape');
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            is(problems, 'keli lieka', await picked(page), 'p2 p4');
+        });
+
+        await run('kol trinama, peržiūra neatidaroma', { path: 'select' }, async (page, problems) => {
+            let release;
+            album.wait = new Promise((resolve) => { release = resolve; });
+            await tap(page, 1);
+            await press(page, 'Delete');
+            await press(page, 'Space');
+            is(problems, 'peržiūra', await viewer(page), null);
+            release();
+            await settled(page, 11);
+        });
+
+        await run('perkėlimo ir viršelio klaida nieko nekeičia', { path: 'select' }, async (page, problems) => {
+            album.fail = [500, {}];
+            await tap(page, 3);
+            await page.click('[data-album-move="start"]');
+            await page.waitForFunction(() => document.querySelector('[data-album-said]').textContent === 'Nepavyko išsaugoti.', { timeout: 3000 });
+            is(problems, 'tvarka', await shown(page), all);
+            await page.click('[data-album-cover-set]');
+            await page.waitForFunction(() => !document.querySelector('[data-album-cover-set]').disabled, { timeout: 3000 });
+            is(problems, 'viršelio ženklas', await page.$$eval('.album__cover-mark', (marks) => marks.every((m) => m.hidden)), true);
+            is(problems, 'žymėjimas', await picked(page), 'p3');
         });
 
         await run('liečiamame ekrane dvigubas paspaudimas peržiūros neatidaro', { path: 'select', width: 1180, touch: true }, async (page, problems) => {

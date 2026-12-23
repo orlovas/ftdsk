@@ -1,6 +1,7 @@
 /*
  * ftdsk: nuotraukos peržiūra fotografo albumo ekrane (kompiuteryje): dvigubas paspaudimas arba tarpas.
- * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę rodytą, o pavartius ji ir pažymima.
+ * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę
+ * rodytą, o pavartius ji ir pažymima – nebent buvo pažymėtos kelios.
  */
 (function () {
     'use strict';
@@ -31,11 +32,15 @@
             image.alt = name;
             viewer.querySelector('[data-album-viewer-name]').textContent = name;
             viewer.querySelector('[data-album-viewer-count]').textContent = viewer.dataset.position.replace(':number', at + 1).replace(':count', tiles.length);
+            var focused = document.activeElement;
             previous.disabled = at === 0;
             next.disabled = at === tiles.length - 1;
+            // Išjungtas mygtukas netenka fokuso, o su juo dingtų ir klavišai: fokusą perima pats langas.
+            if (viewer.open && (focused === previous || focused === next) && focused.disabled) viewer.focus();
         }
 
         function open(tile) {
+            if (form.hasAttribute('data-busy')) return;
             tiles = Array.prototype.slice.call(form.querySelectorAll('.album__tile'));
             from = tiles.indexOf(tile);
             show(from);
@@ -44,7 +49,15 @@
 
         form.addEventListener('dblclick', function (event) {
             var tile = event.target.closest('.album__tile');
-            if (tile && mouse() && event.target.type !== 'checkbox') open(tile);
+            if (!tile || !mouse() || event.target.type === 'checkbox' || event.shiftKey || event.ctrlKey || event.metaKey) return;
+
+            // Pirmas paspaudimas vienintelę pažymėtą nuima – atidaryta nuotrauka turi likti pažymėta.
+            var box = tile.querySelector('input');
+            if (!box.checked) {
+                box.checked = true;
+                box.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            open(tile);
         });
 
         form.addEventListener('keydown', function (event) {
@@ -78,7 +91,8 @@
             if (!box) return;
 
             // Pavartęs fotografas mato kitą nuotrauką – Delete turi galioti jai, o ne tai, nuo kurios pradėta.
-            if (at !== from) {
+            // Kelių pažymėtų vartymas nenuima.
+            if (at !== from && form.querySelectorAll('input[name="photos[]"]:checked').length < 2) {
                 tiles.forEach(function (other) { other.querySelector('input').checked = other === tile; });
                 box.dispatchEvent(new Event('change', { bubbles: true }));
             }

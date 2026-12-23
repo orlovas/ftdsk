@@ -45,6 +45,8 @@
             bar.querySelectorAll('button').forEach(function (button) { button.disabled = busy; });
             bar.querySelector('[data-album-cover-set]').hidden = count !== 1;
             if (mode) mode.disabled = busy;
+            // Kol serveris keičia sąrašą, peržiūra neatidaroma (album-viewer.js).
+            form.toggleAttribute('data-busy', busy);
         }
 
         function only(box) {

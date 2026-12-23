@@ -353,6 +353,11 @@ body:has(> .page--album) > .footer {
     font-size: var(--text-file);
 }
 
+/* Siauroje plytelėje ženklas uždengtų širdelių skaičių: jas turinčioje jis eina virš jų. */
+.album__hearts ~ .album__cover-mark {
+    bottom: var(--space-4);
+}
+
 .album__cover-mark[hidden] {
     display: none;
 }
@@ -394,7 +399,7 @@ body:has(> .page--album) > .footer {
 }
 
 .album__viewer-bar .link:disabled {
-    opacity: .45;
+    opacity: var(--album-disabled-opacity);
 }
 
 .album__viewer-bar .link:focus-visible {
@@ -622,15 +627,19 @@ body:has(> .page--album) > .footer {
         align-items: center;
         column-gap: var(--space-4);
         min-height: var(--control-height);
-        padding: 0 var(--space-3);
+        padding: var(--space-1) var(--space-3);
         border-bottom: var(--line) solid var(--color-line);
     }
 
     .album__controls {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-4);
-        margin-left: auto;
+        flex: 1;
+        justify-content: flex-end;
+        column-gap: var(--space-4);
+        /* Siaurai valdikliai laužiasi šalia antraštės; ilga antraštė juos nustumia žemyn. */
+        min-width: var(--album-nav);
     }
 
     .album__control {

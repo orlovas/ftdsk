@@ -240,7 +240,7 @@
     </div>
     {{-- Visada puslapyje (tik nematomas): kitaip ekrano skaitytuvas naujo pranešimo nepaskelbtų. --}}
     @if ($groups !== [])
-    <dialog class="album__viewer" data-album-viewer aria-label="{{ __('ftdsk.albums.screen.viewer') }}" data-position="{{ __('ftdsk.gallery.position') }}">
+    <dialog class="album__viewer" tabindex="-1" data-album-viewer aria-label="{{ __('ftdsk.albums.screen.viewer') }}" data-position="{{ __('ftdsk.gallery.position') }}">
         <div class="album__viewer-bar">
             <span class="album__viewer-name" data-album-viewer-name></span>
             <span data-album-viewer-count></span>
