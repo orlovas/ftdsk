@@ -38,7 +38,7 @@ class GalleryFavoritesFilterUiTest extends TestCase
     public function test_gallery_grid_renders_hidden_filter_controls_with_accessible_status(): void
     {
         $this->get($this->urlOf($this->album))->assertOk()
-            ->assertSee('id="favorites-filter" aria-pressed="false" hidden', false)
+            ->assertSee('id="favorites-filter" hidden', false)
             ->assertSee('id="favorites-filter-empty" hidden', false)
             ->assertSee('id="favorites-filter-reset"', false)
             ->assertSee('role="status">'.__('guests.gallery.filter_empty'), false)

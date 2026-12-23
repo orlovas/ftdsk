@@ -136,8 +136,8 @@
             if (el.filterEmpty) el.filterEmpty.hidden = true;
             return;
         }
+        // Būseną pasako tekstas: su aria-pressed skaitytuvas skaitytų „Rodyti visas, nuspausta“.
         el.filter.textContent = filterOnly ? texts.filter_show_all : texts.show_marked;
-        el.filter.setAttribute('aria-pressed', filterOnly ? 'true' : 'false');
         el.filter.hidden = !state.list && shownCount() === 0 && !filterOnly;
         if (el.filterEmpty) el.filterEmpty.hidden = !(filterOnly && visibleCount === 0);
         var active = document.activeElement;
