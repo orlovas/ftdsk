@@ -103,7 +103,17 @@
         }
     }
 
-    // Nuoroda, kurios vienoje nuotraukoje yra, o kitoje ne (kraštai, web dydis).
+    // Dydis ir svoris po atsisiuntimo pavadinimu. Paties pavadinimo neliečiame: jį keičia photo.js („Ruošiama…“).
+    function note(doc, selector) {
+        var mine = document.querySelector(selector + ' .viewer__note');
+        var theirs = doc.querySelector(selector + ' .viewer__note');
+
+        if (mine && theirs) {
+            mine.textContent = theirs.textContent;
+        }
+    }
+
+    // Nuoroda, kurios vienoje nuotraukoje yra, o kitoje ne (kraštai, 2048 px).
     function toggle(doc, selector, parent, before) {
         var mine = parent && parent.querySelector(selector);
         var theirs = doc.querySelector(selector);
@@ -137,6 +147,8 @@
         copy(doc, 'a.viewer__next', ['href']);
         copy(doc, 'a.viewer__web', ['href', 'data-needs-pin']);
         copy(doc, '#photo-save', ['href', 'data-needs-pin']);
+        note(doc, 'a.viewer__web');
+        note(doc, '#photo-save');
         copy(doc, '.viewer__back', ['href']);
         copy(doc, '.viewer__report a', ['href']);
         copy(doc, '[data-heart]', ['data-heart', 'aria-label']);

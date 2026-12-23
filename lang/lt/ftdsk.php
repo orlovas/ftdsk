@@ -510,16 +510,16 @@ return [
         'previous' => '← Ankstesnė',
         'next' => 'Kita →',
         'neighbours' => 'Kitos nuotraukos',
-        // D-283: du atsisiuntimai – „Originalas“ ir „Web size“.
-        'save' => 'Originalas', // RU: Оригинал
-        // D-283: sumažinta kopija 2048 px socialiniams tinklams ir žinutėms. Juodraštis (Q-055).
-        'save_web' => 'Web size', // RU: Web size (2048 px)
+        // D-283: du atsisiuntimai, pavadinti pagal paskirtį: originalas ir sumažinta kopija. Juodraštis (Q-055).
+        'save' => 'Spausdinimui', // RU: Для печати
+        'save_web' => 'Telefonui ir socialiniams tinklams', // RU: Для телефона и соцсетей
+        // Kompiuteryje – prieš abi nuorodas.
+        'download_lead' => 'Atsisiųsti:', // RU: Скачать:
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
         // Telefone abu atsisiuntimai – po vienu mygtuku, lape iš apačios. Juodraštis (Q-055).
         'download_menu' => 'Atsisiųsti',
         'download_cancel' => 'Atšaukti',
-        'save_web_size' => ', :size px',
         // D-078: skaidrių peržiūra svečio galerijoje. Juodraštis (Q-055).
         'slideshow' => [
             'start' => 'Peržiūrėti', // RU: Смотреть (слайдшоу)
@@ -536,8 +536,9 @@ return [
             'error' => 'Nepavyko įkelti nuotraukos.', // RU: Не удалось загрузить фото.
         ],
         'zip' => [
-            'note_original' => 'Spausdinimui ir archyvui', // RU: Для печати и архива
-            'note_web' => '2048 px, socialiniams tinklams ir žinutėms', // RU: 2048 px, для соцсетей и сообщений
+            // Ir vienos nuotraukos lape: ten po dydžio eina dar svoris.
+            'note_original' => 'originalas', // RU: оригинал
+            'note_web' => ':size px', // RU: :size px
             'phone_hint' => 'Archyvą patogiau atsisiųsti kompiuteryje.', // RU: Архив удобнее скачать на компьютере.
             'copy' => 'Kopijuoti nuorodą', // RU: Скопировать ссылку
             'copied' => 'Nuoroda nukopijuota', // RU: Ссылка скопирована
@@ -563,7 +564,7 @@ return [
             'submit' => 'Tęsti', // RU: Продолжить
             'wrong' => 'PIN neteisingas.', // RU: PIN неверный.
             'too_many' => 'Per daug bandymų. Bandyk dar kartą po :minutes min.', // RU: Слишком много попыток. Повтори через … мин.
-            'web' => 'Atsisiųsti „Web size“ be PIN', // RU: Скачать Web size без PIN
+            'web' => 'Atsisiųsti telefonui ir socialiniams tinklams be PIN', // RU: Скачать для телефона и соцсетей без PIN
             // PIN langas (pin.js).
             'title' => 'Atsisiuntimo PIN', // RU: PIN для скачивания
             'download' => 'Atsisiųsti', // RU: Скачать
@@ -573,7 +574,7 @@ return [
             'both_title' => 'Prieš atsisiunčiant', // RU: Перед скачиванием
             'still_open' => 'Galeriją gali žiūrėti toliau.', // RU: Галерею можно смотреть дальше.
             'ready_title' => 'Nuotrauka paruošta', // RU: Фото готово
-            'ready_photo' => ':number nuotrauka, originalas', // RU: Фото …, оригинал
+            'ready_photo' => ':number nuotrauka, spausdinimui', // RU: Фото …, для печати
             'ready_save' => 'Išsaugoti', // RU: Сохранить
             'close' => 'Uždaryti', // RU: Закрыть
         ],

@@ -27,7 +27,7 @@
                         <a class="zip__size" href="{{ $url }}" rel="nofollow" @if ($variant->value === $value) aria-current="page" @endif>
                             <span class="zip__size-name">{{ __($value === 'web' ? 'ftdsk.gallery.save_web' : 'ftdsk.gallery.save') }}</span>
                             <span>{{ $weights[$value] }}</span>
-                            <span class="muted small">{{ __($value === 'web' ? 'ftdsk.gallery.zip.note_web' : 'ftdsk.gallery.zip.note_original') }}</span>
+                            <span class="muted small">{{ $value === 'web' ? __('ftdsk.gallery.zip.note_web', ['size' => config('ftdsk.processing.variants.web.size')]) : __('ftdsk.gallery.zip.note_original') }}</span>
                         </a>
                     @endforeach
                 </nav>

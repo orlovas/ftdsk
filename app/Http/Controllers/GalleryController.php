@@ -113,7 +113,7 @@ class GalleryController extends Controller
             'download' => $access->canDownload()
                 ? GalleryLinks::route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
-            // Web size (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
+            // 2048 px variantas (D-283): ta pati teisė; nuotraukai, apdorotai prieš D-283 ir dar nepapildytai, nuorodos nėra.
             'webSize' => $access->canDownload() && $tile['web']
                 ? GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => $photo])
                 : null,
@@ -130,7 +130,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * Web size (D-283, D-133): 2048 px JPEG be metaduomenų iš peržiūrų saugyklos. Teisė ta pati kaip originalui
+     * Mažesnis dydis (D-283, D-133): 2048 px JPEG be metaduomenų iš peržiūrų saugyklos. Teisė ta pati kaip originalui
      * (laikinas slaptažodis – tik peržiūra), nuotrauka – tik matoma puslapyje. Nukreipimas: programa baitų nemato.
      */
     public function webSize(Request $request, string $photographer, string $gallery, string $photo, PreviewStore $previews, GalleryAccess $guests, GuestDownloads $taken): BaseResponse
@@ -603,7 +603,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, bytes: int|null, webBytes: int|null, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
@@ -615,7 +615,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, bytes: int|null, webBytes: int|null, width: int, height: int, color: string|null, style: string, section: string, seq: int}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -625,6 +625,8 @@ class GalleryController extends Controller
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'view' => $previews->url($photo->variantKey('view')),
             'web' => $photo->previews->contains('variant', 'web'),
+            'bytes' => $photo->bytes,
+            'webBytes' => $photo->previews->firstWhere('variant', 'web')?->bytes,
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,

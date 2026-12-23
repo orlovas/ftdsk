@@ -10,7 +10,7 @@ return [
     'label' => 'PIN (:digits digits)',
     'more' => 'More settings',
     'singles_free' => 'Single photos can be downloaded without the PIN',
-    'web_free' => '“Web size” can be downloaded without the PIN, originals only with it',
+    'web_free' => 'Photos for phone and social media can be downloaded without the PIN, photos for printing only with it',
     'save' => 'Save PIN',
     'random' => 'Random PIN',
     'turn_off' => 'Turn off PIN',

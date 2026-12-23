@@ -14,8 +14,8 @@ return [
     'deleted' => 'Ištrintų nuotraukų: :count',
     'files' => 'Failų vardai',
     'downloaded' => [
-        'photo' => 'Atsisiųsta originalų: :count',
-        'web' => 'Atsisiųsta web dydžio: :count',
+        'photo' => 'Atsisiųsta spausdinimui: :count',
+        'web' => 'Atsisiųsta telefonui ir socialiniams tinklams: :count',
         'zip' => 'Atsisiuntė ZIP',
         'raw' => 'Atsisiųsta RAW failų: :count',
     ],

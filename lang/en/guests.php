@@ -14,8 +14,8 @@ return [
     'deleted' => 'Deleted photos: :count',
     'files' => 'File names',
     'downloaded' => [
-        'photo' => 'Originals downloaded: :count',
-        'web' => 'Web size downloaded: :count',
+        'photo' => 'Downloaded for printing: :count',
+        'web' => 'Downloaded for phone and social media: :count',
         'zip' => 'Downloaded a ZIP',
         'raw' => 'RAW files downloaded: :count',
     ],

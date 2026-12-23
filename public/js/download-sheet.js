@@ -103,7 +103,7 @@
         }
     }, true);
 
-    // Paprasta nuoroda („Web size“ arba originalas kompiuteryje): atsisiuntimas prasidėjo, lapo nebereikia.
+    // Paprasta nuoroda (2048 px arba originalas kompiuteryje): atsisiuntimas prasidėjo, lapo nebereikia.
     sheet.addEventListener('click', function (event) {
         if (!event.defaultPrevented && event.target.closest('a')) {
             dismiss();
