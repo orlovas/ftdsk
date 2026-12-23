@@ -8,6 +8,7 @@ use App\Models\ZipPart;
 use App\Services\AdminTotp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\WithoutThemeSwitch;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,7 @@ class AdminZipPartsTest extends TestCase
     use CreatesAdmins;
     use CreatesPhotographers;
     use RefreshDatabase;
+    use WithoutThemeSwitch;
 
     public function test_without_login_zip_parts_send_to_the_login_page(): void
     {
@@ -187,7 +189,7 @@ class AdminZipPartsTest extends TestCase
         $html = (string) $this->get('/admin/zip-parts')->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, '<form'));
-        $this->assertSame(1, substr_count($html, '<button'));
+        $this->assertSame(1, substr_count($this->withoutThemeSwitch($html), '<button'));
         $this->assertStringContainsString('action="'.route('admin.logout').'"', $html);
     }
 

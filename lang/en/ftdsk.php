@@ -13,6 +13,12 @@ return [
         'trash' => 'Trash',
     ],
 
+    'theme' => [
+        'label' => 'Theme',
+        'light' => 'Light',
+        'dark' => 'Dark',
+    ],
+
     'home' => [
         'title' => 'Photo galleries for photographers',
         'text' => 'Sign-up by invitation only.',

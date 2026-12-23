@@ -13,6 +13,12 @@ return [
         'trash' => 'Šiukšlinė', // RU: Корзина
     ],
 
+    'theme' => [
+        'label' => 'Tema', // RU: Тема
+        'light' => 'Šviesi', // RU: Светлая
+        'dark' => 'Tamsi', // RU: Тёмная
+    ],
+
     'home' => [
         'title' => 'Nuotraukų galerijos fotografams',
         'text' => 'Registracija tik su pakvietimu.',

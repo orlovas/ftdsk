@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\WithoutThemeSwitch;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ class AdminHomeSummaryTest extends TestCase
     use CreatesAdmins;
     use CreatesPhotographers;
     use RefreshDatabase;
+    use WithoutThemeSwitch;
 
     public function test_failed_jobs_counter_counts_only_failed_jobs_and_links_to_jobs(): void
     {
@@ -280,7 +282,7 @@ class AdminHomeSummaryTest extends TestCase
         $this->assertSame($before, DB::table('action_log')->count());
 
         $this->assertSame(1, substr_count($html, '<form'));
-        $this->assertSame(1, substr_count($html, '<button'));
+        $this->assertSame(1, substr_count($this->withoutThemeSwitch($html), '<button'));
         $this->assertStringContainsString('action="'.route('admin.logout').'"', $html);
     }
 
