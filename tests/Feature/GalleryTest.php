@@ -218,7 +218,8 @@ class GalleryTest extends TestCase
             ->assertSee('src="'.$store->url($this->keyOf($photo, 'view')).'" width="4000" height="6000"', false)
             ->assertSee('style="--ratio: 0.6667; background-color: #112233"', false)
             ->assertSee('2 / 3')
-            ->assertDontSee($store->url($this->keyOf($photo, 'thumb')));
+            // Kol kadras kraunasi, po juo – išlieta miniatiūra (Sergej, 2026-12-22); ji niekada nėra pats kadras.
+            ->assertSee('<img class="viewer__thumb" src="'.$store->url($this->keyOf($photo, 'thumb')).'"', false);
     }
 
     public function test_the_photo_page_links_to_its_neighbours_and_back_to_its_place_in_the_grid(): void
