@@ -55,6 +55,8 @@ cd tests/browser && npm ci && node grid.mjs
 
 `photo.mjs` tikrina tikrus `ftdsk.css`, `favorites.js`, `photo.js`, `download-sheet.js`, `viewer.js` ir `gestures.js` naršyklėje su CSP antrašte: tris išdėstymus, atsisiuntimų lapą, listavimą be perkrovimo (klavišai, nuorodos, braukimas), bakstelėjimus, du pirštus ir braukimą žemyn. Puslapis sintetinis – pakeitus `gallery/photo.blade.php`, jį reikia atnaujinti ir čia. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node photo.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
 
+`photo-marks.mjs` tikrina dvigubą bakstelėjimą be el. pašto, pilname sąraše ir kai žymėti galima: didelė širdelė rodoma tik uždėjus žymą. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node photo-marks.mjs`).
+
 ## Šviesi ir tamsi tema
 
 `theme.mjs` tikrina tikrus `theme.js`, `ftdsk.css` ir `landing.css` naršyklėje su CSP antrašte: perjungimą, pasirinkimo atmintį, įrenginio nustatymą, „Atgal“, šiukšles ir išimtis `localStorage`, puslapį be JavaScript, perjungiklio matmenis telefone ir ar tai, kas guli ant juodo arba ant nuotraukos, abiejose temose vienodos spalvos. Perjungiklio žymėjimas atkartoja `partials/theme.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node theme.mjs`).

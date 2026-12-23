@@ -164,6 +164,7 @@ function startServer() {
         markRequests: 0,
         markDelay: 0,
         answerDelay: {},
+        log: [],
         nextMarkError: null,
         nextGuestError: null,
         nextStateError: null,
@@ -177,6 +178,7 @@ function startServer() {
             this.markRequests = 0;
             this.markDelay = opts.markDelay || 0;
             this.answerDelay = {};
+            this.log = [];
             this.nextMarkError = null;
             this.nextGuestError = null;
             this.nextStateError = null;
@@ -255,6 +257,7 @@ function startServer() {
             return sendJson(res, 200, mock.statePayload());
         }
         if (pathname === '/g/favorites/submit' && req.method === 'POST') {
+            mock.log.push(`SUBMIT ${(mock.marksByEmail[mock.guest] || []).join()}`);
             if (mock.nextSubmitError) {
                 const err = mock.nextSubmitError;
                 mock.nextSubmitError = null;
@@ -272,6 +275,7 @@ function startServer() {
         const markMatch = pathname.match(/^\/g\/favorites\/([^/]+)$/);
         if (markMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
             mock.markRequests += 1;
+            mock.log.push(`${req.method} ${decodeURIComponent(markMatch[1])}`);
             await new Promise((resolve) => setTimeout(resolve, mock.markDelay));
             // Atsakymas vėluoja, nors serveris žymą jau įrašė: mock.answerDelay[id].
             const send = res.end.bind(res);
@@ -861,6 +865,69 @@ export async function favoritesChecks(browser) {
             assert(await page.evaluate(() => !document.getElementById('favorites-submitted').hidden && !document.getElementById('favorites-submit-dialog').open && document.querySelector('[data-heart="p1"]').disabled), 'atranka turi likti pateikta', problems);
         });
 
+        failed += await runGroup(browser, '„Pateikti“ laukia išsiųstų žymų: pateikiama tai, kas matoma, o neišsaugojus ar atšaukus – nieko', async (page, problems) => {
+            const heart = (id) => page.evaluate((mark) => document.querySelector(`[data-heart="${mark}"]`).click(), id);
+            const confirm = async () => { await page.click('#favorites-submit'); await page.click('#favorites-submit-confirm'); };
+            const later = () => new Promise((resolve) => setTimeout(resolve, 700));
+            const start = async () => {
+                mock.reset({ guest: ona, list: list(5) });
+                mock.marksByEmail[ona] = ['p2'];
+                mock.answerDelay = { p1: 200 };
+                await open(page, '/gallery');
+            };
+            const status = () => page.evaluate(() => `${document.getElementById('favorites-submit-dialog').open} ${document.getElementById('favorites-status').textContent}`);
+
+            await start();
+            await heart('p1');
+            await heart('p1');
+            await confirm();
+            await later();
+            assert(mock.log.join() === 'PUT p1,DELETE p1,SUBMIT p2', `persigalvota: ${mock.log}`, problems);
+
+            await start();
+            mock.nextMarkError = { status: 500, body: null };
+            await heart('p1');
+            await confirm();
+            await later();
+            assert(mock.log.join() === 'PUT p1' && await status() === `false ${TEXTS.failed}`, `neišsaugota: ${mock.log} ${await status()}`, problems);
+
+            await start();
+            await heart('p1');
+            await confirm();
+            await page.keyboard.press('Escape');
+            await later();
+            assert(mock.log.join() === 'PUT p1' && await status() === 'false ', `atšaukta: ${mock.log} ${await status()}`, problems);
+
+            await start();
+            await heart('p1');
+            mock.nextSubmitError = { status: 500, body: null };
+            await confirm();
+            await later();
+            assert(await status() === `false ${TEXTS.failed}`, `pateikimo klaida turi būti matoma: ${await status()}`, problems);
+        });
+
+        failed += await runGroup(browser, 'kol serveris neatsakė: filtras rodo tai, kas pažymėta, o po adreso kartojamas paskutinis noras', async (page, problems) => {
+            mock.reset({ guest: ona, markDelay: 200 });
+            await open(page, '/gallery');
+            await page.click('[data-heart="p1"]');
+            const now = await page.evaluate(() => {
+                document.getElementById('favorites-filter').click();
+                return `${document.getElementById('p1').hidden} ${document.getElementById('p2').hidden} ${document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed')} ${document.getElementById('favorites-filter').textContent}`;
+            });
+            assert(now === 'false true true Pažymėtos (1)', now, problems);
+
+            mock.reset({ guest: ona, markDelay: 100 });
+            await open(page, '/gallery');
+            await page.evaluate(() => { const heart = document.querySelector('[data-heart="p1"]'); heart.click(); heart.click(); });
+            while (mock.log.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+            mock.guest = null;
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.type('#favorites-email-input', ona);
+            await page.keyboard.press('Enter');
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            assert(mock.log.join() === 'PUT p1,DELETE p1,DELETE p1' && await pressed(page, 'p1') === 'false', `po adreso: ${mock.log}`, problems);
+        });
+
         failed += await runGroup(browser, 'judesys: tik nuo paspaudimo, o jį ribojant – jokio', async (page, problems) => {
             const running = () => page.evaluate(() => document.getAnimations().length);
             for (const [reduce, wanted] of [['no-preference', true], ['reduce', false]]) {
@@ -881,6 +948,9 @@ export async function favoritesChecks(browser) {
                 assert(await running() === 0, `${reduce}: atšaukiant po klaidos niekas nejuda`, problems);
             }
         });
+
+        // Naršyklė kartais laiko atvirą ryšį, kuriuo nieko neatsiuntė: server.close() jo lauktų be galo.
+        server.closeAllConnections();
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }

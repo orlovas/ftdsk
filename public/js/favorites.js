@@ -26,7 +26,7 @@
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false;
+    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false, markFailed = false, afterMarks = null;
     // Žymos, kurių serveris dar nepatvirtino: id → { was: kaip yra pas jį, want: ko nori žmogus, busy: užklausa išsiųsta }.
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
 
@@ -97,6 +97,7 @@
     function marksMap() {
         var marked = Object.create(null);
         (state && state.marks ? state.marks : []).forEach(function (id) { marked[id] = true; });
+        Object.keys(inFlight).forEach(function (id) { marked[id] = inFlight[id].want; });
         return marked;
     }
 
@@ -340,12 +341,13 @@
         setHeartState(id, targetMarked);
         if (grid) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
         setStatus('', false);
+        renderFilter(marksMap());
         renderList(true);
         if (Object.keys(inFlight).length > 1) stale = true;
-        if (!sent.busy) sendMark(btn, id, sent, again);
+        if (!sent.busy) sendMark(btn, id, sent);
     }
 
-    function sendMark(btn, id, sent, again) {
+    function sendMark(btn, id, sent) {
         var target = sent.want;
         sent.busy = true;
         request(target ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
@@ -358,25 +360,32 @@
                 syncMark(id, marked, stale ? null : res.data.count, res.data.limit, delta);
                 if (sent.want !== target) {
                     setHeartState(id, sent.want);
-                    renderList(false);
-                    return sendMark(btn, id, sent, again);
+                    return sendMark(btn, id, sent);
                 }
                 delete inFlight[id];
-                return settle();
+                return settle(false);
             }
             delete inFlight[id];
             setHeartState(id, sent.was);
+            renderFilter(marksMap());
             renderList(false);
             // Sąrašas pilnas pagal serverį: tas pats tekstas kaip čia pat, nebent puslapio skaičius jau per didelis.
             if (res.data && res.data.error === 'limit_reached' && state && state.list && shownCount() <= state.list.limit) res.data.message = limitText();
-            handleError(res, again, btn);
-            settle();
+            handleError(res, function () { applyMark(btn, sent.want, id); }, btn);
+            settle(true);
         });
     }
 
-    // Žymos viena kitą lenkė arba per jas atėjo būsena: baigus viskas perskaitoma iš naujo.
-    function settle() {
-        if (!stale || Object.keys(inFlight).length) return;
+    // Baigėsi visos išsiųstos žymos. Jų laukia „Pateikti“ (afterMarks); o jei jos viena kitą lenkė arba per jas atėjo būsena,
+    // viskas perskaitoma iš naujo.
+    function settle(failed) {
+        markFailed = markFailed || failed;
+        if (Object.keys(inFlight).length) return;
+        var next = afterMarks, lost = markFailed;
+        afterMarks = null;
+        markFailed = false;
+        if (next) return next(lost);
+        if (!stale) return;
         stale = false;
         loadState(false);
     }
@@ -447,38 +456,53 @@
         el.submitDialog.addEventListener('close', function () {
             var target = submitLastFocus;
             submitLastFocus = null;
+            // Langas uždarytas dar laukiant žymų: nebepateikiama.
+            if (afterMarks) { afterMarks = null; sendingSubmit = false; }
             if (target && !target.hidden && !target.disabled && target.isConnected) target.focus();
         });
         el.submitForm.addEventListener('submit', function (e) {
             e.preventDefault();
             if (sendingSubmit) return;
             sendingSubmit = true;
-            var seq = ++stateSeq;
+            stateSeq += 1;
             if (el.submitConfirm) el.submitConfirm.disabled = true;
-            request('POST', config.urls.submit).then(function (res) {
+            // Pateikiama tik tai, kas matoma: palaukiama išsiųstų žymų. Kuri nors neišsaugota – jos klaida rodoma, o sąrašas neužrakinamas.
+            afterMarks = function (failed) {
+                if (!failed) return sendSubmit();
                 sendingSubmit = false;
-                if (el.submitConfirm) el.submitConfirm.disabled = false;
-                // Pateikta: žymos atsakymas, atėjęs per tą laiką, šios būsenos nepakeičia.
-                if (res.ok && res.data) stateSeq += 1;
-                else if (seq !== stateSeq) return;
-                submitLastFocus = null;
-                if (res.ok && res.data) {
-                    state = res.data;
-                    setStatus('', false);
-                    render();
-                    if (el.submitDialog.open) el.submitDialog.close('submitted');
-                    var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
-                    if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
-                    else if (nextFocus) nextFocus.focus();
-                    return;
-                }
+                el.submitConfirm.disabled = false;
                 if (el.submitDialog.open) el.submitDialog.close('cancel');
-                handleError(res, null, null);
-                if (!el.dialog.open) {
-                    if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
-                    else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
-                }
-            });
+                settle(false);
+            };
+            settle(false);
+        });
+    }
+
+    function sendSubmit() {
+        request('POST', config.urls.submit).then(function (res) {
+            sendingSubmit = false;
+            if (el.submitConfirm) el.submitConfirm.disabled = false;
+            submitLastFocus = null;
+            if (res.ok && res.data) {
+                // Būsena, paprašyta anksčiau, šios nebepakeičia.
+                stateSeq += 1;
+                stale = false;
+                state = res.data;
+                setStatus('', false);
+                render();
+                if (el.submitDialog.open) el.submitDialog.close('submitted');
+                var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
+                if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+                else if (nextFocus) nextFocus.focus();
+                return;
+            }
+            if (el.submitDialog.open) el.submitDialog.close('cancel');
+            handleError(res, null, null);
+            settle(false);
+            if (!el.dialog.open) {
+                if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
+                else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+            }
         });
     }
 
