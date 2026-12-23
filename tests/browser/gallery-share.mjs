@@ -137,8 +137,9 @@ export async function galleryShareChecks(browser) {
             });
         }
 
-        for (const width of [744, 844, 1000, 1440]) {
-            const beside = width >= 1000;
+        // Kur mygtukai pereina į šoną, priklauso nuo sistemos šrifto pločio (apie 1000 px), todėl tikrinama su atsarga.
+        for (const width of [744, 844, 1100, 1440]) {
+            const beside = width >= 1100;
             await run(`${width} px: mygtukai pavadinimo ${beside ? 'dešinėje' : 'apačioje'}, juodas – kraštinis dešinėje, pranešimas jų nepastumia`, { width, env: { share: null, clipboard: 'ok' } }, async (page, problems) => {
                 const { download, slideshow, share, title, scroll } = await page.evaluate(layout);
                 if (scroll) problems.push('horizontali slinktis');
