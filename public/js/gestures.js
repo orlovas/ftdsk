@@ -89,6 +89,15 @@
             return;
         }
 
+        if (heart.getAttribute('aria-pressed') !== 'true') {
+            heart.click();
+        }
+
+        // Žyma neuždėta: favorites.js klausia adreso arba sąrašas pilnas.
+        if (heart.getAttribute('aria-pressed') !== 'true') {
+            return;
+        }
+
         var burst = document.createElement('span');
 
         burst.className = 'viewer__burst';
@@ -98,10 +107,6 @@
         burst.appendChild(heart.querySelector('svg').cloneNode(true));
         document.body.appendChild(burst);
         window.setTimeout(function () { burst.parentNode.removeChild(burst); }, config.burst_ms);
-
-        if (heart.getAttribute('aria-pressed') !== 'true') {
-            heart.click();
-        }
     }
 
     // Žymėjimo klaida: ją rodanti juosta turi būti matoma.

@@ -26,8 +26,8 @@
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false;
-    // Išsiųstos, dar neatsakytos žymos: id → kiek pasikeis skaičius (1, -1, 0). Skaičius rodomas su jomis.
+    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false;
+    // Žymos, kurių serveris dar nepatvirtino: id → { was: kaip yra pas jį, want: ko nori žmogus, busy: užklausa išsiųsta }.
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
 
     // Judesys tik nuo žmogaus veiksmo. Trukmė – iš ftdsk.css; ribojant judesį ji 0 ir nieko nepaleidžiama.
@@ -39,7 +39,11 @@
 
     function shownCount() {
         var count = state && state.list ? state.list.count : (state && state.marks ? state.marks.length : 0);
-        return Object.keys(inFlight).reduce(function (sum, id) { return sum + inFlight[id]; }, count);
+        return Object.keys(inFlight).reduce(function (sum, id) { return sum + Number(inFlight[id].want) - Number(inFlight[id].was); }, count);
+    }
+
+    function listIsFull() {
+        return !!(state && state.list) && shownCount() === state.list.limit;
     }
 
     function limitText() {
@@ -180,7 +184,7 @@
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
     }
 
-    // count – null, kol neatsakytos kitos žymos: serverio skaičius jų dar gali neturėti, todėl skaičiuojama pačių.
+    // count – null, kai serverio skaičiumi pasikliauti negalima: tada pridedamas pokytis.
     function syncMark(id, marked, count, limit, delta) {
         if (state && Array.isArray(state.marks)) {
             var idx = state.marks.indexOf(id);
@@ -280,7 +284,6 @@
             return setStatus(msg || texts.failed, false);
         }
         if (res.status === 403 && err === 'guests_full') return showError(msg || texts.failed);
-        if (err === 'limit_reached' && state && state.list) msg = limitText();
         if (res.status === 409 || (res.status === 422 && err !== 'invalid_email')) {
             showError(msg || texts.failed);
             if (!fromState) loadState(false);
@@ -302,6 +305,8 @@
         var seq = ++stateSeq;
         return request('GET', config.urls.state).then(function (res) {
             if (seq !== stateSeq) return;
+            // Būsena be neatsakytų žymų ar jau su jomis – neaišku. Perskaitoma dar kartą, kai jos baigsis.
+            if (Object.keys(inFlight).length) { stale = true; return; }
             if (res.ok && res.data) {
                 unavailable = false;
                 state = res.data;
@@ -316,34 +321,64 @@
     // id atskirai: viewer.js tą patį mygtuką atiduoda kitai nuotraukai, o pakartojimas skirtas tai, kurią bakstelėjo.
     function applyMark(btn, targetMarked, id) {
         id = id || btn.getAttribute('data-heart');
-        if (!id || id in inFlight || unavailable || isListLocked()) return;
+        if (!id || unavailable || isListLocked()) return;
+        var sent = inFlight[id];
         var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
-        var delta = targetMarked === wasMarked ? 0 : (targetMarked ? 1 : -1);
         var again = function () { applyMark(btn, targetMarked, id); };
         var grid = btn.closest('.grid__item');
         // Adreso dar nėra: serveris vis tiek atsisakytų, todėl klausiama iškart. Išsaugojus žyma uždedama pati.
         if (state && !state.guest) return openDialog(again, btn, null, null);
-        // Sąrašas pilnas. Galutinai sprendžia serveris (limit_reached), čia tik nesiunčiama veltui.
-        if (delta > 0 && state && state.list && shownCount() >= state.list.limit) {
+        // Sąrašas pilnas: užklausa būtų veltui. Kai pažymėta daugiau nei galima (N sumažintas), tekstą duoda serveris.
+        if (targetMarked && !wasMarked && listIsFull()) {
             setStatus(limitText(), false);
             if (grid) play(el.counter, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], '--motion-limit');
             return;
         }
-        inFlight[id] = delta;
+        // Persigalvojo, kol serveris neatsakė: rodoma nauja būsena, o užklausa išeis sulaukus atsakymo.
+        if (sent) sent.want = targetMarked;
+        else inFlight[id] = sent = { was: wasMarked, want: targetMarked, busy: false };
         setHeartState(id, targetMarked);
         if (grid) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
         setStatus('', false);
         renderList(true);
-        request(targetMarked ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
-            delete inFlight[id];
+        if (Object.keys(inFlight).length > 1) stale = true;
+        if (!sent.busy) sendMark(btn, id, sent, again);
+    }
+
+    function sendMark(btn, id, sent, again) {
+        var target = sent.want;
+        sent.busy = true;
+        request(target ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
+            sent.busy = false;
             if (res.ok && res.data) {
                 stateSeq += 1;
-                return syncMark(id, !!res.data.marked, Object.keys(inFlight).length ? null : res.data.count, res.data.limit, delta);
+                var marked = !!res.data.marked, delta = Number(marked) - Number(sent.was);
+                sent.was = marked;
+                // Serverio skaičius tinka tik tada, kai kitų užklausų nebuvo: kitaip jis gali būti senesnis už rodomą.
+                syncMark(id, marked, stale ? null : res.data.count, res.data.limit, delta);
+                if (sent.want !== target) {
+                    setHeartState(id, sent.want);
+                    renderList(false);
+                    return sendMark(btn, id, sent, again);
+                }
+                delete inFlight[id];
+                return settle();
             }
-            setHeartState(id, wasMarked);
+            delete inFlight[id];
+            setHeartState(id, sent.was);
             renderList(false);
+            // Sąrašas pilnas pagal serverį: tas pats tekstas kaip čia pat, nebent puslapio skaičius jau per didelis.
+            if (res.data && res.data.error === 'limit_reached' && state && state.list && shownCount() <= state.list.limit) res.data.message = limitText();
             handleError(res, again, btn);
+            settle();
         });
+    }
+
+    // Žymos viena kitą lenkė arba per jas atėjo būsena: baigus viskas perskaitoma iš naujo.
+    function settle() {
+        if (!stale || Object.keys(inFlight).length) return;
+        stale = false;
+        loadState(false);
     }
 
     document.addEventListener('click', function (e) {
@@ -401,7 +436,7 @@
             submitLastFocus = el.submitOpen;
             el.submitDialog.returnValue = '';
             el.submitLead.textContent = texts.submit_lead
-                .replace(':count', String(state.list.count))
+                .replace(':count', String(shownCount()))
                 .replace(':limit', String(state.list.limit));
             if (el.submitConfirm) el.submitConfirm.disabled = sendingSubmit;
             if (!el.submitDialog.open) el.submitDialog.showModal();
@@ -423,7 +458,9 @@
             request('POST', config.urls.submit).then(function (res) {
                 sendingSubmit = false;
                 if (el.submitConfirm) el.submitConfirm.disabled = false;
-                if (seq !== stateSeq) return;
+                // Pateikta: žymos atsakymas, atėjęs per tą laiką, šios būsenos nepakeičia.
+                if (res.ok && res.data) stateSeq += 1;
+                else if (seq !== stateSeq) return;
                 submitLastFocus = null;
                 if (res.ok && res.data) {
                     state = res.data;
