@@ -234,6 +234,10 @@ return [
         'save_web' => 'Web size',
         'saving' => 'Preparing…',
         'save_ready' => 'Ready. Tap again',
+        // Telefone abu atsisiuntimai – po vienu mygtuku, lape iš apačios. Juodraštis (Q-055).
+        'download_menu' => 'Download',
+        'download_cancel' => 'Cancel',
+        'save_web_size' => ', :size px',
         'slideshow' => [
             'start' => 'Slideshow',
             'title' => 'Slideshow',

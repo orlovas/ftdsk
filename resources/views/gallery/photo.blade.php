@@ -39,11 +39,14 @@
         @endif
         @if ($download !== null)
             {{-- D-283: du atsisiuntimai – originalas (photo.js: telefono meniu „Pasidalinti“) ir web size (paprasta nuoroda). --}}
-            <span class="viewer__downloads">
+            <button class="link link--button viewer__get" type="button" id="viewer-get" aria-haspopup="dialog" aria-expanded="false" hidden>{{ __('ftdsk.gallery.download_menu') }}</button>
+            <div class="viewer__backdrop" id="viewer-backdrop" hidden></div>
+            <span class="viewer__downloads" id="viewer-downloads">
                 <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow"@if ($pin['needs']['original'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save') }}</a>
                 @if ($webSize !== null)
-                    <a class="link viewer__web" href="{{ $webSize }}" rel="nofollow"@if ($pin['needs']['web'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save_web') }}</a>
+                    <a class="link viewer__web" href="{{ $webSize }}" rel="nofollow"@if ($pin['needs']['web'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save_web') }}<span class="viewer__px">{{ __('ftdsk.gallery.save_web_size', ['size' => config('ftdsk.processing.variants.web.size')]) }}</span></a>
                 @endif
+                <button class="link link--button viewer__cancel" type="button" id="viewer-cancel" hidden>{{ __('ftdsk.gallery.download_cancel') }}</button>
             </span>
         @endif
         <nav class="viewer__nav" aria-label="{{ __('ftdsk.gallery.neighbours') }}">
@@ -62,6 +65,8 @@
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
+        <script type="application/json" id="viewer-config">@json(config('ftdsk.viewer'))</script>
+        <script src="{{ asset('js/download-sheet.js') }}" defer></script>
     @endif
     @isset($pin)
         @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
