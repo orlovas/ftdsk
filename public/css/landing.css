@@ -21,13 +21,19 @@
     color: var(--color-muted);
 }
 
-.landing a:focus-visible {
+.landing a:focus-visible,
+.landing button:focus-visible {
     outline: var(--line-strong) solid var(--color-text);
     outline-offset: var(--landing-focus-offset);
 }
 
 .landing-dark a:focus-visible {
-    outline-color: var(--color-bg);
+    outline-color: var(--color-on-dark);
+}
+
+/* Mygtukas ant viršelio nuotraukos: rėmelis abiejose temose tas pats. */
+.landing-cover__overlay a:focus-visible {
+    outline-color: var(--color-viewer);
 }
 
 .landing-wrap {
@@ -126,8 +132,8 @@
 .landing-btn--inverted {
     min-height: var(--control-height);
     padding: 0 var(--space-4);
-    background: var(--color-bg);
-    color: var(--color-text);
+    background: var(--color-on-dark);
+    color: var(--color-viewer);
     font-size: var(--text-body);
 }
 
@@ -224,7 +230,7 @@
     bottom: 0;
     padding: var(--space-8) var(--space-5) var(--landing-hero-row-top);
     background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
-    color: var(--color-bg);
+    color: var(--color-on-dark);
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
@@ -357,8 +363,8 @@
     bottom: var(--space-2);
     width: var(--touch-min);
     height: var(--touch-min);
-    background: var(--color-bg);
-    color: var(--color-text);
+    background: var(--color-on-dark);
+    color: var(--color-viewer);
     display: grid;
     place-items: center;
 }
@@ -366,8 +372,8 @@
 /* Juodas prieigos režimų blokas (L3) */
 
 .landing-dark {
-    background: var(--color-text);
-    color: var(--color-bg);
+    background: var(--color-viewer);
+    color: var(--color-on-dark);
     margin-top: var(--landing-section-top);
     padding-block: var(--landing-dark-pad-y);
 }
@@ -400,7 +406,7 @@
 .landing-dark__icons {
     display: flex;
     gap: var(--space-1);
-    color: var(--color-bg);
+    color: var(--color-on-dark);
 }
 
 .landing-dark__icon {
@@ -450,7 +456,7 @@
 
 .landing-phone {
     width: var(--landing-phone-w);
-    border: var(--landing-phone-border) solid var(--color-text);
+    border: var(--landing-phone-border) solid var(--landing-phone-frame);
     border-radius: var(--landing-phone-radius);
     overflow: hidden;
     background: var(--color-bg);
@@ -475,7 +481,7 @@
     bottom: 0;
     padding: var(--landing-phone-overlay-top) var(--landing-btn-md-pad) var(--landing-btn-md-pad);
     background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
-    color: var(--color-bg);
+    color: var(--color-on-dark);
 }
 
 .landing-phone__title {
@@ -749,6 +755,11 @@
     max-width: var(--landing-credits-max);
     line-height: 1.5;
     color: var(--color-muted);
+}
+
+/* Sava eilutė apačioje: kitos poraštės kolonos nejuda. */
+.landing-footer .theme {
+    flex-basis: 100%;
 }
 
 @media (max-width: 860px) {

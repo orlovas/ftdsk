@@ -341,6 +341,8 @@
             </div>
 
             <p class="landing-footer__credits">{{ __('landing.footer.photo_credits') }}</p>
+
+            @include('partials.theme')
         </div>
     </footer>
 @endsection

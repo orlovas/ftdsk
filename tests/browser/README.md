@@ -55,4 +55,4 @@ cd tests/browser && npm ci && node grid.mjs
 
 ## Šviesi ir tamsi tema
 
-`theme.mjs` tikrina tikrus `theme.js` ir `ftdsk.css` naršyklėje su CSP antrašte: perjungimą, pasirinkimo atmintį, įrenginio nustatymą, „Atgal“, šiukšles ir išimtis `localStorage`, puslapį be JavaScript, perjungiklio matmenis telefone ir ar tai, kas guli ant juodo arba ant nuotraukos, abiejose temose vienodos spalvos. Perjungiklio žymėjimas atkartoja `partials/theme.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node theme.mjs`).
+`theme.mjs` tikrina tikrus `theme.js`, `ftdsk.css` ir `landing.css` naršyklėje su CSP antrašte: perjungimą, pasirinkimo atmintį, įrenginio nustatymą, „Atgal“, šiukšles ir išimtis `localStorage`, puslapį be JavaScript, perjungiklio matmenis telefone ir ar tai, kas guli ant juodo arba ant nuotraukos, abiejose temose vienodos spalvos. Perjungiklio žymėjimas atkartoja `partials/theme.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node theme.mjs`).

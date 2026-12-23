@@ -34,7 +34,9 @@ class ThemeTest extends TestCase
 
     public function test_the_script_stands_in_the_head_before_the_styles_and_blocks_the_first_paint(): void
     {
-        foreach (['layouts.app' => route('login'), 'layouts.gallery' => $this->urlOf($this->album)] as $layout => $url) {
+        config(['ftdsk.landing.enabled' => true]);
+
+        foreach (['layouts.app' => route('login'), 'layouts.gallery' => $this->urlOf($this->album), 'layouts.landing' => route('home')] as $layout => $url) {
             $this->assertScriptBeforeStyles((string) $this->get($url)->assertOk()->getContent(), $layout);
         }
     }
@@ -55,6 +57,16 @@ class ThemeTest extends TestCase
     {
         $this->assertCount(1, $this->switches((string) $this->get('/nera-tokio-puslapio')->assertNotFound()->getContent()));
         $this->assertCount(1, $this->switches((string) $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()->getContent()));
+    }
+
+    #[DataProvider('locales')]
+    public function test_the_landing_page_has_one_switch_in_the_footer(string $locale, string $label, string $light, string $dark): void
+    {
+        config(['ftdsk.landing.enabled' => true]);
+        $html = (string) $this->get($locale === 'lt' ? '/' : '/'.$locale)->assertOk()->getContent();
+
+        $this->assertSame([[$label, $light, $dark]], $this->switches($html));
+        $this->assertGreaterThan(strpos($html, '<footer'), strpos($html, 'data-theme-switch'));
     }
 
     #[DataProvider('locales')]

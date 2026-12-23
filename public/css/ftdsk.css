@@ -126,6 +126,8 @@
     --landing-dark-photo-max: 720px;
     --landing-phone-w: 300px;
     --landing-phone-border: 10px;
+    /* Tamsioje temoje juodas rėmas susilietų su puslapiu. */
+    --landing-phone-frame: #000000;
     --landing-phone-radius: 44px;
     --landing-phone-cover-h: 380px;
     --landing-phone-overlay-top: 60px;
@@ -150,6 +152,7 @@
     --color-error: #ff8a80;
     --color-body: #d6d6d6;
     --color-subtle: #c4c4c4;
+    --landing-phone-frame: #3a3a3a;
 }
 
 *,
