@@ -18,6 +18,9 @@
         submitted: $('favorites-submitted'), submitOpen: $('favorites-submit'),
         submitDialog: $('favorites-submit-dialog'), submitForm: $('favorites-submit-form'),
         submitLead: $('favorites-submit-lead'),
+        // Apatinė juosta – tik tinklelyje (gallery/partials/favorites-panel).
+        panel: $('favorites-panel'), row: $('favorites-row'), progress: $('favorites-progress'), done: $('favorites-done'),
+        hint: $('favorites-hint'), download: document.querySelector('.gallery__download'),
         submitConfirm: $('favorites-submit-confirm'), submitCancel: $('favorites-submit-cancel'),
         hearts: Array.prototype.slice.call(document.querySelectorAll('[data-heart]')),
         grids: Array.prototype.slice.call(document.querySelectorAll('.grid[data-section]')),
@@ -26,7 +29,7 @@
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false, markFailed = false, afterMarks = null;
+    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false, markFailed = false, afterMarks = null, hintDecided = false, panelSeen = false;
     // Žymos, kurių serveris dar nepatvirtino: id → { was: kaip yra pas jį, want: ko nori žmogus, busy: užklausa išsiųsta }.
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
 
@@ -103,13 +106,11 @@
 
     function renderFilter(marked) {
         if (!el.filter) return;
-        var visibleCount = 0, markedCount = 0, hiddenAnchors = Object.create(null);
+        var visibleCount = 0, hiddenAnchors = Object.create(null);
         el.grids.forEach(function (grid) {
             var items = grid.querySelectorAll('.grid__item'), gridVisible = 0;
             Array.prototype.forEach.call(items, function (item) {
-                var isMarked = !!marked[item.id];
-                if (isMarked) markedCount += 1;
-                var hide = !unavailable && filterOnly && !isMarked;
+                var hide = !unavailable && filterOnly && !marked[item.id];
                 item.hidden = hide;
                 if (!hide) { gridVisible += 1; visibleCount += 1; }
             });
@@ -135,9 +136,9 @@
             if (el.filterEmpty) el.filterEmpty.hidden = true;
             return;
         }
-        el.filter.textContent = texts.filter.replace(':count', String(markedCount));
+        el.filter.textContent = filterOnly ? texts.filter_show_all : texts.show_marked;
         el.filter.setAttribute('aria-pressed', filterOnly ? 'true' : 'false');
-        el.filter.hidden = markedCount === 0 && !filterOnly;
+        el.filter.hidden = !state.list && shownCount() === 0 && !filterOnly;
         if (el.filterEmpty) el.filterEmpty.hidden = !(filterOnly && visibleCount === 0);
         var active = document.activeElement;
         if (filterOnly && active && active.closest && active.closest('.grid__item[hidden]')) {
@@ -151,37 +152,61 @@
     }
 
     // animate – tik kai skaičius pasikeitė nuo žmogaus veiksmo, ne įkėlus puslapį ir ne atšaukus po klaidos.
+    function renderPanel(list, locked, count, animate) {
+        var on = !!list || (!unavailable && (count > 0 || filterOnly)), full = !!list && !locked && count === list.limit;
+        var text = list ? texts.counter.replace(':count', String(count)).replace(':limit', String(list.limit)) : texts.marked.replace(':count', String(count));
+        var changed = el.counter.textContent !== text, before = el.progress.style.transform || 'scaleX(0)';
+        var button = window.getComputedStyle(el.submitOpen), colors = { backgroundColor: button.backgroundColor, color: button.color };
+
+        document.documentElement.classList.toggle('has-picks', on);
+        el.row.hidden = !on || locked;
+        el.done.hidden = !locked;
+        el.counter.textContent = text;
+        el.progress.hidden = !list || locked;
+        el.progress.style.transform = 'scaleX(' + (list ? Math.min(1, count / list.limit) : 0) + ')';
+        // Juodas mygtukas ekrane vienas: surinkus visas – „Pateikti“, kitaip – „Atsisiųsti“.
+        var filled = !el.submitOpen.classList.contains('button--outline');
+        el.submitOpen.classList.toggle('button--outline', !full);
+        if (el.download) el.download.classList.toggle('button--outline', full);
+
+        // Išvažiuoja tik pirmą kartą: žymint ir nuimant vieną širdelę, juosta kaskart neturi šokinėti.
+        var entering = on && !panelSeen;
+        panelSeen = panelSeen || on;
+        if (!animate) return;
+        if (entering) play(el.panel, [{ transform: 'translateY(100%)' }, { transform: 'none' }], '--motion-panel');
+        if (changed) play(el.counter, [{ opacity: 0 }, { opacity: 1 }], '--motion-count');
+        if (list) play(el.progress, [{ transform: before }, { transform: el.progress.style.transform }], '--motion-progress');
+        if (filled !== full) play(el.submitOpen, [colors, { backgroundColor: button.backgroundColor, color: button.color }], '--motion-button');
+    }
+
+    function renderHint(list, locked, count) {
+        var wanted = !unavailable && !locked && count === 0 && !(list && list.instruction);
+        // Ar užuominai skirti vietą, sprendžiama kartą: vėliau atsiradusi ar dingusi eilutė pastumtų nuotraukas.
+        if (!hintDecided) el.hint.hidden = !wanted;
+        hintDecided = true;
+        el.hint.classList.toggle('is-off', !wanted);
+    }
+
     function renderList(animate) {
-        var list = !unavailable && state ? state.list : null;
-        if (!list) {
-            if (el.list) el.list.hidden = true;
-            if (el.instruction) el.instruction.hidden = true;
-            if (el.counter) el.counter.hidden = true;
-            if (el.submitted) el.submitted.hidden = true;
-            if (el.submitOpen) el.submitOpen.hidden = true;
-            if (el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
-            el.hearts.forEach(function (btn) { btn.disabled = false; });
-            return;
-        }
-        var locked = !!list.submitted;
-        if (el.list) el.list.hidden = false;
+        var list = !unavailable && state ? state.list : null, locked = isListLocked() && !!list, count = unavailable ? 0 : shownCount();
+        var note = (list && list.instruction) || '';
+        if (el.list) el.list.hidden = !list;
         if (el.instruction) {
-            var note = list.instruction || '';
             el.instruction.textContent = note;
             el.instruction.hidden = !note;
         }
-        if (el.counter) {
-            var counted = texts.counter.replace(':count', String(shownCount())).replace(':limit', String(list.limit));
-            if (animate && el.grids.length && el.counter.textContent !== counted) play(el.counter, [{ opacity: 0 }, { opacity: 1 }], '--motion-count');
-            el.counter.textContent = counted;
-            el.counter.hidden = false;
+        if (el.panel) renderPanel(list, locked, count, animate);
+        else if (el.counter) {
+            if (list) el.counter.textContent = texts.counter.replace(':count', String(count)).replace(':limit', String(list.limit));
+            el.counter.hidden = !list;
         }
+        if (el.hint && (state || unavailable)) renderHint(list, locked, count);
         if (el.submitted) {
-            el.submitted.textContent = el.list ? texts.submitted : texts.submitted_short;
+            if (list) el.submitted.textContent = el.list ? texts.submitted : texts.submitted_short;
             el.submitted.hidden = !locked;
         }
-        if (el.submitOpen) el.submitOpen.hidden = locked;
-        if (locked && el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
+        if (el.submitOpen) el.submitOpen.hidden = !list || locked;
+        if ((!list || locked) && el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
     }
 
@@ -214,6 +239,8 @@
             return;
         }
         if (!state) return;
+        // Pateikus filtro mygtuko nebėra, todėl negali likti ir įjungto filtro.
+        if (isListLocked()) filterOnly = false;
         var marked = marksMap();
         el.hearts.forEach(function (btn) {
             btn.hidden = false;
@@ -326,20 +353,19 @@
         var sent = inFlight[id];
         var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
         var again = function () { applyMark(btn, targetMarked, id); };
-        var grid = btn.closest('.grid__item');
         // Adreso dar nėra: serveris vis tiek atsisakytų, todėl klausiama iškart. Išsaugojus žyma uždedama pati.
         if (state && !state.guest) return openDialog(again, btn, null, null);
         // Sąrašas pilnas: užklausa būtų veltui. Kai pažymėta daugiau nei galima (N sumažintas), tekstą duoda serveris.
         if (targetMarked && !wasMarked && listIsFull()) {
             setStatus(limitText(), false);
-            if (grid) play(el.counter, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], '--motion-limit');
+            if (el.panel) play(el.counter, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], '--motion-limit');
             return;
         }
         // Persigalvojo, kol serveris neatsakė: rodoma nauja būsena, o užklausa išeis sulaukus atsakymo.
         if (sent) sent.want = targetMarked;
         else inFlight[id] = sent = { was: wasMarked, want: targetMarked, busy: false };
         setHeartState(id, targetMarked);
-        if (grid) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
+        if (el.panel) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
         setStatus('', false);
         renderFilter(marksMap());
         renderList(true);
@@ -390,20 +416,30 @@
         loadState(false);
     }
 
+    // Be žymų juosta dingsta kartu su filtro mygtuku: fokusas tada pereina į pirmą nuotrauką.
+    function focusFilter() {
+        var target = el.filter.getClientRects().length ? el.filter : document.querySelector('.grid__item:not([hidden]) .grid__link');
+        if (target) target.focus();
+    }
+
     document.addEventListener('click', function (e) {
         var btn = e.target.closest ? e.target.closest('[data-heart]') : null;
         if (btn) applyMark(btn, btn.getAttribute('aria-pressed') !== 'true');
     });
     if (el.emailBtn) el.emailBtn.addEventListener('click', function () { openDialog(null, el.emailBtn, null, null); });
-    if (el.filter) el.filter.addEventListener('click', function () { filterOnly = !filterOnly; render(); });
+    if (el.filter) el.filter.addEventListener('click', function () {
+        filterOnly = !filterOnly;
+        render();
+        el.grids.forEach(function (grid) { play(grid, [{ opacity: 0 }, { opacity: 1 }], '--motion-filter'); });
+        // Mygtukas dabar visada po ranka: paspaudus sąrašo gale, sutrumpėjęs puslapis paliktų žmogų prie poraštės.
+        var first = document.querySelector('.gallery__section-head:not([hidden]), .grid:not([hidden]), .favorites__empty:not([hidden])');
+        if (filterOnly && first && first.getBoundingClientRect().top < 0) first.scrollIntoView();
+        focusFilter();
+    });
     if (el.filterReset) el.filterReset.addEventListener('click', function () {
         filterOnly = false;
         render();
-        if (el.filter && !el.filter.hidden) el.filter.focus();
-        else {
-            var firstLink = document.querySelector('.grid__item:not([hidden]) .grid__link');
-            if (firstLink) firstLink.focus();
-        }
+        focusFilter();
     });
     el.reload.addEventListener('click', function () { window.location.reload(); });
     el.cancel.addEventListener('click', function () { el.dialog.close('cancel'); });
@@ -491,9 +527,9 @@
                 setStatus('', false);
                 render();
                 if (el.submitDialog.open) el.submitDialog.close('submitted');
-                var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
-                if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
-                else if (nextFocus) nextFocus.focus();
+                play(el.done.querySelector('path'), [{ strokeDasharray: 24, strokeDashoffset: 24 }, { strokeDasharray: 24, strokeDashoffset: 0 }], '--motion-done');
+                // Fokusas lieka juostoje: el. pašto mygtukas yra puslapio viršuje ir jį nuplukdytų.
+                el.submitted.focus();
                 return;
             }
             if (el.submitDialog.open) el.submitDialog.close('cancel');
@@ -501,6 +537,7 @@
             settle(false);
             if (!el.dialog.open) {
                 if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
+                else if (!el.submitted.hidden) el.submitted.focus();
                 else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
             }
         });
@@ -522,6 +559,11 @@
         try { return new URL(path, window.location.origin).origin === window.location.origin; }
         catch (e) { return false; }
     }
+
+    // Juostos aukštis kinta (pranešimas, siauras ekranas, telefono brūkšnio zona): tiek vietos paliekama puslapio apačioje.
+    if (el.panel && window.ResizeObserver) new window.ResizeObserver(function () {
+        if (document.documentElement.classList.contains('has-picks')) document.documentElement.style.setProperty('--picks-height', el.panel.offsetHeight + 'px');
+    }).observe(el.panel, { box: 'border-box' });
 
     var tracksState = config.page === 'grid' || config.page === 'photo';
     document.addEventListener('visibilitychange', function () {
