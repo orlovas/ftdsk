@@ -219,7 +219,7 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 
 ## Lightroom
 
-Нужен Lightroom Classic на Mac. Шаги и ожидания — `integrations/lightroom/README.md`: «Установка», «Проверить за 5 минут», «Проверка разделов, порядка и корзины». Аккаунт `v1foto` подходит, приглашение из п. 2 README не нужно. Плагин скачать в кабинете → «Lightroom».
+Нужен Lightroom Classic на Mac. Шаги и ожидания — `integrations/lightroom/README.md`: «Установка», «Проверить за 5 минут», «Проверка разделов, порядка и корзины», «Проверка выбора гостей», «Язык» (после PR `lightroom-lt`). Аккаунт `v1foto` подходит, приглашение из п. 2 README не нужно. Плагин скачать в кабинете → «Lightroom».
 
 1. Пройти все шаги README по порядку, записать номер первого, где результат другой.
 2. Проверить, что плагин и `main` одной версии: `unzip -p public/downloads/ftdsk-lightroom-*.zip ftdsk.lrplugin/Info.lua | grep VERSION && grep -n 'pluginVersion =' config/ftdsk.php`
