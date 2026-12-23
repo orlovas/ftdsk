@@ -141,6 +141,18 @@ class AlbumScreenTest extends TestCase
         $this->assertSame($few, $this->queries());
     }
 
+    public function test_the_phone_header_links_to_the_list_and_names_the_access(): void
+    {
+        $this->ready('a.jpg');
+        $this->album->forceFill(['access_mode' => AccessMode::Open])->save();
+
+        $this->screen()->assertOk()
+            ->assertSee('href="'.route('app.albums').'">'.__('ftdsk.albums.screen.back').'</a>', false)
+            ->assertSee('<span class="album__narrow">'.AccessMode::Open->label().' · </span>', false)
+            ->assertSee('--album-row: '.config('ftdsk.album_screen.row').'px', false)
+            ->assertSee('--album-row-phone: '.config('ftdsk.album_screen.row_phone').'px', false);
+    }
+
     public function test_another_photographer_does_not_see_the_screen(): void
     {
         $this->ready('A/a.jpg');

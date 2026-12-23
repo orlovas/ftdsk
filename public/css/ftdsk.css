@@ -70,7 +70,11 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
-    /* Failų vardai po nuotraukomis albumo ekrane (album.css). */
+    /* Albumo ekranas kabinete (album.css): skyrių kolona, pavadinimas, failų vardai, mažiausias lango aukštis. */
+    --album-nav: 232px;
+    --album-title: 28px;
+    --album-section-row: 36px;
+    --album-min-height: 640px;
     --text-file: 12px;
     --cover-current: 160px;
     --choice-size: 20px;

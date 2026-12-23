@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AccessMode;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
@@ -37,7 +38,10 @@ final class AlbumScreen
 
         return [
             'album' => $album,
+            'row' => (int) config('ftdsk.album_screen.row'),
+            'rowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
+            'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
             'status' => $this->status($album, $share['state']),
             'blocked' => BlockedText::owner($album),
             // Svečias neįeis (uždaryta, nepaskelbta, užblokuota ar nėra ko rodyti) – nuorodos „kaip svečias“ nėra.

@@ -13,17 +13,21 @@
 
 @section('content')
     <div class="album__head">
+        <a class="link album__narrow album__back" href="{{ route('app.albums') }}">{{ __('ftdsk.albums.screen.back') }}</a>
         <div class="album__name">
             <h1 class="album__title display-font">{{ $album->title }}</h1>
-            <p class="muted small">{{ $date }} · {{ $status }}</p>
+            <p class="muted small">{{ $date }} · <span class="album__narrow">{{ $access }} · </span>{{ $status }}</p>
         </div>
         {{-- Užblokuotoje galerijoje veiksmų nėra – be tuščio bloko ir jo tarpo. --}}
         @if ($uploadUrl !== null)
         <div class="album__actions">
             @if ($guestUrl !== null)
-                <a class="link" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a>
+                <a class="link album__wide" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a>
             @endif
-            <a class="button button--outline" href="{{ $uploadUrl }}">{{ __('ftdsk.albums.screen.add') }}</a>
+            <a class="button button--outline" href="{{ $uploadUrl }}">
+                <span class="album__wide">{{ __('ftdsk.albums.screen.add') }}</span>
+                <span class="album__narrow">{{ __('ftdsk.albums.screen.add_short') }}</span>
+            </a>
         </div>
         @endif
     </div>
@@ -33,7 +37,7 @@
 
     <div class="album__body">
         <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
-            <h2 class="label">{{ __('ftdsk.gallery.sections') }}</h2>
+            <h2 class="label album__wide">{{ __('ftdsk.gallery.sections') }}</h2>
             <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null) aria-current="page" @endif>
                 <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small">{{ $total }}</span>
             </a>
@@ -43,13 +47,13 @@
                 </a>
             @endforeach
             @if ($sections !== [])
-                <a class="link small album__order" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a>
+                <a class="link small album__wide album__order" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a>
             @endif
         </nav>
 
         <div class="album__main">
             @if ($total > 0)
-                <div class="album__tools">
+                <div class="album__tools album__wide">
                     <h2 class="album__heading">{{ match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
                 </div>
             @endif
@@ -64,7 +68,7 @@
                 @if ($total === 0)
                     <p class="muted">{{ __('ftdsk.albums.photos.empty') }}</p>
                 @else
-                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}">
+                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
                         @foreach ($groups as $group)
                             @if ($group['name'] !== '')

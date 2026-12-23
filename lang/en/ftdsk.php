@@ -361,8 +361,10 @@ return [
         ],
         // Album screen. Draft (Q-055).
         'screen' => [
+            'back' => '← Albums',
             'open_guest' => 'Open as a guest',
             'add' => 'Add photos',
+            'add_short' => 'Add',
             'all' => 'All',
             'all_photos' => 'All photos',
             'no_section' => 'No section',
