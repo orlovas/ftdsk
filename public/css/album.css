@@ -329,6 +329,42 @@ body:has(> .page--album) > .footer {
     border-top: var(--line) solid var(--color-line);
 }
 
+/* Varnelis – balta ir juoda ant nuotraukos, abiejose temose. Su JS ir telefone, ir kompiuteryje. */
+[data-album-select] .album__frame input {
+    appearance: none;
+    top: var(--album-check-inset);
+    left: var(--album-check-inset);
+    width: var(--album-check);
+    height: var(--album-check);
+    margin: 0;
+    border: var(--line) solid var(--color-viewer);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-viewer) 30%, transparent);
+    box-shadow: 0 0 0 var(--line) var(--color-on-dark);
+}
+
+[data-album-select] .album__frame input:checked {
+    background: var(--color-viewer);
+}
+
+[data-album-select] .album__frame input:checked::after {
+    content: '';
+    position: absolute;
+    top: 10%;
+    left: 33%;
+    width: 22%;
+    height: 52%;
+    border: solid var(--color-on-dark);
+    border-width: 0 var(--line-strong) var(--line-strong) 0;
+    transform: rotate(45deg);
+}
+
+/* Pažymėtos rėmelis – teksto ir fono spalvų, kaip pažymėjimo juosta. */
+[data-album-select] .album__frame:has(input:checked)::after {
+    border-color: var(--color-text);
+    outline-color: var(--color-bg);
+}
+
 @media (max-width: 999.98px) {
     /* Telefone ekrano antraštė – „← Albumai“; kabineto meniu lieka sąraše. */
     body:has(> .page--album) > .bar,
@@ -528,6 +564,35 @@ body:has(> .page--album) > .footer {
     .album__size {
         width: var(--album-size-width);
         accent-color: var(--color-text);
+    }
+
+    /* Pažymėjimas: juosta atvirkščių spalvų, įprasti įrankiai tuo metu paslėpti. */
+    .album__selection {
+        background: var(--color-text);
+        color: var(--color-bg);
+    }
+
+    .album__selection:not([hidden]) ~ .album__tools {
+        display: none;
+    }
+
+    .album__clear {
+        margin-left: auto;
+    }
+
+    /* Varnelis matomas užvedus, sufokusavus ir pažymėjus. */
+    [data-album-select] .album__frame input {
+        opacity: 0;
+    }
+
+    [data-album-select] .album__tile:hover input,
+    [data-album-select] .album__frame input:focus-visible,
+    [data-album-select] .album__frame input:checked {
+        opacity: 1;
+    }
+
+    [data-album-select] .album__tile {
+        user-select: none;
     }
 
     [data-album-collapsed] .album__settings {

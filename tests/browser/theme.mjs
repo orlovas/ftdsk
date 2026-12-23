@@ -58,7 +58,7 @@ const PAGES = {
         <div class="picks" id="panel"><div class="picks__row"><span class="picks__progress"></span><span class="favorites__counter">3 / 6</span></div></div>
         <div class="slideshow"><button class="link link--button" id="slide-link" type="button">Kita</button>
         <div class="slideshow__choices"><button class="link link--button" id="choice" type="button" aria-pressed="true">5 s</button></div></div>`),
-    '/album': doc(`<div class="album__frame"><span class="album__hearts"><svg class="heart__icon" viewBox="0 0 24 24"><path d="M2 2h9v9z"/></svg> 3</span></div>`).replace('</head>', '<link rel="stylesheet" href="/css/album.css"></head>'),
+    '/album': doc(`<div class="album__frame"><span class="album__hearts"><svg class="heart__icon" viewBox="0 0 24 24"><path d="M2 2h9v9z"/></svg> 3</span><input type="checkbox" checked></div>`).replace('<html', '<html data-album-select').replace('</head>', '<link rel="stylesheet" href="/css/album.css"></head>'),
     '/cover': doc(`<header class="cover cover--whole" style="background-color: rgb(128, 122, 78)"><div class="cover__text"><p class="cover__title">Rasa</p><a class="link cover__down" href="/a">Nuotraukos</a></div></header>`, 'gallery'),
     '/landing': doc(`<div class="landing-cover__overlay"><a class="landing-btn landing-btn--inverted" href="/a">Demo</a></div>
         <span class="landing-heart"></span><section class="landing-dark"><a id="dark-link" href="/b">B</a><span class="landing-dark__icons"></span></section>
@@ -98,6 +98,9 @@ const FIXED = [
     ['/album', '.album__hearts', 'color', WHITE],
     ['/album', '.album__hearts', 'backgroundColor', 'rgba(0, 0, 0, 0.62)'],
     ['/album', '.album__hearts .heart__icon', 'fill', 'rgb(239, 68, 68)'],
+    ['/album', '.album__frame input', 'backgroundColor', BLACK],
+    ['/album', '.album__frame input', 'borderTopColor', BLACK],
+    ['/album', '.album__frame input', 'borderRightColor', WHITE, '::after'],
     ['/cover', '.cover', 'backgroundColor', BLACK],
     ['/cover', '.cover__title', 'color', WHITE],
     ['/cover', '.cover__down', 'color', WHITE],

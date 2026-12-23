@@ -6,6 +6,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
     <script src="{{ asset('js/album.js') }}?v={{ filemtime(public_path('js/album.js')) }}"></script>
+    <script src="{{ asset('js/album-select.js') }}?v={{ filemtime(public_path('js/album-select.js')) }}" defer></script>
 @endpush
 
 @section('nav')
@@ -73,6 +74,11 @@
         </nav>
 
         <div class="album__main">
+            {{-- Pažymėjus – įrankių eilutės vietoje, to paties aukščio: tinklelis nešokinėja. --}}
+            <div class="album__tools album__selection" data-album-selection data-count="{{ __('ftdsk.albums.screen.selected') }}" hidden>
+                <span class="album__heading" data-album-count role="status"></span>
+                <button class="link link--button album__clear" type="button" data-album-clear>{{ __('ftdsk.albums.screen.clear') }}</button>
+            </div>
             @if ($total > 0)
                 <div @class(['album__tools', 'album__wide' => $guest === null])>
                     <h2 class="album__heading">{{ $guest !== null ? __('ftdsk.albums.screen.marked_by', ['email' => $guest->email]) : match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
@@ -110,7 +116,7 @@
                         default => __('ftdsk.albums.screen.guest_empty'),
                     } }}</p>
                 @else
-                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
+                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
                         @foreach ($groups as $group)
                             @if ($group['name'] !== '')

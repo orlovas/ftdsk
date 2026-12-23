@@ -371,6 +371,7 @@ class AlbumScreenTest extends TestCase
             'data-album-copy="album-file-names"', 'id="album-file-names"',
             'data-album-files', 'data-album-size', 'data-album-toggle',
             'data-album-notice data-idle', 'data-album-said',
+            '<script src="'.asset('js/album-select.js'), 'data-album-grid', 'data-album-selection', 'data-album-count', 'data-album-clear',
         ] as $hook) {
             $this->assertStringContainsString($hook, $html, $hook);
         }
