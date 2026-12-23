@@ -34,7 +34,7 @@ class GalleryFooterTest extends TestCase
     }
 
     #[DataProvider('locales')]
-    public function test_every_guest_page_ends_with_the_same_block(string $locale, string $report): void
+    public function test_the_gallery_password_pin_closed_and_blocked_pages_end_with_the_same_block(string $locale, string $report): void
     {
         $this->withCookie(GuestLocale::cookieName(), $locale);
         $url = $this->urlOf($this->album);
@@ -90,14 +90,18 @@ class GalleryFooterTest extends TestCase
     #[DataProvider('notes')]
     public function test_both_email_windows_say_who_sees_the_address_and_name_the_policy_only_when_it_exists(string $locale, string $text, string $more): void
     {
-        $this->ready('a.jpg');
+        $pages = [$this->urlOf($this->album), $this->photoUrlOf($this->ready('a.jpg'))];
         $this->album->forceFill(['download_pin_encrypted' => '0427'])->save();
         $this->withCookie(GuestLocale::cookieName(), $locale);
 
-        $this->assertSame([$text, $text], $this->shownNotes());
+        foreach ($pages as $page) {
+            $this->assertSame([$text, $text], $this->shownNotes($page));
+        }
 
         Lang::addLines(['legal.privacy' => 'x'], $locale);
-        $this->assertSame([$text.' '.$more, $text.' '.$more], $this->shownNotes());
+        foreach ($pages as $page) {
+            $this->assertSame([$text.' '.$more, $text.' '.$more], $this->shownNotes($page));
+        }
         $this->get($this->urlOf($this->album))->assertSee('<a href="'.rtrim((string) config('app.url'), '/').'/privatumas" target="_blank" rel="noopener">', false);
     }
 
@@ -130,14 +134,14 @@ class GalleryFooterTest extends TestCase
     }
 
     /**
-     * Paaiškinimai galerijos languose: po el. pašto lauku širdelių ir PIN languose.
+     * Paaiškinimai puslapio languose: po el. pašto lauku širdelių ir PIN languose.
      *
      * @return list<string>
      */
-    private function shownNotes(): array
+    private function shownNotes(string $page): array
     {
-        $html = (string) $this->get($this->urlOf($this->album))->assertOk()->getContent();
-        preg_match_all('#id="(?:favorites-email-input|pin-email-input)"[^>]*>\s*(?:</div>\s*)?<p class="muted small">(.*?)</p>#s', $html, $found);
+        $html = (string) $this->get($page)->assertOk()->getContent();
+        preg_match_all('#id="(?:favorites-email-input|pin-email-input)"[^>]*>\s*(?:</div>\s*)?<p class="muted small" id="(?:favorites|pin)-email-note">(.*?)</p>#s', $html, $found);
 
         return array_map(fn (string $note): string => trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($note), ENT_QUOTES))), $found[1]);
     }

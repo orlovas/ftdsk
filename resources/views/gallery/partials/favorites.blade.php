@@ -6,9 +6,9 @@
         <p class="muted" id="favorites-dialog-lead">{{ __('guests.gallery.email_lead') }}</p>
         <div class="stack stack--tight stack__field">
             <label class="label" for="favorites-email-input">{{ __('guests.gallery.email_label') }}</label>
-            <input class="field stack__field" id="favorites-email-input" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email">
+            <input class="field stack__field" id="favorites-email-input" type="email" name="email" required maxlength="254" autocomplete="email" inputmode="email" aria-describedby="favorites-email-note">
         </div>
-        @include('gallery.partials.email-note')
+        @include('gallery.partials.email-note', ['id' => 'favorites-email-note'])
         <p class="error" id="favorites-dialog-error" role="alert" hidden></p>
         <div class="actions">
             <button class="button" type="submit">{{ __('guests.gallery.save') }}</button>

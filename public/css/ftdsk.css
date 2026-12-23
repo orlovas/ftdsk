@@ -1030,6 +1030,7 @@ a {
     margin-inline: auto;
 }
 
+/* Atskirai: naršyklė be :has() atmestų visą bendrą sąrašą. */
 main:has(> .page--narrow) + .gallery__footer {
     max-width: var(--page-narrow);
     margin-inline: auto;
