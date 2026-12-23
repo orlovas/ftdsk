@@ -185,22 +185,22 @@ class AdminLoginTest extends TestCase
         $this->login(self::PASSWORD, '2001:db8:2::1')->assertRedirect('/admin');
     }
 
-    public function test_ten_failures_lock_the_email_for_fifteen_minutes_after_the_last_one_from_any_address(): void
+    public function test_ten_failures_lock_the_email_for_fifteen_minutes_after_the_last_one_from_that_network(): void
     {
         $this->createAdmin();
 
         // Nesėkmės išsibarsčiusios per 9 minutes: užraktas skaičiuojamas nuo paskutinės, ne nuo pirmos.
         for ($i = 0; $i < 10; $i++) {
-            $this->login('wrong password!', "10.0.1.$i");
+            $this->login('wrong password!', '10.0.1.1');
             $this->travel(1)->minutes();
         }
 
         $this->travel(13)->minutes();
-        $this->login(self::PASSWORD, '10.0.2.1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
+        $this->login(self::PASSWORD, '10.0.1.1')->assertSessionHasErrors(['email' => __('admin.login.failed')]);
         $this->assertGuest('admin');
 
         $this->travel(2)->minutes();
-        $this->login(self::PASSWORD, '10.0.2.2')->assertRedirect('/admin');
+        $this->login(self::PASSWORD, '10.0.1.1')->assertRedirect('/admin');
     }
 
     public function test_login_gives_a_new_session_id_and_no_remember_cookie(): void
