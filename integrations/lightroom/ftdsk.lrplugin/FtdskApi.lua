@@ -1,8 +1,9 @@
 -- Pure Lua 5.1 API client, retry loop, and 3-step upload/replace protocol for ftdsk.
 local FtdskJson = require('FtdskJson')
 local FtdskSha256 = require('FtdskSha256')
+local FtdskStrings = require('FtdskStrings')
 
-local M = {}
+local M, SECTION_MAX = {}, 100
 
 function M.normalizeBaseUrl(url)
     local s = tostring(url or ''):match('^%s*(.-)%s*$'):gsub('/+$', '')
@@ -11,13 +12,14 @@ function M.normalizeBaseUrl(url)
     return s .. '/api/v1'
 end
 
-function M.validateSectionName(name)
+function M.validateSectionName(name, language)
+    local t = FtdskStrings.translator(language)
     local s = tostring(name or ''):match('^%s*(.-)%s*$')
     if s == '' or s == '.' or s == '..' or s:find('[%z\001-\031\127/\\]') then
-        return nil, 'Invalid section name (cannot be empty, ".", "..", or contain "/" or "\\").'
+        return nil, t('section_invalid')
     end
     local _, chars = s:gsub('[^\128-\191]', '')
-    if chars > 100 then return nil, 'Section name must be at most 100 characters.' end
+    if chars > SECTION_MAX then return nil, t('section_too_long', SECTION_MAX) end
     return s
 end
 

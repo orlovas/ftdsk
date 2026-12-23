@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Api;
 
+use App\Console\Commands\BuildPluginZip;
 use App\Models\ApiToken;
 use App\Models\DeviceSession;
 use App\Services\ApiTokens;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -105,6 +107,20 @@ class LightroomPageTest extends TestCase
 
         $this->asDevice($this->device)->get(route('app.lightroom'))->assertSee('https://example.test/ftdsk.zip', false)
             ->assertDontSee(__('lightroom.download_soon'));
+    }
+
+    public function test_the_hint_about_guest_selections_names_the_menu_item_of_the_plugin(): void
+    {
+        $info = File::get(base_path(BuildPluginZip::SOURCE.'/Info.lua'));
+        $this->assertSame(1, preg_match("/LrLibraryMenuItems = \\{\\s*\\{ title = '([^']+)\\.\\.\\.'/", $info, $item));
+
+        foreach (['lt', 'en'] as $locale) {
+            $this->assertStringContainsString('Library → Plug-in Extras → '.$item[1].'.', __('lightroom.selections', [], $locale));
+        }
+
+        $this->asDevice($this->device)->get(route('app.lightroom'))->assertSee(__('lightroom.selections'));
+        config(['ftdsk.plugin.download_url' => null]);
+        $this->asDevice($this->device)->get(route('app.lightroom'))->assertDontSee(__('lightroom.selections'));
     }
 
     public function test_a_form_sent_again_leaves_one_working_token(): void
