@@ -980,6 +980,15 @@ a {
     }
 }
 
+.zip__waiting {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.zip__waiting > * {
+    margin: 0;
+}
+
 .zip__parts {
     border-top-color: var(--color-line);
 }
@@ -1522,6 +1531,19 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 @keyframes art-slide { from { transform: translateY(28px); } }
 
+/* Kol archyvas ruošiamas, piešinys sukasi be galo: 2,4 s ratas, nuotrauka kas 0,8 s. Kitaip nei kituose, be animacijos
+   nuotraukos nematomos; išjungus judesį vieną parodo atskira taisyklė žemiau. */
+.art__drop { opacity: 0; animation: art-drop 2.4s ease-in infinite; }
+.art__drop--2 { animation-delay: 0.8s; }
+.art__drop--3 { animation-delay: 1.6s; }
+
+@keyframes art-drop {
+    0% { transform: translateY(0); opacity: 0; }
+    10% { opacity: 1; }
+    60%, 100% { transform: translateY(76px); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .art__fan1, .art__fan2, .art__slide { animation: none; }
+    .art__fan1, .art__fan2, .art__slide, .art__drop { animation: none; }
+    .art__drop--1 { opacity: 1; transform: translateY(30px); }
 }
