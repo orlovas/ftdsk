@@ -1246,7 +1246,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 .viewer__chrome--no-marks .viewer__get { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
 
 /* Be širdelių atsisiuntimai stovi per vidurį, be atsisiuntimo (laikinas slaptažodis) – širdelė: be skylės. */
-.viewer__chrome--no-marks .viewer__downloads { grid-area: 4 / 1 / 5 / -1; justify-self: center; }
+.viewer__chrome--no-marks .viewer__downloads { grid-area: 4 / 1 / 5 / -1; justify-self: center; justify-content: center; text-align: center; }
 
 .viewer__chrome--no-download .viewer__mark { grid-area: 4 / 1 / 5 / -1; justify-self: center; margin-left: 0; }
 

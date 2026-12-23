@@ -557,6 +557,16 @@ export async function photoChecks(browser) {
                     const m = await open(view, `lang=${lang}`);
                     common(check, m, view);
                     check(m.controls.save !== undefined && m.controls.web !== undefined && m.controls.lead === undefined, `${view}: nuorodos`);
+                    if (view === 'portrait') {
+                        const alone = await open(view, `lang=${lang}&marks=0`);
+                        await page.setViewport({ width: 360, height: 640 });
+                        for (const at of [alone, await page.evaluate(measure)]) {
+                            common(check, at, 'be širdelių');
+                            const [save, web] = [at.controls.save, at.controls.web];
+                            const sides = save.top === web.top ? [[save.left, web.right]] : [[save.left, save.right], [web.left, web.right]];
+                            for (const [left, right] of sides) check(Math.abs((left + right) / 2 - at.width / 2) < 3, `be širdelių ${at.width}: ne per vidurį`);
+                        }
+                    }
                     if (view === 'landscape') for (const name of ['save', 'web']) check(m.controls[name].left >= m.width - 128.5, `${name} ne kolonoje`);
                 }
             });
