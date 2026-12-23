@@ -32,6 +32,7 @@
         <div class="dialog__field" id="pin-email" hidden>
             <label class="label" for="pin-email-input">{{ __('guests.gallery.email_label') }}</label>
             <input class="field field--email" id="pin-email-input" type="email" maxlength="254" required disabled autocomplete="email" inputmode="email" aria-describedby="pin-email-error">
+            @include('gallery.partials.email-note')
         </div>
         <p class="error" id="pin-email-error" role="alert" hidden></p>
         <p class="muted" id="pin-note" hidden></p>

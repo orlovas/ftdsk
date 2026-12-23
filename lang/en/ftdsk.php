@@ -258,6 +258,11 @@ return [
             'section' => 'This section',
             'error' => 'Could not load the photo.',
         ],
+        'email_note' => [
+            'text' => "Only this gallery's photographer will see your email. ftdsk does not use it for anything else and does not send you emails.",
+            'more' => 'More in the :privacy.',
+            'privacy' => 'privacy policy',
+        ],
         'share' => [
             'start' => 'Share',
         ],

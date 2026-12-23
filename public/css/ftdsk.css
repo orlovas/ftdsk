@@ -50,6 +50,7 @@
     --text-large: 17px;
     --text-title: 32px;
     --text-gallery: 48px;
+    --text-author: 24px;
     --gallery-name-min: 480px;
     --gallery-sections-gap: 32px;
     --text-figure: clamp(56px, 9vw, 112px);
@@ -332,6 +333,8 @@ a {
     display: grid;
     gap: var(--space-2);
 }
+
+.dialog__field > * { margin: 0; }
 
 .dialog__field[hidden] { display: none; }
 
@@ -1011,18 +1014,29 @@ a {
     object-fit: cover;
 }
 
-/* Fotografo blokas galerijos pabaigoje: vardas Archivo (D-117, D-250), nuorodos, mygtukas, apačioje smulkus „ftdsk“. */
+/* Svečio puslapių poraštė (maketas Poraste): fotografo blokas – vardas Archivo (D-117, D-250), nuorodos, mygtukas – ir po
+   linija bendra apačia (partials/bottom), kuri lieka ir ten, kur fotografo bloko nėra. */
 .gallery__footer {
-    padding: var(--space-5) var(--space-4);
+    padding: var(--space-5) var(--space-4) var(--space-4);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    text-align: center;
+    align-items: flex-start;
     overflow-wrap: anywhere;
 }
 
-.gallery__footer > * {
+/* Siauro puslapio (slaptažodis, PIN, uždaryta, užblokuota) poraštė – toje pačioje kolonoje kaip jo turinys. */
+.page--narrow + .gallery__footer {
+    max-width: var(--page-narrow);
+    margin-inline: auto;
+}
+
+main:has(> .page--narrow) + .gallery__footer {
+    max-width: var(--page-narrow);
+    margin-inline: auto;
+}
+
+.gallery__footer > *,
+.gallery__legal > * {
     margin: 0;
 }
 
@@ -1034,19 +1048,53 @@ a {
 }
 
 .gallery__author {
-    font-size: var(--text-title);
+    font-size: var(--text-author);
+    font-weight: 600;
     line-height: 1.2;
 }
 
-.gallery__links {
+.gallery__footer > .gallery__links {
     display: flex;
     flex-wrap: wrap;
+    column-gap: var(--space-4);
+    margin-top: var(--space-2);
+}
+
+.gallery__footer > .button {
+    margin-top: var(--space-3);
     justify-content: center;
+}
+
+.gallery__bottom {
+    align-self: stretch;
+    padding-top: var(--space-2);
+    border-top: var(--line) solid var(--color-line);
+}
+
+.gallery__footer > .gallery__bottom:not(:first-child) {
+    margin-top: var(--space-5);
+}
+
+.gallery__legal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     column-gap: var(--space-4);
 }
 
-.gallery__footer > .gallery__signature {
-    margin-top: var(--space-5);
+.gallery__legal > .muted {
+    color: inherit;
+}
+
+@media (max-width: 743.98px) {
+    /* Lygiuojama su galerijos turiniu, kurio paraštė telefone siauresnė. */
+    .gallery__main + .gallery__footer {
+        padding-inline: var(--space-3);
+    }
+
+    .gallery__footer > .button {
+        width: 100%;
+    }
 }
 
 /* ZIP puslapis (maketas 2026-12-22): 560 px kolona, kalba – apačioje kairėje. */
@@ -1160,31 +1208,6 @@ a {
     font-size: var(--text-small);
 }
 
-.zip__footer .gallery__lang {
-    justify-content: flex-start;
-    gap: var(--space-1);
-    /* „LT“ (apie --space-3 pločio) sulygiuojama su kolonos kraštu, nors paspaudimo zona platesnė. */
-    margin-left: calc((var(--space-3) - var(--touch-min)) / 2);
-}
-
-.zip__footer .gallery__lang-option {
-    position: relative;
-    min-width: var(--touch-min);
-    justify-content: center;
-    color: var(--color-text);
-}
-
-.zip__footer .gallery__lang-option + .gallery__lang-option::before {
-    content: '/';
-    /* Skaitytuvas pasvirojo brūkšnio neskaito; senesnė naršyklė lieka prie eilutės aukščiau. */
-    content: '/' / '';
-    position: absolute;
-    right: 100%;
-    margin-right: calc(var(--space-1) / 2);
-    transform: translateX(50%);
-    color: var(--color-muted);
-}
-
 @media (min-width: 744px) {
     .page--zip {
         padding-top: var(--space-5);
@@ -1196,29 +1219,42 @@ a {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     column-gap: var(--space-4);
 }
 
-.zip__footer .gallery__switches {
-    justify-content: space-between;
+.gallery__footer .theme {
+    font-size: var(--text-body);
 }
 
 .gallery__lang {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-3);
+    gap: var(--space-1);
+    /* „LT“ (apie --space-3 pločio) sulygiuojama su kolonos kraštu, nors paspaudimo zona platesnė. */
+    margin-left: calc((var(--space-3) - var(--touch-min)) / 2);
 }
 
 .gallery__lang-option {
-    color: var(--color-muted);
+    position: relative;
+    min-width: var(--touch-min);
+    justify-content: center;
 }
 
 .gallery__lang-option[aria-current='true'] {
-    color: var(--color-text);
     font-weight: 600;
     text-decoration: none;
+}
+
+.gallery__lang-option + .gallery__lang-option::before {
+    content: '/';
+    /* Skaitytuvas pasvirojo brūkšnio neskaito; senesnė naršyklė lieka prie eilutės aukščiau. */
+    content: '/' / '';
+    position: absolute;
+    right: 100%;
+    margin-right: calc(var(--space-1) / 2);
+    transform: translateX(50%);
+    color: var(--color-muted);
 }
 
 /* Vienos nuotraukos peržiūra (D-121): kadras per visą ekraną, valdikliai (.viewer__chrome) guli virš jo, todėl juos

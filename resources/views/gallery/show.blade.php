@@ -13,10 +13,9 @@
             @if ($emptyNeedsEmail)
                 @include('gallery.partials.favorites-bar')
             @endif
-            @include('gallery.partials.report-link')
         </main>
         <footer class="gallery__footer">
-            @include('gallery.partials.locale')
+            @include('gallery.partials.bottom', ['report' => true])
         </footer>
         @if ($emptyNeedsEmail)
             @include('gallery.partials.favorites', ['page' => 'empty'])
@@ -126,9 +125,7 @@
                 <a class="button" href="{{ $author['booking'] }}" rel="noreferrer nofollow">{{ __('ftdsk.gallery.book') }}</a>
             @endif
 
-            <p class="gallery__signature muted small">{{ __('ftdsk.brand') }}</p>
-            @include('gallery.partials.report-link')
-            @include('gallery.partials.locale')
+            @include('gallery.partials.bottom', ['report' => true])
         </footer>
 
         <div class="slideshow" id="slideshow" role="dialog" aria-modal="true" tabindex="-1" aria-label="{{ __('ftdsk.gallery.slideshow.title') }}" hidden>

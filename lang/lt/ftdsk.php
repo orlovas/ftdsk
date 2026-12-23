@@ -541,6 +541,12 @@ return [
             'section' => 'Šis skyrius', // RU: Этот раздел
             'error' => 'Nepavyko įkelti nuotraukos.', // RU: Не удалось загрузить фото.
         ],
+        // Po el. pašto lauku. „text“ ir „more“ – iš duomenų tvarkymo sutarties, 6.2 p.: žodžių nekeisti.
+        'email_note' => [
+            'text' => 'Tavo el. paštą matys tik šios galerijos fotografas. ftdsk jo nenaudoja kitiems tikslams ir laiškų tau nesiunčia.', // RU: Твой email увидит только фотограф этой галереи. ftdsk не использует его для других целей и писем тебе не шлёт.
+            'more' => 'Daugiau – :privacy.', // RU: Подробнее — в [политике приватности].
+            'privacy' => 'privatumo politikoje', // RU: в политике приватности
+        ],
         // Galerijos nuoroda telefono meniu; be meniu ji kopijuojama (zip.copied). Juodraštis (Q-055).
         'share' => [
             'start' => 'Bendrinti', // RU: Поделиться

@@ -8,7 +8,6 @@
         <p class="muted">{{ __('ftdsk.gallery.closed') }}</p>
     </main>
     <footer class="gallery__footer">
-        @include('gallery.partials.report-link')
-        @include('gallery.partials.locale')
+        @include('gallery.partials.bottom', ['report' => true])
     </footer>
 @endsection
