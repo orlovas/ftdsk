@@ -19,13 +19,10 @@ class AlbumPhotosController extends Controller
     /** „?section=“ – vienas skyrius; tuščia reikšmė – nuotraukos be aplanko. */
     public function index(Request $request, Album $album, AlbumScreen $screen): View
     {
-        $section = null;
-
-        if ($request->query->has('section')) {
-            $value = $request->query->all()['section'];
-            abort_unless($value === null || is_string($value), 404);
-            $section = (string) $value;
-        }
+        // Iš neapdorotos užklausos eilutės: $request->query apkarpo tarpus, o aplanko varde jie gale galimi.
+        parse_str((string) $request->server->get('QUERY_STRING'), $query);
+        $section = $query['section'] ?? null;
+        abort_unless($section === null || is_string($section), 404);
 
         return view('app.photos', $screen->of($album, $section));
     }

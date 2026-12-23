@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Support\BlockedText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
@@ -53,6 +54,11 @@ class AlbumScreenTest extends TestCase
         $photo = $this->ready('Ceremonija /a.jpg');
 
         $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($photo->id);
+
+        $twin = $this->ready('Ceremonija/b.jpg');
+
+        $this->screen(['section' => 'Ceremonija '])->assertOk()->assertSee($photo->id)->assertDontSee($twin->id);
+        $this->screen(['section' => 'Ceremonija'])->assertOk()->assertSee($twin->id)->assertDontSee($photo->id);
     }
 
     public function test_without_folders_there_are_no_sections_and_no_section_order(): void
@@ -62,7 +68,8 @@ class AlbumScreenTest extends TestCase
         $this->screen()->assertOk()
             ->assertDontSee(__('ftdsk.albums.screen.no_section'))
             ->assertDontSee(__('ftdsk.albums.order.sections'));
-        $this->screen(['section' => ''])->assertOk();
+        $this->screen(['section' => ''])->assertOk()
+            ->assertSee('<h2 class="album__heading">'.__('ftdsk.albums.screen.all_photos').'</h2>', false);
     }
 
     public function test_an_empty_album_offers_only_adding_photos(): void
@@ -83,6 +90,13 @@ class AlbumScreenTest extends TestCase
 
         $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
         $this->screen()->assertOk()->assertDontSee($link, false)->assertSee(__('ftdsk.share.state.closed'));
+
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('laikinas-zodis'),
+            'temp_password_expires_at' => now()->subMinute(),
+        ])->save();
+        $this->screen()->assertOk()->assertDontSee($link, false);
 
         $this->album->forceFill(['access_mode' => AccessMode::Open, 'published_at' => null])->save();
         $this->screen()->assertOk()->assertDontSee($link, false);

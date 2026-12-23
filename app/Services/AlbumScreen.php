@@ -9,7 +9,6 @@ use App\Support\BlockedText;
 use App\Support\PhotoOrder;
 use App\Support\Sections;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Ką rodo fotografo albumo ekranas (app/photos): antraštę, skyrius ir nuotraukų plyteles. Nieko nekeičia; užklausų
@@ -29,9 +28,9 @@ final class AlbumScreen
         $sections = $tiles->countBy('section');
         $names = $tiles->pluck('section')->uniqueStrict()->values();
         // Adreso reikšmę Laravel apkarpo, o aplanko varde tarpai gale galimi.
-        $current = $requested === null ? null : ($names->first(fn (string $name) => $name === $requested)
-            ?? $names->first(fn (string $name) => Str::trim($name) === $requested));
-        abort_if($requested !== null && $current === null, 404);
+        // Albume be aplankų „be skyriaus“ – tai visos nuotraukos.
+        $current = $requested === '' && $names->all() === [''] ? null : $requested;
+        abort_unless($current === null || $names->containsStrict($current), 404);
 
         $share = $this->shares->of($album);
         $open = $album->blocked_at === null;
