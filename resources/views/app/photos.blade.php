@@ -17,6 +17,10 @@
         <div class="album__name">
             <h1 class="album__title display-font">{{ $album->title }}</h1>
             <p class="muted small">{{ $date }} · <span class="album__narrow">{{ $access }} · </span>{{ $status }}</p>
+            {{-- Būsena prašo el. pašto – čia pat ir kur jį nurodyti (kaip įkėlimo ekrane). --}}
+            @if ($needsEmail)
+                <a class="link small" href="{{ route('app.albums') }}">{{ __('ftdsk.share.add_email') }}</a>
+            @endif
         </div>
         {{-- Užblokuotoje galerijoje veiksmų nėra – be tuščio bloko ir jo tarpo. --}}
         @if ($uploadUrl !== null)
@@ -145,7 +149,7 @@
                         <dd class="album__wrap">
                             <details>
                                 <summary class="link small">{{ __('ftdsk.albums.screen.show') }}</summary>
-                                <textarea class="field" id="album-message" rows="6" readonly aria-label="{{ __('ftdsk.share.client_text') }}">{{ $clientText }}</textarea>
+                                <textarea class="field stack__field stack__field--text" id="album-message" rows="6" readonly aria-label="{{ __('ftdsk.share.client_text') }}">{{ $clientText }}</textarea>
                             </details>
                         </dd>
                     </div>
@@ -180,6 +184,7 @@
                 @if ($sections !== [])
                     <li class="album__narrow"><a class="link" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a></li>
                 @endif
+                <li class="album__narrow"><a class="link" href="{{ route('app.albums.guests', ['album' => $album->id]) }}">{{ __('guests.request.title') }}</a></li>
                 <li><a class="link" href="{{ route('app.albums.details', ['album' => $album->id]) }}">{{ __('ftdsk.albums.details.title') }}</a></li>
                 <li><a class="link" href="{{ route('app.albums.delete', ['album' => $album->id]) }}">{{ __('ftdsk.albums.trash.delete_album') }}</a></li>
             </ul>

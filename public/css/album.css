@@ -208,11 +208,6 @@ body:has(> .page--album) > .footer {
     overflow-wrap: anywhere;
 }
 
-.album__row textarea {
-    box-sizing: border-box;
-    width: 100%;
-}
-
 .album__cover {
     display: flex;
     align-items: center;
@@ -232,12 +227,19 @@ body:has(> .page--album) > .footer {
     list-style: none;
 }
 
-.album__links a,
+/* „Keisti“ ir „Rodyti“ – trumpi žodžiai: taikinys ne siauresnis už aukštį. */
 .album__row a,
 .album__row summary {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch-min);
+    min-width: var(--touch-min);
+}
+
+.album__row a {
+    justify-content: flex-end;
+}
+
+/* Be theme.js perjungiklio nėra – nėra ko ir vadinti. */
+.album__theme:has([data-theme-switch][hidden]) {
+    display: none;
 }
 
 .album__theme {
@@ -398,7 +400,6 @@ body:has(> .page--album) > .footer {
 
     .album__settings {
         flex: none;
-        box-sizing: border-box;
         width: var(--album-settings);
         overflow-y: auto;
         border-left: var(--line) solid var(--color-line);

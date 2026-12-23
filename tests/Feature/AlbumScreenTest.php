@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Enums\Plan;
 use App\Models\Guest;
 use App\Models\Photo;
+use App\Services\RawTransitions;
 use App\Support\BlockedText;
 use App\Support\DisplayTime;
 use App\Uploads\DeclaredFile;
@@ -83,6 +84,7 @@ class AlbumScreenTest extends TestCase
             ->assertSee(__('ftdsk.albums.photos.empty'))
             ->assertSee($this->uploadLink(), false)
             ->assertDontSee($this->urlOf($this->album))
+            ->assertDontSee('<img', false)
             ->assertDontSee('name="photos[]"', false);
     }
 
@@ -256,12 +258,41 @@ class AlbumScreenTest extends TestCase
         $screen = $this->screen()->assertOk()->assertSee('<dd>4821</dd>', false)->assertSee('<span class="small">a.jpg</span>', false)
             ->assertSee($this->urlOf($this->album))->assertSee('data-theme-switch', false);
 
+        // Tik nustatymų kolona: „guests“ nuoroda yra ir kairėje.
+        $settings = strstr((string) $screen->getContent(), '<aside class="album__settings"');
         foreach (['access', 'guests', 'cover', 'details', 'delete'] as $page) {
-            $screen->assertSee('href="'.route('app.albums.'.$page, ['album' => $this->album->id]), false);
+            $this->assertStringContainsString('href="'.route('app.albums.'.$page, ['album' => $this->album->id]), $settings);
         }
+        $this->assertStringContainsString(route('app.albums.access', ['album' => $this->album->id]).'#pin"', $settings);
+        $this->assertStringContainsString('<dd>'.__('guests.ask.'.$this->album->guest_email_ask->value).'</dd>', $settings);
+        $this->assertMatchesRegularExpression('#<textarea[^>]+id="album-message"[^>]*>[^<]*'.preg_quote($this->urlOf($this->album), '#').'#', $settings);
+        $this->assertStringNotContainsString(__('ftdsk.raw.link'), $settings);
 
         $this->album->forceFill(['access_mode' => AccessMode::Closed, 'download_pin_encrypted' => null])->save();
         $this->screen()->assertOk()->assertSee(__('pin.off'))->assertDontSee('album-message', false);
+    }
+
+    public function test_the_raw_row_counts_uploaded_files(): void
+    {
+        $this->ready('a.jpg');
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $raw = $this->app->make(RawTransitions::class)->startUpload($this->album, 'IMG_1.CR3', 500, now()->addHour());
+        $link = 'href="'.route('app.albums.raw', ['album' => $this->album->id]).'"';
+
+        $this->screen()->assertOk()->assertSee($link, false)->assertSee('<dd>'.__('ftdsk.albums.screen.raw_none').'</dd>', false);
+
+        $raw->forceFill(['uploaded_at' => now()])->save();
+        $this->screen()->assertOk()->assertSee('<dd>'.__('ftdsk.albums.screen.raw_count', ['count' => 1]).'</dd>', false);
+    }
+
+    public function test_a_missing_email_is_asked_for_next_to_the_status_that_mentions_it(): void
+    {
+        $this->ready('a.jpg');
+        $this->screen()->assertOk()->assertDontSee(__('ftdsk.share.add_email'));
+
+        $this->account->forceFill(['email' => null])->save();
+        $this->album->forceFill(['published_at' => null])->save();
+        $this->screen()->assertOk()->assertSee(__('ftdsk.share.state.needs_email'))->assertSee(__('ftdsk.share.add_email'));
     }
 
     public function test_the_list_and_back_links_lead_to_the_screen_only_when_there_is_something_to_show(): void
