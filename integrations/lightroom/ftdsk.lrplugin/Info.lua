@@ -10,5 +10,8 @@ return {
         title = 'ftdsk',
         file = 'FtdskServiceProvider.lua',
     },
-    VERSION = { major = 0, minor = 1, revision = 0, build = 1 },
+    LrLibraryMenuItems = {
+        { title = 'Get Guest Selections...', file = 'FtdskSelectionsMenu.lua' },
+    },
+    VERSION = { major = 0, minor = 1, revision = 1, build = 1 },
 }

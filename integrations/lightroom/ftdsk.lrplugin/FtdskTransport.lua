@@ -1,8 +1,8 @@
 -- Lightroom Classic SDK transport, secure password storage, and startup version check.
-local LrDialogs, LrFileUtils, LrHttp, LrLogger, LrPasswords, LrPrefs, LrTasks =
-    import('LrDialogs'), import('LrFileUtils'), import('LrHttp'), import('LrLogger'), import('LrPasswords'), import('LrPrefs'), import('LrTasks')
+local LrDialogs, LrErrors, LrFileUtils, LrHttp, LrLogger, LrPasswords, LrPrefs, LrTasks =
+    import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrHttp'), import('LrLogger'), import('LrPasswords'), import('LrPrefs'), import('LrTasks')
 local FtdskApi, FtdskSha256 = require('FtdskApi'), require('FtdskSha256')
-local M, SALT = { PLUGIN_VERSION = '0.1.0' }, 'sk.ftd.lightroom.token.v1'
+local M, SALT = { PLUGIN_VERSION = '0.1.1' }, 'sk.ftd.lightroom.token.v1'
 local logger = LrLogger('ftdsk')
 logger:enable('logfile')
 
@@ -106,6 +106,17 @@ end
 function M.makeClient(serverUrl, token, language)
     return FtdskApi.new({ baseUrl = M.resolveUrl(serverUrl), token = token, language = language or 'en',
         transport = M.createTransport(), sleep = M.sleep, sha256File = M.sha256File })
+end
+
+function M.clientFromSettings(settings, mustThrow)
+    local s = settings or {}
+    local url = M.resolveUrl(s.serverUrl)
+    local tok = (type(s._token) == 'string' and s._token ~= '') and s._token or M.retrieveToken(url)
+    if not tok then
+        if mustThrow then LrErrors.throwUserError('Missing ftdsk API token. Open Publish Service settings and enter your token.') end
+        return nil
+    end
+    return M.makeClient(url, tok, s.language), url
 end
 
 function M.versionNote(pluginInfo)
