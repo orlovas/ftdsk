@@ -215,6 +215,8 @@ return [
         // „Dydis“ slankiklio ribos (kompiuteris).
         'row_min' => 84,
         'row_max' => 260,
+        // Plytelės kairio viršutinio kampo kraštinė (px): paspaudimas jame prideda arba nuima, o ne žymi vieną.
+        'corner' => 38,
         // Kiek sekundžių rodomas pranešimas apačioje („Nuoroda nukopijuota.“).
         'notice_seconds' => 4,
     ],

@@ -54,10 +54,10 @@ function selectPage(n) {
 <body><main class="page page--album"><div class="album__body">
 <nav class="album__sections"><a class="album__section" href="#">Visos <span>${n}</span></a><a class="album__section" href="#">Ceremonija <span>${n - half}</span></a></nav>
 <div class="album__main">
-<div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
+<div class="album__bar"><div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
     <button class="link link--button album__clear" type="button" data-album-clear>Nuimti žymėjimą</button></div>
-<div class="album__tools"><h2 class="album__heading">Visos nuotraukos</h2></div>
-<div class="album__scroll"><form method="post" action="/delete" data-album-grid style="--album-row: 132px; --album-row-phone: 92px">
+<div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls">${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
+<div class="album__scroll"><form method="post" action="/delete" data-album-grid data-corner="38" style="--album-row: 132px; --album-row-phone: 92px">
     <ul class="grid album__loose">${all.slice(0, half).join('')}</ul><h3 class="album__group">Ceremonija <span>${n - half}</span></h3><ul class="grid">${all.slice(half).join('')}</ul>
     <div class="album__delete"><label><input type="checkbox" name="confirm" value="1"> Suprantu</label><button class="button button--outline">Ištrinti pažymėtas</button></div>
 </form></div></div></div>
@@ -96,14 +96,14 @@ export async function albumChecks(browser) {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = `http://127.0.0.1:${server.address().port}/`;
 
-    async function run(name, { width = 1440, js = true, broken = false, saved = null, path: at = '' }, check) {
+    async function run(name, { width = 1440, js = true, broken = false, saved = null, path: at = '', touch = false }, check) {
         const context = await browser.createBrowserContext();
         const page = await context.newPage();
         const problems = [];
         page.on('pageerror', (error) => problems.push(error.message));
         page.on('console', (message) => { if (message.text().includes('Content Security Policy')) problems.push(message.text()); });
         try {
-            await page.setViewport({ width, height: 800 });
+            await page.setViewport({ width, height: 800, hasTouch: touch, isMobile: touch });
             await page.setJavaScriptEnabled(js);
             if (broken) await page.evaluateOnNewDocument(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('uždrausta'); } }));
             if (saved) await page.evaluateOnNewDocument((values) => Object.entries(values).forEach(([key, value]) => window.localStorage.setItem(key, value)), saved);
@@ -256,6 +256,41 @@ export async function albumChecks(browser) {
             is(problems, 'kairėn', await picked(page), 'p6');
             await press(page, 'Enter');
             is(problems, 'Enter nuima', await picked(page), '');
+        });
+
+        await run('juosta nepajudina tinklelio, o fokusas lieka jame', { path: 'select' }, async (page, problems) => {
+            const top = () => frame(page, 0).then((box) => Math.round(box.y));
+            const before = await top();
+            const rows = await page.$eval('.album__tools:not(.album__selection)', (el) => el.getBoundingClientRect().height);
+            if (rows < 60) problems.push(`įrankių eilutė turėjo būti dviejų eilių, o yra ${rows} px`);
+            await tap(page, 1);
+            is(problems, 'tinklelis', await top(), before);
+            await page.focus('[data-album-clear]');
+            await page.keyboard.press('Enter');
+            is(problems, 'fokusas', await page.evaluate(() => document.activeElement.value), 'p1');
+            is(problems, 'nuimta', await picked(page), '');
+        });
+
+        await run('rodyklės su klavišais lieka naršyklei', { path: 'select' }, async (page, problems) => {
+            await tap(page, 2);
+            const taken = await page.evaluate(() => ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'].map((key) => {
+                const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', [key]: true, bubbles: true, cancelable: true });
+                document.activeElement.dispatchEvent(event);
+                return event.defaultPrevented;
+            }).join(' '));
+            is(problems, 'perimta', taken, 'false false false false');
+            is(problems, 'žymėjimas', await picked(page), 'p2');
+            // Rusiška klaviatūra: tas pats klavišas duoda „ф“.
+            await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ф', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true })));
+            is(problems, 'Ctrl+ф', (await picked(page)).split(' ').length, 12);
+        });
+
+        await run('liečiamame plačiame ekrane – įprasti varneliai', { path: 'select', width: 1180, touch: true }, async (page, problems) => {
+            await tap(page, 0);
+            await tap(page, 3);
+            is(problems, 'pažymėta', await picked(page), 'p0 p3');
+            const seen = await page.evaluate(() => [getComputedStyle(document.querySelector('input[value="p5"]')).opacity, document.querySelector('[data-album-selection]').hidden].join(' '));
+            is(problems, 'varnelis ir juosta', seen, '1 true');
         });
 
         await run('telefone – įprasti varneliai ir forma su patvirtinimu', { path: 'select', width: 390 }, async (page, problems) => {

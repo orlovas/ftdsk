@@ -74,7 +74,8 @@
         </nav>
 
         <div class="album__main">
-            {{-- Pažymėjus – įrankių eilutės vietoje, to paties aukščio: tinklelis nešokinėja. --}}
+            <div class="album__bar">
+            {{-- Pažymėjus juosta uždengia įrankių eilutę: tinklelis nepajuda. --}}
             <div class="album__tools album__selection" data-album-selection data-count="{{ __('ftdsk.albums.screen.selected') }}" hidden>
                 <span class="album__heading" data-album-count role="status"></span>
                 <button class="link link--button album__clear" type="button" data-album-clear>{{ __('ftdsk.albums.screen.clear') }}</button>
@@ -98,6 +99,7 @@
                     @endif
                 </div>
             @endif
+            </div>
             <div class="album__scroll">
                 @if (session('photos_deleted') !== null)
                     <p role="status">{{ __('ftdsk.albums.photos.deleted', ['count' => session('photos_deleted')]) }}</p>
@@ -116,7 +118,7 @@
                         default => __('ftdsk.albums.screen.guest_empty'),
                     } }}</p>
                 @else
-                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
+                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid data-corner="{{ $corner }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
                         @foreach ($groups as $group)
                             @if ($group['name'] !== '')
