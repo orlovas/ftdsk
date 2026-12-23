@@ -235,14 +235,22 @@ return [
         'published' => 'Paskelbta',
         // F2: nuotraukų trynimas. Juodraštis (Q-055).
         'photos' => [
-            'title' => 'Ištrinti nuotraukas', // RU: Удалить фото
-            'lead' => 'Pažymėk nuotraukas, kurias nori pašalinti iš galerijos.', // RU: Отметь фото, которые хочешь убрать из галереи.
+            'title' => 'Nuotraukos', // RU: Фото
             'confirm' => 'Suprantu: pažymėtos nuotraukos dings iš galerijos.', // RU: Понимаю: отмеченные фото исчезнут из галереи.
             'delete' => 'Ištrinti pažymėtas', // RU: Удалить отмеченные
             'deleted' => 'Ištrinta nuotraukų: :count', // RU: Удалено фото: :count
             'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
             'not_confirmed' => 'Pažymėk, kad supranti.', // RU: Отметь, что понимаешь.
             'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
+        ],
+        // Albumo ekranas. Juodraštis (Q-055).
+        'screen' => [
+            'open_guest' => 'Atidaryti kaip svečias', // RU: Открыть как гость
+            'add' => 'Pridėti nuotraukų', // RU: Добавить фото
+            'all' => 'Visos', // RU: Все
+            'all_photos' => 'Visos nuotraukos', // RU: Все фото
+            'no_section' => 'Be skyriaus', // RU: Без раздела
+            'processing' => 'Ruošiama: :count.', // RU: Готовится: :count.
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

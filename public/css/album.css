@@ -1,0 +1,46 @@
+/*
+ * Albumo ekranas kabinete (app/photos). Kraunamas tik ten; spalvos, šriftai ir matmenys – ftdsk.css kintamieji.
+ */
+
+.album__section {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-min);
+    text-decoration: none;
+}
+
+.album__section[aria-current='page'] {
+    font-weight: 600;
+}
+
+.album__main .grid__item {
+    min-width: var(--touch-min);
+}
+
+.album__tile {
+    display: block;
+    cursor: pointer;
+}
+
+.album__frame {
+    position: relative;
+}
+
+/* Vardas plytelės nepraplečia: jo plotis – kadro plotis. */
+.album__file {
+    display: block;
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Vidutinė kadro spalva (šablono style) lieka po kadru, o ne po vardu. */
+    background: var(--color-bg);
+    color: var(--color-muted);
+    font-size: var(--text-file);
+}
+
+.album__delete {
+    padding-top: var(--space-4);
+}
