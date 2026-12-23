@@ -1430,3 +1430,22 @@ html:has(.viewer) { overscroll-behavior: none; }
 .favorites__instruction, .favorites__submitted { margin: 0; }
 .favorites__counter { font-weight: 600; }
 .heart:disabled { opacity: var(--heart-disabled-opacity); cursor: not-allowed; }
+
+/* Linijiniai piešiniai tuščiuose ir tarnybiniuose ekranuose (partials/art). Galutinis vaizdas aprašytas be animacijos,
+   pradinis – tik „from“, todėl išjungus judesį piešinys lieka pilnas. */
+.art { fill: none; stroke: var(--color-text); stroke-width: 1.8; align-self: flex-start; }
+.art__solid { fill: var(--color-bg); }
+.art + .title { font-size: var(--text-title); font-weight: 600; letter-spacing: var(--display-tracking); line-height: var(--display-leading); }
+.button--start { align-self: flex-start; }
+.art__fan1 { transform: translate(12px, -12px); transform-origin: 66px 72px; }
+.art__fan2 { transform: translate(20px, -18px) rotate(9deg); transform-origin: 66px 72px; }
+.art__fan1, .art__fan2 { animation: art-fan 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both; }
+.art__slide { animation: art-slide 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both; }
+
+@keyframes art-fan { from { transform: none; } }
+
+@keyframes art-slide { from { transform: translateY(28px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .art__fan1, .art__fan2, .art__slide { animation: none; }
+}

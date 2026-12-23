@@ -327,7 +327,8 @@ return [
 
     'albums' => [
         'title' => 'Albums',
-        'empty' => 'No albums yet.',
+        'empty' => 'Your first album',
+        'empty_lead' => 'Upload photos and send your client the link.',
         'new' => 'New album',
         'untitled' => 'Album :date',
         'usage' => 'Used :used of :limit.',
