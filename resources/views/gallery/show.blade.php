@@ -155,7 +155,7 @@
             <nav class="bar slideshow__bar slideshow__controls" aria-label="{{ __('ftdsk.gallery.slideshow.controls') }}">
                 <div class="slideshow__group">
                     <button class="link link--button" type="button" id="slideshow-prev">{{ __('ftdsk.gallery.previous') }}</button>
-                    <button class="link link--button" type="button" id="slideshow-toggle" aria-pressed="false">{{ __('ftdsk.gallery.slideshow.pause') }}</button>
+                    <button class="link link--button" type="button" id="slideshow-toggle">{{ __('ftdsk.gallery.slideshow.pause') }}</button>
                     <button class="link link--button" type="button" id="slideshow-next">{{ __('ftdsk.gallery.next') }}</button>
                 </div>
                 <div class="slideshow__group">

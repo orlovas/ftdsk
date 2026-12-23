@@ -113,8 +113,8 @@
         sectionEl.textContent = current.section;
         sectionEl.hidden = !current.section;
         if (scopeSectionBtn) scopeSectionBtn.hidden = !current.section;
+        // Tekstas sako, ką mygtukas padarys: su aria-pressed skaitytuvas skaitytų „Tęsti, nuspausta“.
         toggleBtn.textContent = playing ? config.pause : config.play;
-        toggleBtn.setAttribute('aria-pressed', playing ? 'false' : 'true');
         intervalBtns.forEach(function (b) { b.setAttribute('aria-pressed', Number(b.dataset.slideshowInterval) * 1000 === intervalMs ? 'true' : 'false'); });
         scopeBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.slideshowScope === scope ? 'true' : 'false'); });
     }

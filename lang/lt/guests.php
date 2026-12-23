@@ -56,7 +56,7 @@ return [
         'failed' => 'Nepavyko išsaugoti. Bandyk dar kartą.', // RU: Не удалось сохранить. Попробуй ещё раз.
         'hint' => 'Patikusias nuotraukas pažymėk širdele.', // RU: Отметь понравившиеся фото сердечком.
         'marked' => 'Pažymėta: :count', // RU: Отмечено: :count
-        'show_marked' => 'Pažymėtos', // RU: Отмеченные
+        'show_marked' => 'Rodyti pažymėtas', // RU: Показать отмеченные
         'limit_full' => 'Jau pažymėta :limit iš :limit. Nuimk vieną širdelę, kad pažymėtum kitą.', // RU: Уже отмечено :limit из :limit. Сними одно сердечко, чтобы отметить другое.
         'filter_empty' => 'Pažymėtų nuotraukų nėra.', // RU: Отмеченных фото нет.
         'filter_show_all' => 'Rodyti visas', // RU: Показать все
