@@ -69,7 +69,7 @@ class ZipPageTest extends TestCase
                 ->assertSeeText('4,5 MB')
                 ->assertSeeText('1,5 MB')
                 ->assertSeeText(__('ftdsk.gallery.zip.note_original'))
-                ->assertSeeText(__('ftdsk.gallery.zip.note_web'));
+                ->assertSeeText(__('ftdsk.gallery.zip.note_web', ['size' => config('ftdsk.processing.variants.web.size')]));
         }
     }
 

@@ -187,14 +187,14 @@ class GuestLocaleTest extends TestCase
             ->assertSeeText('Report')
             ->assertSee('name="locale"', false);
 
-        // Vienos nuotraukos peržiūra su Original, Web size ir JS konfigūracija.
+        // Vienos nuotraukos peržiūra su abiem dydžiais ir JS konfigūracija.
         $en()->get($this->photoUrlOf($photo))
             ->assertOk()
             ->assertSee('<html lang="en">', false)
             ->assertSeeText('← All photos')
             ->assertSeeText('1 / 2')
-            ->assertSeeText('Original')
-            ->assertSeeText('Web size')
+            ->assertSeeText('For printing')
+            ->assertSeeText('For phone and social media')
             ->assertSeeText('Next →')
             ->assertSee('"saving":"Preparing\u2026"', false)
             ->assertSee('"ready":"Ready. Tap again"', false);

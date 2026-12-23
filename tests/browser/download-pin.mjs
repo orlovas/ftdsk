@@ -21,7 +21,7 @@ const FAVORITES = {
     texts: { mark: ':number', email_title: 'Paštas', email_lead: 'Paštas', change: ':email', gone: 'Nebėra.', expired: 'Paseno.', reload: 'Atnaujinti', wait: 'Palauk :seconds s.', failed: 'Klaida.' },
 };
 const TEXTS = {
-    title: 'Atsisiuntimo PIN', both_title: 'Prieš atsisiunčiant', ready_title: 'Nuotrauka paruošta', lead: 'Įvesk PIN.', email_lead: 'Įrašyk paštą.', photo: '1 nuotrauka, originalas',
+    title: 'Atsisiuntimo PIN', both_title: 'Prieš atsisiunčiant', ready_title: 'Nuotrauka paruošta', lead: 'Įvesk PIN.', email_lead: 'Įrašyk paštą.', photo: '1 nuotrauka, spausdinimui',
     still_open: 'Žiūrėk toliau.', download: 'Atsisiųsti', saving: 'Ruošiama…', ready_save: 'Išsaugoti', close: 'Uždaryti', cancel: 'Atšaukti', expired: 'PIN paseno.', reload: 'Atnaujinti', checking: 'Tikrinama…', failed: 'PIN nepatikrintas.',
 };
 

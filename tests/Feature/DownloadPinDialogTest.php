@@ -115,6 +115,15 @@ class DownloadPinDialogTest extends TestCase
         $this->get($this->urlOf($this->album))->assertOk()->assertDontSee('pin-web', false);
     }
 
+    public function test_the_dialog_names_the_sizes_by_their_purpose(): void
+    {
+        $this->album->forceFill(['pin_web_free' => true])->save();
+
+        $this->get($this->urlOf($this->album))->assertOk()->assertSeeText('Atsisiųsti telefonui ir socialiniams tinklams be PIN');
+        $this->get($this->photoUrlOf($this->photo))->assertOk();
+        $this->assertSame('1 nuotrauka, spausdinimui', $this->config()['texts']['photo']);
+    }
+
     // ------------------------------------------------------------ kartu su el. paštu
 
     public function test_the_email_field_is_there_only_while_the_address_is_needed(): void
