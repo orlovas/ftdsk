@@ -28,7 +28,7 @@ const TEXTS = {
     failed: 'Nepavyko išsaugoti.',
     hint: 'Patikusias nuotraukas pažymėk širdele.',
     marked: 'Pažymėta: :count',
-    show_marked: 'Pažymėtos',
+    show_marked: 'Rodyti pažymėtas',
     limit_full: 'Jau pažymėta :limit iš :limit. Nuimk vieną širdelę, kad pažymėtum kitą.',
     filter_empty: 'Pažymėtų nuotraukų nėra.',
     filter_show_all: 'Rodyti visas',
@@ -788,9 +788,19 @@ export async function favoritesChecks(browser) {
             failed += await runGroup(browser, `juosta su N, ${width} px: matoma iškart, juodas mygtukas ekrane vienas`, async (page, problems) => {
                 mock.reset({ guest: ona, list: list(500) });
                 await open(page, '/gallery', width);
-                same(await panel(page), { on: true, count: '0 / 500', filter: 'Pažymėtos', submit: true, black: 'Atsisiųsti', progress: 'scaleX(0)', done: false, hint: true, atBottom: true, space: true }, 'tuščias sąrašas', problems);
+                same(await panel(page), { on: true, count: '0 / 500', filter: 'Rodyti pažymėtas', submit: true, black: 'Atsisiųsti', progress: 'scaleX(0)', done: false, hint: true, atBottom: true, space: true }, 'tuščias sąrašas', problems);
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontali slinktis', problems);
                 assert(await page.evaluate(() => [...document.querySelectorAll('#favorites-row > :not(.picks__progress)')].every((el, i, all) => { const r = el.getBoundingClientRect(); return r.right <= innerWidth && (i === 0 || r.left > all[i - 1].getBoundingClientRect().right); })), 'juostos eilutė netelpa', problems);
+                // Keturženklis skaitiklis (ilgesnio nebūna: max_pick_limit): „Pateikti“ lieka viduje, laužomas filtro tekstas, juosta neauga.
+                const longest = await page.evaluate(() => {
+                    const counter = document.getElementById('favorites-counter'), before = counter.textContent;
+                    const box = (id) => document.getElementById(id).getBoundingClientRect(), height = box('favorites-row').height;
+                    counter.textContent = '5000 / 5000';
+                    const row = box('favorites-row'), count = box('favorites-counter'), filter = box('favorites-filter'), submit = box('favorites-submit');
+                    counter.textContent = before;
+                    return { inside: submit.right <= row.right + 0.5, apart: filter.right < submit.left && filter.left > count.right, fits: filter.height >= 44 && row.height === height };
+                });
+                assert(longest.inside && longest.apart && longest.fits, `ilgas skaitiklis netelpa: ${JSON.stringify(longest)}`, problems);
 
                 mock.reset({ guest: ona, list: list(2, 'Albumui') });
                 await open(page, '/gallery', width);
@@ -839,7 +849,7 @@ export async function favoritesChecks(browser) {
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => document.documentElement.classList.contains('has-picks'));
             await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
-            same(await panel(page), { on: true, count: 'Pažymėta: 1', filter: 'Pažymėtos', submit: false, progress: '', hint: false, atBottom: true, space: true }, 'pirma žyma', problems);
+            same(await panel(page), { on: true, count: 'Pažymėta: 1', filter: 'Rodyti pažymėtas', submit: false, progress: '', hint: false, atBottom: true, space: true }, 'pirma žyma', problems);
             assert(await top() === before, 'užuominai dingus nuotraukos neturi pajudėti', problems);
             await flush(page);
             await page.click('#favorites-filter');
@@ -862,7 +872,7 @@ export async function favoritesChecks(browser) {
             same(await panel(page), { on: true, count: '0 / 3', filter: 'Rodyti visas' }, 'filtras', problems);
             await page.click('#favorites-filter-reset');
             await page.waitForSelector('#p1:not([hidden])');
-            same(await panel(page), { on: true, count: '0 / 3', filter: 'Pažymėtos' }, 'atgal', problems);
+            same(await panel(page), { on: true, count: '0 / 3', filter: 'Rodyti pažymėtas' }, 'atgal', problems);
         });
 
         failed += await runGroup(browser, 'pirma širdelė be adreso: langas be užklausos ir be mirktelėjimo, išsaugojus žyma uždedama pati', async (page, problems) => {

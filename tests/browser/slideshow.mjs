@@ -62,7 +62,7 @@ function galleryHtml(single) {
             <nav class="bar slideshow__bar slideshow__controls">
                 <div class="slideshow__group">
                     <button class="link link--button" type="button" id="slideshow-prev">Ankstesnė</button>
-                    <button class="link link--button" type="button" id="slideshow-toggle" aria-pressed="false">Pauzė</button>
+                    <button class="link link--button" type="button" id="slideshow-toggle">Pauzė</button>
                     <button class="link link--button" type="button" id="slideshow-next">Kita</button>
                 </div>
                 <div class="slideshow__group">
@@ -271,24 +271,26 @@ export async function slideshowChecks(browser) {
             assert(initialFocusId === 'slideshow', `atidarius fokusas turi būti #slideshow, gauta ${initialFocusId}`, problems);
 
             await page.keyboard.press('Space');
-            let paused = await page.evaluate(() => document.getElementById('slideshow-toggle').getAttribute('aria-pressed'));
-            assert(paused === 'true', `pirmas Tarpas turi įjungti pauzę, gauta ${paused}`, problems);
+            // Būseną pasako tekstas: aria-pressed mygtukas neturi (skaitytų „Tęsti, nuspausta“).
+            const toggle = () => page.evaluate(() => { const btn = document.getElementById('slideshow-toggle'); return btn.textContent + (btn.hasAttribute('aria-pressed') ? ' + aria-pressed' : ''); });
+            let shown = await toggle();
+            assert(shown === 'Tęsti', `pirmas Tarpas turi įjungti pauzę, gauta ${shown}`, problems);
 
             await page.keyboard.press('Space');
-            paused = await page.evaluate(() => document.getElementById('slideshow-toggle').getAttribute('aria-pressed'));
-            assert(paused === 'false', `antras Tarpas turi tęsti rodymą, gauta ${paused}`, problems);
+            shown = await toggle();
+            assert(shown === 'Pauzė', `antras Tarpas turi tęsti rodymą, gauta ${shown}`, problems);
 
             await page.focus('#slideshow-next');
             await page.keyboard.press('Space');
             await waitForPosition(page, '2 iš 3');
-            paused = await page.evaluate(() => document.getElementById('slideshow-toggle').getAttribute('aria-pressed'));
-            assert(paused === 'false', `Tarpas ant #slideshow-next neturi įjungti pauzės, gauta ${paused}`, problems);
+            shown = await toggle();
+            assert(shown === 'Pauzė', `Tarpas ant #slideshow-next neturi įjungti pauzės, gauta ${shown}`, problems);
 
             await page.focus('[data-slideshow-interval="10"]');
             await page.keyboard.press('Space');
             const intervalPressed = await page.evaluate(() => document.querySelector('[data-slideshow-interval="10"]').getAttribute('aria-pressed'));
-            paused = await page.evaluate(() => document.getElementById('slideshow-toggle').getAttribute('aria-pressed'));
-            assert(intervalPressed === 'true' && paused === 'false', `Tarpas ant intervalo turi spausti mygtuką, ne pauzę`, problems);
+            shown = await toggle();
+            assert(intervalPressed === 'true' && shown === 'Pauzė', `Tarpas ant intervalo turi spausti mygtuką, ne pauzę`, problems);
 
             const modChecks = await page.evaluate(() => {
                 const cases = [

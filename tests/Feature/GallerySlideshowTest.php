@@ -43,6 +43,8 @@ class GallerySlideshowTest extends TestCase
             ->assertSee('data-cover-id="'.$first->id.'"', false)
             ->assertSee('data-slideshow-open hidden', false)
             ->assertSee('id="slideshow" role="dialog" aria-modal="true" tabindex="-1"', false)
+            // Pauzės būseną pasako tekstas, todėl aria-pressed čia nėra.
+            ->assertSee('id="slideshow-toggle">'.__('ftdsk.gallery.slideshow.pause').'</button>', false)
             ->assertSee('data-slideshow-interval="5" aria-pressed="true"', false)
             ->assertSee('data-slideshow-interval="8" aria-pressed="false"', false)
             ->assertSee('data-slideshow-interval="10" aria-pressed="false"', false)

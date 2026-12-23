@@ -1884,6 +1884,14 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 .picks__row .favorites__counter { font-size: var(--text-large); }
 
+/* Siaurame telefone su triženkliu sąrašu vietos vienai eilutei nėra: laužomas filtro tekstas, o ne išstumiamas „Pateikti“. */
+.picks__row .link {
+    line-height: 1.2;
+    /* Šriftas yra telefono, jo plotis nežinomas: kraštutiniu atveju laužomas ir žodis. */
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 .picks__progress {
     position: absolute;
     inset: calc(var(--line) - var(--picks-progress)) 0 auto;

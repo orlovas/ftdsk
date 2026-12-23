@@ -55,7 +55,7 @@ return [
         'failed' => 'Could not save. Please try again.',
         'hint' => 'Tap the heart on the photos you like.',
         'marked' => 'Marked: :count',
-        'show_marked' => 'Marked',
+        'show_marked' => 'Show marked',
         'limit_full' => 'You have marked :limit of :limit. Remove one heart to mark another photo.',
         'filter_empty' => 'No marked photos.',
         'filter_show_all' => 'Show all',
