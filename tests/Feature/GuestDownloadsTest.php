@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AccessMode;
 use App\Enums\Plan;
 use App\Enums\ZipVariant;
+use App\Models\Guest;
 use App\Models\GuestDownload;
 use App\Models\Photo;
 use App\Models\Preview;
@@ -122,6 +123,18 @@ class GuestDownloadsTest extends TestCase
             ->assertSee(__('guests.downloaded.photo', ['count' => 1]))
             ->assertSee('IMG_1.jpg')
             ->assertDontSee(__('guests.downloaded.zip'));
+    }
+
+    public function test_the_photographer_reads_the_sizes_by_their_purpose(): void
+    {
+        $this->identify();
+        foreach (['photo', 'web'] as $kind) {
+            Guest::query()->sole()->downloads()->create(['kind' => $kind, 'photo_id' => $this->photo->id]);
+        }
+
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.guests', ['album' => $this->album->id]))->assertOk()
+            ->assertSee('Atsisiųsta spausdinimui: 1')
+            ->assertSee('Atsisiųsta telefonui ir socialiniams tinklams: 1');
     }
 
     private function identify(): void

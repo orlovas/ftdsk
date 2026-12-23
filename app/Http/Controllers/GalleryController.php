@@ -603,7 +603,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
+     * @return Collection<int, array{id: string, url: string, thumb: string, view: string, web: bool, bytes: int|null, webBytes: int|null, width: int, height: int, color: string|null, style: string, section: string, seq: int}>
      */
     private function tiles(Album $album, string $photographer, PreviewStore $previews): Collection
     {
@@ -615,7 +615,7 @@ class GalleryController extends Controller
     /**
      * Viena miniatiūra (nuotrauka iš Album::visiblePhotos).
      *
-     * @return array{id: string, url: string, thumb: string, view: string, web: bool, width: int, height: int, color: string|null, style: string, section: string, seq: int}
+     * @return array{id: string, url: string, thumb: string, view: string, web: bool, bytes: int|null, webBytes: int|null, width: int, height: int, color: string|null, style: string, section: string, seq: int}
      */
     private function tile(Photo $photo, Album $album, string $photographer, PreviewStore $previews): array
     {
@@ -625,6 +625,8 @@ class GalleryController extends Controller
             'thumb' => $previews->url($photo->variantKey('thumb')),
             'view' => $previews->url($photo->variantKey('view')),
             'web' => $photo->previews->contains('variant', 'web'),
+            'bytes' => $photo->bytes,
+            'webBytes' => $photo->previews->firstWhere('variant', 'web')?->bytes,
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,

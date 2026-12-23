@@ -332,7 +332,7 @@ class GalleryTest extends TestCase
         $photo = $this->ready('a.jpg');
 
         $this->get($this->photoUrlOf($photo))
-            ->assertSee('<a class="link viewer__save" id="photo-save" href="'.$this->downloadUrlOf($photo).'" rel="nofollow">Originalas</a>', false)
+            ->assertSee('<a class="link viewer__save" id="photo-save" href="'.$this->downloadUrlOf($photo).'" rel="nofollow"><span class="viewer__name">Spausdinimui</span><span class="viewer__note">originalas · 1 KB</span></a>', false)
             ->assertSee('<script type="application/json" id="photo-config">{"saving":"Ruo\u0161iama\u2026","ready":"Paruo\u0161ta. Bakstel\u0117k dar kart\u0105","retryAfterMs":4000,"lockMs":1500}</script>', false)
             ->assertSee('js/photo.js', false);
     }

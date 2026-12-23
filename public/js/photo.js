@@ -26,7 +26,9 @@
     }
 
     var config = JSON.parse(configElement.textContent);
-    var label = link.textContent;
+    // Keičiamas tik pavadinimas: mažoji eilutė po juo (dydis ir svoris) lieka.
+    var title = link.querySelector('.viewer__name') || link;
+    var label = title.textContent;
     // „idle“ – laukiama paspaudimo; „fetching“ – failas siunčiamas („Ruošiama…“); „opening“ – meniu atsidaro.
     var phase = 'idle';
     // Kiekvienas paspaudimas gauna numerį: pavėlavę senų paspaudimų atsakymai ir laikmačiai nieko nebekeičia.
@@ -39,7 +41,7 @@
 
     // „Paruošta“ lape rodoma kitaip (ftdsk.css).
     function caption(text) {
-        link.textContent = text;
+        title.textContent = text;
         link.classList.toggle('is-ready', text === config.ready);
     }
 

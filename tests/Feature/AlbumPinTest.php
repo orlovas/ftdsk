@@ -116,6 +116,11 @@ class AlbumPinTest extends TestCase
         $this->assertFalse($this->album->pin_web_free);
     }
 
+    public function test_the_setting_names_the_sizes_by_their_purpose(): void
+    {
+        $this->screen()->assertSeeText('Nuotraukas telefonui ir socialiniams tinklams galima atsisiųsti be PIN, spausdinimui – tik su PIN');
+    }
+
     public function test_saving_the_same_pin_keeps_the_stored_cipher_and_a_new_one_changes_it(): void
     {
         // Svečio leidimas remiasi šifru: išsaugojus tą patį PIN, įvedę svečiai neturi vesti iš naujo.

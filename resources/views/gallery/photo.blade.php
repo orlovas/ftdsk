@@ -38,13 +38,16 @@
             @include('gallery.partials.favorites-bar')
         @endif
         @if ($download !== null)
-            {{-- D-283: du atsisiuntimai – originalas (photo.js: telefono meniu „Pasidalinti“) ir web size (paprasta nuoroda). --}}
+            {{-- D-283: du atsisiuntimai – originalas (photo.js: telefono meniu „Pasidalinti“) ir 2048 px (paprasta nuoroda).
+                 Mažą eilutę po pavadinimu rodo tik telefono lapas, užrašą prieš nuorodas – tik kompiuteris (ftdsk.css). --}}
+            @php($note = fn (string $size, ?int $bytes): string => $bytes === null ? $size : $size.' · '.\Illuminate\Support\Number::fileSize($bytes, maxPrecision: 1))
+            <span class="viewer__lead">{{ __('ftdsk.gallery.download_lead') }}</span>
             <button class="link link--button viewer__get" type="button" id="viewer-get" aria-haspopup="dialog" aria-expanded="false" hidden>{{ __('ftdsk.gallery.download_menu') }}</button>
             <div class="viewer__backdrop" id="viewer-backdrop" hidden></div>
             <span class="viewer__downloads" id="viewer-downloads">
-                <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow"@if ($pin['needs']['original'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save') }}</a>
+                <a class="link viewer__save" id="photo-save" href="{{ $download }}" rel="nofollow"@if ($pin['needs']['original'] ?? false) data-needs-pin @endif><span class="viewer__name">{{ __('ftdsk.gallery.save') }}</span><span class="viewer__note">{{ $note(__('ftdsk.gallery.zip.note_original'), $tile['bytes'] ?? null) }}</span></a>
                 @if ($webSize !== null)
-                    <a class="link viewer__web" href="{{ $webSize }}" rel="nofollow"@if ($pin['needs']['web'] ?? false) data-needs-pin @endif>{{ __('ftdsk.gallery.save_web') }}<span class="viewer__px">{{ __('ftdsk.gallery.save_web_size', ['size' => config('ftdsk.processing.variants.web.size')]) }}</span></a>
+                    <a class="link viewer__web" href="{{ $webSize }}" rel="nofollow"@if ($pin['needs']['web'] ?? false) data-needs-pin @endif><span class="viewer__name">{{ __('ftdsk.gallery.save_web') }}</span><span class="viewer__note">{{ $note(__('ftdsk.gallery.zip.note_web', ['size' => config('ftdsk.processing.variants.web.size')]), $tile['webBytes'] ?? null) }}</span></a>
                 @endif
                 <button class="link link--button viewer__cancel" type="button" id="viewer-cancel" hidden>{{ __('ftdsk.gallery.download_cancel') }}</button>
             </span>

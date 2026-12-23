@@ -10,7 +10,7 @@ return [
     'label' => 'PIN (:digits skaitmenys)', // RU: PIN (4 цифры)
     'more' => 'Daugiau nustatymų', // RU: Дополнительные настройки
     'singles_free' => 'Pavienes nuotraukas galima atsisiųsti be PIN', // RU: Одиночные фото можно скачать без PIN
-    'web_free' => '„Web size“ galima atsisiųsti be PIN, originalus – tik su PIN', // RU: Web-размер без PIN, оригиналы — только с PIN
+    'web_free' => 'Nuotraukas telefonui ir socialiniams tinklams galima atsisiųsti be PIN, spausdinimui – tik su PIN', // RU: Фото для телефона и соцсетей можно скачать без PIN, для печати — только с PIN
     'save' => 'Išsaugoti PIN', // RU: Сохранить PIN
     'random' => 'Atsitiktinis PIN', // RU: Случайный PIN
     'turn_off' => 'Išjungti PIN', // RU: Выключить PIN
