@@ -75,6 +75,9 @@
     --album-title: 28px;
     --album-section-row: 36px;
     --album-guest-row: 52px;
+    --album-settings: 288px;
+    --cover-thumb-width: 96px;
+    --cover-thumb-height: 64px;
     --album-names-height: 30vh;
     --album-min-height: 640px;
     --text-file: 12px;
@@ -495,6 +498,11 @@ a {
 
 .table__cover {
     width: calc(var(--cover-small) + var(--space-3));
+}
+
+.table__add {
+    display: block;
+    width: fit-content;
 }
 
 .table__title {

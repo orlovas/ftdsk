@@ -8,7 +8,7 @@
 @endsection
 
 @section('content')
-    <a class="link" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ __('ftdsk.access.back') }}</a>
+    <a class="link" href="{{ \App\Support\AlbumHome::url($album) }}">{{ __('ftdsk.access.back') }}</a>
     <p class="label">{{ __('ftdsk.raw.title') }}</p>
     <h1 class="title">{{ $album->title }}</h1>
     <p class="muted">{{ __('ftdsk.raw.lead') }}</p>

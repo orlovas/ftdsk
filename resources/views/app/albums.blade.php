@@ -44,7 +44,12 @@
                                     <div class="cover-placeholder" aria-hidden="true"></div>
                                 @endif
                             </td>
-                            <td><a class="table__title" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ $album->title }}</a></td>
+                            <td>
+                                <a class="table__title" href="{{ \App\Support\AlbumHome::url($album) }}">{{ $album->title }}</a>
+                                @if (\App\Support\AlbumHome::isScreen($album))
+                                    <a class="link small table__add" href="{{ route('app.albums.show', ['album' => $album->id]) }}">{{ __('ftdsk.albums.screen.add') }}</a>
+                                @endif
+                            </td>
                             <td class="muted">{{ ($album->shot_on ?? $album->created_at)?->format('Y-m-d') }}</td>
                             <td>
                                 @if ($album->photos_uploading > 0)

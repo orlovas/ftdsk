@@ -11,7 +11,9 @@ use App\Support\BlockedText;
 use App\Support\DisplayTime;
 use App\Support\MarkedPhotos;
 use App\Support\PhotoOrder;
+use App\Support\RawLink;
 use App\Support\Sections;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -45,6 +47,8 @@ final class AlbumScreen
 
         $share = $this->shares->of($album);
         $open = $album->blocked_at === null;
+        // Svečias neįeis (uždaryta, nepaskelbta, užblokuota ar nėra ko rodyti) – nei nuorodos „kaip svečias“, nei teksto klientui.
+        $enters = $open && $album->published_at !== null && $share['message'] !== null && $tiles->isNotEmpty();
 
         return [
             'album' => $album,
@@ -52,11 +56,14 @@ final class AlbumScreen
             'rowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
             'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
+            'clientText' => $enters ? $share['message'] : null,
+            'ask' => __('guests.ask.'.$album->guest_email_ask->value),
+            'cover' => $this->cover($album),
+            'rawUrl' => RawLink::of($album, $album->account),
+            'rawCount' => $album->rawFiles()->whereNull('deleted_at')->whereNotNull('uploaded_at')->count(),
             'status' => $this->status($album, $share['state']),
             'blocked' => BlockedText::owner($album),
-            // Svečias neįeis (uždaryta, nepaskelbta, užblokuota ar nėra ko rodyti) – nuorodos „kaip svečias“ nėra.
-            'guestUrl' => $open && $album->published_at !== null && $share['message'] !== null && $tiles->isNotEmpty()
-                ? $share['url'] : null,
+            'guestUrl' => $enters ? $share['url'] : null,
             'uploadUrl' => $open ? route('app.albums.show', ['album' => $album->id]) : null,
             'total' => $tiles->count(),
             // Skyriai rodoma tvarka; „Be skyriaus“ – tik kai yra ir tikrų skyrių.
@@ -82,6 +89,15 @@ final class AlbumScreen
                 ->map(fn (Collection $group, int|string $name) => ['name' => (string) $name, 'tiles' => $group->values()->all()])
                 ->values()->all(),
         ];
+    }
+
+    /** @return array{name: string, thumb: string}|null */
+    private function cover(Album $album): ?array
+    {
+        $photo = Album::coversOf(new EloquentCollection([$album]))->get($album->id);
+
+        return $photo === null ? null
+            : ['name' => basename($photo->original_name), 'thumb' => $this->previews->url($photo->variantKey('thumb'))];
     }
 
     /** Galerijos būsena žodžiais, po jos – kiek nuotraukų dar ruošiama ir kiek neapdorota. */

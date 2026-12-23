@@ -17,6 +17,7 @@ use App\Storage\OriginalStore;
 use App\Storage\OriginalStoreUnavailable;
 use App\Support\BlockedText;
 use App\Support\Limits;
+use App\Support\RawLink;
 use App\Uploads\DeclaredFile;
 use App\Uploads\StoredContent;
 use App\Uploads\Verdict;
@@ -154,9 +155,7 @@ class UploadController extends Controller
             'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
             'deleteUrl' => $album === null ? null : route('app.albums.delete', ['album' => $album->id]),
             'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
-            // RAW: tik ftdsk+, o pasibaigus planui – kol dar yra failų.
-            'rawUrl' => $album !== null && ($accountLimits->rawQuotaBytes() > 0 || $album->rawFiles()->whereNull('purged_at')->exists())
-                ? route('app.albums.raw', ['album' => $album->id]) : null,
+            'rawUrl' => $album === null ? null : RawLink::of($album, CurrentDevice::of($request)->account),
             'blocked' => BlockedText::owner($album),
             // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [

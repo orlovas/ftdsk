@@ -373,6 +373,11 @@ return [
             'choosing' => 'Still choosing',
             'marked_by' => 'Marked by :email',
             'guest_empty' => 'This guest has not marked anything yet.',
+            'settings' => 'Settings',
+            'change' => 'Change',
+            'show' => 'Show',
+            'raw_none' => 'Nothing uploaded',
+            'raw_count' => 'Uploaded: :count',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [

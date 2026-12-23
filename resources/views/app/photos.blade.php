@@ -125,5 +125,68 @@
                 @endif
             </div>
         </div>
+
+        <aside class="album__settings" aria-labelledby="album-settings">
+            <h2 class="album__settings-title" id="album-settings">{{ __('ftdsk.albums.screen.settings') }}</h2>
+            <dl class="album__rows">
+                <div class="album__row">
+                    <dt class="muted small">{{ __('ftdsk.albums.column.access') }}</dt>
+                    <dd>{{ $access }}</dd>
+                    <dd><a class="link small" href="{{ route('app.albums.access', ['album' => $album->id]) }}">{{ __('ftdsk.albums.screen.change') }}</a></dd>
+                </div>
+                <div class="album__row">
+                    <dt class="muted small">{{ __('pin.title') }}</dt>
+                    <dd>{{ $album->download_pin_encrypted ?? __('pin.off') }}</dd>
+                    <dd><a class="link small" href="{{ route('app.albums.access', ['album' => $album->id]) }}#pin">{{ __('ftdsk.albums.screen.change') }}</a></dd>
+                </div>
+                @if ($clientText !== null)
+                    <div class="album__row">
+                        <dt class="muted small">{{ __('ftdsk.share.client_text') }}</dt>
+                        <dd class="album__wrap">
+                            <details>
+                                <summary class="link small">{{ __('ftdsk.albums.screen.show') }}</summary>
+                                <textarea class="field" id="album-message" rows="6" readonly aria-label="{{ __('ftdsk.share.client_text') }}">{{ $clientText }}</textarea>
+                            </details>
+                        </dd>
+                    </div>
+                @endif
+                <div class="album__row">
+                    <dt class="muted small">{{ __('guests.ask.title') }}</dt>
+                    <dd>{{ $ask }}</dd>
+                    <dd><a class="link small" href="{{ route('app.albums.guests', ['album' => $album->id]) }}">{{ __('ftdsk.albums.screen.change') }}</a></dd>
+                </div>
+                <div class="album__row">
+                    <dt class="muted small">{{ __('ftdsk.albums.column.cover') }}</dt>
+                    <dd class="album__cover">
+                        @if ($cover !== null)
+                            <img src="{{ $cover['thumb'] }}" alt="">
+                            <span class="small">{{ $cover['name'] }}</span>
+                        @endif
+                    </dd>
+                    <dd><a class="link small" href="{{ route('app.albums.cover', ['album' => $album->id]) }}">{{ __('ftdsk.albums.screen.change') }}</a></dd>
+                </div>
+                @if ($rawUrl !== null)
+                    <div class="album__row">
+                        <dt class="muted small">{{ __('ftdsk.raw.link') }}</dt>
+                        <dd>{{ $rawCount === 0 ? __('ftdsk.albums.screen.raw_none') : __('ftdsk.albums.screen.raw_count', ['count' => $rawCount]) }}</dd>
+                        <dd><a class="link small" href="{{ $rawUrl }}">{{ __('ftdsk.albums.screen.change') }}</a></dd>
+                    </div>
+                @endif
+            </dl>
+            <ul class="album__links">
+                @if ($guestUrl !== null)
+                    <li class="album__narrow"><a class="link" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a></li>
+                @endif
+                @if ($sections !== [])
+                    <li class="album__narrow"><a class="link" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a></li>
+                @endif
+                <li><a class="link" href="{{ route('app.albums.details', ['album' => $album->id]) }}">{{ __('ftdsk.albums.details.title') }}</a></li>
+                <li><a class="link" href="{{ route('app.albums.delete', ['album' => $album->id]) }}">{{ __('ftdsk.albums.trash.delete_album') }}</a></li>
+            </ul>
+            <div class="album__theme">
+                <span class="muted small">{{ __('ftdsk.theme.label') }}</span>
+                @include('partials.theme')
+            </div>
+        </aside>
     </div>
 @endsection
