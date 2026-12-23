@@ -8,6 +8,7 @@ use App\Support\DownloadPinScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,7 @@ final class GalleryPinController extends GalleryController
         $back = GalleryLinks::route('gallery.show', $address);
         $wantsZip = Str::before($this->intended($request, $back), '?') === GalleryLinks::route('gallery.zip', $address);
 
-        return $this->noindex(response()->view('gallery.pin', [
+        return $this->guestPage($album, response()->view('gallery.pin', [
             'album' => $album,
             'action' => GalleryLinks::route('gallery.pin.check', $address),
             'back' => $back,
@@ -56,7 +57,14 @@ final class GalleryPinController extends GalleryController
         $form = GalleryLinks::route('gallery.pin', ['photographer' => $photographer, 'gallery' => $album->slug]);
         $limit = 'download-pin:'.$album->id.'|'.$guests->network((string) $request->ip(), (int) config('ftdsk.download_pin.ipv6_prefix'));
 
-        if (RateLimiter::hit($limit, (int) config('ftdsk.download_pin.decay_seconds')) > (int) config('ftdsk.download_pin.max_attempts')) {
+        $attempts = RateLimiter::hit($limit, (int) config('ftdsk.download_pin.decay_seconds'));
+        $maxAttempts = (int) config('ftdsk.download_pin.max_attempts');
+
+        if ($attempts > $maxAttempts) {
+            if ($attempts === $maxAttempts + 1) {
+                Log::warning('access.gallery_pin_limit', ['album' => $album->id]);
+            }
+
             return $this->rejected($request, $form, 'pin_too_many', (string) __('ftdsk.gallery.pin.too_many', ['minutes' => LimitWait::minutes($limit)]), 429, RateLimiter::availableIn($limit));
         }
 
@@ -64,6 +72,8 @@ final class GalleryPinController extends GalleryController
         $pin = $request->post('pin');
 
         if (! is_string($pin) || ! $guests->unlockDownloads($album, $request->session(), $pin)) {
+            Log::warning('access.gallery_pin_wrong', ['album' => $album->id]);
+
             return $this->rejected($request, $form, 'pin_wrong', (string) __('ftdsk.gallery.pin.wrong'), 422);
         }
 

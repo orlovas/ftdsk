@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AccessMode;
 use App\Enums\GuestAccess;
 use App\Enums\ZipVariant;
 use App\Http\Api\ApiError;
@@ -26,6 +27,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
@@ -49,7 +51,7 @@ class GalleryController extends Controller
         $access = $guests->of($album, $request->session());
 
         if ($access === GuestAccess::Locked) {
-            return $this->noindex(response()->view('gallery.locked', ['album' => $album, 'photographer' => $photographer]));
+            return $this->guestPage($album, response()->view('gallery.locked', ['album' => $album, 'photographer' => $photographer]));
         }
 
         if (! $access->canView()) {
@@ -59,7 +61,7 @@ class GalleryController extends Controller
         $tiles = $this->tiles($album, $photographer, $previews);
         $sorted = Sections::sort($tiles, $album->section_order ?? []);
 
-        return $this->noindex(response()->view('gallery.show', [
+        return $this->guestPage($album, response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
             'author' => $this->author($album->account),
@@ -98,7 +100,7 @@ class GalleryController extends Controller
 
         $tile = $tiles[$index];
 
-        return $this->noindex(response()->view('gallery.photo', [
+        return $this->guestPage($album, response()->view('gallery.photo', [
             'album' => $album,
             'tile' => $tile,
             'number' => $index + 1,
@@ -242,7 +244,7 @@ class GalleryController extends Controller
             'url' => $offered['part'] === null ? null : GalleryLinks::route('gallery.zip.download', $address + ['part' => $offered['part']->id] + $query),
         ], $variant === ZipVariant::Web ? $web : $original);
 
-        return $this->noindex(response()->view('gallery.zip', [
+        return $this->guestPage($album, response()->view('gallery.zip', [
             'album' => $album,
             'parts' => $parts,
             'variant' => $variant,
@@ -340,7 +342,14 @@ class GalleryController extends Controller
         $limit = 'gallery-password:'.$album->id.'|'.$guests->network((string) $request->ip());
         $attempts = RateLimiter::hit($limit, (int) config('ftdsk.gallery_access.decay_seconds'));
 
-        if ($attempts > (int) config('ftdsk.gallery_access.max_attempts')) {
+        $maxAttempts = (int) config('ftdsk.gallery_access.max_attempts');
+
+        if ($attempts > $maxAttempts) {
+            // Tik pirmas dėl ribos atmestas bandymas: perrinkimas matomas, o žurnalas neužtvindomas.
+            if ($attempts === $maxAttempts + 1) {
+                Log::warning('access.gallery_password_limit', ['album' => $album->id]);
+            }
+
             throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.too_many', [
                 'minutes' => LimitWait::minutes($limit),
             ])])->redirectTo($back);
@@ -350,6 +359,11 @@ class GalleryController extends Controller
         $password = $request->post('password');
 
         if (! is_string($password) || ! $guests->unlock($album, $request->session(), $password)) {
+            // Kai galiojančio slaptažodžio nėra (atvira, uždaryta, pasibaigęs laikinas), tai ne spėjimas.
+            if ($guests->acceptsPassword($album)) {
+                Log::warning('access.gallery_password_wrong', ['album' => $album->id]);
+            }
+
             throw ValidationException::withMessages(['password' => __('ftdsk.gallery.locked.wrong')])->redirectTo($back);
         }
 
@@ -393,7 +407,7 @@ class GalleryController extends Controller
 
         $address = ['photographer' => $photographer, 'gallery' => $album->slug];
 
-        return $this->noindex(response()->view('gallery.raw', [
+        return $this->guestPage($album, response()->view('gallery.raw', [
             'album' => $album,
             'download' => RawDownloadScreen::config(
                 GalleryLinks::route('gallery.raw.files', $address),
@@ -537,7 +551,7 @@ class GalleryController extends Controller
             GuestAccess::Locked => $request->routeIs('gallery.photo', 'gallery.zip', 'gallery.raw', 'gallery.sub.photo', 'gallery.sub.zip', 'gallery.sub.raw')
                 ? redirect()->guest(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]))
                 : redirect(GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug])),
-            GuestAccess::Closed => $this->noindex(response()->view('gallery.closed', ['album' => $album], 403)),
+            GuestAccess::Closed => $this->guestPage($album, response()->view('gallery.closed', ['album' => $album], 403)),
             default => abort(403),
         };
     }
@@ -618,6 +632,19 @@ class GalleryController extends Controller
             'section' => Sections::of($photo->original_name),
             'seq' => (int) $photo->uploaded_seq,
         ];
+    }
+
+    /**
+     * Galerijos puslapis (HTML). Kai galerija su slaptažodžiu ar laikinu slaptažodžiu, jo nelaiko nei naršyklė, nei
+     * tarpinė talpykla; atviros galerijos antraštės nekeičiamos.
+     */
+    protected function guestPage(Album $album, BaseResponse $response): BaseResponse
+    {
+        if (in_array($album->access_mode, [AccessMode::Password, AccessMode::Temporary], true)) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
+
+        return $this->noindex($response);
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Http\CurrentDevice;
 use App\Models\Album;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -18,12 +19,12 @@ class EnsureAlbumOwner
     {
         $album = $request->route('album');
 
-        abort_unless(
-            $album instanceof Album
-                && $album->account_id === CurrentDevice::of($request)->account_id
-                && $album->trashed_at === null,
-            404,
-        );
+        if ($album instanceof Album && $album->account_id !== CurrentDevice::of($request)->account_id) {
+            Log::warning('access.album_refused', ['account' => CurrentDevice::of($request)->account_id, 'album' => $album->id]);
+            abort(404);
+        }
+
+        abort_unless($album instanceof Album && $album->trashed_at === null, 404);
 
         return $next($request);
     }

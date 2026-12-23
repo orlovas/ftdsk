@@ -6,6 +6,7 @@ use App\Http\CurrentApiToken;
 use App\Models\Album;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -21,12 +22,12 @@ final class EnsureApiAlbumOwner
     {
         $album = $request->route('album');
 
-        abort_unless(
-            $album instanceof Album
-                && $album->account_id === CurrentApiToken::of($request)->account_id
-                && $album->trashed_at === null,
-            404,
-        );
+        if ($album instanceof Album && $album->account_id !== CurrentApiToken::of($request)->account_id) {
+            Log::warning('access.api_album_refused', ['account' => CurrentApiToken::of($request)->account_id, 'album' => $album->id]);
+            abort(404);
+        }
+
+        abort_unless($album instanceof Album && $album->trashed_at === null, 404);
 
         return $next($request);
     }

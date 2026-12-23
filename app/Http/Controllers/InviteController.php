@@ -10,6 +10,7 @@ use App\Services\InviteActivator;
 use App\Support\InAppBrowser;
 use App\Support\TokenPage;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class InviteController extends Controller
@@ -74,6 +75,8 @@ class InviteController extends Controller
 
         $previous?->revoke();
         $request->session()->regenerate(true);
+        // Paskyra pirmą kartą sukuriama aktyvavimo metu, todėl jos id skaitomas iš naujo.
+        Log::info('access.invite', ['invite' => $invite->id, 'account' => $invite->refresh()->account_id]);
 
         return redirect()
             ->route('app.albums')
