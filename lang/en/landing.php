@@ -148,6 +148,7 @@ return [
             'migrate_text' => 'We will credit up to :months months you have already paid for there and help move your galleries.',
             'invite_title' => 'Got an invite?',
             'invite_text' => 'ftdsk+ is free for you until :date.',
+            'lithuania_only' => 'For now, we only sell ftdsk+ to buyers in Lithuania. The free plan is for everyone.',
         ],
     ],
 
@@ -161,6 +162,7 @@ return [
     'footer' => [
         'company_country' => ':company, Lithuania',
         'terms' => 'Terms',
+        'privacy' => 'Privacy',
         'report' => 'Report',
         'photo_credits' => 'Sample photos from Unsplash: Ruben Mavarez, Pedro Pulido, Ben Atkins, Diogo Ferrer, Leonardo Iribe, Pablo Heimplatz, Priscilla Du Preez, Hana El Zohiry, Mariah Krafft.',
     ],

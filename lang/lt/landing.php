@@ -149,6 +149,7 @@ return [
             'migrate_text' => 'Įskaitysime iki :months mėnesių, kuriuos ten jau apmokėjote, ir padėsime perkelti galerijas.', // RU: Зачтём до :months месяцев, которые вы там уже оплатили, и поможем перенести галереи.
             'invite_title' => 'Gavote kvietimą?', // RU: Получили приглашение?
             'invite_text' => 'ftdsk+ jums nemokamas iki :date.', // RU: ftdsk+ для вас бесплатен до :date.
+            'lithuania_only' => 'Kol kas ftdsk+ parduodame tik pirkėjams Lietuvoje. Nemokamas planas – visiems.', // RU: Пока ftdsk+ продаём только покупателям в Литве. Бесплатный план — всем.
         ],
     ],
 
@@ -162,6 +163,7 @@ return [
     'footer' => [
         'company_country' => ':company, Lietuva', // RU: :company, Литва
         'terms' => 'Taisyklės', // RU: Условия
+        'privacy' => 'Privatumas', // RU: Приватность
         'report' => 'Pranešti', // RU: Сообщить о нарушении
         'photo_credits' => 'Maketo nuotraukos iš Unsplash: Ruben Mavarez, Pedro Pulido, Ben Atkins, Diogo Ferrer, Leonardo Iribe, Pablo Heimplatz, Priscilla Du Preez, Hana El Zohiry, Mariah Krafft.', // RU: Фотографии макета с Unsplash: Ruben Mavarez, Pedro Pulido, Ben Atkins, Diogo Ferrer, Leonardo Iribe, Pablo Heimplatz, Priscilla Du Preez, Hana El Zohiry, Mariah Krafft.
     ],

@@ -18,6 +18,9 @@ class InviteTest extends TestCase
 
         $this->get(route('invite.show', ['token' => $issued['token']]))
             ->assertOk()
+            ->assertSeeInOrder(['href="'.route('legal.terms').'"', 'href="'.route('legal.privacy').'"', '<button'], false)
+            ->assertSeeText('paslaugos sąlygomis ir privatumo politika')
+            ->assertDontSeeText('beta sąlygomis')
             ->assertSee(__('ftdsk.invite.button'));
 
         $this->assertSame(0, DeviceSession::query()->count());

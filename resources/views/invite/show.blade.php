@@ -7,7 +7,7 @@
     <h1 class="title">{{ __('ftdsk.invite.title') }}</h1>
     <p>{{ __('ftdsk.invite.lead') }}</p>
 
-    <p class="muted">{{ __('ftdsk.invite.terms') }} <a class="link" href="{{ route('legal.terms') }}">{{ __('ftdsk.beta_terms.link') }}</a></p>
+    <p class="muted">{{ __('ftdsk.invite.terms') }} <a class="legal__link" href="{{ route('legal.terms') }}" target="_blank" rel="noopener">{{ __('ftdsk.legal.terms_link') }}</a> {{ __('ftdsk.legal.and') }} <a class="legal__link" href="{{ route('legal.privacy') }}" target="_blank" rel="noopener">{{ __('ftdsk.legal.privacy_link') }}</a></p>
 
     <form class="stack stack--tight" method="post" action="{{ route('invite.activate', ['token' => $token]) }}">
         @csrf

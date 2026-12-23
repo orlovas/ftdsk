@@ -681,6 +681,10 @@
     max-width: var(--landing-note-max);
 }
 
+.landing-pricing__note--region {
+    margin-top: var(--space-4);
+}
+
 /* Finalas (L4) */
 
 .landing-final {

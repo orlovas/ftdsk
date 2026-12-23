@@ -36,7 +36,7 @@
         <div>
             <label class="choice__label">
                 <input type="checkbox" name="terms" value="1" @checked(old('terms'))@error('terms') aria-invalid="true" aria-describedby="register-terms-error"@enderror>
-                <span>{{ __('register.terms_before') }} <a class="link" href="{{ route('legal.terms') }}" target="_blank" rel="noopener">{{ __('register.terms_link') }}</a></span>
+                <span>{{ __('register.terms_before') }} <a class="legal__link" href="{{ route('legal.terms') }}" target="_blank" rel="noopener">{{ __('ftdsk.legal.terms_link') }}</a> {{ __('ftdsk.legal.and') }} <a class="legal__link" href="{{ route('legal.privacy') }}" target="_blank" rel="noopener">{{ __('ftdsk.legal.privacy_link') }}</a></span>
             </label>
             @error('terms')
                 <p class="error" id="register-terms-error" role="alert">{{ $message }}</p>

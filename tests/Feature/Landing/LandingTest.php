@@ -56,10 +56,15 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'lt').'</a>',
+                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('legal.terms').'#4">'.__('landing.footer.terms', [], 'lt').'</a>',
                 __('landing.hero.lead', [], 'lt'),
+                'id="kainos"',
+                __('landing.hero.unlimited_note', [], 'lt').' <a href="'.route('legal.terms').'#4">'.__('landing.footer.terms', [], 'lt').'</a>',
+                __('landing.pricing.notes.lithuania_only', [], 'lt'),
+                '</section>',
                 '<footer',
-                'href="'.route('legal.terms').'"',
+                '<a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'lt').'</a>',
+                '<a href="'.route('legal.privacy').'">'.__('landing.footer.privacy', [], 'lt').'</a>',
                 '</footer>',
             ], false)
             ->assertSee('href="'.route('home.en').'"', false)
@@ -69,7 +74,6 @@ class LandingTest extends TestCase
             ->assertSee('mailto:hello@jodians.com', false)
             ->assertSeeText('MB Jodian')
             ->assertDontSee('tel:', false)
-            ->assertDontSee('Privatumas')
             ->assertDontSee('security@ftd.sk')
             ->assertDontSee('fonts.googleapis.com', false);
         $this->assertOnlyTheThemeScriptAndSwitch((string) $response->getContent());
@@ -96,10 +100,15 @@ class LandingTest extends TestCase
             ->assertSeeText('15 GB')
             ->assertSeeInOrder([
                 '<h1',
-                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'en').'</a>',
+                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('legal.terms').'#4">'.__('landing.footer.terms', [], 'en').'</a>',
                 __('landing.hero.lead', [], 'en'),
+                'id="kainos"',
+                __('landing.hero.unlimited_note', [], 'en').' <a href="'.route('legal.terms').'#4">'.__('landing.footer.terms', [], 'en').'</a>',
+                __('landing.pricing.notes.lithuania_only', [], 'en'),
+                '</section>',
                 '<footer',
-                'href="'.route('legal.terms').'"',
+                '<a href="'.route('legal.terms').'">'.__('landing.footer.terms', [], 'en').'</a>',
+                '<a href="'.route('legal.privacy').'">'.__('landing.footer.privacy', [], 'en').'</a>',
                 '</footer>',
             ], false)
             ->assertSee('href="'.route('home').'"', false)
