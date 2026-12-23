@@ -351,7 +351,8 @@
 
     function trapTab(dialog, e) {
         if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return;
-        var items = Array.prototype.filter.call(dialog.querySelectorAll('input:not([type="hidden"]), button, a[href]'), function (n) { return !n.hidden && !n.disabled; });
+        // Pagal tai, kas matoma: nuoroda po el. pašto lauku dingsta kartu su savo bloku, pati hidden neturi.
+        var items = Array.prototype.filter.call(dialog.querySelectorAll('input:not([type="hidden"]), button, a[href]'), function (n) { return !n.disabled && n.getClientRects().length > 0; });
         if (!items.length) return;
         var first = items[0], last = items[items.length - 1];
         if (e.shiftKey && (e.target === first || e.target === dialog)) { e.preventDefault(); last.focus(); }

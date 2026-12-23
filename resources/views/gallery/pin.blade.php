@@ -23,6 +23,6 @@
         </form>
     </main>
     <footer class="gallery__footer">
-        @include('gallery.partials.locale')
+        @include('gallery.partials.bottom', ['report' => false])
     </footer>
 @endsection
