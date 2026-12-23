@@ -1,6 +1,6 @@
 /*
  * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css ir favorites.js, tikras CSP,
- * tas pats žymėjimas kaip šablone. Tikrina telefono išdėstymą.
+ * tas pats žymėjimas kaip šablone. Tikrina tris išdėstymus (telefonas stačiai ir gulsčiai, kompiuteris).
  *
  *   CHROME=/kelias/iki/chrome node photo.mjs        (SHOTS=/aplankas – išsaugo ekrano nuotraukas)
  */
@@ -19,7 +19,7 @@ const TEXTS = {
     mark: 'Pažymėti nuotrauką :number', email_title: 'Tavo el. paštas', email_lead: 'Įrašyk el. paštą.', change: ':email · Keisti', gone: 'Nebėra.',
     expired: 'Paseno.', reload: 'Atnaujinti', wait: 'Palauk :seconds s.', failed: 'Nepavyko išsaugoti. Bandyk dar kartą.', counter: ':count / :limit', submitted_short: 'Pateikta',
 };
-const VIEWS = { portrait: [390, 844] };
+const VIEWS = { portrait: [390, 844], landscape: [844, 390], desktop: [1440, 900] };
 
 function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false, last = false }) {
     const [width, height] = ratio < 1 ? [4000, 6000] : [6000, 4000];
@@ -147,6 +147,27 @@ export async function photoChecks(browser) {
                 check(Math.abs(middle(c.report) - m.width / 2) < 2 && c.report.top >= c.heart.bottom - 1, '„Pranešti“ ne per vidurį apačioje');
                 check(c.back.top < 60 && c.position.right > m.width - 24, 'viršutinė eilutė ne viršuje');
             });
+
+            await run(`telefonas gulsčiai (kadras ${ratio}): kadras per visą aukštį tarp kolonų`, async ({ open, check }) => {
+                const m = await open('landscape', q, list(false), ['p1']);
+                common(check, m, 'gulsčiai');
+                const c = m.controls;
+                check(Math.abs(m.image.height - Math.min(m.height, (m.width - 256) / ratio)) < 2, 'kadras neišnaudoja vietos');
+                for (const name of ['back', 'prev', 'next', 'report']) check(c[name].right <= 128.5, `${name} ne kairėje kolonoje`);
+                for (const name of ['position', 'heart', 'counter', 'save', 'web']) check(c[name].left >= m.width - 128.5, `${name} ne dešinėje kolonoje`);
+                check(c.web.bottom > m.height - 24 && c.report.bottom > m.height - 24, 'apatiniai valdikliai ne apačioje');
+            });
+
+            await run(`kompiuteris (kadras ${ratio}): juostos 64 px, kadras tarp jų, „Originalas“ – širdelė – „Web size“`, async ({ open, check }) => {
+                const m = await open('desktop', q, list(false), ['p1']);
+                common(check, m, 'kompiuteris');
+                const c = m.controls;
+                check(Math.abs(m.image.top - 64) < 1 && Math.abs(m.image.bottom - (m.height - 64)) < 1, 'kadras ne tarp juostų');
+                check(c.back.bottom <= 64.5 && c.report.bottom <= 64.5 && c.position.bottom <= 64.5, 'viršutinė juosta');
+                for (const name of ['prev', 'save', 'heart', 'web', 'next']) check(c[name].top >= m.height - 64.5, `${name} ne apatinėje juostoje`);
+                check(c.prev.right < c.save.left && c.save.right < c.heart.left && c.counter.right < c.web.left && c.web.right < c.next.left, 'apatinės juostos tvarka');
+                check(Math.abs(middle({ left: c.save.left, right: c.web.right }) - m.width / 2) < 24, 'atsisiuntimai ne centre');
+            });
         }
 
         await run('be atsisiuntimo (laikinas slaptažodis) – širdelė per vidurį; be širdelių – atsisiuntimai per vidurį', async ({ open, check }) => {
@@ -157,6 +178,26 @@ export async function photoChecks(browser) {
             common(check, m, 'be širdelių');
             check(Math.abs(middle({ left: m.controls.save.left, right: m.controls.web.right }) - m.width / 2) < 3, 'atsisiuntimai ne per vidurį');
         });
+
+        for (const view of ['landscape', 'desktop']) {
+            await run(`${view}: būsenos (pateikta, be atsisiuntimo, be širdelių, klaidos pranešimas) nieko neuždengia`, async ({ page, open, check }) => {
+                const m = await open(view, '', list(true), ['p1']);
+                common(check, m, 'pateikta');
+                check(m.controls.submitted.top >= m.controls.counter.bottom - 1, '„Pateikta“ ne po skaitikliu');
+                common(check, await open(view, 'download=0', list(false)), 'be atsisiuntimo');
+                common(check, await open(view, 'marks=0'), 'be širdelių');
+                await open(view, '', list(false));
+                await page.evaluate(() => {
+                    document.getElementById('favorites-bar').hidden = false;
+                    const status = document.getElementById('favorites-status');
+                    status.hidden = false;
+                    status.textContent = 'Puslapis paseno. Atnaujink jį, kad galėtum žymėti toliau.';
+                    document.getElementById('favorites-reload').hidden = false;
+                });
+                common(check, await page.evaluate(measure), 'pranešimas');
+                check(await page.$eval('#favorites-bar', (e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'), 'pranešimas be pagrindo');
+            });
+        }
 
         for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) {
             await run(`siauras telefonas ${width}: ilga paruošimo eilutė ir klaidos pranešimas nieko neišstumia`, async ({ page, open, check }) => {
