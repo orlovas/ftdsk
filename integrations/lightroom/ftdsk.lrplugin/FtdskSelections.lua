@@ -9,18 +9,23 @@ local WRITE_TIMEOUT, MAX_NAMESAKES = { timeout = 30 }, 99
 
 -- Galleries published from this catalog. `members` holds local ids, to recognise the one the photographer is looking at.
 local function publishedGalleries(catalog)
-    local list = {}
+    local list, byAlbum = {}, {}
     for _, service in ipairs(catalog:getPublishServices(_PLUGIN.id)) do
         local settings = service:getPublishSettings()
         local function add(source, collections)
             local albumId = FtdskApi.parseRemoteId(source:getRemoteId())
             if not albumId then return end
-            local members = { [source.localIdentifier] = true }
-            for _, c in ipairs(collections) do members[c.localIdentifier] = true end
-            list[#list + 1] = { id = albumId, title = source:getName(), settings = settings, collections = collections, members = members }
+            local g = byAlbum[albumId]
+            if not g then
+                g = { id = albumId, title = source:getName(), settings = settings, collections = {}, members = {} }
+                byAlbum[albumId], list[#list + 1] = g, g
+            end
+            g.members[source.localIdentifier] = true
+            for _, c in ipairs(collections) do g.collections[#g.collections + 1], g.members[c.localIdentifier] = c, true end
         end
-        for _, c in ipairs(service:getChildCollections()) do add(c, { c }) end
+        -- Sets first: a section dragged out of its set belongs to the set's gallery and must not name it.
         for _, set in ipairs(service:getChildCollectionSets()) do add(set, set:getChildCollections()) end
+        for _, c in ipairs(service:getChildCollections()) do add(c, { c }) end
     end
     return list
 end
@@ -73,14 +78,33 @@ local function photosByStem(catalog, wanted)
     return found
 end
 
-local function matchPhotos(catalog, gallery, selections)
-    local published, wanted, guests = {}, {}, {}
-    for _, c in ipairs(gallery.collections) do
-        for _, p in ipairs(c:getPublishedPhotos()) do
-            local id = p:getRemoteId()
-            if id then published[id] = p:getPhoto() end
+-- Remote photo id → photo. The other galleries are read only when this one does not know every id: a section can be
+-- dragged to another set, and the name is a fallback for photos that were never published from this catalog.
+local function photosByRemoteId(galleries, gallery, selections)
+    local published = {}
+    local function read(g)
+        for _, c in ipairs(g.collections) do
+            for _, p in ipairs(c:getPublishedPhotos()) do
+                local id = p:getRemoteId()
+                if id then published[id] = p:getPhoto() end
+            end
         end
     end
+    local function complete()
+        for _, s in ipairs(selections) do
+            for _, p in ipairs(s.photos) do if not published[p.id] then return false end end
+        end
+        return true
+    end
+    read(gallery)
+    if not complete() then
+        for _, g in ipairs(galleries) do if g ~= gallery then read(g) end end
+    end
+    return published
+end
+
+local function matchPhotos(catalog, galleries, gallery, selections)
+    local published, wanted, guests = photosByRemoteId(galleries, gallery, selections), {}, {}
     for _, s in ipairs(selections) do
         for _, p in ipairs(s.photos) do
             local key = stem(p.name)
@@ -104,49 +128,67 @@ local function matchPhotos(catalog, gallery, selections)
     return guests
 end
 
-local function requireWritten(status)
-    if status ~= 'executed' then LrErrors.throwUserError('Lightroom is busy with another task. Try again in a moment.') end
+-- Every ordinary collection by local id, and the top-level ones by name.
+local function ordinaryCollections(catalog)
+    local byId, byName = {}, {}
+    local function walk(parent)
+        for _, c in ipairs(parent:getChildCollections()) do
+            byId[c.localIdentifier] = c
+            if parent == catalog then byName[c:getName()] = c end
+        end
+        for _, set in ipairs(parent:getChildCollectionSets()) do walk(set) end
+    end
+    walk(catalog)
+    return byId, byName
 end
 
 -- A collection with the same name that is not bound to this guest is the photographer's or another gallery's: never reuse it.
-local function createCollection(catalog, name)
+local function createCollection(catalog, base)
     for n = 1, MAX_NAMESAKES do
-        local collection = catalog:createCollection(n == 1 and name or string.format('%s (%d)', name, n), nil, false)
-        if collection then return collection end
+        local name = n == 1 and base or string.format('%s (%d)', base, n)
+        local collection = catalog:createCollection(name, nil, false)
+        if collection then return collection, name end
     end
-    LrErrors.throwUserError('Could not create the collection "' .. name .. '".')
+    LrErrors.throwUserError('Could not create the collection "' .. base .. '".')
 end
 
 local function saveCollections(catalog, gallery, guests)
+    local byId, byName = ordinaryCollections(catalog)
     local created = {}
     for _, g in ipairs(guests) do
         -- Bound to gallery and email: a guest removed on ftdsk comes back with a new guest_id.
         g.key = 'guest_' .. FtdskSha256.hex(gallery.id .. '/' .. g.email)
-        local localId = tonumber(catalog:getPropertyForPlugin(_PLUGIN, g.key))
-        g.collection = localId and catalog:getCollectionByLocalIdentifier(localId) or nil
+        local bound = catalog:getPropertyForPlugin(_PLUGIN, g.key)
+        if bound then g.collection = byId[tonumber(bound)] or byName[bound] end
     end
-    requireWritten(catalog:withWriteAccessDo('ftdsk guest selections', function()
+    local status = catalog:withWriteAccessDo('ftdsk guest selections', function()
         for _, g in ipairs(guests) do
             if g.collection then
                 g.collection:removeAllPhotos()
             elseif #g.photos > 0 then
-                g.collection = createCollection(catalog, table.concat({ 'ftdsk', gallery.title, g.email }, ' · '))
+                local name
+                g.collection, name = createCollection(catalog, table.concat({ 'ftdsk', gallery.title, g.email }, ' · '))
+                -- The id of a new collection is readable only after this gate. Until then it is bound by name, in the same
+                -- transaction, so an interruption cannot leave a collection that the next run would not recognise.
+                catalog:setPropertyForPlugin(_PLUGIN, g.key, name)
                 created[#created + 1] = g
             end
             if #g.photos > 0 then g.collection:addPhotos(g.photos) end
         end
-    end, WRITE_TIMEOUT))
+    end, WRITE_TIMEOUT)
+    if status ~= 'executed' then LrErrors.throwUserError('Lightroom is busy with another task. Try again in a moment.') end
     if #created == 0 then return end
-    -- A new collection has no localIdentifier until the gate above returns.
-    requireWritten(catalog:withPrivateWriteAccessDo(function()
+    -- The id also survives renaming. If this gate does not open, the binding by name stays and the next run works.
+    catalog:withPrivateWriteAccessDo(function()
         for _, g in ipairs(created) do catalog:setPropertyForPlugin(_PLUGIN, g.key, g.collection.localIdentifier) end
-    end, WRITE_TIMEOUT))
+    end, WRITE_TIMEOUT)
 end
 
-local function report(gallery, guests)
+local function report(guests)
     local lines = {}
     for _, g in ipairs(guests) do
         lines[#lines + 1] = string.format('%s: %d photo(s)%s', g.email, #g.photos, g.submitted and ', submitted' or '')
+        if g.collection then lines[#lines + 1] = 'Collection: ' .. g.collection:getName() end
         if #g.missing > 0 then
             lines[#lines + 1] = string.format('Not found in this catalog, or several photos share the name (%d):\n%s',
                 #g.missing, table.concat(g.missing, '\n'))
@@ -156,9 +198,9 @@ local function report(gallery, guests)
     LrDialogs.presentModalDialog({
         title = 'ftdsk: Guest Selections',
         cancelVerb = '< exclude >',
-        contents = f:column {
-            f:static_text { title = string.format('Look for "ftdsk · %s" in the Collections panel.', gallery.title), width_in_chars = 50, height_in_lines = -1 },
-            f:scrolled_view { width = 450, height = 250, f:static_text { title = table.concat(lines, '\n\n'), width_in_chars = 45, height_in_lines = -1 } },
+        contents = f:scrolled_view {
+            width = 450, height = 250,
+            f:static_text { title = table.concat(lines, '\n\n'), width_in_chars = 45, height_in_lines = -1 },
         },
     })
 end
@@ -181,11 +223,11 @@ function M.run()
             LrDialogs.message('ftdsk: Guest Selections', 'No guest of this gallery has a list yet.', 'info')
             return
         end
-        local guests = matchPhotos(catalog, gallery, res.selections)
+        local guests = matchPhotos(catalog, galleries, gallery, res.selections)
         if progress:isCanceled() then return end
         saveCollections(catalog, gallery, guests)
         progress:done()
-        report(gallery, guests)
+        report(guests)
     end)
 end
 

@@ -5,7 +5,7 @@ local Json = require('FtdskJson')
 -- Catalog that keeps the SDK rules the plugin depends on: writes only inside a gate, a new collection has no
 -- localIdentifier until its gate returns, an error rolls the gate back, a taken name gives nil.
 local function fakeCatalog(opts)
-    local cat = { photos = opts.photos or {}, props = {}, collections = {}, gates = 0, nameLookups = 0, nextId = 100, active = opts.active or {} }
+    local cat = { photos = opts.photos or {}, props = {}, collections = {}, gates = 0, nameLookups = 0, sets = {}, nextId = 100, active = opts.active or {} }
     local gate = nil
     local function needGate(what) if not gate then error(what .. ' outside a write gate') end end
 
@@ -26,22 +26,23 @@ local function fakeCatalog(opts)
     function cat.named(name) for _, c in ipairs(cat.collections) do if c.name == name then return c end end end
     function cat.remove(col) for i, c in ipairs(cat.collections) do if c == col then table.remove(cat.collections, i) end end end
 
-    local function run(fn)
-        if opts.busy then return 'aborted' end
-        local before, items = { unpack(cat.collections) }, {}
+    local function run(fn, busy)
+        if busy then return 'aborted' end
+        local before, items, props = { unpack(cat.collections) }, {}, {}
+        for k, v in pairs(cat.props) do props[k] = v end
         for _, c in ipairs(before) do items[c] = c.items end
         gate, cat.gates = {}, cat.gates + 1
         local ok, err = pcall(fn)
         gate = nil
         if not ok then
-            cat.collections = before
+            cat.collections, cat.props = before, props
             for c, list in pairs(items) do c.items = list end
             error(err, 0)
         end
         return 'executed'
     end
-    function cat:withWriteAccessDo(_, fn, timeout) T.assertNotNil(timeout.timeout); return run(fn) end
-    function cat:withPrivateWriteAccessDo(fn, timeout) T.assertNotNil(timeout.timeout); return run(fn) end
+    function cat:withWriteAccessDo(_, fn, timeout) T.assertNotNil(timeout.timeout); return run(fn, opts.busy) end
+    function cat:withPrivateWriteAccessDo(fn, timeout) T.assertNotNil(timeout.timeout); return run(fn, cat.privateBusy) end
     function cat:createCollection(name, parent, canReturnPrior)
         needGate('createCollection')
         T.assertNil(parent)
@@ -52,9 +53,8 @@ local function fakeCatalog(opts)
         cat.collections[#cat.collections + 1] = c
         return c
     end
-    function cat:getCollectionByLocalIdentifier(id)
-        for _, c in ipairs(cat.collections) do if c.localIdentifier == id then return c end end
-    end
+    function cat:getChildCollections() return cat.collections end
+    function cat:getChildCollectionSets() return cat.sets end
     function cat:setPropertyForPlugin(plugin, key, value) needGate('setPropertyForPlugin'); T.assertEqual(plugin, _PLUGIN); cat.props[key] = tostring(value) end
     function cat:getPropertyForPlugin(_, key) return cat.props[key] end
     function cat:getAllPhotos() cat.nameLookups = cat.nameLookups + 1; return cat.photos end
@@ -94,9 +94,9 @@ end
 local function set(name, remoteId, children)
     return source('LrPublishedCollectionSet', name, remoteId, { getChildCollections = function() return children end })
 end
-local function service(collections, sets)
+local function service(collections, sets, language)
     return {
-        getPublishSettings = function() return { serverUrl = 'http://localhost:8000', language = 'lt' } end,
+        getPublishSettings = function() return { serverUrl = 'http://localhost:8000', language = language or 'en' } end,
         getChildCollections = function() return collections or {} end,
         getChildCollectionSets = function() return sets or {} end,
     }
@@ -111,7 +111,7 @@ end
 -- Runs the menu command. `selections` is what the server answers; `press` is the button in the gallery dialog.
 local function runMenu(catalog, selections, opts)
     opts = opts or {}
-    local seen = { dialogs = {}, errors = {}, chooser = nil }
+    local seen = { dialogs = {}, errors = {}, chooser = nil, errorDialogs = 0 }
     local state = Mock.setup({ onRequest = function(method, url)
         T.assertEqual(method, 'GET')
         if opts.response then return opts.response(url) end
@@ -128,7 +128,7 @@ local function runMenu(catalog, selections, opts)
         LrProgressScope = function() return { isCanceled = function() return opts.cancel or false end, done = function() end } end,
         LrDialogs = {
             message = function(title, info) state.dialogs[#state.dialogs + 1] = { title = title, message = info } end,
-            attachErrorDialogToFunctionContext = function() end,
+            attachErrorDialogToFunctionContext = function() seen.errorDialogs = seen.errorDialogs + 1 end,
             presentModalDialog = function(args)
                 seen.dialogs[#seen.dialogs + 1] = args
                 if not seen.chooser then
@@ -151,7 +151,7 @@ local function runMenu(catalog, selections, opts)
     if not opts.noToken then require('FtdskTransport').storeToken('http://localhost:8000', 'tok-sel') end
     require('FtdskSelectionsMenu')
     seen.state = state
-    seen.report = seen.dialogs[2] and seen.dialogs[2].contents[2][1].title or nil
+    seen.report = seen.dialogs[2] and seen.dialogs[2].contents[1].title or nil
     return seen
 end
 
@@ -210,6 +210,26 @@ local tests = {
         end,
     },
     {
+        name = 'a collection moved into a set is still found; one interrupted before its id was saved is not duplicated',
+        fn = function()
+            local a, b = photo(1, 'A.CR3'), photo(2, 'B.CR3')
+            local cat = fakeCatalog({ services = { service({ collection('Wedding', 'alb1', { { '01A', a }, { '01B', b } }) }) } })
+            cat.privateBusy = true
+            T.assertEqual(#runMenu(cat, { guest('ieva@example.com', { { '01A', 'A.jpg' } }) }).errors, 0)
+            cat.privateBusy = false
+            runMenu(cat, { guest('ieva@example.com', { { '01B', 'B.jpg' } }), guest('jonas@example.com', { { '01A', 'A.jpg' } }) })
+            T.assertEqual(#cat.collections, 2)
+            T.assertEqual(ids(cat.named('ftdsk · Wedding · ieva@example.com')), '2')
+
+            local moved = cat.named('ftdsk · Wedding · jonas@example.com')
+            cat.remove(moved)
+            cat.sets = { { getChildCollections = function() return { moved } end, getChildCollectionSets = function() return {} end } }
+            runMenu(cat, { guest('jonas@example.com', { { '01B', 'B.jpg' } }) })
+            T.assertEqual(ids(moved), '2')
+            T.assertEqual(#cat.collections, 1)
+        end,
+    },
+    {
         name = 'a deleted collection is created again',
         fn = function()
             local a = photo(1, 'A.CR3')
@@ -236,14 +256,15 @@ local tests = {
         name = 'a collection with the same name that is not ours is never touched',
         fn = function()
             local a, own = photo(1, 'A.CR3'), photo(7, 'own.CR3')
-            local first, second = collection('Wedding', 'alb1', { { '01A', a } }), collection('Wedding', 'alb2', { { '01X', photo(5, 'X.CR3') } })
-            local cat = fakeCatalog({ services = { service({ first, second }) } })
+            local one, two = collection('Wedding', 'alb1', { { '01A', a } }), collection('Wedding', 'alb2', { { '01X', photo(5, 'X.CR3') } })
+            local cat = fakeCatalog({ services = { service({ one, two }) } })
             local mine = cat.addOwn('ftdsk · Wedding · ieva@example.com', { own })
             runMenu(cat, { guest('ieva@example.com', { { '01A', 'A.jpg' } }) }, { pick = 1 })
-            runMenu(cat, { guest('ieva@example.com', { { '01X', 'X.jpg' } }) }, { pick = 2 })
+            local second = runMenu(cat, { guest('ieva@example.com', { { '01X', 'X.jpg' } }) }, { pick = 2 }).report
             T.assertEqual(ids(mine), '7')
             T.assertEqual(ids(cat.named('ftdsk · Wedding · ieva@example.com (2)')), '1')
             T.assertEqual(ids(cat.named('ftdsk · Wedding · ieva@example.com (3)')), '5')
+            T.assertNotNil(second:find('Collection: ftdsk · Wedding · ieva@example.com (3)', 1, true), 'the report names the real collection')
         end,
     },
     {
@@ -265,6 +286,19 @@ local tests = {
         end,
     },
     {
+        name = 'a section dragged out of its set stays in its gallery, and one dragged to another set is still found by id',
+        fn = function()
+            local a, twin, b = photo(1, 'A.CR3'), photo(2, 'A.JPG'), photo(3, 'B.CR3')
+            local wedding = set('Wedding', 'alb1', { collection('Evening', 'alb1/Evening', {}) })
+            local other = set('Other', 'alb2', { collection('Morning', 'alb1/Morning', { { '01A', a } }) })
+            local cat = fakeCatalog({ photos = { a, twin, b }, services = { service({ collection('Party', 'alb1/Party', { { '01B', b } }) }, { wedding, other }) } })
+            local seen = runMenu(cat, { guest('ieva@example.com', { { '01A', 'Morning/A.jpg' }, { '01B', 'Party/B.jpg' } }) })
+            T.assertEqual(#seen.dialogs[1].contents[1].items, 2)
+            T.assertEqual(ids(cat.named('ftdsk · Wedding · ieva@example.com')), '1,3')
+            T.assertEqual(cat.nameLookups, 0)
+        end,
+    },
+    {
         name = 'one catalog photo published in two sections is added once',
         fn = function()
             local a = photo(1, 'A.CR3')
@@ -280,14 +314,16 @@ local tests = {
             local section = collection('Morning', 'alb2/Morning', {})
             local cat = fakeCatalog({
                 active = { 'kAllPhotos', section },
-                services = { service({ collection('First', 'alb1', {}), collection('Never published', nil, {}) }, { set('Second', 'alb2', { section }) }) },
+                services = { service({}, { set('Zero', 'alb0', {}), set('Second', 'alb2', { section }) }), service({ collection('Never published', nil, {}) }) },
             })
             local seen = runMenu(cat, {}, { press = 'cancel' })
-            T.assertEqual(seen.chooser.index, 2)
             local items = seen.dialogs[1].contents[1].items
             T.assertEqual(#items, 2)
-            T.assertEqual(items[2].title, 'Second')
+            T.assertEqual(items[seen.chooser.index].title, 'Second')
             T.assertEqual(#seen.state.httpCalls, 0, 'cancel asks the server nothing')
+            local first, last = set('First', 'alb1', {}), set('Last', 'alb2', {})
+            local viewingSet = fakeCatalog({ active = { last }, services = { service({}, { first, last }) } })
+            T.assertEqual(runMenu(viewingSet, {}, { press = 'cancel' }).chooser.index, 2)
         end,
     },
     {
@@ -298,7 +334,9 @@ local tests = {
 
             local cat = fakeCatalog({ services = { service({ collection('Wedding', 'alb1', {}) }) } })
             T.assertNotNil(runMenu(cat, {}).state.dialogs[1].message:find('No guest', 1, true))
-            T.assertNotNil(runMenu(cat, {}, { noToken = true }).errors[1]:find('USER_ERROR:Missing ftdsk API token', 1, true))
+            local noToken = runMenu(cat, {}, { noToken = true })
+            T.assertNotNil(noToken.errors[1]:find('USER_ERROR:Missing ftdsk API token', 1, true))
+            T.assertEqual(noToken.errorDialogs, 1, 'without it Lightroom shows no error')
             local refused = runMenu(cat, nil, { response = function() return '{"error":"not_found","message":"No such album."}', { status = 404 } end })
             T.assertNotNil(refused.errors[1]:find('USER_ERROR:Could not get guest selections: No such album.', 1, true))
             T.assertEqual(cat.gates, 0)
