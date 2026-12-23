@@ -40,7 +40,10 @@
             </div>
 
             @if ($refresh !== null)
-                <p role="status">{{ __('ftdsk.gallery.zip.waiting') }}</p>
+                <div class="zip__waiting">
+                    @include('partials.art.zip')
+                    <p role="status">{{ __('ftdsk.gallery.zip.waiting') }}</p>
+                </div>
             @endif
 
             @php($lead = collect($parts)->search(fn (array $part) => $part['url'] !== null))
