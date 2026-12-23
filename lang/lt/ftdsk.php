@@ -220,7 +220,8 @@ return [
 
     'albums' => [
         'title' => 'Albumai',
-        'empty' => 'Albumų dar nėra.',
+        'empty' => 'Pirmasis albumas', // RU: Первый альбом
+        'empty_lead' => 'Įkelk nuotraukas ir nusiųsk klientui nuorodą.', // RU: Загрузи фото и отправь клиенту ссылку.
         'new' => 'Naujas albumas',
         'untitled' => 'Albumas :date',
         'usage' => 'Užimta :used iš :limit.',

@@ -7,15 +7,20 @@
 @endsection
 
 @section('content')
-    <div class="split split--center">
-        <h1 class="title">{{ __('ftdsk.albums.title') }}</h1>
-        <a class="button" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
-    </div>
+    @if ($albums->isNotEmpty())
+        <div class="split split--center">
+            <h1 class="title">{{ __('ftdsk.albums.title') }}</h1>
+            <a class="button" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
+        </div>
+    @endif
 
     @include('app._email')
 
     @if ($albums->isEmpty())
-        <p class="muted">{{ __('ftdsk.albums.empty') }}</p>
+        @include('partials.art.albums')
+        <h1 class="title display-font">{{ __('ftdsk.albums.empty') }}</h1>
+        <p>{{ __('ftdsk.albums.empty_lead') }}</p>
+        <a class="button button--start" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
     @else
         <div class="table-scroll">
             <table class="table">
