@@ -1531,7 +1531,8 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 @keyframes art-slide { from { transform: translateY(28px); } }
 
-/* Kol archyvas ruošiamas, piešinys sukasi be galo: 2,4 s ratas, nuotrauka kas 0,8 s. */
+/* Kol archyvas ruošiamas, piešinys sukasi be galo: 2,4 s ratas, nuotrauka kas 0,8 s. Kitaip nei kituose, be animacijos
+   nuotraukos nematomos; išjungus judesį vieną parodo atskira taisyklė žemiau. */
 .art__drop { opacity: 0; animation: art-drop 2.4s ease-in infinite; }
 .art__drop--2 { animation-delay: 0.8s; }
 .art__drop--3 { animation-delay: 1.6s; }
