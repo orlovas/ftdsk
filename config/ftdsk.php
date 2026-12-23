@@ -733,6 +733,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Programos rolė duomenų bazėje
+    |--------------------------------------------------------------------------
+    |
+    | Serveryje programa jungiasi role be schemos teisių; ją sutvarko ftdsk:database-role, paleidžiama savininko
+    | prisijungimu (compose.prod.yaml paslauga „migrate“). Kitur šių kintamųjų nėra.
+    |
+    */
+
+    'database_role' => [
+        'username' => env('DB_APP_USERNAME'),
+        'password' => env('DB_APP_PASSWORD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Duomenų bazės iškrova
     |--------------------------------------------------------------------------
     |
