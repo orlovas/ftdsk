@@ -22,21 +22,22 @@ class BetaTermsTest extends TestCase
 
     public function test_the_terms_page_shows_every_section(): void
     {
-        $response = $this->get('/salygos')->assertOk()->assertSeeText(__('ftdsk.beta_terms.title'));
+        $response = $this->get('/salygos')->assertOk()->assertSeeText(__('legal.tos.title'));
 
-        // Skyriaus tekste „:report“ – nuoroda į /pranesti (R3), todėl lyginama tik dalis iki jos.
-        foreach ((array) __('ftdsk.beta_terms.sections') as $section) {
-            $response->assertSeeText($section['title'])->assertSeeText(explode(':report', $section['text'])[0]);
+        $sections = (array) __('legal.tos.sections');
+        $this->assertCount(15, $sections);
+
+        foreach ($sections as $section) {
+            $response->assertSee('id="'.$section['number'].'"', false)
+                ->assertSeeText($section['number'].'. '.$section['title']);
         }
-
-        $this->assertCount(9, (array) __('ftdsk.beta_terms.sections'));
     }
 
     public function test_the_terms_say_when_raw_files_are_erased_and_that_there_is_one_copy(): void
     {
         // Terminai tekste turi sutapti su tais, pagal kuriuos programa siunčia laiškus ir trina (Q-122).
         $promise = sprintf(
-            'Pasibaigus ftdsk+, RAW failus saugome %d dienų, perspėję likus %s dienoms; tada juos ištriname.',
+            'RAW failus saugome dar %d dienų, įspėję el. paštu likus %s dienoms, tada juos ištriname',
             config('ftdsk.raw.erase_after_days'),
             implode(' ir ', (array) config('ftdsk.raw.erase_notice_days')),
         );
@@ -44,15 +45,17 @@ class BetaTermsTest extends TestCase
         $this->get('/salygos')
             ->assertOk()
             ->assertSeeText($promise)
-            ->assertSeeText('RAW failų saugome tik vieną kopiją.')
+            ->assertSeeText('RAW failų saugome tik vieną kopiją OVH saugykloje.')
+            ->assertSeeText('kasdien darome duomenų bazės kopiją')
             ->assertDontSeeText('Kitko automatiškai netriname')
-            ->assertDontSeeText('Daugiau nieko automatiškai netriname')
-            ->assertSeeText('kasdienė duomenų bazės kopija. RAW failų saugome tik vieną kopiją.');
+            ->assertDontSeeText('Daugiau nieko automatiškai netriname');
     }
 
     public function test_the_access_log_is_kept_no_longer_than_the_terms_say(): void
     {
-        $this->get('/salygos')->assertOk()->assertSeeText('Serverio žurnalus su IP adresais saugome 30 dienų.');
+        $this->get('/salygos/duomenu-tvarkymas')->assertOk()->assertSeeText('Serverio žurnalai su IP adresais saugomi 30 dienų.');
+        $privacyHtml = (string) $this->get('/privatumas')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('#<tr>\s*<td>Svetainės lankytojų IP adresai serverio žurnaluose</td>.*?<td>30 dienų</td>\s*</tr>#su', $privacyHtml));
 
         // Kas naktį keičiamas failas, laikomas 28 d., diske palieka ne senesnius kaip 30 d. įrašus (Q-130).
         $caddyfile = (string) file_get_contents(base_path('docker/prod/Caddyfile'));
@@ -66,15 +69,16 @@ class BetaTermsTest extends TestCase
 
         $this->get('/salygos')
             ->assertOk()
-            ->assertSee('<a class="link" href="'.route('report').'">ftd.sk/pranesti</a>. Pranešimą išnagrinėjame', false)
-            ->assertSeeText('Paslaugą teikia MB Jodian, Lietuva.')
-            ->assertDontSee('įmonės kodas')
+            ->assertSee('<a class="legal__link" href="'.route('report').'">ftd.sk/pranesti</a>.', false)
+            ->assertSeeText('Paslaugą ftdsk (ftd.sk) teikia MB Jodian')
+            ->assertDontSeeText('123456789')
+            ->assertDontSee(':code')
             ->assertDontSee(':report')
             ->assertDontSee('Reikia gimtakalbio');
 
         config(['ftdsk.landing.company_code' => '123456789']);
 
-        $this->get('/salygos')->assertOk()->assertSeeText('Paslaugą teikia MB Jodian (įmonės kodas 123456789), Lietuva.');
+        $this->get('/salygos')->assertOk()->assertSeeText('MB Jodian, įmonės kodas 123456789');
     }
 
     public function test_the_invite_page_links_to_the_terms_before_the_button(): void
