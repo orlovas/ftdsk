@@ -64,6 +64,22 @@ services:
             retries: 6
             start_period: 60s
 
+    # Vienkartinis išleidimo žingsnis (deploy.sh): migracijos ir programos rolės teisės savininko prisijungimu. Tik ši
+    # paslauga ir postgres gauna savininko slaptažodį (db-owner.env); kitos PHP paslaugos jungiasi role iš .env.
+    # Kai db-owner.env nėra (deploy.sh dar neleistas), savininkas ir programa – tie patys .env duomenys.
+    migrate:
+        <<: *php
+        profiles: [tools]
+        restart: 'no'
+        command: ['sh', '-c', 'php artisan migrate --force --no-ansi && php artisan ftdsk:database-role --no-ansi']
+        environment:
+            DB_USERNAME: ${DB_OWNER_USERNAME:-${DB_USERNAME:?DB_USERNAME}}
+            DB_PASSWORD: ${DB_OWNER_PASSWORD:-${DB_PASSWORD:?DB_PASSWORD}}
+            DB_APP_USERNAME: ${DB_USERNAME}
+            DB_APP_PASSWORD: ${DB_PASSWORD}
+        mem_limit: 512m
+        cpus: 1
+
     # Tvarkaraštis (routes/console.php): šlavėjas, apdorojimo, skelbimo, ZIP, antros kopijos ir iškrovos komandos.
     scheduler:
         <<: *php
@@ -116,8 +132,9 @@ services:
             - -c
             - max_connections=100
         environment:
-            POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME}
-            POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD}
+            # Savininkas (superuser) – tik pirmam bazės sukūrimui; programa juo nesijungia (žr. paslaugą „migrate“).
+            POSTGRES_USER: ${DB_OWNER_USERNAME:-${DB_USERNAME:?DB_USERNAME}}
+            POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:-${DB_PASSWORD:?DB_PASSWORD}}
             POSTGRES_DB: ${DB_DATABASE:?DB_DATABASE}
         volumes:
             - postgres:/var/lib/postgresql/data
