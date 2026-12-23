@@ -19,7 +19,10 @@
     --color-line: #d0d0d0;
     --color-ground: #f3f3f3;
     --color-dark: #0b0b0b;
+    /* Ant juodo arba ant nuotraukos: --color-viewer ir --color-on-dark, abiejose temose vienodi. Puslapio, lango ir
+       laukelio spalvos – --color-bg ir --color-text, jos keičiasi su tema. */
     --color-viewer: #000000;
+    --color-on-dark: #ffffff;
     --color-error: #b3261e;
     --color-heart: #ef4444;
     /* Vienos nuotraukos peržiūra: šešėliai po valdikliais, jų matmenys ir antraeilis tekstas. */
@@ -134,6 +137,19 @@
     --landing-final-title: clamp(30px, 3.8vw, 56px);
     --landing-final-lead-max: 40ch;
     --slideshow-fade: 500ms;
+}
+
+/* Tamsi tema: data-theme ant <html> uždeda scenarijus, be jo puslapis šviesus. */
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-bg: #121212;
+    --color-text: #f2f2f2;
+    --color-muted: #a3a3a3;
+    --color-line: #3a3a3a;
+    --color-ground: #1e1e1e;
+    --color-error: #ff8a80;
+    --color-body: #d6d6d6;
+    --color-subtle: #c4c4c4;
 }
 
 *,
@@ -785,6 +801,8 @@ a {
     z-index: 1;
     width: var(--space-4);
     height: var(--space-4);
+    /* Laukelis guli ant nuotraukos, todėl ir tamsioje temoje lieka šviesus. */
+    color-scheme: light;
 }
 
 .pick[aria-pressed='true']::after,
@@ -792,8 +810,8 @@ a {
     content: '';
     position: absolute;
     inset: 0;
-    border: var(--space-1) solid var(--color-text);
-    outline: var(--line-strong) solid var(--color-bg);
+    border: var(--space-1) solid var(--color-viewer);
+    outline: var(--line-strong) solid var(--color-on-dark);
     outline-offset: calc(-1 * (var(--space-1) + var(--line-strong)));
 }
 
@@ -807,8 +825,8 @@ a {
     padding: var(--space-1) 0;
     text-align: center;
     white-space: nowrap;
-    background: var(--color-text);
-    color: var(--color-bg);
+    background: var(--color-viewer);
+    color: var(--color-on-dark);
     font-size: var(--text-small);
     font-weight: 600;
 }
@@ -1031,7 +1049,7 @@ a {
     display: flex;
     flex-direction: column;
     background: var(--color-viewer);
-    color: var(--color-bg);
+    color: var(--color-on-dark);
 }
 
 /* Rėmas – užklausų konteineris: kadro dydis skaičiuojamas nuo tikro likusio ploto. */
@@ -1106,7 +1124,7 @@ html:has(.viewer) { overscroll-behavior: none; }
     width: var(--viewer-burst);
     height: var(--viewer-burst);
     margin: calc(var(--viewer-burst) / -2) 0 0 calc(var(--viewer-burst) / -2);
-    color: var(--color-bg);
+    color: var(--color-on-dark);
     pointer-events: none;
     animation: viewer-burst ease-out forwards;
 }
@@ -1168,7 +1186,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 .viewer__chrome .link:focus-visible,
 .viewer__chrome .heart:focus-visible {
-    outline: var(--line-strong) solid var(--color-bg);
+    outline: var(--line-strong) solid var(--color-on-dark);
     outline-offset: var(--line-strong);
 }
 
@@ -1397,7 +1415,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 
     .viewer__chrome--sheet .viewer__downloads .viewer__cancel { min-height: var(--touch-min); border: 0; background: none; color: inherit; font: inherit; font-size: var(--text-small); }
 
-    .viewer__chrome--sheet .viewer__downloads .viewer__save.is-ready { padding: 0 var(--space-3); background: var(--color-bg); color: var(--color-viewer); }
+    .viewer__chrome--sheet .viewer__downloads .viewer__save.is-ready { padding: 0 var(--space-3); background: var(--color-on-dark); color: var(--color-viewer); }
 
     .viewer__chrome--sheet .is-ready .viewer__note { display: none; }
 }
@@ -1414,7 +1432,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 .is-slideshow-open { overflow: hidden; }
 .gallery__section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-5) 0 var(--space-3); }
 .gallery__section-head .gallery__section { margin: 0; }
-.slideshow { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-bg); }
+.slideshow { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-on-dark); }
 .slideshow:focus { outline: none; }
 .slideshow__bar { position: relative; z-index: 2; background: var(--landing-overlay-scrim); transition: opacity var(--slideshow-fade) ease; }
 .slideshow--idle .slideshow__bar { opacity: 0; pointer-events: none; }
@@ -1427,23 +1445,23 @@ html:has(.viewer) { overscroll-behavior: none; }
 .slideshow__group, .slideshow__choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .slideshow__group { gap: var(--space-2) var(--space-4); }
 .slideshow__choices .link { color: var(--landing-dark-muted); text-decoration: none; }
-.slideshow__choices .link[aria-pressed='true'] { color: var(--color-bg); text-decoration: underline; }
-.slideshow .link:focus-visible { outline: var(--line-strong) solid var(--color-bg); outline-offset: var(--space-1); }
+.slideshow__choices .link[aria-pressed='true'] { color: var(--color-on-dark); text-decoration: underline; }
+.slideshow .link:focus-visible { outline: var(--line-strong) solid var(--color-on-dark); outline-offset: var(--space-1); }
 
 @media (prefers-reduced-motion: reduce) {
     :root { --slideshow-fade: 0ms; }
 }
 
 /* Svečio širdelės galerijoje (docs/favorites.md). */
-.heart { min-width: var(--touch-min); min-height: var(--touch-min); padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--color-bg); cursor: pointer; }
+.heart { min-width: var(--touch-min); min-height: var(--touch-min); padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--color-on-dark); cursor: pointer; }
 .grid__item .heart { position: absolute; top: var(--space-1); right: var(--space-1); z-index: 2; background: var(--landing-overlay-scrim); }
 .heart__icon { width: var(--heart-icon); height: var(--heart-icon); fill: none; stroke: currentColor; stroke-width: var(--line-strong); }
 .heart[aria-pressed='true'] .heart__icon { fill: var(--color-heart); stroke: var(--color-heart); }
-.heart:focus-visible { outline: var(--line-strong) solid var(--color-text); outline-offset: var(--space-1); }
-.viewer .heart:focus-visible { outline-color: var(--color-bg); }
+.heart:focus-visible { outline: var(--line-strong) solid var(--color-viewer); outline-offset: var(--space-1); }
+.viewer .heart:focus-visible { outline-color: var(--color-on-dark); }
 .favorites__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
 .favorites__status { margin: 0; color: var(--color-error); }
-.viewer .favorites__status { color: var(--color-bg); }
+.viewer .favorites__status { color: var(--color-on-dark); }
 .favorites__email { overflow-wrap: anywhere; text-align: left; }
 .favorites__empty { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
 .favorites__empty p { margin: 0; }
