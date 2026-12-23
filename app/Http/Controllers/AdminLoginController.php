@@ -47,9 +47,10 @@ class AdminLoginController extends Controller
         $code = AdminTotp::codeFrom($request->input('code'));
         // Kaip LoginController: IPv6 skaičiuojamas pagal tinklą, kad ribos neapeitum keisdamas adresą savo /64.
         $ipKey = 'admin-login:ip:'.$networks->loginNetwork($request);
-        $emailKey = hash('sha256', $email);
-        $failuresKey = 'admin-login:failures:'.$emailKey;
-        $lockKey = 'admin-login:locked:'.$emailKey;
+        // Nesėkmės ir užraktas – porai „tinklas + el. paštas“: bandymai iš vieno tinklo neužrakina prisijungimo iš kito.
+        $pairKey = hash('sha256', $networks->network((string) $request->ip()).'|'.$email);
+        $failuresKey = 'admin-login:failures:'.$pairKey;
+        $lockKey = 'admin-login:locked:'.$pairKey;
 
         $ipAttempts = RateLimiter::hit($ipKey, 60);
         $lockoutAfter = (int) config('ftdsk.admin.lockout_after_failures');
@@ -58,12 +59,12 @@ class AdminLoginController extends Controller
         $refused = $ipAttempts > (int) config('ftdsk.admin.login_attempts_per_minute')
             || Cache::has($lockKey);
 
-        $emailAttempts = 0;
+        $pairAttempts = 0;
 
         if (! $refused) {
-            $emailAttempts = RateLimiter::hit($failuresKey, $lockoutSeconds);
+            $pairAttempts = RateLimiter::hit($failuresKey, $lockoutSeconds);
 
-            if ($emailAttempts > $lockoutAfter) {
+            if ($pairAttempts > $lockoutAfter) {
                 Cache::put($lockKey, true, $lockoutSeconds);
                 $refused = true;
             }
@@ -73,7 +74,7 @@ class AdminLoginController extends Controller
             if (! $refused) {
                 $locked = false;
 
-                if ($emailAttempts >= $lockoutAfter) {
+                if ($pairAttempts >= $lockoutAfter) {
                     Cache::put($lockKey, true, $lockoutSeconds);
                     RateLimiter::clear($failuresKey);
                     $locked = true;

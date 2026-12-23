@@ -73,7 +73,7 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/registracija', [RegisterController::class, 'store'])->middleware('throttle:register')->name('register.store');
 });
 
-Route::get('/invite/{token}', [InviteController::class, 'show'])->name('invite.show');
+Route::get('/invite/{token}', [InviteController::class, 'show'])->middleware('throttle:30,1,token-page')->name('invite.show');
 Route::post('/invite/{token}', [InviteController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('invite.activate');
@@ -81,7 +81,7 @@ Route::post('/invite/{token}', [InviteController::class, 'activate'])
 // Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073); užklausų ir laiškų ribos – LoginController::send().
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'send'])->name('login.send');
-Route::get('/login/{token}', [LoginController::class, 'show'])->name('login.show');
+Route::get('/login/{token}', [LoginController::class, 'show'])->middleware('throttle:30,1,token-page')->name('login.show');
 Route::post('/login/{token}', [LoginController::class, 'activate'])
     ->middleware('throttle:10,1')
     ->name('login.activate');

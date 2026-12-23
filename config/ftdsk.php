@@ -866,8 +866,9 @@ return [
         'enabled' => (bool) env('ADMIN_ENABLED', false),
         // Prisijungimo bandymai iš vieno IP per minutę (D-202).
         'login_attempts_per_minute' => 5,
-        // Tiek nesėkmių vienam el. paštui per lockout_minutes – ir prisijungti juo negalima lockout_minutes
-        // nuo paskutinės nesėkmės, iš bet kurio adreso (D-202). Užraktą nuima tik laikas.
+        // Tiek nesėkmių vienam el. paštui iš vieno tinklo (IPv4 adresas, IPv6 /64) per lockout_minutes – ir iš to
+        // tinklo juo prisijungti negalima lockout_minutes nuo paskutinės nesėkmės. Užraktą nuima tik laikas. D-202
+        // užraktą taikė iš bet kurio adreso; pora „tinklas + el. paštas“ – vėlesnis Sergej sprendimas (2026-12-22).
         'lockout_after_failures' => 10,
         'lockout_minutes' => 15,
         // Didžiausias įrenginių skaičius, kurį administratorius gali sutarti paskyrai (LIM3): apsauga nuo rašybos klaidos.
