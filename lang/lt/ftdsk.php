@@ -332,6 +332,7 @@ return [
         'password_required' => 'Įvesk slaptažodį.',
         'password_length' => 'Slaptažodis turi būti nuo :min iki :max ženklų.',
         'password_bytes' => 'Slaptažodis per ilgas: jaustukai ir kiti ypatingi ženklai užima daugiau vietos.',
+        'password_common' => 'Šis slaptažodis per dažnas – pasirink kitą.', // RU: Этот пароль слишком частый — выбери другой.
         'days_invalid' => 'Įvesk dienų skaičių nuo 1 iki :max.',
     ],
 
