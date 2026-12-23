@@ -15,6 +15,7 @@ use App\Support\LimitWait;
 use App\Support\TokenPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -130,6 +131,8 @@ class LoginController extends Controller
         }
 
         $previous?->revoke();
+        $request->session()->regenerate(true);
+        Log::info('access.login_link', ['account' => $link->account_id]);
 
         return redirect()
             ->route('app.albums')

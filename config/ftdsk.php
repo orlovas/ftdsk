@@ -68,6 +68,9 @@ return [
         'lifetime_minutes' => 60 * 24 * 365,
         'touch_after_minutes' => 5,
 
+        // Tiek dienų nenaudotas įrenginys ir Lightroom tokenas nebegalioja (ExpiresWhenIdle); absoliučios ribos nėra.
+        'idle_days' => 180,
+
         'max_per_account' => $maxDevices,
         // ftdsk+: sąlygose „neribojamas“ (D-299, 24-LEGAL-PROD.md 3.2); techninė riba nuo klaidos ar nutekėjusios paskyros (Sergej, 2026-12-21).
         'max_per_account_plus' => 100,
@@ -390,6 +393,40 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vienos nuotraukos peržiūros judesiai telefone
+    |--------------------------------------------------------------------------
+    |
+    | Atiduodami naršyklei (#viewer-config).
+    |
+    */
+
+    'viewer' => [
+        // Kiek ms atsidaręs ar užsidaręs atsisiuntimų lapas nepriima bakstelėjimų: po pirštu atsiduria kita
+        // nuoroda, ir dvigubo bakstelėjimo antras smūgis ją paspaustų.
+        'sheet_quiet_ms' => 350,
+
+        // Braukimas į šoną perverčia, kai kadras nutemptas toliau nei ši pločio dalis arba greičiau nei tiek px/ms.
+        // Kraštinėje nuotraukoje kadras seka pirštą tik šia dalimi.
+        'swipe_distance' => 0.22,
+        'swipe_speed' => 0.45,
+        'edge_resistance' => 0.25,
+
+        // Juosta nuo kairio krašto paliekama iOS „atgal“; nuo kiek px aišku, į kurią pusę pirštas juda.
+        'back_edge_px' => 24,
+        'drag_slop_px' => 8,
+
+        // Ilgiausias bakstelėjimas; per kiek ms ir px du bakstelėjimai yra vienas dvigubas; kiek ms po piršto matoma
+        // širdelė. Kiek px nubraukus žemyn grįžtama į tinklelį; didžiausias priartinimas dviem pirštais.
+        'tap_ms' => 500,
+        'double_tap_ms' => 320,
+        'double_tap_px' => 40,
+        'burst_ms' => 420,
+        'down_px' => 100,
+        'max_zoom' => 4,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | ZIP dalys
     |--------------------------------------------------------------------------
     |
@@ -692,6 +729,21 @@ return [
             // rodyti į tikrą OVH, o tada kas 15 min. būtų kopijuojami tikri originalai. Rankinis paleidimas nuo to nepriklauso.
             'enabled' => (bool) env('ARCHIVE_COPY_ENABLED', false),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Programos rolė duomenų bazėje
+    |--------------------------------------------------------------------------
+    |
+    | Serveryje programa jungiasi role be schemos teisių; ją sutvarko ftdsk:database-role, paleidžiama savininko
+    | prisijungimu (compose.prod.yaml paslauga „migrate“). Kitur šių kintamųjų nėra.
+    |
+    */
+
+    'database_role' => [
+        'username' => env('DB_APP_USERNAME'),
+        'password' => env('DB_APP_PASSWORD'),
     ],
 
     /*

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ExpiresWhenIdle;
 use App\Support\SecretToken;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +23,7 @@ use Illuminate\Support\Carbon;
  */
 class DeviceSession extends Model
 {
+    use ExpiresWhenIdle;
     use HasUlids;
 
     protected $fillable = [
@@ -64,8 +67,22 @@ class DeviceSession extends Model
     {
         return self::query()
             ->where('token_hash', SecretToken::hash($token))
-            ->whereNull('revoked_at')
+            ->active()
             ->first();
+    }
+
+    /**
+     * Galiojantys įrenginiai: neatšaukti ir neapleisti (ExpiresWhenIdle). Paskyros be el. pašto įrenginiai pagal laiką
+     * neatsijungia: ji neturėtų kaip prisijungti iš naujo.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('revoked_at')->where(function (Builder $query): void {
+            $this->whereUsedRecently($query, 'last_seen_at');
+            $query->orWhereHas('account', fn (Builder $account) => $account->whereNull('email'));
+        });
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Admin;
 
 use App\Models\Account;
+use App\Models\DeviceSession;
 use App\Support\DisplayTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -71,7 +72,7 @@ final class AccountTable
         return Account::query()
             ->select(['id', 'slug', 'email', 'plan', 'bytes_originals'])
             ->withCount('albums')
-            ->withCount(['deviceSessions as active_devices_count' => fn (Builder $devices) => $devices->whereNull('revoked_at')])
+            ->withCount(['deviceSessions as active_devices_count' => fn (Builder $devices) => (new DeviceSession)->scopeActive($devices)])
             ->withMax('deviceSessions as last_seen_at', 'last_seen_at');
     }
 

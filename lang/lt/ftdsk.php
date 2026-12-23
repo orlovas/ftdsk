@@ -332,6 +332,7 @@ return [
         'password_required' => 'Įvesk slaptažodį.',
         'password_length' => 'Slaptažodis turi būti nuo :min iki :max ženklų.',
         'password_bytes' => 'Slaptažodis per ilgas: jaustukai ir kiti ypatingi ženklai užima daugiau vietos.',
+        'password_common' => 'Šis slaptažodis per dažnas – pasirink kitą.', // RU: Этот пароль слишком частый — выбери другой.
         'days_invalid' => 'Įvesk dienų skaičių nuo 1 iki :max.',
     ],
 
@@ -514,6 +515,10 @@ return [
         'save_web' => 'Web size', // RU: Web size (2048 px)
         'saving' => 'Ruošiama…',
         'save_ready' => 'Paruošta. Bakstelėk dar kartą',
+        // Telefone abu atsisiuntimai – po vienu mygtuku, lape iš apačios. Juodraštis (Q-055).
+        'download_menu' => 'Atsisiųsti',
+        'download_cancel' => 'Atšaukti',
+        'save_web_size' => ', :size px',
         // D-078: skaidrių peržiūra svečio galerijoje. Juodraštis (Q-055).
         'slideshow' => [
             'start' => 'Peržiūrėti', // RU: Смотреть (слайдшоу)
@@ -530,10 +535,13 @@ return [
             'error' => 'Nepavyko įkelti nuotraukos.', // RU: Не удалось загрузить фото.
         ],
         'zip' => [
-            'lead' => 'Visos galerijos nuotraukos originalios kokybės viename ZIP archyve.',
-            'several' => 'Visos galerijos nuotraukos originalios kokybės, padalytos į kelis ZIP archyvus. Atsisiųsk visus.',
-            'lead_web' => 'Visos galerijos nuotraukos web dydžio viename ZIP archyve.', // RU: Все фотографии галереи в web-размере в одном ZIP-архиве.
-            'several_web' => 'Visos galerijos nuotraukos web dydžio, padalytos į kelis ZIP archyvus. Atsisiųsk visus.', // RU: Все фотографии галереи в web-размере, разделены на несколько ZIP-архивов. Скачайте все.
+            'note_original' => 'Spausdinimui ir archyvui', // RU: Для печати и архива
+            'note_web' => '2048 px, socialiniams tinklams ir žinutėms', // RU: 2048 px, для соцсетей и сообщений
+            'phone_hint' => 'Archyvą patogiau atsisiųsti kompiuteryje.', // RU: Архив удобнее скачать на компьютере.
+            'copy' => 'Kopijuoti nuorodą', // RU: Скопировать ссылку
+            'copied' => 'Nuoroda nukopijuota', // RU: Ссылка скопирована
+            'started' => 'Atsisiuntimas pradėtas', // RU: Скачивание начато
+            'again' => 'Atsisiųsti dar kartą', // RU: Скачать ещё раз
             'size' => 'Nuotraukų dydis', // RU: Размер фотографий
             'single' => 'ZIP archyvas',
             'part' => ':number dalis iš :count',
@@ -579,6 +587,8 @@ return [
     'devices' => [
         'title' => 'Įrenginiai',
         'lead' => 'Įrenginiai, prijungti prie tavo paskyros.',
+        // Juodraštis (Q-055).
+        'idle_note' => 'Įrenginys, kuriuo nesinaudojama :days d., atjungiamas automatiškai.', // RU: Устройство, которым не пользуются :days дн., отключается автоматически.
         // Juodraštis (Q-055). Q-136: įrenginio atjungimas Lightroom tokenų neatšaukia; po tekstu – nuoroda „Lightroom“.
         'tokens_note' => 'Atjungus įrenginį, Lightroom tokenai neatšaukiami. Juos atšauk puslapyje', // RU: При отключении устройства токены Lightroom не отзываются. Отзови их на странице [Lightroom].
         'current' => 'šis įrenginys',

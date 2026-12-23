@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Admin;
 use App\Services\ActionLog;
 use App\Services\AdminTotp;
+use App\Support\CommonPasswords;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -80,6 +81,12 @@ class AdminCreate extends Command
 
         if (mb_strlen($password) < $min) {
             $this->error("the password must be at least {$min} characters");
+
+            return null;
+        }
+
+        if (CommonPasswords::contains($password)) {
+            $this->error('this password is too common, choose another');
 
             return null;
         }

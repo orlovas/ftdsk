@@ -10,10 +10,6 @@
         "@default": true
     },
     "testFramework": "phpunit",
-    // Laikinas --exclude-filter: tests/Feature/PhotographerSlugTest.php:92 skaito neegzistuojantį
-    // config('ftdsk.account.reserved_slugs') vietoj config('ftdsk.names.reserved'), todėl atlieka 0
-    // patikrinimų (risky: 1), o Infection priverstinai nustato failOnRisky="true" ir nutraukia pradinį
-    // paleidimą. Pašalink --exclude-filter, kai A juosta pataisys PhotographerSlugTest.php.
-    "testFrameworkExtraArgs": "--testsuite=Feature,Architecture --exclude-filter=test_every_reserved_slug_fails_with_reserved_message",
+    "testFrameworkExtraArgs": "--testsuite=Feature,Architecture",
     "minMsi": 91
 }

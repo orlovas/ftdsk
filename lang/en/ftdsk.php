@@ -234,6 +234,10 @@ return [
         'save_web' => 'Web size',
         'saving' => 'Preparing…',
         'save_ready' => 'Ready. Tap again',
+        // Telefone abu atsisiuntimai – po vienu mygtuku, lape iš apačios. Juodraštis (Q-055).
+        'download_menu' => 'Download',
+        'download_cancel' => 'Cancel',
+        'save_web_size' => ', :size px',
         'slideshow' => [
             'start' => 'Slideshow',
             'title' => 'Slideshow',
@@ -249,10 +253,13 @@ return [
             'error' => 'Could not load the photo.',
         ],
         'zip' => [
-            'lead' => 'All gallery photos in original quality in one ZIP archive.',
-            'several' => 'All gallery photos in original quality, split into several ZIP archives. Download all of them.',
-            'lead_web' => 'All gallery photos in web size in one ZIP archive.',
-            'several_web' => 'All gallery photos in web size, split into several ZIP archives. Download all of them.',
+            'note_original' => 'For printing and keeping',
+            'note_web' => '2048 px, for social media and messages',
+            'phone_hint' => 'It’s easier to download the archive on a computer.',
+            'copy' => 'Copy link',
+            'copied' => 'Link copied',
+            'started' => 'Download started',
+            'again' => 'Download again',
             'size' => 'Photo size',
             'single' => 'ZIP archive',
             'part' => 'Part :number of :count',
@@ -432,6 +439,7 @@ return [
         'password_required' => 'Enter a password.',
         'password_length' => 'The password must be :min to :max characters.',
         'password_bytes' => 'The password is too long: emoji and other special characters take up more space.',
+        'password_common' => 'This password is too common. Choose another one.',
         'days_invalid' => 'Enter a number of days from 1 to :max.',
     ],
 
@@ -531,6 +539,8 @@ return [
     'devices' => [
         'title' => 'Devices',
         'lead' => 'Devices connected to your account.',
+        // Draft (Q-055).
+        'idle_note' => 'A device that is not used for :days days is signed out automatically.',
         // Draft (Q-055). Q-136: signing out a device does not revoke Lightroom tokens; a link "Lightroom" follows the text.
         'tokens_note' => 'When a device is signed out, Lightroom tokens are not revoked. Revoke them on the page',
         'current' => 'this device',

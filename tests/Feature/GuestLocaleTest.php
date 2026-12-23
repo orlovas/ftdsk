@@ -209,7 +209,7 @@ class GuestLocaleTest extends TestCase
         $en()->get($zipUrl)
             ->assertOk()
             ->assertSee('<html lang="en">', false)
-            ->assertSeeText('All gallery photos in original quality, split into several ZIP archives. Download all of them.')
+            ->assertSeeText('It’s easier to download the archive on a computer.')
             ->assertSeeText('Part 1 of 2')
             ->assertSeeText('1 photo,')
             ->assertSeeText('← All photos')

@@ -94,9 +94,10 @@ class LightroomController extends Controller
 
         return response()
             ->view('app.lightroom', [
-                'tokens' => $account->apiTokens()->whereNull('revoked_at')->orderByDesc('id')->get(),
+                'tokens' => $account->apiTokens()->active()->orderByDesc('id')->get(),
                 'secret' => $secret,
                 'replaced' => $replaced,
+                'idleDays' => (int) config('ftdsk.device.idle_days'),
                 'formId' => (string) Str::ulid(),
                 'downloadUrl' => is_string($url) && $url !== '' ? $url : null,
             ])

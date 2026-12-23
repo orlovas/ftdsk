@@ -9,6 +9,9 @@ use Symfony\Component\HttpFoundation\Cookie;
 
 final class DeviceCookie
 {
+    /** Atsijungus naršyklė ištrina ir tai, ką šis adresas joje laikė (localStorage ir kt.). Slapukų neliečia. */
+    public const CLEAR_STORAGE = ['Clear-Site-Data' => '"storage"'];
+
     public static function name(): string
     {
         return (string) config('ftdsk.device.cookie');
@@ -24,7 +27,7 @@ final class DeviceCookie
     }
 
     /**
-     * Neatšauktas įrenginys, kurio slapukas atėjo su užklausa (null – slapuko nėra arba įrenginys atšauktas).
+     * Galiojantis įrenginys, kurio slapukas atėjo su užklausa (null – slapuko nėra arba įrenginys nebegalioja).
      */
     public static function device(Request $request): ?DeviceSession
     {

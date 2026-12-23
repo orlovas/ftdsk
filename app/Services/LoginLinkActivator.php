@@ -58,7 +58,7 @@ final class LoginLinkActivator
      */
     public function devicesToReplace(Account $account): Collection
     {
-        $active = $account->deviceSessions()->whereNull('revoked_at');
+        $active = $account->deviceSessions()->active();
         $excess = (clone $active)->count() - Limits::for($account)->maxDevices() + 1;
 
         if ($excess <= 0) {

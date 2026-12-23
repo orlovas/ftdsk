@@ -17,12 +17,14 @@ class DeviceController extends Controller
 
         $devices = $current->account
             ->deviceSessions()
-            ->whereNull('revoked_at')
+            ->active()
             ->orderByDesc('last_seen_at')
             ->get();
 
         return view('app.devices', [
             'devices' => $devices,
+            // Be el. pašto įrenginiai pagal laiką neatsijungia, todėl apie terminą nesakoma.
+            'idleDays' => $current->account->email === null ? null : (int) config('ftdsk.device.idle_days'),
             'currentId' => $current->id,
         ]);
     }
@@ -37,8 +39,12 @@ class DeviceController extends Controller
             // Atšaukiamas tas pats objektas, kurį mato AuthenticateDevice,
             // kad ši nepratęstų ką tik atšaukto slapuko.
             $current->revoke();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-            return redirect()->route('home')->withCookie(DeviceCookie::forget());
+            return redirect()->route('home')
+                ->withHeaders(DeviceCookie::CLEAR_STORAGE)
+                ->withCookie(DeviceCookie::forget());
         }
 
         $device->revoke();

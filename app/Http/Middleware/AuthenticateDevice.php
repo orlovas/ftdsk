@@ -22,7 +22,7 @@ class AuthenticateDevice
         $device = DeviceCookie::device($request);
 
         if ($device === null) {
-            return $this->deny();
+            return $this->deny($request);
         }
 
         $this->touch($device);
@@ -39,14 +39,34 @@ class AuthenticateDevice
             $response->headers->setCookie(DeviceCookie::make(is_string($token) ? $token : ''));
         }
 
+        // Kabineto atsakymai pagal nutylėjimą nekešuojami, nebent atsakyme jau nustatytas viešas podėlis, max-age arba s-maxage.
+        if (! $this->allowsCaching($response)) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
+
         return $response;
     }
 
-    private function deny(): Response
+    private function allowsCaching(Response $response): bool
     {
-        return response()
+        return $response->headers->hasCacheControlDirective('public')
+            || $response->headers->hasCacheControlDirective('max-age')
+            || $response->headers->hasCacheControlDirective('s-maxage');
+    }
+
+    private function deny(Request $request): Response
+    {
+        $response = response()
             ->view('auth.required', [], 401)
+            ->header('Cache-Control', 'no-store, private')
             ->withCookie(DeviceCookie::forget());
+
+        // Tik kai slapukas buvo: kitaip svečias, netyčia atidaręs kabineto adresą, netektų savo nustatymų.
+        if ($request->cookies->has(DeviceCookie::name())) {
+            $response->headers->add(DeviceCookie::CLEAR_STORAGE);
+        }
+
+        return $response;
     }
 
     private function touch(DeviceSession $device): void

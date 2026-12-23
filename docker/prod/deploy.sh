@@ -12,7 +12,7 @@ cd /srv/ftdsk
 exec 9> /srv/ftdsk/.deploy.lock
 flock -n 9 || { echo "Kitas išleidimas dar vyksta."; exit 1; }
 test -f .env || { echo "Nėra /srv/ftdsk/.env (pavyzdys .env.production.example)."; exit 1; }
-setting() { sed -n "s/^$1=//p" .env | tr -d '\r"'; }
+setting() { sed -n "s/^$1=//p" "${2:-.env}" | tr -d '\r"'; }
 domain=$(setting SITE_DOMAIN)
 # CI išleidimą tikrina su SITE_DOMAIN=localhost: sertifikatą tada išduoda vidinis Caddy CA, kuriuo curl nepasitiki.
 insecure=
@@ -21,7 +21,82 @@ insecure=
 compose() {
     tag=$1
     shift
-    FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk -f "releases/$tag/compose.prod.yaml" "$@"
+    if [ -f db-owner.env ]; then
+        set -- --env-file .env --env-file db-owner.env -f "releases/$tag/compose.prod.yaml" "$@"
+    else
+        set -- -f "releases/$tag/compose.prod.yaml" "$@"
+    fi
+    FTDSK_TAG=$tag docker compose --project-directory /srv/ftdsk "$@"
+}
+
+random_secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+# Programa jungiasi duomenų bazės role be schemos teisių (docs/server-database.md). Savininko vardas ir slaptažodis –
+# db-owner.env (jį gauna tik postgres ir vienkartinė paslauga „migrate“), o .env – programos rolės. Senas išleidimas
+# (rollback) šios paslaugos neturi. Nepavykęs „config“ sustabdo viską: tai ne tas pats, kas senas išleidimas.
+detect_roles() {
+    services=$(compose "$1" --profile tools config --services) || return 1
+    separate=false
+    ! echo "$services" | grep -qx migrate || separate=true
+}
+
+# Prieš pirmą „up postgres“: naujame tome savininkas sukuriamas iš šio failo. Pirmą kartą į jį perkeliami .env duomenys.
+owner_file() {
+    [ ! -f db-owner.env ] && [ "$separate" = true ] || return 0
+    owner=$(setting DB_USERNAME)
+    password=$(setting DB_PASSWORD)
+    # .env jau su programos role (naujas serveris iš kopijos arba db-owner.env dingo): savininkui – naujas slaptažodis.
+    case $owner in
+        *_app) owner=${owner%_app} password=$(random_secret) ;;
+    esac
+    [ -n "$owner" ] && [ -n "$password" ] || { echo "Tuščias DB_USERNAME arba DB_PASSWORD .env faile."; return 1; }
+    (umask 077 && printf 'DB_OWNER_USERNAME=%s\nDB_OWNER_PASSWORD=%s\n' "$owner" "$password" > db-owner.env.new) \
+        && mv db-owner.env.new db-owner.env
+}
+
+# Sugeneruotas savininko slaptažodis (48 šešioliktainiai) įrašomas ir į bazę: jau sukurtame tome POSTGRES_PASSWORD
+# nieko nekeičia. Konteinerio viduje vietinis prisijungimas slaptažodžio neprašo; sakinys paduodamas per stdin.
+owner_password() {
+    [ "$separate" = true ] || return 0
+    owner=$(setting DB_OWNER_USERNAME db-owner.env)
+    password=$(setting DB_OWNER_PASSWORD db-owner.env)
+    # Kitoks – paties įrašytas pirminis .env slaptažodis: bazėje jis jau yra.
+    case $password in *[!0-9a-f]*) return 0 ;; esac
+    [ "${#password}" -eq 48 ] || return 0
+    printf "set log_min_error_statement = 'panic';\nalter role \"%s\" with password '%s';\n" "$owner" "$password" \
+        | compose "$1" exec -T postgres psql -q -v ON_ERROR_STOP=1 -U "$owner" -d "$(setting DB_DATABASE)"
+}
+
+# Iškrova daroma savininko prisijungimu: atkurtoje bazėje programos rolė teisių dar neturi.
+dump() {
+    [ "$(setting DATABASE_DUMP_ENABLED)" = true ] || return 0
+    service=app
+    [ "$separate" = false ] || service=migrate
+    compose "$1" run --rm --no-deps "$service" php artisan ftdsk:dump-database
+}
+
+# Migracijos ir programos rolės teisės. Kol .env dar savininko duomenys, programos rolė sukuriama nauju vardu ir
+# slaptažodžiu, o .env perrašomas tik tam pavykus: nepavykus migracijai .env lieka koks buvo.
+migrate() {
+    if [ "$separate" = false ]; then
+        compose "$1" run --rm --no-deps app php artisan migrate --force
+        return
+    fi
+    user=$(setting DB_USERNAME)
+    if [ "$user" != "$(setting DB_OWNER_USERNAME db-owner.env)" ]; then
+        compose "$1" run --rm --no-deps migrate
+        return
+    fi
+    app_password=$(random_secret)
+    # Slaptažodis – per aplinką, ne per komandinę eilutę.
+    (export DB_APP_USERNAME="${user}_app" DB_APP_PASSWORD="$app_password"
+        compose "$1" run --rm --no-deps -e DB_APP_USERNAME -e DB_APP_PASSWORD migrate) || return 1
+    # Naujas .env pakeičiamas vienu „mv“ (nutrūkus lieka visas senas); „cp -p“ išsaugo jo teises.
+    cp -p .env .env.new \
+        && sed -e "s/^DB_USERNAME=.*/DB_USERNAME=${user}_app/" \
+            -e "s/^DB_PASSWORD=.*/DB_PASSWORD=$app_password/" .env > .env.new \
+        && mv .env.new .env \
+        && echo "Programa nuo šiol jungiasi atskira duomenų bazės role; savininko duomenys – /srv/ftdsk/db-owner.env."
 }
 
 # Ar https://$1$2 per šį serverį atsako kodu $3 (ir, jei nurodyta, antrašte $4). Sertifikatas tikrinamas (išskyrus
@@ -51,9 +126,12 @@ names() {
 # o iškrova leidžia grįžti ir su duomenimis. Grandinė per &&: funkcija kviečiama „if !“ viduje, kur set -e
 # neveikia, o nepavykusi iškrova ar migracija turi sustabdyti viską.
 bring_up() {
-    compose "$1" up -d --wait postgres \
-        && { [ "$(setting DATABASE_DUMP_ENABLED)" != true ] || compose "$1" run --rm --no-deps app php artisan ftdsk:dump-database; } \
-        && compose "$1" run --rm --no-deps app php artisan migrate --force \
+    detect_roles "$1" \
+        && owner_file \
+        && compose "$1" up -d --wait postgres \
+        && owner_password "$1" \
+        && dump "$1" \
+        && migrate "$1" \
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans
 }
 
