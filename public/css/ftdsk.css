@@ -754,9 +754,11 @@ a {
     display: none;
 }
 
-@media (max-width: 743.98px) and (orientation: portrait) {
-    /* Juodas ir čia: vidutinė nuotraukos spalva šablone įrašyta style. */
+@media screen and (max-width: 743.98px) and (orientation: portrait) {
+    /* Fonas juodas ir čia: vidutinė nuotraukos spalva šablone įrašyta style.
+       --cover-bottom: kiek apačioje užima atrankos juosta arba telefono brūkšnio zona. */
     .cover {
+        --cover-bottom: env(safe-area-inset-bottom, 0px);
         position: relative;
         height: 100vh;
         height: 100svh;
@@ -770,23 +772,13 @@ a {
         overflow-wrap: anywhere;
     }
 
-    .cover__title,
-    .cover__facts {
-        margin: 0;
-    }
-
+    /* Visas pavadinimas yra antraštėje žemiau, todėl labai ilgas čia trumpinamas. */
     .cover__title {
-        font-size: var(--text-title);
-        font-weight: 600;
-        line-height: 1.15;
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 5;
     }
-
-    .cover__facts {
-        margin-top: var(--space-2);
-    }
-
-    /* --cover-bottom: kiek apačioje užima atrankos juosta arba telefono brūkšnio zona. */
-    .cover { --cover-bottom: env(safe-area-inset-bottom, 0px); }
 
     .has-picks .cover { --cover-bottom: var(--picks-height); }
 
@@ -855,7 +847,8 @@ a {
     overflow-wrap: anywhere;
 }
 
-.gallery__title {
+.gallery__title,
+.cover__title {
     margin: 0;
     font-size: var(--text-title);
     font-weight: 600;
@@ -863,11 +856,13 @@ a {
 }
 
 .gallery__facts,
-.gallery__shared {
+.gallery__shared,
+.cover__facts {
     margin: 0;
 }
 
-.gallery__facts {
+.gallery__facts,
+.cover__facts {
     margin-top: var(--space-2);
 }
 

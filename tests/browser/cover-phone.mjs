@@ -13,6 +13,8 @@ import puppeteer from 'puppeteer-core';
 const CSS = fs.readFileSync(new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 const SHORT = 'Rasa ir Tomas';
 const LONG = 'Aleksandros ir Konstantino Vaičiulevičių-Žemgulių vestuvės Palangoje';
+// Ilgiausias leidžiamas (Album::TITLE_LENGTH).
+const LONGEST = 'Vestuvės Palangoje '.repeat(11).slice(0, 200);
 const PHOTOS = { aukšta: [800, 1200], plati: [1200, 800], kvadratinė: [900, 900] };
 
 const picture = (w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#cde"/></svg>`)}`;
@@ -35,7 +37,7 @@ const measure = () => {
 
     return {
         cover: box('.cover'), image: box('.cover__image'), title: box('.cover__title'), facts: box('.cover__facts'), down: box('.cover__down'),
-        floor: picks ? picks.top : innerHeight, screen: innerHeight, width: innerWidth, scroll: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(document.querySelector('.cover')).backgroundColor,
+        floor: picks ? picks.top : innerHeight, screen: innerHeight, width: innerWidth, scroll: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(document.querySelector('.cover')).backgroundColor, fit: getComputedStyle(document.querySelector('.cover__image')).objectFit,
     };
 };
 
@@ -64,30 +66,30 @@ export async function coverPhoneChecks(browser) {
     for (const [kind, size] of Object.entries(PHOTOS)) {
         await run(`${kind} nuotrauka telefone: pirmas ekranas, užrašas matomas su juosta ir be jos`, async (check) => {
             for (const [width, height] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
-                for (const title of [SHORT, LONG]) {
+                for (const title of [SHORT, LONG, LONGEST]) {
                     for (const panel of [false, true, 120]) {
                         const now = await load(width, height, size, title, { panel });
-                        const note = `${width}×${height}${title === LONG ? ', ilgas pavadinimas' : ''}${panel ? `, su juosta${panel === true ? '' : ` ${panel} px`}` : ''}`;
+                        const note = `${width}×${height}${title === SHORT ? '' : `, pavadinimas ${title.length} ženklų`}${panel ? `, su juosta${panel === true ? '' : ` ${panel} px`}` : ''}`;
                         const down = now.down ?? { top: now.floor, bottom: now.floor };
 
                         check(Math.abs(now.cover.height - now.screen) < 1 && !now.scroll, `${note}: viršelis ${now.cover.height} px`);
                         check(now.background === 'rgb(0, 0, 0)', `${note}: fonas ${now.background}`);
                         check(now.title.top >= 0 && now.title.left >= 16 && now.title.right <= width - 16 && now.facts.bottom <= down.top + 0.5 && down.bottom <= now.floor, `${note}: užrašas uždengtas arba netelpa ${JSON.stringify([now.title, now.facts, now.down, now.floor])}`);
                         if (kind === 'aukšta') check(now.image.width === width && Math.abs(now.image.height - now.screen) < 1, `${note}: nuotrauka neužpildo ekrano`);
-                        else check(now.image.top >= 0 && now.image.bottom <= now.title.top && now.image.height > 30, `${note}: nuotrauka ne visa ${JSON.stringify(now.image)}`);
-                        if (kind !== 'aukšta' && title === SHORT && width === 390) check(Math.abs(now.image.width / now.image.height - size[0] / size[1]) < 0.01, `${note}: nuotrauka apkarpyta`);
+                        else check(now.fit === 'contain' && now.image.top >= 0 && now.image.bottom <= now.title.top && now.image.height > 30, `${note}: nuotrauka ne visa ${JSON.stringify(now.image)}`);
                     }
                 }
             }
         });
 
         await run(`${kind} nuotrauka kompiuteryje, planšetėje ir gulsčiame telefone – kaip be užrašo`, async (check) => {
-            for (const [width, height] of [[1440, 900], [768, 1024], [844, 390], [667, 375]]) {
+            for (const [width, height] of [[1440, 900], [768, 1024], [744, 1133], [844, 390], [667, 375]]) {
                 for (const panel of [false, true]) {
                     await load(width, height, size, SHORT, { panel, text: false });
                     const before = await page.screenshot({ encoding: 'base64' });
                     const now = await load(width, height, size, SHORT, { panel });
                     check(now.title === null && now.down === null, `${width}×${height}: užrašas matomas`);
+                    check(now.background === 'rgb(128, 122, 78)' && Math.abs(now.cover.height - Math.min(0.9 * height, width * size[1] / size[0])) < 1, `${width}×${height}: viršelis kitoks nei buvo: ${now.cover.height} px, ${now.background}`);
                     check(await page.screenshot({ encoding: 'base64' }) === before, `${width}×${height}: vaizdas pasikeitė`);
                 }
             }
