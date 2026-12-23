@@ -54,6 +54,7 @@ return [
         'wait' => 'Too many requests. Wait :seconds s and try again.',
         'failed' => 'Could not save. Please try again.',
         'filter' => 'Marked (:count)',
+        'limit_full' => 'You have marked :limit of :limit. Remove one heart to mark another photo.',
         'filter_empty' => 'No marked photos.',
         'filter_show_all' => 'Show all',
         'counter' => ':count / :limit',

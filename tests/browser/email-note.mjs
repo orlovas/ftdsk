@@ -41,8 +41,7 @@ function startServer() {
         if (FILES[pathname]) return send(200, FILES[pathname], fs.readFileSync(path.join(ROOT, 'public', pathname)));
         if (pathname === '/g') return send(200, 'text/html; charset=utf-8', HTML, { 'Content-Security-Policy': CSP });
         if (pathname === '/g/favorites') return send(200, 'application/json', JSON.stringify({ guest: null, ask: 'download', marks: [], list: null }));
-        // Turinys perskaitomas: kitaip ryšys lieka atviras ir server.close() laukia be galo.
-        if (pathname === '/g/pin') return req.resume().on('end', () => send(429, 'application/json', JSON.stringify({ error: 'pin_too_many', message: 'Per daug bandymų.' })));
+        if (pathname === '/g/pin') return send(429, 'application/json', JSON.stringify({ error: 'pin_too_many', message: 'Per daug bandymų.' }));
         send(204, 'text/plain');
     });
 
@@ -81,7 +80,8 @@ export async function emailNoteChecks(browser) {
         problems.push(error.message);
     }
     await page.close();
-    await new Promise((resolve) => server.close(resolve));
+    // Naršyklė kartais laiko atvirą ryšį, kuriuo nieko neatsiuntė: server.close() jo lauktų be galo.
+    await new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
     console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'}  paaiškinimas prie el. pašto: paslėpta nuoroda nestabdo Tab rato${problems.map((p) => `\n      ${p}`).join('')}`);
 
     return problems.length === 0 ? 0 : 1;

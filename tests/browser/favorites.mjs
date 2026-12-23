@@ -27,6 +27,7 @@ const TEXTS = {
     wait: 'Palauk :seconds s.',
     failed: 'Nepavyko išsaugoti.',
     filter: 'Pažymėtos (:count)',
+    limit_full: 'Jau pažymėta :limit iš :limit. Nuimk vieną širdelę, kad pažymėtum kitą.',
     filter_empty: 'Pažymėtų nuotraukų nėra.',
     filter_show_all: 'Rodyti visas',
     counter: ':count / :limit',
@@ -160,6 +161,10 @@ function startServer() {
         list: null,
         marksByEmail: { 'ona@example.test': [], 'petras@example.test': ['p2'] },
         stateRequests: 0,
+        markRequests: 0,
+        markDelay: 0,
+        answerDelay: {},
+        log: [],
         nextMarkError: null,
         nextGuestError: null,
         nextStateError: null,
@@ -170,6 +175,10 @@ function startServer() {
             this.list = opts.list || null;
             this.marksByEmail = { 'ona@example.test': [], 'petras@example.test': ['p2'] };
             this.stateRequests = 0;
+            this.markRequests = 0;
+            this.markDelay = opts.markDelay || 0;
+            this.answerDelay = {};
+            this.log = [];
             this.nextMarkError = null;
             this.nextGuestError = null;
             this.nextStateError = null;
@@ -248,6 +257,7 @@ function startServer() {
             return sendJson(res, 200, mock.statePayload());
         }
         if (pathname === '/g/favorites/submit' && req.method === 'POST') {
+            mock.log.push(`SUBMIT ${(mock.marksByEmail[mock.guest] || []).join()}`);
             if (mock.nextSubmitError) {
                 const err = mock.nextSubmitError;
                 mock.nextSubmitError = null;
@@ -264,6 +274,12 @@ function startServer() {
         }
         const markMatch = pathname.match(/^\/g\/favorites\/([^/]+)$/);
         if (markMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+            mock.markRequests += 1;
+            mock.log.push(`${req.method} ${decodeURIComponent(markMatch[1])}`);
+            await new Promise((resolve) => setTimeout(resolve, mock.markDelay));
+            // Atsakymas vėluoja, nors serveris žymą jau įrašė: mock.answerDelay[id].
+            const send = res.end.bind(res);
+            res.end = (...args) => setTimeout(() => send(...args), mock.answerDelay[decodeURIComponent(markMatch[1])] || 0);
             if (mock.nextMarkError) {
                 const err = mock.nextMarkError;
                 mock.nextMarkError = null;
@@ -420,6 +436,9 @@ export async function favoritesChecks(browser) {
 
             // 7. 419 -> atnaujinimo mygtukas; 429 + Retry-After: 7 -> tekstas su 7; 429 be Retry-After -> 60; 429 rate_limited -> serverio tekstas.
             mock.guest = 'ona@example.test';
+            // Puslapis svečią sužino perskaitęs būseną; be adreso jis klaustų iškart, be užklausos.
+            await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+            await page.waitForSelector('#favorites-email:not([hidden])');
             mock.nextMarkError = { status: 419, body: { message: 'CSRF expired' } };
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => !document.getElementById('favorites-reload').hidden);
@@ -654,15 +673,18 @@ export async function favoritesChecks(browser) {
             await page.click('[data-heart="p1"]');
             await page.waitForFunction(() => document.getElementById('favorites-counter').textContent === '1 / 1');
 
-            // Antras (limit_reached) -> klaida, skaitiklis lieka 1 / 1, p2 atsistato į false.
-            mock.nextMarkError = { status: 409, body: { error: 'limit_reached', message: 'Pasiekta riba.' } };
+            // Antras, kai sąrašas pilnas -> užklausos nėra, rodomas limit_full, skaitiklis lieka 1 / 1.
+            await flush(page);
+            const requestsBefore = mock.markRequests;
             await page.click('[data-heart="p2"]');
-            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Pasiekta riba'));
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent.includes('Jau pažymėta 1 iš 1'));
+            await flush(page);
+            assert(mock.markRequests === requestsBefore, 'pilnam sąrašui užklausa neturi būti siunčiama', problems);
             const afterLimit = await page.evaluate(() => ({
                 counter: document.getElementById('favorites-counter').textContent,
                 p2: document.querySelector('[data-heart="p2"]').getAttribute('aria-pressed'),
             }));
-            assert(afterLimit.counter === '1 / 1' && afterLimit.p2 === 'false', `po limit_reached turi atsistatyti: ${JSON.stringify(afterLimit)}`, problems);
+            assert(afterLimit.counter === '1 / 1' && afterLimit.p2 === 'false', `pilnas sąrašas turi likti koks buvo: ${JSON.stringify(afterLimit)}`, problems);
 
             // Patvirtinimo langas: Tab ciklas, Atšaukti ir Esc uždaro bei grąžina fokusą ant „Pateikti“.
             await page.click('#favorites-submit');
@@ -721,6 +743,214 @@ export async function favoritesChecks(browser) {
             await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
             await page.waitForFunction(() => document.querySelector('[data-heart="p1"]').disabled === false && document.getElementById('favorites-submitted').hidden);
         });
+
+        const pressed = (page, id) => page.evaluate((heart) => document.querySelector(`[data-heart="${heart}"]`).getAttribute('aria-pressed'), id);
+        const open = async (page, url, width = 390) => {
+            await page.setViewport({ width, height: 844 });
+            await page.goto(`${baseUrl}${url}`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+        };
+        const ona = 'ona@example.test';
+        const list = (limit, instruction = null) => ({ limit, instruction, submitted: false });
+
+        const counter = (page) => page.evaluate(() => document.getElementById('favorites-counter').textContent);
+
+        failed += await runGroup(browser, 'širdelė – apatiniame dešiniame kampe; pateikus tuščios dingsta, pažymėtos lieka', async (page, problems) => {
+            mock.reset({ guest: ona, list: { ...list(2), submitted: true } });
+            mock.marksByEmail[ona] = ['p2'];
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForSelector('[data-heart="p2"][aria-pressed="true"]');
+            const hearts = await page.evaluate(() => [...document.querySelectorAll('.heart')].map((el) => `${el.getClientRects().length > 0} ${el.disabled}`).join());
+            assert(hearts === 'false true,true true', hearts, problems);
+            const corner = await page.evaluate(() => {
+                const heart = document.querySelector('[data-heart="p2"]'), box = heart.getBoundingClientRect(), photo = document.getElementById('p2').getBoundingClientRect(), square = getComputedStyle(heart, '::before');
+                return [box.width, box.height, photo.right - box.right, photo.bottom - box.bottom, parseFloat(square.width), parseFloat(square.height)].map(Math.round).join();
+            });
+            assert(corner === '44,44,0,0,32,32', corner, problems);
+        });
+
+        failed += await runGroup(browser, 'pirma širdelė be adreso: langas be užklausos ir be mirktelėjimo, išsaugojus žyma uždedama pati', async (page, problems) => {
+            mock.reset();
+            await open(page, '/gallery');
+            await page.click('[data-heart="p1"]');
+            assert(await page.evaluate(() => document.getElementById('favorites-dialog').open), 'langas atsidaro iškart', problems);
+            assert(await pressed(page, 'p1') === 'false' && mock.markRequests === 0, 'iki adreso širdelė nesikeičia ir užklausos nėra', problems);
+            await page.type('#favorites-email-input', ona);
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.getElementById('favorites-filter').textContent.includes('1'));
+            assert(await pressed(page, 'p1') === 'true' && mock.markRequests === 1, `po adreso – viena užklausa: ${mock.markRequests}`, problems);
+        });
+
+        failed += await runGroup(browser, 'skaičius keičiasi iškart ir grįžta kartu su širdele, kai nepavyksta', async (page, problems) => {
+            mock.reset({ guest: ona, list: list(2), markDelay: 150 });
+            await open(page, '/gallery');
+            mock.nextMarkError = { status: 500, body: null };
+            await page.click('[data-heart="p1"]');
+            assert(await counter(page) === '1 / 2', 'skaičius keičiasi iškart', problems);
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent !== '');
+            assert(await counter(page) === '0 / 2', 'skaičius turi grįžti', problems);
+            assert(await pressed(page, 'p1') === 'false', 'širdelė turi grįžti', problems);
+
+            // Dvi žymos iš karto: skaičius neperšoka atgal, kol atsako pirmoji.
+            await page.evaluate(() => {
+                window.counts = [];
+                new MutationObserver(() => window.counts.push(document.getElementById('favorites-counter').textContent)).observe(document.getElementById('favorites-counter'), { childList: true });
+                document.querySelector('[data-heart="p1"]').click();
+                document.querySelector('[data-heart="p2"]').click();
+            });
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const counts = await page.evaluate(() => [...new Set(window.counts)].join());
+            assert(counts === '2 / 2', `skaičius: ${counts}`, problems);
+        });
+
+        failed += await runGroup(browser, 'limit_reached iš serverio rodo tą patį tekstą, be sąrašo – serverio', async (page, problems) => {
+            mock.reset({ guest: ona, list: list(2) });
+            await open(page, '/gallery');
+            mock.nextMarkError = { status: 409, body: { error: 'limit_reached', message: 'Serverio tekstas.' } };
+            await page.click('[data-heart="p1"]');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent !== '');
+            const text = await page.evaluate(() => document.getElementById('favorites-status').textContent);
+            assert(text === 'Jau pažymėta 2 iš 2. Nuimk vieną širdelę, kad pažymėtum kitą.', text, problems);
+        });
+
+        failed += await runGroup(browser, 'atsakymai ne iš eilės ir būsena, atėjusi per žymėjimą, skaičiaus neiškraipo', async (page, problems) => {
+            const settled = async (wanted, what) => {
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                const now = await page.evaluate(() => document.getElementById('favorites-counter').textContent);
+                assert(now === wanted && await page.$$eval('.heart[aria-pressed="true"]', (all) => all.length) === Number(wanted[0]), `${what}: ${now}`, problems);
+            };
+            mock.reset({ guest: ona, list: list(5) });
+            mock.answerDelay = { p1: 150 };
+            await open(page, '/gallery');
+            await page.evaluate(() => { document.querySelector('[data-heart="p1"]').click(); document.querySelector('[data-heart="p2"]').click(); });
+            await settled('2 / 5', 'pirmasis atsakymas atėjo paskutinis');
+
+            mock.reset({ guest: ona, list: list(5) });
+            mock.answerDelay = { p1: 150 };
+            await open(page, '/gallery');
+            await page.evaluate(() => document.querySelector('[data-heart="p1"]').click());
+            await flush(page);
+            await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+            await flush(page);
+            assert(await page.evaluate(() => document.getElementById('favorites-counter').textContent) === '1 / 5', 'būsena su ta pačia žyma neturi jos suskaičiuoti dukart', problems);
+            await settled('1 / 5', 'būsena atėjo per žymėjimą');
+        });
+
+        failed += await runGroup(browser, 'persigalvojus prieš atsakymą galioja paskutinis paspaudimas', async (page, problems) => {
+            mock.reset({ guest: ona, list: list(5), markDelay: 100 });
+            await open(page, '/gallery');
+            await page.evaluate(() => { const heart = document.querySelector('[data-heart="p1"]'); heart.click(); heart.click(); });
+            assert(await pressed(page, 'p1') === 'false' && await page.evaluate(() => document.getElementById('favorites-counter').textContent) === '0 / 5', 'rodoma paskutinė būsena', problems);
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            assert(await pressed(page, 'p1') === 'false' && mock.marksByEmail[ona].length === 0 && mock.markRequests === 2, `serveryje turi likti paskutinė būsena: ${mock.marksByEmail[ona]}`, problems);
+        });
+
+        failed += await runGroup(browser, '„Pateikti“: per daug žymų – serverio tekstas; lange tas pats skaičius kaip ekrane; žymos atsakymas pateikimo nenustelbia', async (page, problems) => {
+            mock.reset({ guest: ona, list: list(1) });
+            mock.marksByEmail[ona] = ['p1', 'p2'];
+            await open(page, '/gallery');
+            await page.click('#favorites-submit');
+            await page.click('#favorites-submit-confirm');
+            await page.waitForFunction(() => document.getElementById('favorites-status').textContent === 'Per daug nuotraukų.');
+
+            mock.reset({ guest: ona, list: list(5) });
+            mock.answerDelay = { p1: 200 };
+            await open(page, '/gallery');
+            const lead = await page.evaluate(() => { document.querySelector('[data-heart="p1"]').click(); document.getElementById('favorites-submit').click(); return document.getElementById('favorites-submit-lead').textContent; });
+            assert(lead.includes('Pažymėta 1 iš 5'), lead, problems);
+            await flush(page);
+            await page.click('#favorites-submit-confirm');
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            assert(await page.evaluate(() => !document.getElementById('favorites-submitted').hidden && !document.getElementById('favorites-submit-dialog').open && document.querySelector('[data-heart="p1"]').disabled), 'atranka turi likti pateikta', problems);
+        });
+
+        failed += await runGroup(browser, '„Pateikti“ laukia išsiųstų žymų: pateikiama tai, kas matoma, o neišsaugojus ar atšaukus – nieko', async (page, problems) => {
+            const heart = (id) => page.evaluate((mark) => document.querySelector(`[data-heart="${mark}"]`).click(), id);
+            const confirm = async () => { await page.click('#favorites-submit'); await page.click('#favorites-submit-confirm'); };
+            const later = () => new Promise((resolve) => setTimeout(resolve, 700));
+            const start = async () => {
+                mock.reset({ guest: ona, list: list(5) });
+                mock.marksByEmail[ona] = ['p2'];
+                mock.answerDelay = { p1: 200 };
+                await open(page, '/gallery');
+            };
+            const status = () => page.evaluate(() => `${document.getElementById('favorites-submit-dialog').open} ${document.getElementById('favorites-status').textContent}`);
+
+            await start();
+            await heart('p1');
+            await heart('p1');
+            await confirm();
+            await later();
+            assert(mock.log.join() === 'PUT p1,DELETE p1,SUBMIT p2', `persigalvota: ${mock.log}`, problems);
+
+            await start();
+            mock.nextMarkError = { status: 500, body: null };
+            await heart('p1');
+            await confirm();
+            await later();
+            assert(mock.log.join() === 'PUT p1' && await status() === `false ${TEXTS.failed}`, `neišsaugota: ${mock.log} ${await status()}`, problems);
+
+            await start();
+            await heart('p1');
+            await confirm();
+            await page.keyboard.press('Escape');
+            await later();
+            assert(mock.log.join() === 'PUT p1' && await status() === 'false ', `atšaukta: ${mock.log} ${await status()}`, problems);
+
+            await start();
+            await heart('p1');
+            mock.nextSubmitError = { status: 500, body: null };
+            await confirm();
+            await later();
+            assert(await status() === `false ${TEXTS.failed}`, `pateikimo klaida turi būti matoma: ${await status()}`, problems);
+        });
+
+        failed += await runGroup(browser, 'kol serveris neatsakė: filtras rodo tai, kas pažymėta, o po adreso kartojamas paskutinis noras', async (page, problems) => {
+            mock.reset({ guest: ona, markDelay: 200 });
+            await open(page, '/gallery');
+            await page.click('[data-heart="p1"]');
+            const now = await page.evaluate(() => {
+                document.getElementById('favorites-filter').click();
+                return `${document.getElementById('p1').hidden} ${document.getElementById('p2').hidden} ${document.querySelector('[data-heart="p1"]').getAttribute('aria-pressed')} ${document.getElementById('favorites-filter').textContent}`;
+            });
+            assert(now === 'false true true Pažymėtos (1)', now, problems);
+
+            mock.reset({ guest: ona, markDelay: 100 });
+            await open(page, '/gallery');
+            await page.evaluate(() => { const heart = document.querySelector('[data-heart="p1"]'); heart.click(); heart.click(); });
+            while (mock.log.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+            mock.guest = null;
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.type('#favorites-email-input', ona);
+            await page.keyboard.press('Enter');
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            assert(mock.log.join() === 'PUT p1,DELETE p1,DELETE p1' && await pressed(page, 'p1') === 'false', `po adreso: ${mock.log}`, problems);
+        });
+
+        failed += await runGroup(browser, 'judesys: tik nuo paspaudimo, o jį ribojant – jokio', async (page, problems) => {
+            const running = () => page.evaluate(() => document.getAnimations().length);
+            for (const [reduce, wanted] of [['no-preference', true], ['reduce', false]]) {
+                await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce }]);
+                mock.reset({ guest: ona, list: list(2) });
+                mock.marksByEmail[ona] = ['p2'];
+                await open(page, '/gallery');
+                assert(await running() === 0, `${reduce}: įkeliant puslapį niekas nejuda`, problems);
+                const started = await page.evaluate(() => { document.querySelector('[data-heart="p1"]').click(); return document.getAnimations().length; });
+                assert((started > 0) === wanted, `${reduce}: paspaudus animacijų ${started}`, problems);
+                await flush(page);
+                await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+
+                mock.nextMarkError = { status: 500, body: null };
+                mock.answerDelay = { p1: 300 };
+                await page.evaluate(() => document.querySelector('[data-heart="p1"]').click());
+                await page.waitForFunction(() => document.getElementById('favorites-status').textContent !== '');
+                assert(await running() === 0, `${reduce}: atšaukiant po klaidos niekas nejuda`, problems);
+            }
+        });
+
+        // Naršyklė kartais laiko atvirą ryšį, kuriuo nieko neatsiuntė: server.close() jo lauktų be galo.
+        server.closeAllConnections();
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }

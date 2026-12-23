@@ -26,8 +26,29 @@
     };
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
-    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false;
+    var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false, markFailed = false, afterMarks = null;
+    // Žymos, kurių serveris dar nepatvirtino: id → { was: kaip yra pas jį, want: ko nori žmogus, busy: užklausa išsiųsta }.
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
+
+    // Judesys tik nuo žmogaus veiksmo. Trukmė – iš ftdsk.css; ribojant judesį ji 0 ir nieko nepaleidžiama.
+    function play(node, frames, token) {
+        if (!node || !node.animate) return;
+        var css = window.getComputedStyle(document.documentElement), ms = parseFloat(css.getPropertyValue(token));
+        if (ms > 0) node.animate(frames, { duration: ms, easing: css.getPropertyValue('--motion-curve').trim() });
+    }
+
+    function shownCount() {
+        var count = state && state.list ? state.list.count : (state && state.marks ? state.marks.length : 0);
+        return Object.keys(inFlight).reduce(function (sum, id) { return sum + Number(inFlight[id].want) - Number(inFlight[id].was); }, count);
+    }
+
+    function listIsFull() {
+        return !!(state && state.list) && shownCount() === state.list.limit;
+    }
+
+    function limitText() {
+        return texts.limit_full.replace(/:limit/g, String(state.list.limit));
+    }
 
     function request(method, url, body) {
         var headers = { Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf };
@@ -76,6 +97,7 @@
     function marksMap() {
         var marked = Object.create(null);
         (state && state.marks ? state.marks : []).forEach(function (id) { marked[id] = true; });
+        Object.keys(inFlight).forEach(function (id) { marked[id] = inFlight[id].want; });
         return marked;
     }
 
@@ -128,7 +150,8 @@
         return !!(state && state.list && state.list.submitted);
     }
 
-    function renderList() {
+    // animate – tik kai skaičius pasikeitė nuo žmogaus veiksmo, ne įkėlus puslapį ir ne atšaukus po klaidos.
+    function renderList(animate) {
         var list = !unavailable && state ? state.list : null;
         if (!list) {
             if (el.list) el.list.hidden = true;
@@ -148,7 +171,9 @@
             el.instruction.hidden = !note;
         }
         if (el.counter) {
-            el.counter.textContent = texts.counter.replace(':count', String(list.count)).replace(':limit', String(list.limit));
+            var counted = texts.counter.replace(':count', String(shownCount())).replace(':limit', String(list.limit));
+            if (animate && el.grids.length && el.counter.textContent !== counted) play(el.counter, [{ opacity: 0 }, { opacity: 1 }], '--motion-count');
+            el.counter.textContent = counted;
             el.counter.hidden = false;
         }
         if (el.submitted) {
@@ -160,7 +185,8 @@
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
     }
 
-    function syncMark(id, marked, count, limit) {
+    // count – null, kai serverio skaičiumi pasikliauti negalima: tada pridedamas pokytis.
+    function syncMark(id, marked, count, limit, delta) {
         if (state && Array.isArray(state.marks)) {
             var idx = state.marks.indexOf(id);
             if (marked && idx === -1) state.marks.push(id);
@@ -169,7 +195,7 @@
         if (state && state.list) {
             if (limit === null) state.list = null;
             else {
-                if (typeof count === 'number') state.list.count = count;
+                state.list.count = typeof count === 'number' ? count : state.list.count + delta;
                 if (typeof limit === 'number') state.list.limit = limit;
             }
         }
@@ -280,6 +306,8 @@
         var seq = ++stateSeq;
         return request('GET', config.urls.state).then(function (res) {
             if (seq !== stateSeq) return;
+            // Būsena be neatsakytų žymų ar jau su jomis – neaišku. Perskaitoma dar kartą, kai jos baigsis.
+            if (Object.keys(inFlight).length) { stale = true; return; }
             if (res.ok && res.data) {
                 unavailable = false;
                 state = res.data;
@@ -294,20 +322,72 @@
     // id atskirai: viewer.js tą patį mygtuką atiduoda kitai nuotraukai, o pakartojimas skirtas tai, kurią bakstelėjo.
     function applyMark(btn, targetMarked, id) {
         id = id || btn.getAttribute('data-heart');
-        if (!id || inFlight[id] || unavailable || isListLocked()) return;
+        if (!id || unavailable || isListLocked()) return;
+        var sent = inFlight[id];
         var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
-        inFlight[id] = true;
+        var again = function () { applyMark(btn, targetMarked, id); };
+        var grid = btn.closest('.grid__item');
+        // Adreso dar nėra: serveris vis tiek atsisakytų, todėl klausiama iškart. Išsaugojus žyma uždedama pati.
+        if (state && !state.guest) return openDialog(again, btn, null, null);
+        // Sąrašas pilnas: užklausa būtų veltui. Kai pažymėta daugiau nei galima (N sumažintas), tekstą duoda serveris.
+        if (targetMarked && !wasMarked && listIsFull()) {
+            setStatus(limitText(), false);
+            if (grid) play(el.counter, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], '--motion-limit');
+            return;
+        }
+        // Persigalvojo, kol serveris neatsakė: rodoma nauja būsena, o užklausa išeis sulaukus atsakymo.
+        if (sent) sent.want = targetMarked;
+        else inFlight[id] = sent = { was: wasMarked, want: targetMarked, busy: false };
         setHeartState(id, targetMarked);
+        if (grid) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
         setStatus('', false);
-        request(targetMarked ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
-            delete inFlight[id];
+        renderFilter(marksMap());
+        renderList(true);
+        if (Object.keys(inFlight).length > 1) stale = true;
+        if (!sent.busy) sendMark(btn, id, sent);
+    }
+
+    function sendMark(btn, id, sent) {
+        var target = sent.want;
+        sent.busy = true;
+        request(target ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
+            sent.busy = false;
             if (res.ok && res.data) {
                 stateSeq += 1;
-                return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
+                var marked = !!res.data.marked, delta = Number(marked) - Number(sent.was);
+                sent.was = marked;
+                // Serverio skaičius tinka tik tada, kai kitų užklausų nebuvo: kitaip jis gali būti senesnis už rodomą.
+                syncMark(id, marked, stale ? null : res.data.count, res.data.limit, delta);
+                if (sent.want !== target) {
+                    setHeartState(id, sent.want);
+                    return sendMark(btn, id, sent);
+                }
+                delete inFlight[id];
+                return settle(false);
             }
-            setHeartState(id, wasMarked);
-            handleError(res, function () { applyMark(btn, targetMarked, id); }, btn);
+            delete inFlight[id];
+            setHeartState(id, sent.was);
+            renderFilter(marksMap());
+            renderList(false);
+            // Sąrašas pilnas pagal serverį: tas pats tekstas kaip čia pat, nebent puslapio skaičius jau per didelis.
+            if (res.data && res.data.error === 'limit_reached' && state && state.list && shownCount() <= state.list.limit) res.data.message = limitText();
+            handleError(res, function () { applyMark(btn, sent.want, id); }, btn);
+            settle(true);
         });
+    }
+
+    // Baigėsi visos išsiųstos žymos. Jų laukia „Pateikti“ (afterMarks); o jei jos viena kitą lenkė arba per jas atėjo būsena,
+    // viskas perskaitoma iš naujo.
+    function settle(failed) {
+        markFailed = markFailed || failed;
+        if (Object.keys(inFlight).length) return;
+        var next = afterMarks, lost = markFailed;
+        afterMarks = null;
+        markFailed = false;
+        if (next) return next(lost);
+        if (!stale) return;
+        stale = false;
+        loadState(false);
     }
 
     document.addEventListener('click', function (e) {
@@ -365,7 +445,7 @@
             submitLastFocus = el.submitOpen;
             el.submitDialog.returnValue = '';
             el.submitLead.textContent = texts.submit_lead
-                .replace(':count', String(state.list.count))
+                .replace(':count', String(shownCount()))
                 .replace(':limit', String(state.list.limit));
             if (el.submitConfirm) el.submitConfirm.disabled = sendingSubmit;
             if (!el.submitDialog.open) el.submitDialog.showModal();
@@ -376,36 +456,53 @@
         el.submitDialog.addEventListener('close', function () {
             var target = submitLastFocus;
             submitLastFocus = null;
+            // Langas uždarytas dar laukiant žymų: nebepateikiama.
+            if (afterMarks) { afterMarks = null; sendingSubmit = false; }
             if (target && !target.hidden && !target.disabled && target.isConnected) target.focus();
         });
         el.submitForm.addEventListener('submit', function (e) {
             e.preventDefault();
             if (sendingSubmit) return;
             sendingSubmit = true;
-            var seq = ++stateSeq;
+            stateSeq += 1;
             if (el.submitConfirm) el.submitConfirm.disabled = true;
-            request('POST', config.urls.submit).then(function (res) {
+            // Pateikiama tik tai, kas matoma: palaukiama išsiųstų žymų. Kuri nors neišsaugota – jos klaida rodoma, o sąrašas neužrakinamas.
+            afterMarks = function (failed) {
+                if (!failed) return sendSubmit();
                 sendingSubmit = false;
-                if (el.submitConfirm) el.submitConfirm.disabled = false;
-                if (seq !== stateSeq) return;
-                submitLastFocus = null;
-                if (res.ok && res.data) {
-                    state = res.data;
-                    setStatus('', false);
-                    render();
-                    if (el.submitDialog.open) el.submitDialog.close('submitted');
-                    var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
-                    if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
-                    else if (nextFocus) nextFocus.focus();
-                    return;
-                }
+                el.submitConfirm.disabled = false;
                 if (el.submitDialog.open) el.submitDialog.close('cancel');
-                handleError(res, null, null);
-                if (!el.dialog.open) {
-                    if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
-                    else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
-                }
-            });
+                settle(false);
+            };
+            settle(false);
+        });
+    }
+
+    function sendSubmit() {
+        request('POST', config.urls.submit).then(function (res) {
+            sendingSubmit = false;
+            if (el.submitConfirm) el.submitConfirm.disabled = false;
+            submitLastFocus = null;
+            if (res.ok && res.data) {
+                // Būsena, paprašyta anksčiau, šios nebepakeičia.
+                stateSeq += 1;
+                stale = false;
+                state = res.data;
+                setStatus('', false);
+                render();
+                if (el.submitDialog.open) el.submitDialog.close('submitted');
+                var nextFocus = document.querySelector('.grid__item:not([hidden]) .grid__link');
+                if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+                else if (nextFocus) nextFocus.focus();
+                return;
+            }
+            if (el.submitDialog.open) el.submitDialog.close('cancel');
+            handleError(res, null, null);
+            settle(false);
+            if (!el.dialog.open) {
+                if (el.submitOpen && !el.submitOpen.hidden) el.submitOpen.focus();
+                else if (el.emailBtn && !el.emailBtn.hidden) el.emailBtn.focus();
+            }
         });
     }
 
