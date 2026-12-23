@@ -201,7 +201,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '5.8',
-                        'text' => 'Jei mokėjimą užginčijate savo banke, kol ginčas nagrinėjamas, prenumerata nepratęsiama. Jei ginčas išsprendžiamas ne jūsų naudai mums, ftdsk+ baigiasi iš karto, o naują ftdsk+ užsakyti galima tik susisiekus su mumis.',
+                        'text' => 'Jei mokėjimą užginčijate savo banke, kol ginčas nagrinėjamas, prenumerata nepratęsiama. Jei ginčas išsprendžiamas ne mūsų naudai, ftdsk+ baigiasi iš karto, o naują ftdsk+ užsakyti galima tik susisiekus su mumis.',
                     ],
                 ],
             ],

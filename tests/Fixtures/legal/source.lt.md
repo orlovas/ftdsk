@@ -44,7 +44,7 @@ d) daugiau nei viena nemokama paskyra vienam asmeniui.
 5.5. Planą atšaukti galite bet kada paskyroje mygtuku „Atšaukti ftdsk+“. Atšaukimas įsigalioja apmokėto laikotarpio pabaigoje. Kortelę pakeisti galite bet kada; pereiti iš mėnesio plano į metų planą ar atvirkščiai – nuo einamojo laikotarpio pabaigos, be priemokų ir grąžinimų.
 5.6. Jei mokesčio nuskaityti nepavyksta, bandome dar iki 14 dienų ir pranešame el. paštu; tuo metu ftdsk+ veikia. Jei mokėjimas taip ir nepavyksta, ftdsk+ baigiasi ir taikomas 7.2 punktas. Skolos neišieškome. Vėliau ftdsk+ galite vėl užsisakyti pagal 5.1 punktą.
 5.7. Po kiekvieno sėkmingo mokėjimo išrašome sąskaitą lietuvių kalba, siunčiame ją el. paštu, ją galima atsisiųsti ir paskyroje. Išrašyta sąskaita nekeičiama; klaida ar grąžinimas įforminami kreditiniu dokumentu.
-5.8. Jei mokėjimą užginčijate savo banke, kol ginčas nagrinėjamas, prenumerata nepratęsiama. Jei ginčas išsprendžiamas ne jūsų naudai mums, ftdsk+ baigiasi iš karto, o naują ftdsk+ užsakyti galima tik susisiekus su mumis.
+5.8. Jei mokėjimą užginčijate savo banke, kol ginčas nagrinėjamas, prenumerata nepratęsiama. Jei ginčas išsprendžiamas ne mūsų naudai, ftdsk+ baigiasi iš karto, o naują ftdsk+ užsakyti galima tik susisiekus su mumis.
 
 #### 6. Kainų keitimas
 6.1. Apie kainos pakeitimą pranešame el. paštu ne vėliau kaip prieš 60 dienų. Nauja kaina taikoma nuo kito apmokamo laikotarpio. Metų planas iki pabaigos galioja senąja kaina.
