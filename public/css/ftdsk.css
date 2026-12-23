@@ -749,6 +749,94 @@ a {
     object-fit: cover;
 }
 
+/* Užrašas ant viršelio – tik telefone stačiai (žemiau): kitur pavadinimas yra antraštėje po viršeliu. */
+.cover__text {
+    display: none;
+}
+
+@media (max-width: 743.98px) and (orientation: portrait) {
+    /* Juodas ir čia: vidutinė nuotraukos spalva šablone įrašyta style. */
+    .cover {
+        position: relative;
+        height: 100vh;
+        height: 100svh;
+        max-height: none;
+        background-color: var(--color-viewer) !important;
+        color: var(--color-on-dark);
+    }
+
+    .cover__text {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+
+    .cover__title,
+    .cover__facts {
+        margin: 0;
+    }
+
+    .cover__title {
+        font-size: var(--text-title);
+        font-weight: 600;
+        line-height: 1.15;
+    }
+
+    .cover__facts {
+        margin-top: var(--space-2);
+    }
+
+    /* --cover-bottom: kiek apačioje užima atrankos juosta arba telefono brūkšnio zona. */
+    .cover { --cover-bottom: env(safe-area-inset-bottom, 0px); }
+
+    .has-picks .cover { --cover-bottom: var(--picks-height); }
+
+    .cover--fill .cover__image {
+        height: 100%;
+        max-height: none;
+    }
+
+    .cover--fill .cover__text {
+        position: absolute;
+        inset: auto 0 0;
+        padding: var(--space-7) var(--space-3) calc(2 * var(--space-3) + var(--cover-bottom));
+        background: linear-gradient(transparent, var(--landing-overlay-scrim) var(--space-7));
+    }
+
+    .cover--whole {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--space-4);
+        padding: calc(var(--space-4) + var(--touch-min)) 0 calc(var(--space-4) + var(--touch-min) + var(--cover-bottom));
+    }
+
+    /* Trūkstant vietos (ilgas pavadinimas, žemas ekranas) mažėja nuotrauka, o ne užrašas. */
+    .cover--whole .cover__image {
+        flex: 0 1 auto;
+        min-height: 0;
+        object-fit: contain;
+    }
+
+    .cover--whole .cover__text {
+        flex: none;
+        padding: 0 var(--space-3);
+        text-align: center;
+    }
+
+    .cover__down {
+        position: absolute;
+        left: 50%;
+        bottom: calc(var(--space-4) + var(--cover-bottom));
+        transform: translateX(-50%);
+        white-space: nowrap;
+    }
+
+    .cover__down:focus-visible {
+        outline: var(--line-strong) solid var(--color-on-dark);
+        outline-offset: var(--space-1);
+    }
+}
+
 .gallery__main,
 .gallery__empty {
     padding: var(--space-4);
