@@ -112,7 +112,7 @@ end
 local function runMenu(catalog, selections, opts)
     opts = opts or {}
     local seen = { dialogs = {}, errors = {}, chooser = nil, errorDialogs = 0 }
-    local state = Mock.setup({ onRequest = function(method, url)
+    local state = Mock.setup({ prefs = { language = opts.prefsLanguage }, onRequest = function(method, url)
         T.assertEqual(method, 'GET')
         if opts.response then return opts.response(url) end
         return Json.encode({ selections = selections }), { status = 200 }
@@ -340,6 +340,24 @@ local tests = {
             local refused = runMenu(cat, nil, { response = function() return '{"error":"not_found","message":"No such album."}', { status = 404 } end })
             T.assertNotNil(refused.errors[1]:find('USER_ERROR:Could not get guest selections: No such album.', 1, true))
             T.assertEqual(cat.gates, 0)
+        end,
+    },
+    {
+        name = 'dialogs follow the language of the publish service, the collection name does not',
+        fn = function()
+            local cat = fakeCatalog({ services = { service({ collection('Vestuvės', 'alb1', { { '01A', photo(1, 'A.CR3') } }) }, nil, 'lt') } })
+            local seen = runMenu(cat, { guest('ieva@example.com', { { '01A', 'A.jpg' }, { '01B', 'B.jpg' } }, '2026-12-20T18:00:00+00:00') }, { prefsLanguage = 'en' })
+            T.assertEqual(seen.dialogs[1].actionVerb .. ', ' .. seen.dialogs[1].cancelVerb, 'Gauti atrankas, Atšaukti')
+            T.assertNotNil(runMenu(fakeCatalog({}), {}, { prefsLanguage = 'lt' }).state.dialogs[1].message:find('Pirmiausia', 1, true))
+            T.assertEqual(seen.report, table.concat({
+                'ieva@example.com: nuotraukų – 1, atranka pateikta',
+                'Kolekcija: ftdsk · Vestuvės · ieva@example.com',
+                'Šiame kataloge nerasta arba tokį vardą turi kelios nuotraukos (1):\nB.jpg',
+            }, '\n\n'))
+            local mixed = fakeCatalog({ services = { service({ collection('First', 'alb1', {}) }, nil, 'en'), service({ collection('Second', 'alb2', {}) }, nil, 'lt') } })
+            T.assertEqual(runMenu(mixed, { guest('ieva@example.com', {}) }, { pick = 2 }).report, 'ieva@example.com: nuotraukų – 0')
+            local headers = seen.state.httpCalls[1].headers
+            T.assertEqual(headers[3].field .. '=' .. headers[3].value, 'Accept-Language=lt')
         end,
     },
     {

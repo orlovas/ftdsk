@@ -1,8 +1,8 @@
 -- Lightroom Classic Publish Service provider for ftdsk (collections & depth-1 collection sets).
 local LrApplication, LrDialogs, LrErrors, LrFileUtils, LrPrefs, LrTasks, LrView =
     import('LrApplication'), import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrPrefs'), import('LrTasks'), import('LrView')
-local FtdskApi, FtdskTransport = require('FtdskApi'), require('FtdskTransport')
-local parseRemoteId, clientFromSettings = FtdskApi.parseRemoteId, FtdskTransport.clientFromSettings
+local FtdskApi, FtdskStrings, FtdskTransport = require('FtdskApi'), require('FtdskStrings'), require('FtdskTransport')
+local parseRemoteId, clientFromSettings, textsOf = FtdskApi.parseRemoteId, FtdskTransport.clientFromSettings, FtdskStrings.of
 
 local function leafName(path) return tostring(path):match('[^/\\]+$') or 'photo.jpg' end
 local function formatMb(bytes) return string.format('%.1f MB', (tonumber(bytes) or 0) / 1048576) end
@@ -13,8 +13,8 @@ local function saveConfig(propertyTable)
     prefs.serverUrl, prefs.language = url, propertyTable.language or 'en'
 end
 
-local function setRemoteOnCatalog(target, remoteId, remoteUrl)
-    LrApplication.activeCatalog():withWriteAccessDo('Update ftdsk link', function()
+local function setRemoteOnCatalog(t, target, remoteId, remoteUrl)
+    LrApplication.activeCatalog():withWriteAccessDo(t('undo_link'), function()
         target:setRemoteId(remoteId)
         if remoteUrl and target.setRemoteUrl then target:setRemoteUrl(remoteUrl) end
     end)
@@ -42,32 +42,34 @@ end
 function provider.endDialog(propertyTable)
     saveConfig(propertyTable); propertyTable._token = nil; propertyTable._status = nil
 end
-function provider.getCollectionBehaviorInfo()
-    return { defaultCollectionName = 'Gallery', defaultCollectionCanBeDeleted = true, canAddCollection = true, maxCollectionSetDepth = 1 }
+function provider.getCollectionBehaviorInfo(publishSettings)
+    return { defaultCollectionName = textsOf(publishSettings)('default_gallery'), defaultCollectionCanBeDeleted = true, canAddCollection = true, maxCollectionSetDepth = 1 }
 end
 
 function provider.sectionsForTopOfDialog(f, propertyTable)
-    local bind = LrView.bind
+    local bind, t = LrView.bind, textsOf(propertyTable)
     return { {
-        title = 'ftdsk Account',
+        title = t('account'),
         synopsis = bind('serverUrl'),
-        f:row { f:static_text { title = 'Server URL:', width = LrView.share('ftdsk_lbl') }, f:edit_field { value = bind('serverUrl'), fill_horizontal = 1, immediate = true } },
-        f:row { f:static_text { title = 'API Token:', width = LrView.share('ftdsk_lbl') }, f:password_field { value = bind('_token'), fill_horizontal = 1, immediate = true } },
+        f:row { f:static_text { title = t('server_url'), width = LrView.share('ftdsk_lbl') }, f:edit_field { value = bind('serverUrl'), fill_horizontal = 1, immediate = true } },
+        f:row { f:static_text { title = t('api_token'), width = LrView.share('ftdsk_lbl') }, f:password_field { value = bind('_token'), fill_horizontal = 1, immediate = true } },
         f:row {
-            f:static_text { title = 'Language:', width = LrView.share('ftdsk_lbl') },
-            f:popup_menu { value = bind('language'), items = { { title = 'English', value = 'en' }, { title = 'Lietuviu', value = 'lt' } } },
+            f:static_text { title = t('language'), width = LrView.share('ftdsk_lbl') },
+            f:popup_menu { value = bind('language'), items = { { title = 'English', value = 'en' }, { title = 'Lietuvių', value = 'lt' } } },
             f:push_button {
-                title = 'Test Connection',
+                title = t('test_connection'),
                 action = function()
-                    saveConfig(propertyTable); propertyTable._status = 'Checking...'
+                    -- The language may have been changed since the dialog was opened.
+                    local t = textsOf(propertyTable)
+                    saveConfig(propertyTable); propertyTable._status = t('checking')
                     LrTasks.startAsyncTask(function()
                         local tok = FtdskTransport.retrieveToken(propertyTable.serverUrl)
-                        if not tok then propertyTable._status = 'Enter an API token first.'; return end
+                        if not tok then propertyTable._status = t('enter_token'); return end
                         local me, err = FtdskTransport.makeClient(propertyTable.serverUrl, tok, propertyTable.language):me()
-                        if not me then propertyTable._status = 'Error: ' .. tostring(err and err.message or 'failed'); return end
-                        local vStatus, vMsg = FtdskTransport.versionNote(me.plugin)
-                        local plan = me.plus_active and 'ftdsk+ active' or 'ftdsk+ inactive (upload blocked)'
-                        propertyTable._status = string.format('%s | %s | max %s%s',
+                        if not me then propertyTable._status = t('check_failed', FtdskStrings.reason(t, err)); return end
+                        local vStatus, vMsg = FtdskTransport.versionNote(me.plugin, propertyTable.language)
+                        local plan = t(me.plus_active and 'plus_active' or 'plus_inactive')
+                        propertyTable._status = t('check_result',
                             tostring(me.account and me.account.email or ''), plan, formatMb(me.file_limit_bytes),
                             vStatus ~= 'ok' and (' | ' .. vMsg) or '')
                     end)
@@ -80,30 +82,30 @@ end
 
 function provider.processRenderedPhotos(_, exportContext)
     local settings = exportContext.propertyTable
-    local client = clientFromSettings(settings, true)
+    local client, t = clientFromSettings(settings, true), textsOf(settings)
     saveConfig(settings)
     local me, meErr = client:me()
-    if not me then LrErrors.throwUserError('Could not connect to ftdsk: ' .. tostring(meErr and meErr.message or 'unknown error')) end
-    local vStatus, vMsg = FtdskTransport.versionNote(me.plugin)
+    if not me then LrErrors.throwUserError(t('connect_failed', FtdskStrings.reason(t, meErr))) end
+    local vStatus, vMsg = FtdskTransport.versionNote(me.plugin, settings.language)
     if vStatus == 'blocked' then LrErrors.throwUserError(vMsg) end
-    if not me.plus_active then LrErrors.throwUserError('Uploading through the Lightroom plugin requires an active ftdsk+ plan.') end
+    if not me.plus_active then LrErrors.throwUserError(t('plus_required')) end
     local collection = exportContext.publishedCollection
     local parent = collection and collection:getParent() or nil
     local albumId, sectionName, namePrefix = nil, nil, ''
     if parent then
         local secErr
-        sectionName, secErr = FtdskApi.validateSectionName(collection:getName())
+        sectionName, secErr = FtdskApi.validateSectionName(collection:getName(), settings.language)
         if not sectionName then LrErrors.throwUserError(secErr) end
         albumId = parseRemoteId(parent:getRemoteId())
         local albumUrl = parent.getRemoteUrl and parent:getRemoteUrl() or nil
         if not albumId then
             local album, albErr = client:createAlbum(parent:getName())
-            if not album then LrErrors.throwUserError('Could not create ftdsk gallery: ' .. tostring(albErr and albErr.message or 'unknown error')) end
+            if not album then LrErrors.throwUserError(t('create_gallery_failed', FtdskStrings.reason(t, albErr))) end
             albumId, albumUrl = album.id, album.url
-            setRemoteOnCatalog(parent, albumId, albumUrl)
+            setRemoteOnCatalog(t, parent, albumId, albumUrl)
         end
         local secRes, sErr = client:createSection(albumId, sectionName)
-        if not secRes then LrErrors.throwUserError('Could not create ftdsk section: ' .. tostring(sErr and sErr.message or 'unknown error')) end
+        if not secRes then LrErrors.throwUserError(t('create_section_failed', FtdskStrings.reason(t, sErr))) end
         exportContext.exportSession:recordRemoteCollectionId(albumId .. '/' .. sectionName)
         if albumUrl then exportContext.exportSession:recordRemoteCollectionUrl(albumUrl) end
         if parent.getChildCollections and type(secRes.sections) == 'table' then
@@ -119,8 +121,8 @@ function provider.processRenderedPhotos(_, exportContext)
     else
         albumId = collection and parseRemoteId(collection:getRemoteId()) or nil
         if not albumId then
-            local album, albErr = client:createAlbum(collection and collection:getName() or 'Gallery')
-            if not album then LrErrors.throwUserError('Could not create ftdsk gallery: ' .. tostring(albErr and albErr.message or 'unknown error')) end
+            local album, albErr = client:createAlbum(collection and collection:getName() or t('default_gallery'))
+            if not album then LrErrors.throwUserError(t('create_gallery_failed', FtdskStrings.reason(t, albErr))) end
             albumId = album.id
             exportContext.exportSession:recordRemoteCollectionId(albumId)
             if album.url then exportContext.exportSession:recordRemoteCollectionUrl(album.url) end
@@ -131,27 +133,26 @@ function provider.processRenderedPhotos(_, exportContext)
     for _, rendition in exportContext:renditions({ stopIfCanceled = true }) do
         local rendered, pathOrMsg = rendition:waitForRender()
         if not rendered then
-            rendition:uploadFailed(tostring(pathOrMsg or 'Render failed'))
+            rendition:uploadFailed(tostring(pathOrMsg or t('render_failed')))
         else
             local name, size = leafName(pathOrMsg), FtdskTransport.fileSize(pathOrMsg)
             if limit and size > limit then
                 LrFileUtils.delete(pathOrMsg)
                 skipped[#skipped + 1] = string.format('%s (%s)', name, formatMb(size))
-                rendition:uploadFailed('Skipped: exceeds file limit (' .. formatMb(limit) .. ')')
+                rendition:uploadFailed(t('over_limit', formatMb(limit)))
             else
                 local res, upErr = client:uploadPhoto(albumId, {
                     name = namePrefix .. name, size = size, path = pathOrMsg, replace_photo_id = rendition.publishedPhotoId,
                 })
                 LrFileUtils.delete(pathOrMsg)
                 if res and res.photo_id then rendition:recordPublishedPhotoId(res.photo_id)
-                else rendition:uploadFailed(tostring(upErr and upErr.message or 'Upload failed')) end
+                else rendition:uploadFailed(tostring(upErr and upErr.message or t('upload_failed'))) end
             end
         end
     end
 
     if #skipped > 0 then
-        LrDialogs.message('ftdsk: Some files were skipped',
-            string.format('Skipped %d file(s) over the %s limit:\n%s', #skipped, formatMb(limit), table.concat(skipped, '\n')), 'warning')
+        LrDialogs.message(t('skipped_title'), t('skipped', #skipped, formatMb(limit), table.concat(skipped, '\n')), 'warning')
     end
 end
 
@@ -182,17 +183,17 @@ function provider.renamePublishedCollection(publishSettings, info)
     local remoteId = (info and info.remoteId) or (target and target:getRemoteId())
     local albumId, oldSection = parseRemoteId(remoteId)
     if not albumId then return end
-    local client = clientFromSettings(publishSettings, true)
+    local client, t = clientFromSettings(publishSettings, true), textsOf(publishSettings)
     if not oldSection then
         local res, err = client:renameAlbum(albumId, info.name)
-        if not res then LrErrors.throwUserError('Could not rename ftdsk gallery: ' .. tostring(err and err.message or 'unknown error')) end
+        if not res then LrErrors.throwUserError(t('rename_gallery_failed', FtdskStrings.reason(t, err))) end
     else
-        local newSection, secErr = FtdskApi.validateSectionName(info.name)
+        local newSection, secErr = FtdskApi.validateSectionName(info.name, (publishSettings or {}).language)
         if not newSection then LrErrors.throwUserError(secErr) end
         if newSection == oldSection then return end
         local res, err = client:renameSection(albumId, oldSection, newSection)
-        if not res then LrErrors.throwUserError('Could not rename ftdsk section: ' .. tostring(err and err.message or 'unknown error')) end
-        if target then setRemoteOnCatalog(target, albumId .. '/' .. newSection) end
+        if not res then LrErrors.throwUserError(t('rename_section_failed', FtdskStrings.reason(t, err))) end
+        if target then setRemoteOnCatalog(t, target, albumId .. '/' .. newSection) end
     end
 end
 
@@ -204,11 +205,11 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
         for _, id in ipairs(arrayOfPhotoIds or {}) do deletedCallback(id) end
         return
     end
-    local client = clientFromSettings(publishSettings, true)
+    local client, t = clientFromSettings(publishSettings, true), textsOf(publishSettings)
     for _, photoId in ipairs(arrayOfPhotoIds or {}) do
         local res, err = client:deletePhoto(albumId, photoId)
         if res or (err and err.status == 404) then deletedCallback(photoId)
-        else LrErrors.throwUserError('Could not move photo to ftdsk trash: ' .. tostring(err and err.message or 'unknown error')) end
+        else LrErrors.throwUserError(t('trash_failed', FtdskStrings.reason(t, err))) end
     end
 end
 

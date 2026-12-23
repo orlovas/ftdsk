@@ -1,8 +1,8 @@
 -- Guest selections from ftdsk as ordinary Lightroom collections, one per guest (L5; matching rules: docs/api.md).
-local LrApplication, LrBinding, LrDialogs, LrErrors, LrFunctionContext, LrProgressScope, LrStringUtils, LrTasks, LrView =
+local LrApplication, LrBinding, LrDialogs, LrErrors, LrFunctionContext, LrPrefs, LrProgressScope, LrStringUtils, LrTasks, LrView =
     import('LrApplication'), import('LrBinding'), import('LrDialogs'), import('LrErrors'), import('LrFunctionContext'),
-    import('LrProgressScope'), import('LrStringUtils'), import('LrTasks'), import('LrView')
-local FtdskApi, FtdskSha256, FtdskTransport = require('FtdskApi'), require('FtdskSha256'), require('FtdskTransport')
+    import('LrPrefs'), import('LrProgressScope'), import('LrStringUtils'), import('LrTasks'), import('LrView')
+local FtdskApi, FtdskSha256, FtdskStrings, FtdskTransport = require('FtdskApi'), require('FtdskSha256'), require('FtdskStrings'), require('FtdskTransport')
 
 local M = {}
 local WRITE_TIMEOUT, MAX_NAMESAKES = { timeout = 30 }, 99
@@ -41,17 +41,18 @@ local function activeIndex(catalog, galleries)
     return 1
 end
 
-local function chooseGallery(context, catalog, galleries)
+local function chooseGallery(t, context, catalog, galleries)
     local props, items, f = LrBinding.makePropertyTable(context), {}, LrView.osFactory()
     props.index = activeIndex(catalog, galleries)
     for i, g in ipairs(galleries) do items[i] = { title = g.title, value = i } end
     local answer = LrDialogs.presentModalDialog({
-        title = 'ftdsk: Guest Selections',
-        actionVerb = 'Get Selections',
+        title = t('selections_title'),
+        actionVerb = t('selections_get'),
+        cancelVerb = t('cancel'),
         contents = f:column {
             bind_to_object = props,
             f:popup_menu { value = LrView.bind('index'), items = items, width_in_chars = 40 },
-            f:static_text { title = 'Every guest gets a collection of their own. Getting the selections again replaces its photos.',
+            f:static_text { title = t('selections_note'),
                 width_in_chars = 50, height_in_lines = -1 },
         },
     })
@@ -143,16 +144,16 @@ local function ordinaryCollections(catalog)
 end
 
 -- A collection with the same name that is not bound to this guest is the photographer's or another gallery's: never reuse it.
-local function createCollection(catalog, base)
+local function createCollection(t, catalog, base)
     for n = 1, MAX_NAMESAKES do
         local name = n == 1 and base or string.format('%s (%d)', base, n)
         local collection = catalog:createCollection(name, nil, false)
         if collection then return collection, name end
     end
-    LrErrors.throwUserError('Could not create the collection "' .. base .. '".')
+    LrErrors.throwUserError(t('collection_failed', base))
 end
 
-local function saveCollections(catalog, gallery, guests)
+local function saveCollections(t, catalog, gallery, guests)
     local byId, byName = ordinaryCollections(catalog)
     local created = {}
     for _, g in ipairs(guests) do
@@ -161,13 +162,13 @@ local function saveCollections(catalog, gallery, guests)
         local bound = catalog:getPropertyForPlugin(_PLUGIN, g.key)
         if bound then g.collection = byId[tonumber(bound)] or byName[bound] end
     end
-    local status = catalog:withWriteAccessDo('ftdsk guest selections', function()
+    local status = catalog:withWriteAccessDo(t('selections_undo'), function()
         for _, g in ipairs(guests) do
             if g.collection then
                 g.collection:removeAllPhotos()
             elseif #g.photos > 0 then
                 local name
-                g.collection, name = createCollection(catalog, table.concat({ 'ftdsk', gallery.title, g.email }, ' · '))
+                g.collection, name = createCollection(t, catalog, table.concat({ 'ftdsk', gallery.title, g.email }, ' · '))
                 -- The id of a new collection is readable only after this gate. Until then it is bound by name, in the same
                 -- transaction, so an interruption cannot leave a collection that the next run would not recognise.
                 catalog:setPropertyForPlugin(_PLUGIN, g.key, name)
@@ -176,7 +177,7 @@ local function saveCollections(catalog, gallery, guests)
             if #g.photos > 0 then g.collection:addPhotos(g.photos) end
         end
     end, WRITE_TIMEOUT)
-    if status ~= 'executed' then LrErrors.throwUserError('Lightroom is busy with another task. Try again in a moment.') end
+    if status ~= 'executed' then LrErrors.throwUserError(t('catalog_busy')) end
     if #created == 0 then return end
     -- The id also survives renaming. If this gate does not open, the binding by name stays and the next run works.
     catalog:withPrivateWriteAccessDo(function()
@@ -184,19 +185,18 @@ local function saveCollections(catalog, gallery, guests)
     end, WRITE_TIMEOUT)
 end
 
-local function report(guests)
+local function report(t, guests)
     local lines = {}
     for _, g in ipairs(guests) do
-        lines[#lines + 1] = string.format('%s: %d photo(s)%s', g.email, #g.photos, g.submitted and ', submitted' or '')
-        if g.collection then lines[#lines + 1] = 'Collection: ' .. g.collection:getName() end
+        lines[#lines + 1] = t(g.submitted and 'selections_submitted' or 'selections_guest', g.email, #g.photos)
+        if g.collection then lines[#lines + 1] = t('selections_collection', g.collection:getName()) end
         if #g.missing > 0 then
-            lines[#lines + 1] = string.format('Not found in this catalog, or several photos share the name (%d):\n%s',
-                #g.missing, table.concat(g.missing, '\n'))
+            lines[#lines + 1] = t('selections_missing', #g.missing, table.concat(g.missing, '\n'))
         end
     end
     local f = LrView.osFactory()
     LrDialogs.presentModalDialog({
-        title = 'ftdsk: Guest Selections',
+        title = t('selections_title'),
         cancelVerb = '< exclude >',
         contents = f:scrolled_view {
             width = 450, height = 250,
@@ -210,24 +210,27 @@ function M.run()
         LrDialogs.attachErrorDialogToFunctionContext(context)
         local catalog = LrApplication.activeCatalog()
         local galleries = publishedGalleries(catalog)
+        -- The language is a setting of the publish service; without one, of the settings saved last.
+        local t = FtdskStrings.of(galleries[1] and galleries[1].settings or LrPrefs.prefsForPlugin())
         if #galleries == 0 then
-            LrDialogs.message('ftdsk: Guest Selections', 'Publish a gallery to ftdsk from this catalog first.', 'info')
+            LrDialogs.message(t('selections_title'), t('selections_no_gallery'), 'info')
             return
         end
-        local gallery = chooseGallery(context, catalog, galleries)
+        local gallery = chooseGallery(t, context, catalog, galleries)
         if not gallery then return end
-        local progress = LrProgressScope({ title = 'ftdsk: getting guest selections', functionContext = context })
+        t = FtdskStrings.of(gallery.settings)
+        local progress = LrProgressScope({ title = t('selections_progress'), functionContext = context })
         local res, err = FtdskTransport.clientFromSettings(gallery.settings, true):selections(gallery.id)
-        if not res then LrErrors.throwUserError('Could not get guest selections: ' .. tostring(err and err.message or 'unknown error')) end
+        if not res then LrErrors.throwUserError(t('selections_failed', FtdskStrings.reason(t, err))) end
         if #res.selections == 0 then
-            LrDialogs.message('ftdsk: Guest Selections', 'No guest of this gallery has a list yet.', 'info')
+            LrDialogs.message(t('selections_title'), t('selections_no_guests'), 'info')
             return
         end
         local guests = matchPhotos(catalog, galleries, gallery, res.selections)
         if progress:isCanceled() then return end
-        saveCollections(catalog, gallery, guests)
+        saveCollections(t, catalog, gallery, guests)
         progress:done()
-        report(guests)
+        report(t, guests)
     end)
 end
 
