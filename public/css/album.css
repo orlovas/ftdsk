@@ -252,6 +252,13 @@ body:has(> .page--album) > .footer {
     justify-content: center;
 }
 
+/* „Atkurti“ – vienoje eilutėje su tekstu. */
+.album__notice:has([data-album-action]:not([hidden])) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+}
+
 .album__notice[data-idle] {
     opacity: 0;
     pointer-events: none;
