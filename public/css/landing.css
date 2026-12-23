@@ -21,7 +21,8 @@
     color: var(--color-muted);
 }
 
-.landing a:focus-visible {
+.landing a:focus-visible,
+.landing button:focus-visible {
     outline: var(--line-strong) solid var(--color-text);
     outline-offset: var(--landing-focus-offset);
 }
@@ -754,6 +755,11 @@
     max-width: var(--landing-credits-max);
     line-height: 1.5;
     color: var(--color-muted);
+}
+
+/* Sava eilutė apačioje: kitos poraštės kolonos nejuda. */
+.landing-footer .theme {
+    flex-basis: 100%;
 }
 
 @media (max-width: 860px) {

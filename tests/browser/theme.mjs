@@ -330,6 +330,15 @@ export async function themeChecks(browser) {
                 }
             }
         });
+
+        await run('telefono maketo rėmas tamsioje temoje pilkas, o ekranas – puslapio spalvos', {}, async ({ page, open, problems }) => {
+            await open('/landing');
+            for (const [theme, frame, screen] of [['light', BLACK, LIGHT], ['dark', 'rgb(58, 58, 58)', DARK]]) {
+                await device(page, theme);
+                const now = await page.$eval('.landing-phone', (el) => [getComputedStyle(el).borderTopColor, getComputedStyle(el).backgroundColor].join(' '));
+                if (now !== `${frame} ${screen}`) problems.push(`${theme}: ${now}`);
+            }
+        });
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }
