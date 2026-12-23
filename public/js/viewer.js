@@ -146,6 +146,9 @@
             (link('next') || link('prev')).focus();
         }
 
+        // gestures.js: nebaigtas judesys liko senam kadrui.
+        document.dispatchEvent(new window.CustomEvent('ftdsk:photo-changed'));
+
         if (window.ftdskFavorites) {
             window.ftdskFavorites.photoChanged();
         }

@@ -62,13 +62,14 @@
     @if ($favorites !== null)
         @include('gallery.partials.favorites', ['page' => 'photo'])
     @endif
+    <script type="application/json" id="viewer-config">@json(config('ftdsk.viewer'))</script>
     @if ($download !== null)
         <script type="application/json" id="photo-config">@json($script)</script>
         <script src="{{ asset('js/photo.js') }}" defer></script>
-        <script type="application/json" id="viewer-config">@json(config('ftdsk.viewer'))</script>
         <script src="{{ asset('js/download-sheet.js') }}" defer></script>
     @endif
     <script src="{{ asset('js/viewer.js') }}" defer></script>
+    <script src="{{ asset('js/gestures.js') }}" defer></script>
     @isset($pin)
         @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
     @endisset

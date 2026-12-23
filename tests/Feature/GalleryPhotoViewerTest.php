@@ -46,7 +46,7 @@ class GalleryPhotoViewerTest extends TestCase
         $photo = $this->ready('a.jpg');
 
         $this->get($this->photoUrlOf($photo))
-            ->assertSeeInOrder(['js/favorites.js', 'js/photo.js', 'id="viewer-config"', 'js/download-sheet.js', 'js/viewer.js'], false);
+            ->assertSeeInOrder(['js/favorites.js', 'id="viewer-config"', 'js/photo.js', 'js/download-sheet.js', 'js/viewer.js', 'js/gestures.js'], false);
     }
 
     public function test_without_downloads_the_controls_are_marked_so_the_heart_can_be_centred(): void
