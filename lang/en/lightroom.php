@@ -5,7 +5,7 @@ return [
     'lead' => 'The plugin uploads photos from Lightroom Classic straight to your galleries. Uploading works with ftdsk+. Create a token for each computer and paste it into the plugin settings.',
     'idle_note' => 'A token that is not used for :days days stops working.',
     'download' => 'Download the plugin',
-    'selections' => 'Get your guests’ selections in Lightroom itself: Library → Plug-in Extras → Get Guest Selections. Choose the plugin language in its settings.',
+    'selections' => 'Get your guests’ selections in Lightroom itself: Library → Plug-in Extras → Get Guest Selections. Choose the plugin language where you paste the token.',
     'download_soon' => 'The plugin download will appear here later.',
     'new_token' => 'New token',
     'once' => 'Copy it now: the token is shown only once.',

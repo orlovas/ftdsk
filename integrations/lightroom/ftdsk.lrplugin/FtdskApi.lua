@@ -109,7 +109,7 @@ function M.new(opts)
     assert(baseUrl ~= '', 'baseUrl is required')
     local token = tostring(opts.token or '')
     local lang = opts.language or 'en'
-    local transport = opts.transport
+    local t, transport = FtdskStrings.translator(lang), opts.transport
     local sleep = opts.sleep or function() end
     local sha256File = opts.sha256File or FtdskSha256.file
     local maxRetries = opts.maxRetries or 3
@@ -132,8 +132,8 @@ function M.new(opts)
             local respBody, respHdrs, transportErr = transport.request(method, baseUrl .. path, headers, body)
             local status = type(respHdrs) == 'table' and respHdrs.status or nil
             if status and status >= 200 and status < 300 then
-                local decoded, derr = FtdskJson.decode(respBody or '{}')
-                if not decoded then return nil, makeError(status, nil, derr, token) end
+                local decoded = FtdskJson.decode(respBody or '{}')
+                if not decoded then return nil, makeError(status, nil, t('bad_response', status), token) end
                 return decoded
             end
             local retryable = status == 429 or (status ~= nil and status >= 500 and status < 600)

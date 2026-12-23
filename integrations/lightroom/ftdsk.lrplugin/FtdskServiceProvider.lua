@@ -2,11 +2,10 @@
 local LrApplication, LrDialogs, LrErrors, LrFileUtils, LrPrefs, LrTasks, LrView =
     import('LrApplication'), import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrPrefs'), import('LrTasks'), import('LrView')
 local FtdskApi, FtdskStrings, FtdskTransport = require('FtdskApi'), require('FtdskStrings'), require('FtdskTransport')
-local parseRemoteId, clientFromSettings, translator = FtdskApi.parseRemoteId, FtdskTransport.clientFromSettings, FtdskStrings.translator
+local parseRemoteId, clientFromSettings, textsOf = FtdskApi.parseRemoteId, FtdskTransport.clientFromSettings, FtdskStrings.of
 
 local function leafName(path) return tostring(path):match('[^/\\]+$') or 'photo.jpg' end
 local function formatMb(bytes) return string.format('%.1f MB', (tonumber(bytes) or 0) / 1048576) end
-local function reason(err, t) return tostring(err and err.message or t('unknown_error')) end
 local function saveConfig(propertyTable)
     local url = FtdskTransport.resolveUrl(propertyTable.serverUrl)
     if propertyTable._token ~= nil then FtdskTransport.storeToken(url, propertyTable._token) end
@@ -43,12 +42,12 @@ end
 function provider.endDialog(propertyTable)
     saveConfig(propertyTable); propertyTable._token = nil; propertyTable._status = nil
 end
-function provider.getCollectionBehaviorInfo()
-    return { defaultCollectionName = 'Gallery', defaultCollectionCanBeDeleted = true, canAddCollection = true, maxCollectionSetDepth = 1 }
+function provider.getCollectionBehaviorInfo(publishSettings)
+    return { defaultCollectionName = textsOf(publishSettings)('default_gallery'), defaultCollectionCanBeDeleted = true, canAddCollection = true, maxCollectionSetDepth = 1 }
 end
 
 function provider.sectionsForTopOfDialog(f, propertyTable)
-    local bind, t = LrView.bind, translator(propertyTable.language)
+    local bind, t = LrView.bind, textsOf(propertyTable)
     return { {
         title = t('account'),
         synopsis = bind('serverUrl'),
@@ -60,12 +59,14 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
             f:push_button {
                 title = t('test_connection'),
                 action = function()
+                    -- The language may have been changed since the dialog was opened.
+                    local t = textsOf(propertyTable)
                     saveConfig(propertyTable); propertyTable._status = t('checking')
                     LrTasks.startAsyncTask(function()
                         local tok = FtdskTransport.retrieveToken(propertyTable.serverUrl)
                         if not tok then propertyTable._status = t('enter_token'); return end
                         local me, err = FtdskTransport.makeClient(propertyTable.serverUrl, tok, propertyTable.language):me()
-                        if not me then propertyTable._status = t('check_failed', reason(err, t)); return end
+                        if not me then propertyTable._status = t('check_failed', FtdskStrings.reason(t, err)); return end
                         local vStatus, vMsg = FtdskTransport.versionNote(me.plugin, propertyTable.language)
                         local plan = t(me.plus_active and 'plus_active' or 'plus_inactive')
                         propertyTable._status = t('check_result',
@@ -81,10 +82,10 @@ end
 
 function provider.processRenderedPhotos(_, exportContext)
     local settings = exportContext.propertyTable
-    local client, t = clientFromSettings(settings, true), translator(settings.language)
+    local client, t = clientFromSettings(settings, true), textsOf(settings)
     saveConfig(settings)
     local me, meErr = client:me()
-    if not me then LrErrors.throwUserError(t('connect_failed', reason(meErr, t))) end
+    if not me then LrErrors.throwUserError(t('connect_failed', FtdskStrings.reason(t, meErr))) end
     local vStatus, vMsg = FtdskTransport.versionNote(me.plugin, settings.language)
     if vStatus == 'blocked' then LrErrors.throwUserError(vMsg) end
     if not me.plus_active then LrErrors.throwUserError(t('plus_required')) end
@@ -99,12 +100,12 @@ function provider.processRenderedPhotos(_, exportContext)
         local albumUrl = parent.getRemoteUrl and parent:getRemoteUrl() or nil
         if not albumId then
             local album, albErr = client:createAlbum(parent:getName())
-            if not album then LrErrors.throwUserError(t('create_gallery_failed', reason(albErr, t))) end
+            if not album then LrErrors.throwUserError(t('create_gallery_failed', FtdskStrings.reason(t, albErr))) end
             albumId, albumUrl = album.id, album.url
             setRemoteOnCatalog(t, parent, albumId, albumUrl)
         end
         local secRes, sErr = client:createSection(albumId, sectionName)
-        if not secRes then LrErrors.throwUserError(t('create_section_failed', reason(sErr, t))) end
+        if not secRes then LrErrors.throwUserError(t('create_section_failed', FtdskStrings.reason(t, sErr))) end
         exportContext.exportSession:recordRemoteCollectionId(albumId .. '/' .. sectionName)
         if albumUrl then exportContext.exportSession:recordRemoteCollectionUrl(albumUrl) end
         if parent.getChildCollections and type(secRes.sections) == 'table' then
@@ -120,8 +121,8 @@ function provider.processRenderedPhotos(_, exportContext)
     else
         albumId = collection and parseRemoteId(collection:getRemoteId()) or nil
         if not albumId then
-            local album, albErr = client:createAlbum(collection and collection:getName() or 'Gallery')
-            if not album then LrErrors.throwUserError(t('create_gallery_failed', reason(albErr, t))) end
+            local album, albErr = client:createAlbum(collection and collection:getName() or t('default_gallery'))
+            if not album then LrErrors.throwUserError(t('create_gallery_failed', FtdskStrings.reason(t, albErr))) end
             albumId = album.id
             exportContext.exportSession:recordRemoteCollectionId(albumId)
             if album.url then exportContext.exportSession:recordRemoteCollectionUrl(album.url) end
@@ -182,16 +183,16 @@ function provider.renamePublishedCollection(publishSettings, info)
     local remoteId = (info and info.remoteId) or (target and target:getRemoteId())
     local albumId, oldSection = parseRemoteId(remoteId)
     if not albumId then return end
-    local client, t = clientFromSettings(publishSettings, true), translator(publishSettings.language)
+    local client, t = clientFromSettings(publishSettings, true), textsOf(publishSettings)
     if not oldSection then
         local res, err = client:renameAlbum(albumId, info.name)
-        if not res then LrErrors.throwUserError(t('rename_gallery_failed', reason(err, t))) end
+        if not res then LrErrors.throwUserError(t('rename_gallery_failed', FtdskStrings.reason(t, err))) end
     else
-        local newSection, secErr = FtdskApi.validateSectionName(info.name, publishSettings.language)
+        local newSection, secErr = FtdskApi.validateSectionName(info.name, (publishSettings or {}).language)
         if not newSection then LrErrors.throwUserError(secErr) end
         if newSection == oldSection then return end
         local res, err = client:renameSection(albumId, oldSection, newSection)
-        if not res then LrErrors.throwUserError(t('rename_section_failed', reason(err, t))) end
+        if not res then LrErrors.throwUserError(t('rename_section_failed', FtdskStrings.reason(t, err))) end
         if target then setRemoteOnCatalog(t, target, albumId .. '/' .. newSection) end
     end
 end
@@ -204,11 +205,11 @@ function provider.deletePhotosFromPublishedCollection(publishSettings, arrayOfPh
         for _, id in ipairs(arrayOfPhotoIds or {}) do deletedCallback(id) end
         return
     end
-    local client, t = clientFromSettings(publishSettings, true), translator(publishSettings.language)
+    local client, t = clientFromSettings(publishSettings, true), textsOf(publishSettings)
     for _, photoId in ipairs(arrayOfPhotoIds or {}) do
         local res, err = client:deletePhoto(albumId, photoId)
         if res or (err and err.status == 404) then deletedCallback(photoId)
-        else LrErrors.throwUserError(t('trash_failed', reason(err, t))) end
+        else LrErrors.throwUserError(t('trash_failed', FtdskStrings.reason(t, err))) end
     end
 end
 

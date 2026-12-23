@@ -114,7 +114,7 @@ function M.clientFromSettings(settings, mustThrow)
     local url = M.resolveUrl(s.serverUrl)
     local tok = (type(s._token) == 'string' and s._token ~= '') and s._token or M.retrieveToken(url)
     if not tok then
-        if mustThrow then LrErrors.throwUserError(FtdskStrings.translator(s.language)('missing_token')) end
+        if mustThrow then LrErrors.throwUserError(FtdskStrings.of(s)('missing_token')) end
         return nil
     end
     return M.makeClient(url, tok, s.language), url

@@ -48,6 +48,7 @@ local function chooseGallery(t, context, catalog, galleries)
     local answer = LrDialogs.presentModalDialog({
         title = t('selections_title'),
         actionVerb = t('selections_get'),
+        cancelVerb = t('cancel'),
         contents = f:column {
             bind_to_object = props,
             f:popup_menu { value = LrView.bind('index'), items = items, width_in_chars = 40 },
@@ -207,20 +208,20 @@ end
 function M.run()
     LrFunctionContext.postAsyncTaskWithContext('ftdsk guest selections', function(context)
         LrDialogs.attachErrorDialogToFunctionContext(context)
-        -- Until a gallery is chosen, the language is the one last used in the publish service settings.
-        local t = FtdskStrings.translator(LrPrefs.prefsForPlugin().language)
         local catalog = LrApplication.activeCatalog()
         local galleries = publishedGalleries(catalog)
+        -- The language is a setting of the publish service; without one, of the settings saved last.
+        local t = FtdskStrings.of(galleries[1] and galleries[1].settings or LrPrefs.prefsForPlugin())
         if #galleries == 0 then
             LrDialogs.message(t('selections_title'), t('selections_no_gallery'), 'info')
             return
         end
         local gallery = chooseGallery(t, context, catalog, galleries)
         if not gallery then return end
-        t = FtdskStrings.translator(gallery.settings.language)
+        t = FtdskStrings.of(gallery.settings)
         local progress = LrProgressScope({ title = t('selections_progress'), functionContext = context })
         local res, err = FtdskTransport.clientFromSettings(gallery.settings, true):selections(gallery.id)
-        if not res then LrErrors.throwUserError(t('selections_failed', tostring(err and err.message or t('unknown_error')))) end
+        if not res then LrErrors.throwUserError(t('selections_failed', FtdskStrings.reason(t, err))) end
         if #res.selections == 0 then
             LrDialogs.message(t('selections_title'), t('selections_no_guests'), 'info')
             return

@@ -346,13 +346,16 @@ local tests = {
         name = 'dialogs follow the language of the publish service, the collection name does not',
         fn = function()
             local cat = fakeCatalog({ services = { service({ collection('Vestuvės', 'alb1', { { '01A', photo(1, 'A.CR3') } }) }, nil, 'lt') } })
-            local seen = runMenu(cat, { guest('ieva@example.com', { { '01A', 'A.jpg' }, { '01B', 'B.jpg' } }, '2026-12-20T18:00:00+00:00') }, { prefsLanguage = 'lt' })
-            T.assertEqual(seen.dialogs[1].actionVerb, 'Gauti atrankas')
+            local seen = runMenu(cat, { guest('ieva@example.com', { { '01A', 'A.jpg' }, { '01B', 'B.jpg' } }, '2026-12-20T18:00:00+00:00') }, { prefsLanguage = 'en' })
+            T.assertEqual(seen.dialogs[1].actionVerb .. ', ' .. seen.dialogs[1].cancelVerb, 'Gauti atrankas, Atšaukti')
+            T.assertNotNil(runMenu(fakeCatalog({}), {}, { prefsLanguage = 'lt' }).state.dialogs[1].message:find('Pirmiausia', 1, true))
             T.assertEqual(seen.report, table.concat({
                 'ieva@example.com: nuotraukų – 1, atranka pateikta',
                 'Kolekcija: ftdsk · Vestuvės · ieva@example.com',
-                'Nerasta šiame kataloge arba toks vardas ne vienas (1):\nB.jpg',
+                'Šiame kataloge nerasta arba tokį vardą turi kelios nuotraukos (1):\nB.jpg',
             }, '\n\n'))
+            local mixed = fakeCatalog({ services = { service({ collection('First', 'alb1', {}) }, nil, 'en'), service({ collection('Second', 'alb2', {}) }, nil, 'lt') } })
+            T.assertEqual(runMenu(mixed, { guest('ieva@example.com', {}) }, { pick = 2 }).report, 'ieva@example.com: nuotraukų – 0')
             local headers = seen.state.httpCalls[1].headers
             T.assertEqual(headers[3].field .. '=' .. headers[3].value, 'Accept-Language=lt')
         end,
