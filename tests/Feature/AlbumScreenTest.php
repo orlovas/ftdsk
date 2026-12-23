@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
+use App\Models\Guest;
+use App\Models\Photo;
 use App\Support\BlockedText;
+use App\Support\DisplayTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -129,13 +132,14 @@ class AlbumScreenTest extends TestCase
             ->assertDontSee($this->uploadLink(), false);
     }
 
-    public function test_the_number_of_queries_does_not_grow_with_photos_or_sections(): void
+    public function test_the_number_of_queries_does_not_grow_with_photos_sections_or_guests(): void
     {
         $this->ready('A/a.jpg');
+        $this->guest('pirmas@example.test', [$this->ready('g.jpg')]);
         $few = $this->queries();
 
         foreach (['B/b.jpg', 'C/c.jpg', 'C/d.jpg', 'e.jpg'] as $name) {
-            $this->ready($name);
+            $this->guest($name.'@example.test', [$this->ready($name)]);
         }
 
         $this->assertSame($few, $this->queries());
@@ -151,6 +155,80 @@ class AlbumScreenTest extends TestCase
             ->assertSee('<span class="album__narrow">'.AccessMode::Open->label().' · </span>', false)
             ->assertSee('--album-row: '.config('ftdsk.album_screen.row').'px', false)
             ->assertSee('--album-row-phone: '.config('ftdsk.album_screen.row_phone').'px', false);
+    }
+
+    public function test_guests_are_listed_with_their_counts_and_hearts_are_on_the_photos(): void
+    {
+        $this->freezeTime();
+        [$first, $second] = [$this->ready('a.jpg'), $this->ready('Ceremonija/b.jpg')];
+        $this->screen()->assertOk()->assertSee(__('guests.none'))->assertDontSee('album__hearts', false);
+
+        $ona = $this->guest('ona@example.test', [$first, $second], ['pick_limit' => 30]);
+        $this->guest('jonas@example.test', [$first], ['submitted_at' => now()]);
+
+        $this->screen()->assertOk()
+            ->assertSeeInOrder(['ona@example.test', '2 / 30', __('ftdsk.albums.screen.choosing'), 'jonas@example.test'])
+            ->assertSee(route('app.albums.photos', ['album' => $this->album->id, 'guest' => $ona->id]))
+            ->assertSee(__('guests.submitted', ['when' => DisplayTime::format(now())]))
+            ->assertDontSee(__('guests.none'))
+            ->assertSeeInOrder([$first->id, 'album__hearts', ' 2</span>', $second->id, 'album__hearts', ' 1</span>'], false);
+    }
+
+    public function test_a_guest_filter_shows_only_what_that_guest_marked_and_their_file_names(): void
+    {
+        [$first, $second, $third] = [$this->ready('a.jpg'), $this->ready('Ceremonija/b.jpg'), $this->ready('c.jpg')];
+        $ona = $this->guest('ona@example.test', [$first, $second]);
+        $none = $this->guest('niekas@example.test', []);
+
+        $this->screen(['guest' => $ona->id])->assertOk()
+            ->assertSee($first->id)->assertSee($second->id)->assertDontSee($third->id)
+            ->assertSee(__('ftdsk.albums.screen.marked_by', ['email' => 'ona@example.test']))
+            ->assertSee('<p class="small">a.jpg, b.jpg</p>', false);
+        $this->screen(['guest' => $none->id])->assertOk()
+            ->assertSee(__('ftdsk.albums.screen.guest_empty'))
+            ->assertDontSee($first->id)->assertDontSee('name="confirm"', false);
+    }
+
+    public function test_marks_on_deleted_or_unprepared_photos_are_not_called_no_marks(): void
+    {
+        $this->ready('z.jpg');
+        $gone = $this->ready('a.jpg');
+        $waiting = $this->accepted('b.jpg');
+        $deleted = $this->guest('istrinta@example.test', [$gone]);
+        $pending = $this->guest('ruosiama@example.test', [$waiting]);
+        $this->transitions->delete($this->album, [$gone->id]);
+
+        $this->screen(['guest' => $deleted->id])->assertOk()
+            ->assertSee(__('guests.deleted', ['count' => 1]))->assertDontSee(__('ftdsk.albums.screen.guest_empty'));
+        $this->screen(['guest' => $pending->id])->assertOk()
+            ->assertSee('<p class="muted">'.__('ftdsk.albums.screen.processing', ['count' => 1]).'</p>', false)
+            ->assertDontSee(__('ftdsk.albums.screen.guest_empty'));
+    }
+
+    public function test_an_unknown_guest_or_a_guest_of_another_album_is_not_found(): void
+    {
+        $this->ready('a.jpg');
+        $foreign = $this->publishedAlbum('Kitas')->guests()->create(['email' => 'kitas@example.test']);
+
+        $this->screen(['guest' => $foreign->id])->assertNotFound();
+        $this->screen(['guest' => 'nera'])->assertNotFound();
+        $this->get(route('app.albums.photos', ['album' => $this->album->id]).'?guest[]=x')->assertNotFound();
+    }
+
+    /**
+     * @param  list<Photo>  $marked
+     * @param  array<string, mixed>  $attributes
+     */
+    private function guest(string $email, array $marked, array $attributes = []): Guest
+    {
+        $guest = $this->album->guests()->create(['email' => $email]);
+        $guest->forceFill($attributes)->save();
+
+        foreach ($marked as $photo) {
+            DB::table('guest_marks')->insert(['guest_id' => $guest->id, 'photo_id' => $photo->id]);
+        }
+
+        return $guest;
     }
 
     public function test_another_photographer_does_not_see_the_screen(): void

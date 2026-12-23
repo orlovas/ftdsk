@@ -3,14 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\GuestEmailAsk;
-use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Guest;
 use App\Services\GuestMarks;
 use App\Support\AccountEmail;
+use App\Support\MarkedPhotos;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +23,7 @@ class AlbumGuestsController extends Controller
 {
     public function index(Album $album): View
     {
-        $marked = $this->marked($album);
+        $marked = MarkedPhotos::byGuest($album);
         $taken = $this->taken($album);
         $guests = $album->guests()->orderBy('created_at')->orderBy('id')->get();
 
@@ -42,40 +41,6 @@ class AlbumGuestsController extends Controller
             ]),
             'maxLimit' => (int) config('ftdsk.favorites.max_pick_limit'),
         ]);
-    }
-
-    /**
-     * Svečių širdelės: failų vardai (be aplankų – pagal juos fotografas ieško savo kataloge), kiek galioja ir kiek
-     * ištrinta. Eilutės po vieną, ne modeliai: šimtų svečių širdelės netilptų į atmintį. Skaičiuojama taip pat kaip
-     * svečiui ir laiške – nepavykęs apdoroti failas neįeina.
-     *
-     * @return array<string, array{names: string, count: int, deleted: int}>
-     */
-    private function marked(Album $album): array
-    {
-        $rows = DB::table('guest_marks')->join('photos', 'photos.id', '=', 'guest_marks.photo_id')
-            ->whereIn('guest_marks.guest_id', $album->guests()->select('id'))
-            ->where(fn (Builder $query) => $query->whereNotNull('photos.deleted_at')
-                ->orWhereIn('photos.status', PhotoStatus::stored()))
-            ->orderBy('photos.uploaded_seq')
-            ->select(['guest_marks.guest_id', 'photos.original_name', 'photos.deleted_at'])
-            ->cursor();
-
-        $marked = [];
-
-        foreach ($rows as $row) {
-            $marked[$row->guest_id] ??= ['names' => '', 'count' => 0, 'deleted' => 0];
-
-            if ($row->deleted_at !== null) {
-                $marked[$row->guest_id]['deleted']++;
-
-                continue;
-            }
-
-            $marked[$row->guest_id]['names'] .= ($marked[$row->guest_id]['count']++ === 0 ? '' : ', ').basename($row->original_name);
-        }
-
-        return $marked;
     }
 
     /**

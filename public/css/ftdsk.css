@@ -74,6 +74,8 @@
     --album-nav: 232px;
     --album-title: 28px;
     --album-section-row: 36px;
+    --album-guest-row: 52px;
+    --album-names-height: 30vh;
     --album-min-height: 640px;
     --text-file: 12px;
     --cover-current: 160px;
