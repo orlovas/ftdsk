@@ -541,6 +541,10 @@ return [
             'section' => 'Šis skyrius', // RU: Этот раздел
             'error' => 'Nepavyko įkelti nuotraukos.', // RU: Не удалось загрузить фото.
         ],
+        // Galerijos nuoroda telefono meniu; be meniu ji kopijuojama (zip.copied). Juodraštis (Q-055).
+        'share' => [
+            'start' => 'Bendrinti', // RU: Поделиться
+        ],
         'zip' => [
             // Ir vienos nuotraukos lape: ten po dydžio eina dar svoris.
             'note_original' => 'originalas', // RU: оригинал
