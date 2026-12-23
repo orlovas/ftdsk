@@ -27,6 +27,8 @@ class AdminAccountsTest extends TestCase
 
     public function test_the_list_shows_slug_email_plan_size_counts_and_last_visit(): void
     {
+        // Įrenginio datos įrašytos ranka, o galiojimas priklauso nuo šiandienos.
+        $this->travelTo('2026-12-03 10:00:00');
         $account = $this->account('jonas');
         $account->forceFill(['plan' => Plan::Plus, 'bytes_originals' => (int) (3.5 * 1024 ** 3)])->save();
         $this->album($account, 'Vestuvės');

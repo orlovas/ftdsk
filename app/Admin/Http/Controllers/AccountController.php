@@ -24,8 +24,8 @@ use Illuminate\Http\Request;
 
 /**
  * C1: vienos paskyros ekranas (ADR-B17, D-198). Tik skaito: laukai, albumai (kaip C2), kvietimai, įrenginiai.
- * Įrenginių sąrašas mažas (ribojamas paskyros įrenginių limito), todėl skaičiai ir paskutinis apsilankymas
- * imami iš jo, ne atskiromis užklausomis.
+ * Paskutinis apsilankymas imamas iš įrenginių sąrašo; galiojančių skaičius – tuo
+ * pačiu scope „active“, kaip visur.
  */
 final class AccountController
 {
@@ -60,6 +60,7 @@ final class AccountController
             ->orderByDesc('id')
             ->get();
 
+        $activeIds = DeviceSession::query()->where('account_id', $account->id)->active()->pluck('id');
         $limits = Limits::for($account);
         $export = $exports->latest($account);
         $none = (string) __('admin.table.none');
@@ -73,7 +74,7 @@ final class AccountController
                 $account->plan->value,
                 AccountTable::gigabytes($account->bytes_originals),
                 (string) $albums->total(),
-                (string) $devices->whereNull('revoked_at')->count(),
+                (string) $activeIds->count(),
                 DisplayTime::format($lastSeen instanceof CarbonInterface ? $lastSeen : null) ?? $none,
             ]],
             'albumColumns' => AlbumTable::columns(),
@@ -126,7 +127,9 @@ final class AccountController
             'deviceRows' => array_map(fn (DeviceSession $device): array => [
                 $device->user_agent ?? $none,
                 DisplayTime::format($device->last_seen_at) ?? $none,
-                DisplayTime::format($device->revoked_at) ?? $none,
+                // Neatšauktas, bet dėl nenaudojimo nebegaliojantis (ExpiresWhenIdle) neturi atrodyti veikiantis.
+                DisplayTime::format($device->revoked_at)
+                    ?? ($activeIds->contains($device->id) ? $none : (string) __('admin.account.device.idle')),
             ], $devices->all()),
         ]);
     }

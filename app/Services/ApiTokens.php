@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 
 /**
- * Lightroom įskiepio tokenai (L6–L8): išdavimas, patikra, atšaukimas. Tokenas galioja, kol neatšauktas, ir nėra
+ * Lightroom įskiepio tokenai (L6–L8): išdavimas, patikra, atšaukimas. Tokenas galioja, kol neatšauktas ir naudojamas (ApiToken::scopeActive), ir nėra
  * įrenginys: kabineto jis neatidaro. Pats tokenas grąžinamas tik išduodant ir niekur neįrašomas.
  */
 final class ApiTokens
@@ -34,13 +34,13 @@ final class ApiTokens
 
             // El. pašto keitimas laiko tą patį užraktą ir atjungia įrenginius bei tokenus: įrenginys tikrinamas jau
             // turint užraktą, kitaip prašymas, praėjęs AuthenticateDevice prieš keitimą, sukurtų tokeną po atšaukimo.
-            if ($issuer !== null && ! DeviceSession::query()->whereKey($issuer->id)->whereNull('revoked_at')->exists()) {
+            if ($issuer !== null && ! DeviceSession::query()->whereKey($issuer->id)->active()->exists()) {
                 throw new ApiTokenIssuerRevoked;
             }
 
             $limit = Limits::for($locked)->maxApiTokens();
 
-            if ($locked->apiTokens()->whereNull('revoked_at')->count() >= $limit) {
+            if ($locked->apiTokens()->active()->count() >= $limit) {
                 throw new ApiTokenLimitReached($limit);
             }
 
@@ -64,7 +64,7 @@ final class ApiTokens
             return null;
         }
 
-        $token = ApiToken::query()->where('token_hash', SecretToken::hash($secret))->whereNull('revoked_at')->first();
+        $token = ApiToken::query()->where('token_hash', SecretToken::hash($secret))->active()->first();
 
         if ($token === null) {
             return null;

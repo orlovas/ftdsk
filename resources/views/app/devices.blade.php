@@ -9,6 +9,9 @@
 @section('content')
     <h1 class="title">{{ __('ftdsk.devices.title') }}</h1>
     <p class="muted">{{ __('ftdsk.devices.lead') }}</p>
+    @if ($idleDays !== null)
+        <p class="muted small">{{ __('ftdsk.devices.idle_note', ['days' => $idleDays]) }}</p>
+    @endif
 
     <ul class="rows">
         @foreach ($devices as $device)

@@ -76,6 +76,7 @@ return [
             'agent' => 'Įrenginys', // RU: Устройство (user agent)
             'last_seen' => 'Paskutinį kartą matytas', // RU: Последний визит
             'revoked' => 'Atšauktas', // RU: Отозван
+            'idle' => 'Nebegalioja (nenaudotas)', // RU: Больше не действует (не использовался)
         ],
     ],
     'invites' => [

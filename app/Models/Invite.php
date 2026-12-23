@@ -69,12 +69,12 @@ class Invite extends Model
     }
 
     /**
-     * Užimtų vietų skaičius: tik neatšaukti įrenginiai.
+     * Užimtų vietų skaičius: tik galiojantys įrenginiai.
      * Atskiro skaitiklio nėra, kad skaičius negalėtų išsiskirti su tikrove.
      */
     public function devicesInUse(): int
     {
-        return $this->deviceSessions()->whereNull('revoked_at')->count();
+        return $this->deviceSessions()->active()->count();
     }
 
     /**

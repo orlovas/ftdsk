@@ -4,6 +4,7 @@
 return [
     'title' => 'Lightroom',
     'lead' => 'Įskiepis kelia nuotraukas iš Lightroom Classic tiesiai į tavo galerijas. Įkėlimas veikia su ftdsk+. Sukurk tokeną kiekvienam kompiuteriui ir įklijuok jį įskiepio nustatymuose.',
+    'idle_note' => 'Tokenas, kuris nenaudojamas :days d., nustoja galioti.', // RU: Токен, которым не пользуются :days дн., перестаёт действовать.
     'download' => 'Atsisiųsti įskiepį',
     'download_soon' => 'Įskiepio atsisiuntimas atsiras vėliau.',
     'new_token' => 'Naujas tokenas',

@@ -58,7 +58,7 @@ final class FavoritesController extends GalleryController
         $guest = $this->sessions->identify($album, $request->session(), $input['email'])
             ?? throw new ApiError('guests_full', 403);
         // Naujas sesijos id (CSRF žetonas lieka): iki prisistatymo žinotas id svečio sąrašo neatvers.
-        $request->session()->migrate();
+        $request->session()->migrate(true);
 
         return $this->state($album, $guest);
     }

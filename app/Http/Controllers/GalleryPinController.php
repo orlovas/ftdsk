@@ -69,7 +69,7 @@ final class GalleryPinController extends GalleryController
 
         RateLimiter::clear($limit);
         // Naujas sesijos id (CSRF žetonas lieka, kad kituose languose veiktų širdelės): iš anksto pakištas slapukas PIN teisių negauna.
-        $request->session()->migrate();
+        $request->session()->migrate(true);
 
         return $this->onwards($request, $album, $photographer);
     }
