@@ -3,8 +3,8 @@
 namespace Tests\Support;
 
 /**
- * Temos perjungiklis (partials/theme) yra kiekviename puslapyje ir nieko nekeičia serveryje. Testas, kuris skaičiuoja
- * ekrano mygtukus, pirmiausia jį iškerpa, kad „vienintelis mygtukas – atsijungimas“ liktų tikra patikra.
+ * Temos perjungiklis (partials/theme) nieko nekeičia serveryje. Testas, kuris skaičiuoja jį turinčio puslapio
+ * mygtukus, pirmiausia perjungiklį iškerpa, kad „vienintelis mygtukas – atsijungimas“ liktų tikra patikra.
  */
 trait WithoutThemeSwitch
 {

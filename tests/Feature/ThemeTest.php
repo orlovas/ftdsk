@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccessMode;
+use App\Enums\Plan;
 use App\Http\GuestLocale;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -101,6 +102,17 @@ class ThemeTest extends TestCase
         $this->assertSame([], $this->switches($html));
         $this->assertStringNotContainsString('data-theme-choice', $html);
         $this->assertScriptBeforeStyles($html, 'photo');
+    }
+
+    public function test_the_guest_raw_page_follows_the_theme_but_has_no_switch(): void
+    {
+        $this->account->forceFill(['plan' => Plan::Plus])->save();
+        $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'raw_for_guests' => true])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
+        $html = (string) $this->get(route('gallery.raw', ['photographer' => 'jonas', 'gallery' => $this->album->slug]))->assertOk()->getContent();
+
+        $this->assertSame([], $this->switches($html));
+        $this->assertScriptBeforeStyles($html, 'raw');
     }
 
     /** Įprastas <script src>: be defer ir async naršyklė jo palaukia prieš piešdama, o prieš stilius – neblokuojamas jų. */

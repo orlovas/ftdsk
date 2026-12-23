@@ -16,6 +16,9 @@ const THEME_JS = fs.readFileSync(path.join(ROOT, 'public/js/theme.js'), 'utf8');
 const FTD_CSS = fs.readFileSync(path.join(ROOT, 'public/css/ftdsk.css'), 'utf8');
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
+// Eina iškart po theme.js: ką matytų naršyklė, prieš piešdama pirmą kadrą.
+const PROBE_JS = "window.early = (document.body ? 'su body' : 'be body') + ', ' + document.documentElement.getAttribute('data-theme');";
+
 const KEY = 'ftdsk-theme';
 const LIGHT = 'rgb(255, 255, 255)';
 const DARK = 'rgb(18, 18, 18)';
@@ -29,13 +32,17 @@ const SWITCH = `<div class="theme" role="group" aria-label="Tema" data-theme-swi
 const doc = (body, bodyClass = '') => `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <script src="/js/theme.js"></script><link rel="stylesheet" href="/css/ftdsk.css"></head><body class="${bodyClass}">${body}</body></html>`;
 
+const GUEST_ROW = `<div class="gallery__switches"><form class="gallery__lang">
+    <button class="link link--button small gallery__lang-option" type="submit" aria-current="true">LT</button><button class="link link--button small gallery__lang-option" type="submit">EN</button>
+    </form>${SWITCH}</div>`;
+
 const PAGES = {
     // Dvi grupės: ta pati dalis bus ir meniu, ir nustatymuose.
     '/a': doc(`<main class="page"><h1 class="title">A</h1><a class="link" href="/b">B</a></main><footer class="footer">${SWITCH}</footer>${SWITCH}`),
     '/b': doc(`<main class="page"><h1 class="title">B</h1></main><footer class="footer">${SWITCH}</footer>`),
-    '/guest': doc(`<main class="gallery__main"></main><footer class="gallery__footer"><div class="gallery__switches"><form class="gallery__lang">
-        <button class="link link--button small gallery__lang-option" type="submit" aria-current="true">LT</button><button class="link link--button small gallery__lang-option" type="submit">EN</button>
-        </form>${SWITCH}</div></footer>`, 'gallery'),
+    '/guest': doc(`<main class="gallery__main"></main><footer class="gallery__footer">${GUEST_ROW}</footer>`, 'gallery'),
+    '/early': doc('').replace('</script>', '</script><script src="/js/probe.js"></script>'),
+    '/zip': doc(`<main class="page page--narrow page--zip"><footer class="zip__footer">${GUEST_ROW}</footer></main>`, 'gallery'),
     '/viewer': doc(`<main class="viewer__frame"></main><div class="viewer__chrome viewer__chrome--sheet viewer__chrome--open">
         <a class="link viewer__back" href="/a">Atgal</a>
         <div class="viewer__mark"><button class="heart" type="button" aria-pressed="false"><svg class="heart__icon" viewBox="0 0 24 24"><path d="M2 2h9v9z"/></svg></button></div>
@@ -85,6 +92,7 @@ function startServer() {
         const send = (type, body, headers = {}) => { res.writeHead(200, { 'Content-Type': type, ...headers }); res.end(body); };
 
         if (pathname === '/js/theme.js') return send('application/javascript; charset=utf-8', THEME_JS);
+        if (pathname === '/js/probe.js') return send('application/javascript; charset=utf-8', PROBE_JS);
         if (pathname === '/css/ftdsk.css') return send('text/css', FTD_CSS);
         if (PAGES[pathname]) return send('text/html; charset=utf-8', PAGES[pathname], { 'Content-Security-Policy': CSP });
         res.writeHead(204);
@@ -226,9 +234,19 @@ export async function themeChecks(browser) {
         await run('saugykla pilna: naujas pasirinkimas svarbesnis už seną įrašą', {}, async ({ page, open, expect }) => {
             await open('/a');
             await choose(page, 'light');
-            await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+            await page.evaluate(() => { window.realSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
             await choose(page, 'dark');
             await expect('pasirinkus', 'dark');
+            await page.evaluate(() => { Storage.prototype.setItem = window.realSetItem; });
+            await choose(page, 'light');
+            await expect('saugyklai vėl veikiant', 'light');
+        });
+
+        // Kitaip tamsią temą turintis žmogus kiekviename puslapyje matytų baltą blyksnį.
+        await run('tema uždėta dar <head>, kol <body> nėra', { device: 'dark' }, async ({ page, open, problems }) => {
+            await open('/early');
+            const early = await page.evaluate(() => window.early);
+            if (early !== 'be body, dark') problems.push(early);
         });
 
         await run('be JS puslapis šviesus ir perjungiklio nėra', { device: 'dark', js: false }, async ({ page, open, problems }) => {
@@ -238,7 +256,7 @@ export async function themeChecks(browser) {
         });
 
         for (const width of [320, 390]) {
-            await run(`${width} px: mygtukai ne mažesni kaip 44 px, grupė nelaužoma, kalba ir tema vienoje eilutėje`, { width }, async ({ page, open, problems }) => {
+            await run(`${width} px: mygtukai ne mažesni kaip 44 px, kalba ir tema telpa į vieną eilutę`, { width }, async ({ page, open, problems }) => {
                 await open('/guest');
                 const now = await page.evaluate(() => {
                     const boxes = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
@@ -254,6 +272,27 @@ export async function themeChecks(browser) {
                 if (JSON.stringify(now) !== JSON.stringify({ small: false, rows: 1, gap: 8, scroll: false })) problems.push(JSON.stringify(now));
             });
         }
+
+        await run('netelpanti tema į kitą eilutę keliasi visa, ne po vieną mygtuką', { width: 390 }, async ({ page, open, problems }) => {
+            await open('/guest');
+            const now = await page.evaluate(() => {
+                document.querySelector('.gallery__switches').style.width = '140px';
+                const rows = (selector) => [...new Set([...document.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top)))];
+
+                return { language: rows('.gallery__lang-option').length, theme: rows('.theme__option').length, below: rows('.theme__option')[0] > rows('.gallery__lang-option')[0] };
+            });
+            if (JSON.stringify(now) !== JSON.stringify({ language: 1, theme: 1, below: true })) problems.push(JSON.stringify(now));
+        });
+
+        await run('ZIP puslapyje kalba kairėje, tema dešinėje', { width: 390 }, async ({ page, open, problems }) => {
+            await open('/zip');
+            const now = await page.evaluate(() => {
+                const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+
+                return { left: box('.gallery__lang').left - box('.zip__footer').left < 1, right: Math.abs(box('.theme').right - box('.zip__footer').right) < 1, row: Math.abs(box('.gallery__lang').top - box('.theme').top) < 1 };
+            });
+            if (JSON.stringify(now) !== JSON.stringify({ left: true, right: true, row: true })) problems.push(JSON.stringify(now));
+        });
 
         await run('ant juodo ir ant nuotraukos abiejose temose tos pačios spalvos', { width: 390 }, async ({ page, open, problems }) => {
             for (const theme of ['light', 'dark']) {
