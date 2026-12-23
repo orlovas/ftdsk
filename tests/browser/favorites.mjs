@@ -791,14 +791,14 @@ export async function favoritesChecks(browser) {
                 same(await panel(page), { on: true, count: '0 / 500', filter: 'Rodyti pažymėtas', submit: true, black: 'Atsisiųsti', progress: 'scaleX(0)', done: false, hint: true, atBottom: true, space: true }, 'tuščias sąrašas', problems);
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontali slinktis', problems);
                 assert(await page.evaluate(() => [...document.querySelectorAll('#favorites-row > :not(.picks__progress)')].every((el, i, all) => { const r = el.getBoundingClientRect(); return r.right <= innerWidth && (i === 0 || r.left > all[i - 1].getBoundingClientRect().right); })), 'juostos eilutė netelpa', problems);
-                // Ilgiausias skaitiklis (1000 iš 1000): „Pateikti“ lieka viduje, laužomas filtro tekstas, juosta neperpildoma.
+                // Keturženklis skaitiklis (ilgesnio nebūna: max_pick_limit): „Pateikti“ lieka viduje, laužomas filtro tekstas, juosta neauga.
                 const longest = await page.evaluate(() => {
                     const counter = document.getElementById('favorites-counter'), before = counter.textContent;
-                    counter.textContent = '1000 / 1000';
-                    const box = (id) => document.getElementById(id).getBoundingClientRect();
-                    const row = box('favorites-row'), filter = box('favorites-filter'), submit = box('favorites-submit');
+                    const box = (id) => document.getElementById(id).getBoundingClientRect(), height = box('favorites-row').height;
+                    counter.textContent = '5000 / 5000';
+                    const row = box('favorites-row'), count = box('favorites-counter'), filter = box('favorites-filter'), submit = box('favorites-submit');
                     counter.textContent = before;
-                    return { inside: submit.right <= row.right + 0.5, apart: filter.right < submit.left && filter.left > row.left, fits: filter.height >= 44 && filter.height <= row.height + 0.5 };
+                    return { inside: submit.right <= row.right + 0.5, apart: filter.right < submit.left && filter.left > count.right, fits: filter.height >= 44 && row.height === height };
                 });
                 assert(longest.inside && longest.apart && longest.fits, `ilgas skaitiklis netelpa: ${JSON.stringify(longest)}`, problems);
 
