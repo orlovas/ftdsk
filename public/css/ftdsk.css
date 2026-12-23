@@ -535,6 +535,27 @@ a {
     color: var(--color-muted);
 }
 
+/* Temos perjungiklis (partials/theme): dabartinė pusjuodė, kita pabraukta. Grupė į kitą eilutę keliasi visa. */
+.theme {
+    display: flex;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+}
+
+.theme__option {
+    min-width: var(--touch-min);
+    justify-content: center;
+}
+
+.theme__option[aria-pressed='true'] {
+    text-decoration: none;
+}
+
+.footer .theme {
+    justify-content: center;
+    padding: 0 var(--space-4) var(--space-3);
+}
+
 /* Pranešimas su forma (el. paštas prieš skelbimą). */
 
 .notice {
@@ -1019,6 +1040,18 @@ a {
         padding-top: var(--space-5);
         padding-bottom: var(--space-3);
     }
+}
+
+.gallery__switches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: var(--space-4);
+}
+
+.zip__footer .gallery__switches {
+    justify-content: space-between;
 }
 
 .gallery__lang {

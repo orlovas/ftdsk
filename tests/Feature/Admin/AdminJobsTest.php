@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\WithoutThemeSwitch;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,7 @@ class AdminJobsTest extends TestCase
 {
     use CreatesAdmins;
     use RefreshDatabase;
+    use WithoutThemeSwitch;
 
     public function test_without_login_jobs_send_to_the_login_page(): void
     {
@@ -229,7 +231,7 @@ class AdminJobsTest extends TestCase
 
         // Vienintelė forma ir mygtukas ekrane – atsijungimas (D-211: „pakartoti“ ir „ištrinti“ nėra).
         $this->assertSame(1, substr_count($html, '<form'));
-        $this->assertSame(1, substr_count($html, '<button'));
+        $this->assertSame(1, substr_count($this->withoutThemeSwitch($html), '<button'));
         $this->assertStringContainsString('action="'.route('admin.logout').'"', $html);
     }
 
