@@ -21,6 +21,14 @@ function M.validateSectionName(name)
     return s
 end
 
+-- "album" for a gallery, "album/section" for a collection inside a set.
+function M.parseRemoteId(remoteId)
+    if type(remoteId) ~= 'string' or remoteId == '' then return nil, nil end
+    local alb, sec = remoteId:match('^([^/]+)/(.+)$')
+    if alb then return alb, sec end
+    return remoteId, nil
+end
+
 local function parseVersion(v)
     local a, b, c = tostring(v or ''):match('^(%d+)%.(%d+)%.(%d+)')
     if not a then return nil end
@@ -148,6 +156,7 @@ function M.new(opts)
     function client:reorderSections(albumId, names) return requestJson('PUT', '/albums/' .. albumId .. '/sections/order', { names = names }) end
     function client:reorderPhotos(albumId, photoIds) return requestJson('PUT', '/albums/' .. albumId .. '/order', { photo_ids = photoIds }) end
     function client:deletePhoto(albumId, photoId) return requestJson('DELETE', '/albums/' .. albumId .. '/photos/' .. photoId) end
+    function client:selections(albumId) return requestJson('GET', '/albums/' .. albumId .. '/selections') end
 
     function client:uploadPhoto(albumId, photoOpts)
         local replaceId = photoOpts.replace_photo_id

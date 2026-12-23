@@ -2,6 +2,7 @@
 local LrApplication, LrDialogs, LrErrors, LrFileUtils, LrPrefs, LrTasks, LrView =
     import('LrApplication'), import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrPrefs'), import('LrTasks'), import('LrView')
 local FtdskApi, FtdskTransport = require('FtdskApi'), require('FtdskTransport')
+local parseRemoteId, clientFromSettings = FtdskApi.parseRemoteId, FtdskTransport.clientFromSettings
 
 local function leafName(path) return tostring(path):match('[^/\\]+$') or 'photo.jpg' end
 local function formatMb(bytes) return string.format('%.1f MB', (tonumber(bytes) or 0) / 1048576) end
@@ -12,27 +13,11 @@ local function saveConfig(propertyTable)
     prefs.serverUrl, prefs.language = url, propertyTable.language or 'en'
 end
 
-local function parseRemoteId(remoteId)
-    if type(remoteId) ~= 'string' or remoteId == '' then return nil, nil end
-    local alb, sec = remoteId:match('^([^/]+)/(.+)$')
-    if alb then return alb, sec end
-    return remoteId, nil
-end
 local function setRemoteOnCatalog(target, remoteId, remoteUrl)
     LrApplication.activeCatalog():withWriteAccessDo('Update ftdsk link', function()
         target:setRemoteId(remoteId)
         if remoteUrl and target.setRemoteUrl then target:setRemoteUrl(remoteUrl) end
     end)
-end
-local function clientFromSettings(settings, mustThrow)
-    local s = settings or {}
-    local url = FtdskTransport.resolveUrl(s.serverUrl)
-    local tok = (type(s._token) == 'string' and s._token ~= '') and s._token or FtdskTransport.retrieveToken(url)
-    if not tok then
-        if mustThrow then LrErrors.throwUserError('Missing ftdsk API token. Open Publish Service settings and enter your token.') end
-        return nil
-    end
-    return FtdskTransport.makeClient(url, tok, s.language), url
 end
 
 local provider = {
