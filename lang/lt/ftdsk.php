@@ -273,6 +273,10 @@ return [
             'order' => 'Tvarka', // RU: Порядок
             'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
             'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
+            'send' => 'Nusiųsti klientui', // RU: Отправить клиенту
+            'mark' => 'Žymėti', // RU: Выделить
+            'done' => 'Baigti', // RU: Готово
+            'copy_client_text' => 'Kopijuoti tekstą klientui', // RU: Копировать текст клиенту
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

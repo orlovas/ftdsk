@@ -40,6 +40,8 @@
     }
 
     root.setAttribute('data-album-ready', '');
+    // Telefone „Nusiųsti klientui“ atidaro sistemos meniu; kur jo nėra, toje vietoje lieka „Kopijuoti nuorodą“.
+    if (navigator.share) root.setAttribute('data-album-share', '');
     row(read('row') || '');
     files(read('files') !== 'off');
     collapsed(read('panel') === 'collapsed');
@@ -49,6 +51,7 @@
         names();
         panel();
         copying();
+        sheet();
         showCurrent();
     });
 
@@ -183,6 +186,19 @@
         window.ftdskAlbumNotice = function (text, options) { say(text, null, options); };
         window.ftdskAlbumUndo = take;
 
+        var send = document.querySelector('[data-album-send]');
+        if (send && navigator.share) {
+            send.addEventListener('click', function () {
+                var client = document.getElementById('album-message');
+                var text = client ? client.value : document.getElementById('album-url').value;
+
+                navigator.share({ text: text }).catch(function (error) {
+                    // Atšaukė pats – tylim; kitaip tekstą galima nukopijuoti ranka.
+                    if (error.name !== 'AbortError') say(notice.dataset.manual, text);
+                });
+            });
+        }
+
         document.querySelectorAll('[data-album-copy]').forEach(function (button) {
             button.addEventListener('click', function () {
                 var source = document.getElementById(button.dataset.albumCopy);
@@ -194,6 +210,36 @@
                 navigator.clipboard.writeText(text).then(function () { say(button.dataset.done, null); }, failed);
             });
         });
+    }
+
+    // Telefone „Nustatymai“ – apatinis langas. Į jį perkeliama ta pati kolona (be antros kopijos) ir pranešimas,
+    // kuris kitaip liktų po langu.
+    function sheet() {
+        var dialog = document.querySelector('[data-album-sheet]');
+        var open = document.querySelector('[data-album-sheet-open]');
+        if (!dialog || !open || !dialog.showModal) return;
+
+        var moved = ['.album__settings', '[data-album-notice]'].map(function (selector) {
+            var node = document.querySelector(selector);
+            var home = document.createComment('');
+            node.before(home);
+
+            return { node: node, home: home };
+        });
+
+        open.addEventListener('click', function () {
+            moved.forEach(function (part) { dialog.append(part.node); });
+            dialog.showModal();
+        });
+        dialog.addEventListener('close', function () {
+            moved.forEach(function (part) { part.home.after(part.node); });
+        });
+        // Paspaudus šalia lango (pats dialog) arba „Uždaryti“.
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog || event.target.closest('[data-album-sheet-close]')) dialog.close();
+        });
+        var wide = window.matchMedia('(min-width: 1000px)');
+        if (wide.addEventListener) wide.addEventListener('change', function () { if (wide.matches && dialog.open) dialog.close(); });
     }
 
     // Telefone skyriai ir svečiai – viena slenkanti eilutė: pasirinktas turi būti matomas.

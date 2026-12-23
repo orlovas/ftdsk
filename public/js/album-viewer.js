@@ -1,7 +1,7 @@
 /*
- * ftdsk: nuotraukos peržiūra fotografo albumo ekrane (kompiuteryje): dvigubas paspaudimas arba tarpas.
- * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę
- * rodytą, o pavartius ji ir pažymima – nebent buvo pažymėtos kelios.
+ * ftdsk: nuotraukos peržiūra fotografo albumo ekrane: telefone palietus, kompiuteryje dvigubu paspaudimu arba tarpu.
+ * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę rodytą,
+ * o kompiuteryje pavartius ji ir pažymima – nebent buvo pažymėtos kelios.
  */
 (function () {
     'use strict';
@@ -46,6 +46,17 @@
             show(from);
             viewer.showModal();
         }
+
+        // Telefone be režimo „Žymėti“ palietimas atidaro nuotrauką, o ne varnelį.
+        var narrow = window.matchMedia('(max-width: 999.98px)');
+        form.addEventListener('click', function (event) {
+            var tile = event.target.closest('.album__tile');
+            var root = document.documentElement;
+            if (!tile || !narrow.matches || !root.hasAttribute('data-album-select') || root.hasAttribute('data-album-selecting')) return;
+
+            event.preventDefault();
+            open(tile);
+        });
 
         form.addEventListener('dblclick', function (event) {
             var tile = event.target.closest('.album__tile');
@@ -92,7 +103,7 @@
 
             // Pavartęs fotografas mato kitą nuotrauką – Delete turi galioti jai, o ne tai, nuo kurios pradėta.
             // Kelių pažymėtų vartymas nenuima.
-            if (at !== from && form.querySelectorAll('input[name="photos[]"]:checked').length < 2) {
+            if (mouse() && at !== from && form.querySelectorAll('input[name="photos[]"]:checked').length < 2) {
                 tiles.forEach(function (other) { other.querySelector('input').checked = other === tile; });
                 box.dispatchEvent(new Event('change', { bubbles: true }));
             }

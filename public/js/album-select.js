@@ -25,6 +25,7 @@
         var mode = document.querySelector('[data-album-mode]');
         var anchor = null;
         var busy = false;
+        var selecting = false; // telefono režimas „Žymėti“
         var reordered = 0; // kiek kartų perkelta: po to „Atkurti“ vietas nupiešia serveris
 
         document.documentElement.setAttribute('data-album-select', '');
@@ -39,11 +40,15 @@
 
         function show() {
             var count = chosen().length;
-            // Telefone varneliai lieka formai su patvirtinimu – juostos ten nėra.
-            bar.hidden = !mouse() || count === 0;
+            var cover = bar.querySelector('[data-album-cover-set]');
+            // Pele juosta atsiranda pažymėjus, telefone – režime „Žymėti“, ir ten negalimi veiksmai lieka blankūs.
+            bar.hidden = mouse() ? count === 0 : !selecting;
             bar.querySelector('[data-album-count]').textContent = bar.dataset.count.replace(':count', count);
-            bar.querySelectorAll('button').forEach(function (button) { button.disabled = busy; });
-            bar.querySelector('[data-album-cover-set]').hidden = count !== 1;
+            cover.hidden = mouse() && count !== 1;
+            bar.querySelectorAll('button').forEach(function (button) {
+                var needs = !button.hasAttribute('data-album-clear');
+                button.disabled = busy || (needs && (count === 0 || (button === cover && count !== 1)));
+            });
             if (mode) mode.disabled = busy;
             // Kol serveris keičia sąrašą, peržiūra neatidaroma (album-viewer.js).
             form.toggleAttribute('data-busy', busy);
@@ -94,8 +99,21 @@
         });
 
         form.addEventListener('change', show);
+
+        function select(on) {
+            selecting = on;
+            document.documentElement.toggleAttribute('data-album-selecting', on);
+            if (!on) boxes().forEach(function (other) { other.checked = false; });
+            show();
+        }
+        var picking = form.querySelector('[data-album-mark]');
+        picking.addEventListener('click', function () {
+            select(true);
+            bar.querySelector('[data-album-clear]').focus({ preventScroll: true });
+        });
         function adapt() {
             document.documentElement.toggleAttribute('data-album-mouse', mouse());
+            if (wide.matches && selecting) return select(false);
             show();
         }
         [wide, touch].forEach(function (query) {
@@ -178,6 +196,11 @@
         });
 
         bar.querySelector('[data-album-clear]').addEventListener('click', function () {
+            if (selecting) {
+                select(false);
+
+                return picking.focus({ preventScroll: true });
+            }
             var first = chosen()[0];
             boxes().forEach(function (other) { other.checked = false; });
             show();
