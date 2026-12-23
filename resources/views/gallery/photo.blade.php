@@ -68,6 +68,7 @@
         <script type="application/json" id="viewer-config">@json(config('ftdsk.viewer'))</script>
         <script src="{{ asset('js/download-sheet.js') }}" defer></script>
     @endif
+    <script src="{{ asset('js/viewer.js') }}" defer></script>
     @isset($pin)
         @include('gallery.partials.pin-dialog', ['photoNumber' => $number])
     @endisset

@@ -291,10 +291,11 @@
         });
     }
 
-    function applyMark(btn, targetMarked) {
-        var id = btn.getAttribute('data-heart');
+    // id atskirai: viewer.js tą patį mygtuką atiduoda kitai nuotraukai, o pakartojimas skirtas tai, kurią bakstelėjo.
+    function applyMark(btn, targetMarked, id) {
+        id = id || btn.getAttribute('data-heart');
         if (!id || inFlight[id] || unavailable || isListLocked()) return;
-        var wasMarked = btn.getAttribute('aria-pressed') === 'true';
+        var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
         inFlight[id] = true;
         setHeartState(id, targetMarked);
         setStatus('', false);
@@ -305,7 +306,7 @@
                 return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
             }
             setHeartState(id, wasMarked);
-            handleError(res, function () { applyMark(btn, targetMarked); }, btn);
+            handleError(res, function () { applyMark(btn, targetMarked, id); }, btn);
         });
     }
 
@@ -435,6 +436,13 @@
         // PIN langui (pin.js): ta pati užklausa, tie patys klaidų tekstai ir ta pati svečio būsena.
         request: request, messageOf: messageOf, setState: setState, trapTab: trapTab, guestUrl: config.urls.guest,
         hasGuest: function () { return !!(state && state.guest); },
+        // viewer.js: tas pats mygtukas dabar žymi kitą nuotrauką.
+        photoChanged: function () {
+            // Būsena dar neatėjo (ar nepavyko): kitame puslapyje ji būtų paprašyta iš naujo, tai prašome ir čia.
+            if (!state && !unavailable) return loadState(true);
+            if (!unavailable && el.reload.hidden) setStatus('', false);
+            render();
+        },
     };
     if (config.page !== 'raw') {
         var afterEmail = isSafeLocalPath(config.afterEmail) ? config.afterEmail : null;

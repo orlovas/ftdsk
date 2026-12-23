@@ -1,5 +1,5 @@
 /*
- * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js ir download-sheet.js, tikras CSP,
+ * Vienos nuotraukos peržiūra (gallery/photo.blade.php) tikroje naršyklėje: tikri ftdsk.css, favorites.js, photo.js, download-sheet.js ir viewer.js, tikras CSP,
  * tas pats žymėjimas kaip šablone. Tikrina tris išdėstymus (telefonas stačiai ir gulsčiai, kompiuteris).
  *
  *   CHROME=/kelias/iki/chrome node photo.mjs        (SHOTS=/aplankas – išsaugo ekrano nuotraukas)
@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
-const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/download-sheet.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
+const ASSETS = Object.fromEntries(['js/favorites.js', 'js/photo.js', 'js/download-sheet.js', 'js/viewer.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 const TEXTS = {
@@ -23,37 +23,42 @@ const TEXTS = {
 const VIEWER = { sheet_quiet_ms: 350 };
 const VIEWS = { portrait: [390, 844], landscape: [844, 390], desktop: [1440, 900] };
 
-function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false, last = false }) {
+// $n – kadro numeris trijų nuotraukų galerijoje (/p/1…/p/3): listavimo patikroms. Antroji – be web dydžio.
+function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false, last = false, n = null }) {
+    if (n !== null) [first, last] = [n === 1, n === 3];
+    const to = (other, fallback) => (n === null ? fallback : `/p/${other}`);
+    const q = n === null ? '' : `?n=${n}`;
     const [width, height] = ratio < 1 ? [4000, 6000] : [6000, 4000];
     const style = `--ratio: ${ratio}; background-color: #554433`;
-    const heart = `<button class="heart" type="button" data-heart="p1" aria-pressed="false" aria-label="Pažymėti nuotrauką 128" hidden>
+    const heart = `<button class="heart" type="button" data-heart="p${n ?? 1}" aria-pressed="false" aria-label="Pažymėti nuotrauką ${n ?? 128}" hidden>
         <svg class="heart__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>`;
     const config = { ask: 'action', csrf: 'x', page: 'photo', afterEmail: null, texts: TEXTS, urls: { state: '/g/favorites', guest: '/g/favorites/guest', submit: '/g/favorites/submit', mark: '/g/favorites/{photo}' } };
 
     return `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="/css/ftdsk.css"></head><body class="viewer">
     <main class="viewer__frame">
-        <img class="viewer__thumb" src="/photo-${ratio}.svg" style="${style}" alt="">
-        <img class="viewer__image" src="/photo-${ratio}.svg" width="${width}" height="${height}" style="${style}" alt="Nuotrauka 128">
+        <img class="viewer__thumb" src="/photo-${ratio}.svg${q}" style="${style}" alt="">
+        <img class="viewer__image" src="/photo-${ratio}.svg${q}" width="${width}" height="${height}" style="${style}" alt="Nuotrauka ${n ?? 128}">
     </main>
     <div class="viewer__chrome${marks ? '' : ' viewer__chrome--no-marks'}${download ? '' : ' viewer__chrome--no-download'}">
-        <a class="link viewer__back" href="/g#p1">← Visos nuotraukos</a>
-        <div class="viewer__info"><div class="viewer__report"><p class="muted small"><a class="link" href="/report">Pranešti</a></p></div><span class="viewer__position">128 / 742</span></div>
-        <nav class="viewer__nav">${first ? '' : '<a class="link viewer__prev" href="/a" rel="prev">← Ankstesnė</a>'}${last ? '' : '<a class="link viewer__next" href="/b" rel="next">Kita →</a>'}</nav>
+        <a class="link viewer__back" href="/g#p${n ?? 1}">← Visos nuotraukos</a>
+        <div class="viewer__info"><div class="viewer__report"><p class="muted small"><a class="link" href="/report${q}">Pranešti</a></p></div><span class="viewer__position">${n === null ? '128 / 742' : `${n} / 3`}</span></div>
+        <nav class="viewer__nav">${first ? '' : `<a class="link viewer__prev" href="${to(n - 1, '/a')}" rel="prev">← Ankstesnė</a>`}${last ? '' : `<a class="link viewer__next" href="${to(n + 1, '/b')}" rel="next">Kita →</a>`}</nav>
         ${marks ? `<div class="viewer__mark">${heart}<span class="viewer__tally"><span class="favorites__counter" id="favorites-counter" hidden></span><span class="favorites__submitted" id="favorites-submitted" role="status" hidden>Pateikta</span></span><button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button></div>
         <div class="favorites__bar" id="favorites-bar" hidden><p class="favorites__status" id="favorites-status" role="status" hidden></p><button class="link link--button" type="button" id="favorites-reload" hidden>Atnaujinti</button></div>` : ''}
         ${download ? `<button class="link link--button viewer__get" type="button" id="viewer-get" aria-haspopup="dialog" aria-expanded="false" hidden>Atsisiųsti</button>
         <div class="viewer__backdrop" id="viewer-backdrop" hidden></div>
-        <span class="viewer__downloads" id="viewer-downloads"><a class="link viewer__save" id="photo-save" href="/d" rel="nofollow">Originalas</a><a class="link viewer__web" href="/w" rel="nofollow">Web size<span class="viewer__px">, 2048 px</span></a><button class="link link--button viewer__cancel" type="button" id="viewer-cancel" hidden>Atšaukti</button></span>` : ''}
+        <span class="viewer__downloads" id="viewer-downloads"><a class="link viewer__save" id="photo-save" href="/d${q}" rel="nofollow">Originalas</a>${n === 2 ? '' : `<a class="link viewer__web" href="/w${q}" rel="nofollow">Web size<span class="viewer__px">, 2048 px</span></a>`}<button class="link link--button viewer__cancel" type="button" id="viewer-cancel" hidden>Atšaukti</button></span>` : ''}
     </div>
     ${marks ? `<dialog class="dialog" id="favorites-dialog"><form class="dialog__body" id="favorites-form"><h2 id="favorites-dialog-title">x</h2><p id="favorites-dialog-lead">x</p><input class="field" id="favorites-email-input" type="email" required><p id="favorites-dialog-error" role="alert" hidden></p><button class="button" type="submit">OK</button><button class="link" type="button" id="favorites-dialog-cancel">X</button></form></dialog>
     <script type="application/json" id="favorites-config">${JSON.stringify(config)}</script><script src="/js/favorites.js" defer></script>` : ''}
     ${download ? `<script type="application/json" id="photo-config">${JSON.stringify({ saving: 'Ruošiama…', ready: 'Paruošta. Bakstelėk dar kartą', retryAfterMs: 4000, lockMs: 1500 })}</script>
     <script src="/js/photo.js" defer></script><script type="application/json" id="viewer-config">${JSON.stringify(VIEWER)}</script><script src="/js/download-sheet.js" defer></script>` : ''}
+    <script src="/js/viewer.js" defer></script>
     </body></html>`;
 }
 
 function startServer() {
-    const mock = { list: null, marks: [], slow: 0 };
+    const mock = { list: null, marks: [], slow: 0, gone: null, log: [], delay: {}, failState: false, askEmail: false };
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
         const send = (type, content, headers = {}) => { res.writeHead(200, { 'Content-Type': type, ...headers }); res.end(content); };
@@ -65,6 +70,18 @@ function startServer() {
 
             return send('image/svg+xml', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c98a5a"/><stop offset="1" stop-color="#3d5a6b"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
         }
+        if (url.pathname === '/g/favorites' && mock.failState) { res.writeHead(500); return res.end(); }
+        if (url.pathname === '/g/favorites/guest') return send('application/json', JSON.stringify({ guest: { email: 'a@b.lt' }, ask: 'action', marks: [], list: mock.list }));
+        if (url.pathname.startsWith('/g/favorites/p')) {
+            mock.log.push(`${req.method} ${url.pathname}`);
+            if (mock.askEmail) {
+                mock.askEmail = false;
+
+                return setTimeout(() => { res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'email_required' })); }, 300);
+            }
+
+            return send('application/json', JSON.stringify({ marked: true, count: 13, limit: 30 }));
+        }
         if (url.pathname === '/g/favorites') return send('application/json', JSON.stringify({ guest: { email: 'a@b.lt' }, ask: 'action', marks: mock.marks, list: mock.list }));
         if (url.pathname === '/d' && mock.pin) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -74,6 +91,14 @@ function startServer() {
         if (url.pathname === '/d' && String(req.headers.accept).includes('json')) return send('application/json', JSON.stringify({ url: '/file', name: 'p1.jpg', type: 'image/jpeg' }));
         if (url.pathname === '/file') return setTimeout(() => send('image/jpeg', 'img'), mock.slow);
         if (url.pathname === '/d' || url.pathname === '/w') return send('text/html', 'GAUTA');
+        if (url.pathname === '/g') return send('text/html', 'TINKLELIS');
+        const paged = url.pathname.match(/^\/p\/([123])$/);
+        if (paged) {
+            mock.log.push(url.pathname);
+            if (mock.gone === url.pathname) return send('text/html; charset=utf-8', '<!doctype html><body>Nebėra');
+
+            return setTimeout(() => send('text/html; charset=utf-8', pageHtml({ n: Number(paged[1]) }), { 'Content-Security-Policy': CSP }), mock.delay[url.pathname] || 0);
+        }
         if (url.pathname === '/photo') {
             const q = Object.fromEntries(url.searchParams);
 
@@ -418,6 +443,143 @@ export async function photoChecks(browser) {
             m = await open('desktop');
             check(m.controls.save !== undefined && m.controls.web !== undefined, 'kompiuteryje nuorodų nematyti');
             check(await page.$$eval('#viewer-get, #viewer-cancel, .viewer__px', (all) => all.every((e) => e.getBoundingClientRect().height === 0)), 'kompiuteryje matomi lapo elementai');
+        });
+
+        // Listavimas be perkrovimo: window.same išlieka tik tada, kai puslapis tas pats.
+        const state = (page) => page.evaluate(() => ({
+            path: location.pathname, same: window.same === true,
+            position: document.querySelector('.viewer__position').textContent,
+            image: document.querySelector('.viewer__image').getAttribute('src').split('?')[1],
+            thumb: document.querySelector('.viewer__thumb').getAttribute('src').split('?')[1],
+            alt: document.querySelector('.viewer__image').alt,
+            back: document.querySelector('.viewer__back').getAttribute('href'),
+            report: document.querySelector('.viewer__report a').getAttribute('href'),
+            prev: document.querySelector('a.viewer__prev')?.getAttribute('href') ?? null,
+            next: document.querySelector('a.viewer__next')?.getAttribute('href') ?? null,
+            save: document.getElementById('photo-save').getAttribute('href'),
+            web: document.querySelector('a.viewer__web')?.getAttribute('href') ?? null,
+            heart: document.querySelector('.heart').dataset.heart,
+            marked: document.querySelector('.heart').getAttribute('aria-pressed'),
+        }));
+        const expect = async (page, check, expected, what) => {
+            const end = Date.now() + 3000;
+            const wrong = (now) => Object.entries(expected).filter(([key, value]) => now[key] !== value);
+            let now = await state(page);
+            while (Date.now() < end && wrong(now).length) { await new Promise((r) => setTimeout(r, 30)); now = await state(page); }
+            check(wrong(now).length === 0, `${what}: ${wrong(now).map(([k, v]) => `${k} = ${JSON.stringify(now[k])}, laukta ${JSON.stringify(v)}`).join('; ')}`);
+        };
+        const start = async (page, n = 1, marks = ['p2']) => {
+            mock.marks = marks;
+            mock.list = list(false);
+            mock.gone = null;
+            mock.delay = {};
+            mock.failState = false;
+            mock.askEmail = false;
+            mock.log = [];
+            await page.setViewport({ width: 390, height: 844 });
+            await page.goto(`${baseUrl}/p/${n}`, { waitUntil: 'networkidle0' });
+            await page.evaluate(() => { window.same = true; });
+        };
+
+        await run('listavimas klavišais: kadras, numeris, kaimynai, atsisiuntimai, širdelė – be perkrovimo', async ({ page, check }) => {
+            await start(page);
+            const depth = await page.evaluate(() => history.length);
+            await expect(page, check, { prev: null, next: '/p/2', marked: 'false' }, 'pirmas');
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { same: true, path: '/p/2', position: '2 / 3', image: 'n=2', thumb: 'n=2', alt: 'Nuotrauka 2', back: '/g#p2', report: '/report?n=2', prev: '/p/1', next: '/p/3', save: '/d?n=2', web: null, heart: 'p2', marked: 'true' }, 'antras');
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { same: true, path: '/p/3', prev: '/p/2', next: null, web: '/w?n=3', marked: 'false' }, 'trečias');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('ArrowLeft');
+            await expect(page, check, { same: true, path: '/p/2', web: null, next: '/p/3' }, 'atgal');
+            check(await page.evaluate(() => history.length) === depth, 'istorija auga');
+            check(await page.$eval('.viewer__image', (e) => !e.classList.contains('is-loading')), 'kadras liko paslėptas');
+        });
+
+        await run('listavimas nuorodomis ir greiti paspaudimai: kadrai nesusimaišo; Esc grįžta į tinklelį', async ({ page, check }) => {
+            await start(page);
+            await page.click('a.viewer__next');
+            await expect(page, check, { same: true, path: '/p/2', image: 'n=2' }, 'nuoroda');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('ArrowLeft');
+            await new Promise((r) => setTimeout(r, 300));
+            const now = await state(page);
+            check(now.path === `/p/${now.image.slice(2)}` && now.position.startsWith(now.image.slice(2)) && now.heart === `p${now.image.slice(2)}`, `sumaišyta: ${JSON.stringify(now)}`);
+            await Promise.all([page.waitForNavigation(), page.keyboard.press('Escape')]);
+            check(new URL(page.url()).pathname === '/g', `Esc: ${page.url()}`);
+        });
+
+        await run('kai kaimyno puslapio nebėra – įprasta nuoroda', async ({ page, check }) => {
+            await start(page);
+            mock.gone = '/p/2';
+            await page.evaluate(() => document.dispatchEvent(new CustomEvent('ftdsk:pin-accepted')));
+            await new Promise((r) => setTimeout(r, 200));
+            await Promise.all([page.waitForNavigation(), page.keyboard.press('ArrowRight')]);
+            check(await page.evaluate(() => location.pathname === '/p/2' && document.body.textContent === 'Nebėra'), 'neatsidarė įprastai');
+        });
+
+        await run('atidarytas lapas klavišus pasilieka sau', async ({ page, check }) => {
+            await start(page);
+            await page.click('#viewer-get');
+            await page.keyboard.press('ArrowRight');
+            await new Promise((r) => setTimeout(r, 200));
+            await expect(page, check, { path: '/p/1' }, 'lapas atidarytas');
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { path: '/p/2' }, 'uždarius');
+        });
+
+        await run('lėtas ryšys: pavėlavęs atsakymas kadro nebekeičia', async ({ page, check }) => {
+            await start(page, 2);
+            await page.evaluate(() => document.dispatchEvent(new CustomEvent('ftdsk:pin-accepted')));
+            await new Promise((r) => setTimeout(r, 200));
+            mock.delay = { '/p/3': 600 };
+            await page.evaluate(() => document.dispatchEvent(new CustomEvent('ftdsk:pin-accepted')));
+            await page.keyboard.press('ArrowRight');
+            await new Promise((r) => setTimeout(r, 100));
+            await page.keyboard.press('ArrowLeft');
+            await new Promise((r) => setTimeout(r, 900));
+            await expect(page, check, { same: true, path: '/p/1', image: 'n=1', heart: 'p1' }, 'paskutinis paspaudimas');
+        });
+
+        await run('atidarytas langas pasilieka klavišus, Ctrl+paspaudimas lieka naršyklei', async ({ page, check }) => {
+            await start(page);
+            await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<dialog open id="d">x</dialog>'));
+            await page.keyboard.press('ArrowRight');
+            await new Promise((r) => setTimeout(r, 300));
+            await expect(page, check, { path: '/p/1' }, 'langas');
+            check(await page.evaluate(() => {
+                document.getElementById('d').remove();
+                let taken;
+                window.addEventListener('click', (e) => { taken = e.defaultPrevented; e.preventDefault(); }, { once: true });
+                document.querySelector('a.viewer__next').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+
+                return taken === false;
+            }), 'Ctrl paspaudimas perimtas');
+        });
+
+        await run('nepavykusi širdelių būsena paprašoma iš naujo perlistelėjus', async ({ page, check }) => {
+            await start(page);
+            mock.failState = true;
+            await page.reload({ waitUntil: 'networkidle0' });
+            mock.failState = false;
+            await page.evaluate(() => { window.same = true; });
+            await page.keyboard.press('ArrowRight');
+            await page.waitForSelector('.heart:not([hidden])', { timeout: 3000 });
+            await expect(page, check, { same: true, path: '/p/2', marked: 'true' }, 'po perėjimo');
+        });
+
+        await run('perlistelėjus iki atsakymo, įrašytas el. paštas pažymi tą nuotrauką, kurią bakstelėjo', async ({ page, check }) => {
+            await start(page, 1, []);
+            mock.askEmail = true;
+            await page.click('.heart');
+            await page.keyboard.press('ArrowRight');
+            await page.waitForSelector('#favorites-dialog[open]', { timeout: 3000 });
+            await page.type('#favorites-dialog input[type="email"]', 'a@b.lt');
+            await page.keyboard.press('Enter');
+            await new Promise((r) => setTimeout(r, 500));
+            check(mock.log.filter((l) => l === 'PUT /g/favorites/p1').length === 2, `užklausos: ${mock.log}`);
+            await expect(page, check, { path: '/p/2', marked: 'false' }, 'kita nuotrauka');
         });
 
         if (process.env.SHOTS) {
