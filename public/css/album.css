@@ -152,6 +152,7 @@
     position: absolute;
     right: 0;
     bottom: 0;
+    z-index: 1; /* virš pažymėtos plytelės rėmelio */
     display: flex;
     align-items: center;
     gap: var(--space-1);
@@ -357,6 +358,11 @@ body:has(> .page--album) > .footer {
     border: solid var(--color-on-dark);
     border-width: 0 var(--line-strong) var(--line-strong) 0;
     transform: rotate(45deg);
+}
+
+/* Fokuso rėmelis – tik klaviatūrai: paspaudus pele jis atrodytų kaip antras pažymėjimas. */
+[data-album-select] .album__frame:focus-within:not(:has(:focus-visible)) {
+    outline: 0;
 }
 
 /* Pažymėtos rėmelis – teksto ir fono spalvų, kaip pažymėjimo juosta. */
