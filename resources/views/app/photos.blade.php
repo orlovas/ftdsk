@@ -74,7 +74,7 @@
                             @if ($group['name'] !== '')
                                 <h3 class="album__group">{{ $group['name'] }} <span class="muted small">{{ count($group['tiles']) }}</span></h3>
                             @endif
-                            <ul class="grid">
+                            <ul class="grid @if ($group['name'] === '') album__loose @endif">
                                 @foreach ($group['tiles'] as $tile)
                                     <li class="grid__item" style="{{ $tile['style'] }}">
                                         <label class="album__tile">
