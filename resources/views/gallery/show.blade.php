@@ -1,6 +1,8 @@
 @extends('layouts.gallery')
 
 @section('title', $album->title)
+{{-- viewport-fit: be jo env(safe-area-inset-bottom) visada 0 ir apatinė juosta atsidurtų po telefono brūkšniu. --}}
+@section('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
 @section('content')
     @if ($cover === null)
@@ -38,7 +40,6 @@
                     @if ($favorites !== null)
                         <div class="gallery__guest">
                             <button class="link link--button favorites__email" type="button" id="favorites-email" hidden></button>
-                            <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
                         </div>
                     @endif
                 </div>
@@ -55,22 +56,6 @@
                 </div>
             </div>
 
-            @if ($favorites !== null)
-                @include('gallery.partials.favorites-bar')
-                <div class="favorites__list" id="favorites-list" hidden>
-                    <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
-                    <div class="favorites__list-actions">
-                        <span class="favorites__counter" id="favorites-counter"></span>
-                        <p class="favorites__submitted muted" id="favorites-submitted" role="status" hidden>{{ __('guests.gallery.submitted') }}</p>
-                        <button class="button" type="button" id="favorites-submit" hidden>{{ __('guests.gallery.submit') }}</button>
-                    </div>
-                </div>
-                <div class="favorites__empty" id="favorites-filter-empty" hidden>
-                    <p class="muted" role="status">{{ __('guests.gallery.filter_empty') }}</p>
-                    <button class="link link--button" type="button" id="favorites-filter-reset">{{ __('guests.gallery.filter_show_all') }}</button>
-                </div>
-            @endif
-
             @if ($anchors !== [])
                 <nav class="gallery__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
                     @foreach ($anchors as $name => $anchor)
@@ -79,10 +64,22 @@
                 </nav>
             @endif
 
+            @if ($favorites !== null)
+                @include('gallery.partials.favorites-panel')
+                <div class="favorites__list" id="favorites-list" hidden>
+                    <p class="favorites__instruction prewrap" id="favorites-instruction" hidden></p>
+                </div>
+                <p class="favorites__hint muted" id="favorites-hint" hidden>{{ __('guests.gallery.hint') }}</p>
+                <div class="favorites__empty" id="favorites-filter-empty" hidden>
+                    <p class="muted" role="status">{{ __('guests.gallery.filter_empty') }}</p>
+                    <button class="link link--button" type="button" id="favorites-filter-reset">{{ __('guests.gallery.filter_show_all') }}</button>
+                </div>
+            @endif
+
             {{-- Numeracija eina per visus skyrius: raktas – vieta bendrame sąraše, kaip nuotraukos puslapyje. --}}
             @foreach ($tiles->groupBy('section', preserveKeys: true) as $name => $inSection)
                 @if ((string) $name !== '')
-                    <div class="gallery__section-head">
+                    <div @class(['gallery__section-head', 'gallery__section-head--first' => $loop->first])>
                         <h2 class="gallery__section display-font" id="{{ $anchors[$name] }}">{{ $name }}</h2>
                         <button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
                     </div>

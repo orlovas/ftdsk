@@ -144,6 +144,12 @@
     --landing-final-title: clamp(30px, 3.8vw, 56px);
     --landing-final-lead-max: 40ch;
     --slideshow-fade: 500ms;
+
+    /* Atrankos juosta galerijos apačioje. --picks-height tikslų aukštį (su pranešimu) įrašo favorites.js. */
+    --picks-row: 68px;
+    --picks-height: calc(var(--picks-row) + env(safe-area-inset-bottom, 0px));
+    --picks-progress: 3px;
+    --picks-check: 28px;
     --heart-box: 32px;
     --heart-box-icon: 20px;
 
@@ -152,7 +158,12 @@
     --motion-mark: 160ms;
     --motion-unmark: 120ms;
     --motion-count: 160ms;
+    --motion-progress: 260ms;
+    --motion-panel: 260ms;
+    --motion-button: 200ms;
+    --motion-filter: 180ms;
     --motion-limit: 260ms;
+    --motion-done: 360ms;
 }
 
 /* Tamsi tema: data-theme ant <html> uždeda scenarijus, be jo puslapis šviesus. */
@@ -719,7 +730,9 @@ a {
 
 /* Viešoji galerija (D-121, D-127): be JS, eilės išlygina flex-grow pagal kadro proporciją. */
 
+/* Šoninės saugios paraštės – vietoj tų, kurias naršyklė palieka pati, kai viewport-fit nenurodytas. */
 .gallery {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
     background: var(--color-bg);
 }
 
@@ -837,7 +850,7 @@ a {
         margin: 0 calc(-1 * var(--space-3));
     }
 
-    .gallery__sections + .gallery__section-head {
+    .gallery__section-head--first {
         margin-top: var(--space-2);
     }
 }
@@ -1659,7 +1672,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 /* Skaidrių peržiūra svečio galerijoje (D-078). */
 .is-slideshow-open { overflow: hidden; }
-.slideshow { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-on-dark); }
+.slideshow { position: fixed; inset: 0; z-index: 100; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); display: flex; flex-direction: column; background: var(--color-viewer); color: var(--color-on-dark); }
 .slideshow:focus { outline: none; }
 .slideshow__bar { position: relative; z-index: 2; background: var(--landing-overlay-scrim); transition: opacity var(--slideshow-fade) ease; }
 .slideshow--idle .slideshow__bar { opacity: 0; pointer-events: none; }
@@ -1681,7 +1694,12 @@ html:has(.viewer) { overscroll-behavior: none; }
         --motion-mark: 0ms;
         --motion-unmark: 0ms;
         --motion-count: 0ms;
+        --motion-progress: 0ms;
+        --motion-panel: 0ms;
+        --motion-button: 0ms;
+        --motion-filter: 0ms;
         --motion-limit: 0ms;
+        --motion-done: 0ms;
     }
 }
 
@@ -1697,9 +1715,11 @@ html:has(.viewer) { overscroll-behavior: none; }
 .favorites__email { overflow-wrap: anywhere; text-align: left; }
 .favorites__empty { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
 .favorites__empty p { margin: 0; }
-.favorites__list { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3); border: var(--line) solid var(--color-line); }
-.favorites__list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.favorites__instruction, .favorites__submitted { margin: 0; }
+.favorites__instruction, .favorites__hint, .favorites__submitted { margin: 0; }
+.favorites__instruction { margin-bottom: var(--space-3); font-weight: 600; }
+/* Nebereikalinga užuomina dingsta, bet vietą palieka: kitaip nuotraukos pašoktų po pirštu. */
+.favorites__hint { margin-bottom: var(--space-3); }
+.favorites__hint.is-off { visibility: hidden; }
 .favorites__counter { font-weight: 600; }
 .heart:disabled { opacity: var(--heart-disabled-opacity); cursor: not-allowed; }
 
@@ -1738,6 +1758,66 @@ html:has(.viewer) { overscroll-behavior: none; }
 .grid__item .heart:disabled { opacity: 1; cursor: default; }
 
 .grid__item .heart:disabled:not([aria-pressed='true']) { display: none; }
+
+.has-picks { scroll-padding-bottom: var(--picks-height); }
+
+.has-picks .gallery { padding-bottom: var(--picks-height); }
+
+.has-picks .picks {
+    position: fixed;
+    inset: auto 0 0;
+    /* Virš nuotraukų ir širdelių, bet po skaidrių peržiūra; langai ir taip viršuje. */
+    z-index: 10;
+    padding: 0 max(var(--space-3), env(safe-area-inset-right)) env(safe-area-inset-bottom, 0px) max(var(--space-3), env(safe-area-inset-left));
+    border-top: var(--line) solid var(--color-line);
+    background: var(--color-bg);
+}
+
+.picks__row {
+    min-height: var(--picks-row);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    white-space: nowrap;
+}
+
+.picks__row--done {
+    padding: var(--space-2) 0;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    line-height: 1.35;
+    white-space: normal;
+}
+
+.picks__row .favorites__counter { font-size: var(--text-large); }
+
+.picks__progress {
+    position: absolute;
+    inset: calc(var(--line) - var(--picks-progress)) 0 auto;
+    height: var(--picks-progress);
+    background: var(--color-text);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+}
+
+.picks__submit { height: var(--touch-min); }
+
+.picks__check { flex: none; width: var(--picks-check); height: var(--picks-check); fill: none; stroke: currentColor; stroke-width: 2; }
+
+.picks .favorites__submitted:focus { outline: none; }
+
+.has-picks .picks .favorites__bar { margin: 0; padding-top: var(--space-2); }
+
+@media (max-width: 743.98px) {
+    .picks__submit { padding: 0 var(--space-3); }
+}
+
+@media (min-width: 744px) {
+    .has-picks .picks {
+        padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+    }
+}
 
 /* Linijiniai piešiniai tuščiuose ir tarnybiniuose ekranuose (partials/art). Galutinis vaizdas aprašytas be animacijos,
    pradinis – tik „from“, todėl išjungus judesį piešinys lieka pilnas. */

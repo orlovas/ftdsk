@@ -54,6 +54,7 @@ const PAGES = {
         <li class="grid__item" style="--ratio: 1.5"><button class="heart" id="marked" type="button" aria-pressed="true"><svg class="heart__icon" viewBox="0 0 24 24"><path d="M2 2h9v9z"/></svg></button></li>
         <li class="grid__item" style="--ratio: 1.5"><button class="pick" type="button" aria-pressed="true"><span class="pick__mark">Viršelis</span></button></li>
         <li class="grid__item" style="--ratio: 1.5"><label class="pick" id="ticked"><input type="checkbox" checked></label></li></ul>
+        <div class="picks" id="panel"><div class="picks__row"><span class="picks__progress"></span><span class="favorites__counter">3 / 6</span></div></div>
         <div class="slideshow"><button class="link link--button" id="slide-link" type="button">Kita</button>
         <div class="slideshow__choices"><button class="link link--button" id="choice" type="button" aria-pressed="true">5 s</button></div></div>`),
     '/landing': doc(`<div class="landing-cover__overlay"><a class="landing-btn landing-btn--inverted" href="/a">Demo</a></div>
@@ -331,6 +332,16 @@ export async function themeChecks(browser) {
                     if (on !== theme) problems.push(`${url}: tema ${on}, laukta ${theme}`);
                     if (now !== wanted) problems.push(`${theme} ${selector}${pseudo ?? ''}${focus ? ':focus' : ''} ${property}: ${now}, laukta ${wanted}`);
                 }
+            }
+        });
+
+        await run('atrankos juosta keičiasi kartu su puslapiu', { width: 390 }, async ({ page, open, problems }) => {
+            await open('/grid');
+            await page.evaluate(() => document.documentElement.classList.add('has-picks'));
+            for (const [theme, background, text, line] of [['light', LIGHT, BLACK, 'rgb(208, 208, 208)'], ['dark', DARK, 'rgb(242, 242, 242)', 'rgb(58, 58, 58)']]) {
+                await device(page, theme);
+                const now = await page.$eval('#panel', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color, getComputedStyle(el).borderTopColor, getComputedStyle(el.querySelector('.picks__progress')).backgroundColor].join(' '));
+                if (now !== `${background} ${text} ${line} ${text}`) problems.push(`${theme}: ${now}`);
             }
         });
 

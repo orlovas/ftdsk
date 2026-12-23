@@ -54,7 +54,9 @@ return [
         'reload' => 'Atnaujinti puslapį', // RU: Обновить страницу
         'wait' => 'Per daug užklausų. Palauk :seconds s ir bandyk dar kartą.', // RU: Слишком много запросов. Подожди :seconds с и попробуй снова.
         'failed' => 'Nepavyko išsaugoti. Bandyk dar kartą.', // RU: Не удалось сохранить. Попробуй ещё раз.
-        'filter' => 'Pažymėtos (:count)', // RU: Отмеченные (:count)
+        'hint' => 'Patikusias nuotraukas pažymėk širdele.', // RU: Отметь понравившиеся фото сердечком.
+        'marked' => 'Pažymėta: :count', // RU: Отмечено: :count
+        'show_marked' => 'Pažymėtos', // RU: Отмеченные
         'limit_full' => 'Jau pažymėta :limit iš :limit. Nuimk vieną širdelę, kad pažymėtum kitą.', // RU: Уже отмечено :limit из :limit. Сними одно сердечко, чтобы отметить другое.
         'filter_empty' => 'Pažymėtų nuotraukų nėra.', // RU: Отмеченных фото нет.
         'filter_show_all' => 'Rodyti visas', // RU: Показать все
