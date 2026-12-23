@@ -228,6 +228,7 @@ return [
         'count' => ':count photo|:count photos',
         'photo' => 'Photo :number',
         'sections' => 'Sections',
+        'to_photos' => 'Photos ↓',
         'by' => 'Photographer: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Book a shoot',

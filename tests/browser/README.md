@@ -64,3 +64,7 @@ cd tests/browser && npm ci && node grid.mjs
 ## Galerijos antraštė ir „Bendrinti“
 
 `gallery-share.mjs` tikrina tikrus `gallery-share.js` ir `ftdsk.css` naršyklėje su CSP antrašte: telefono meniu, atšaukimą, kopijavimą, uždraustą iškarpinę, puslapį be JavaScript ir mygtukų išdėstymą nuo 320 iki 1440 px. Žymėjimas atkartoja antraštę iš `gallery/show.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node gallery-share.mjs`).
+
+## Viršelis telefone
+
+`cover-phone.mjs` tikrina `ftdsk.css` viršelio taisykles: telefone stačiai (nuo 320 × 568) viršelis užima pirmą ekraną, o pavadinimas matomas su atrankos juosta ir be jos; kompiuteryje, planšetėje ir gulsčiame telefone vaizdas lyginamas pikselis į pikselį su viršeliu be užrašo. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node cover-phone.mjs`).

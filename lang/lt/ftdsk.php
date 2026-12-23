@@ -508,6 +508,8 @@ return [
         'count' => ':count nuotrauka|:count nuotraukos|:count nuotraukų',
         'photo' => 'Nuotrauka :number',
         'sections' => 'Skyriai', // RU: Разделы
+        // Telefone ant viršelio: nuoroda į galerijos pradžią. Juodraštis (Q-055).
+        'to_photos' => 'Nuotraukos ↓', // RU: Фото ↓
         'by' => 'Fotografas: :name',
         'instagram' => 'Instagram: @:name',
         'book' => 'Užsisakyti fotosesiją',

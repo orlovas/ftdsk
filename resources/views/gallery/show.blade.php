@@ -23,11 +23,25 @@
             @include('gallery.partials.favorites', ['page' => 'empty'])
         @endif
     @else
-        <header class="cover" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
+        @php
+            $count = trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]);
+        @endphp
+        {{-- Telefone stačiai viršelis užima pirmą ekraną: aukšta nuotrauka jį užpildo, kitos telpa visos ant juodo. Kitur užrašo nėra. --}}
+        <header class="cover {{ $cover['height'] > $cover['width'] ? 'cover--fill' : 'cover--whole' }}" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
+            <div class="cover__text">
+                {{-- Skaitytuvui pavadinimas yra žemiau, antraštėje (h1). --}}
+                <div aria-hidden="true">
+                    <p class="cover__title display-font">{{ $album->title }}</p>
+                    <p class="cover__facts">{{ $album->shot_on === null ? '' : $album->shot_on->format('Y-m-d').' · ' }}{{ $count }}</p>
+                </div>
+                @if ($cover['height'] <= $cover['width'])
+                    <a class="link cover__down" href="#photos">{{ __('ftdsk.gallery.to_photos') }}</a>
+                @endif
+            </div>
         </header>
 
-        <main class="gallery__main">
+        <main class="gallery__main" id="photos">
             <div class="gallery__head">
                 <div class="gallery__name">
                     <h1 class="gallery__title display-font">{{ $album->title }}</h1>
@@ -35,7 +49,7 @@
                         @if ($album->shot_on !== null)
                             <time datetime="{{ $album->shot_on->format('Y-m-d') }}">{{ $album->shot_on->format('Y-m-d') }}</time> ·
                         @endif
-                        {{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}
+                        {{ $count }}
                     </p>
                     @if ($favorites !== null)
                         <div class="gallery__guest">
