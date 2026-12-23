@@ -27,7 +27,24 @@
     el.submitBtn = el.form ? el.form.querySelector('button[type="submit"]') : null;
 
     var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false;
+    // Išsiųstos, dar neatsakytos žymos: id → kiek pasikeis skaičius (1, -1, 0). Skaičius rodomas su jomis.
     var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
+
+    // Judesys tik nuo žmogaus veiksmo. Trukmė – iš ftdsk.css; ribojant judesį ji 0 ir nieko nepaleidžiama.
+    function play(node, frames, token) {
+        if (!node || !node.animate) return;
+        var css = window.getComputedStyle(document.documentElement), ms = parseFloat(css.getPropertyValue(token));
+        if (ms > 0) node.animate(frames, { duration: ms, easing: css.getPropertyValue('--motion-curve').trim() });
+    }
+
+    function shownCount() {
+        var count = state && state.list ? state.list.count : (state && state.marks ? state.marks.length : 0);
+        return Object.keys(inFlight).reduce(function (sum, id) { return sum + inFlight[id]; }, count);
+    }
+
+    function limitText() {
+        return texts.limit_full.replace(/:limit/g, String(state.list.limit));
+    }
 
     function request(method, url, body) {
         var headers = { Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf };
@@ -128,7 +145,8 @@
         return !!(state && state.list && state.list.submitted);
     }
 
-    function renderList() {
+    // animate – tik kai skaičius pasikeitė nuo žmogaus veiksmo, ne įkėlus puslapį ir ne atšaukus po klaidos.
+    function renderList(animate) {
         var list = !unavailable && state ? state.list : null;
         if (!list) {
             if (el.list) el.list.hidden = true;
@@ -148,7 +166,9 @@
             el.instruction.hidden = !note;
         }
         if (el.counter) {
-            el.counter.textContent = texts.counter.replace(':count', String(list.count)).replace(':limit', String(list.limit));
+            var counted = texts.counter.replace(':count', String(shownCount())).replace(':limit', String(list.limit));
+            if (animate && el.grids.length && el.counter.textContent !== counted) play(el.counter, [{ opacity: 0 }, { opacity: 1 }], '--motion-count');
+            el.counter.textContent = counted;
             el.counter.hidden = false;
         }
         if (el.submitted) {
@@ -160,7 +180,8 @@
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
     }
 
-    function syncMark(id, marked, count, limit) {
+    // count – null, kol neatsakytos kitos žymos: serverio skaičius jų dar gali neturėti, todėl skaičiuojama pačių.
+    function syncMark(id, marked, count, limit, delta) {
         if (state && Array.isArray(state.marks)) {
             var idx = state.marks.indexOf(id);
             if (marked && idx === -1) state.marks.push(id);
@@ -169,7 +190,7 @@
         if (state && state.list) {
             if (limit === null) state.list = null;
             else {
-                if (typeof count === 'number') state.list.count = count;
+                state.list.count = typeof count === 'number' ? count : state.list.count + delta;
                 if (typeof limit === 'number') state.list.limit = limit;
             }
         }
@@ -259,6 +280,7 @@
             return setStatus(msg || texts.failed, false);
         }
         if (res.status === 403 && err === 'guests_full') return showError(msg || texts.failed);
+        if (err === 'limit_reached' && state && state.list) msg = limitText();
         if (res.status === 409 || (res.status === 422 && err !== 'invalid_email')) {
             showError(msg || texts.failed);
             if (!fromState) loadState(false);
@@ -294,19 +316,33 @@
     // id atskirai: viewer.js tą patį mygtuką atiduoda kitai nuotraukai, o pakartojimas skirtas tai, kurią bakstelėjo.
     function applyMark(btn, targetMarked, id) {
         id = id || btn.getAttribute('data-heart');
-        if (!id || inFlight[id] || unavailable || isListLocked()) return;
+        if (!id || id in inFlight || unavailable || isListLocked()) return;
         var wasMarked = btn.getAttribute('data-heart') === id ? btn.getAttribute('aria-pressed') === 'true' : !!marksMap()[id];
-        inFlight[id] = true;
+        var delta = targetMarked === wasMarked ? 0 : (targetMarked ? 1 : -1);
+        var again = function () { applyMark(btn, targetMarked, id); };
+        var grid = btn.closest('.grid__item');
+        // Adreso dar nėra: serveris vis tiek atsisakytų, todėl klausiama iškart. Išsaugojus žyma uždedama pati.
+        if (state && !state.guest) return openDialog(again, btn, null, null);
+        // Sąrašas pilnas. Galutinai sprendžia serveris (limit_reached), čia tik nesiunčiama veltui.
+        if (delta > 0 && state && state.list && shownCount() >= state.list.limit) {
+            setStatus(limitText(), false);
+            if (grid) play(el.counter, [{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], '--motion-limit');
+            return;
+        }
+        inFlight[id] = delta;
         setHeartState(id, targetMarked);
+        if (grid) play(btn.querySelector('.heart__icon'), [{ transform: 'scale(0.82)' }, { transform: 'none' }], targetMarked ? '--motion-mark' : '--motion-unmark');
         setStatus('', false);
+        renderList(true);
         request(targetMarked ? 'PUT' : 'DELETE', config.urls.mark.replace('{photo}', encodeURIComponent(id))).then(function (res) {
             delete inFlight[id];
             if (res.ok && res.data) {
                 stateSeq += 1;
-                return syncMark(id, !!res.data.marked, res.data.count, res.data.limit);
+                return syncMark(id, !!res.data.marked, Object.keys(inFlight).length ? null : res.data.count, res.data.limit, delta);
             }
             setHeartState(id, wasMarked);
-            handleError(res, function () { applyMark(btn, targetMarked, id); }, btn);
+            renderList(false);
+            handleError(res, again, btn);
         });
     }
 

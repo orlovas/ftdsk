@@ -144,6 +144,15 @@
     --landing-final-title: clamp(30px, 3.8vw, 56px);
     --landing-final-lead-max: 40ch;
     --slideshow-fade: 500ms;
+    --heart-box: 32px;
+    --heart-box-icon: 20px;
+
+    /* Judesio trukmės: jas skaito favorites.js. Judesį ribojant – nuliai. */
+    --motion-curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --motion-mark: 160ms;
+    --motion-unmark: 120ms;
+    --motion-count: 160ms;
+    --motion-limit: 260ms;
 }
 
 /* Tamsi tema: data-theme ant <html> uždeda scenarijus, be jo puslapis šviesus. */
@@ -1667,12 +1676,17 @@ html:has(.viewer) { overscroll-behavior: none; }
 .slideshow .link:focus-visible { outline: var(--line-strong) solid var(--color-on-dark); outline-offset: var(--space-1); }
 
 @media (prefers-reduced-motion: reduce) {
-    :root { --slideshow-fade: 0ms; }
+    :root {
+        --slideshow-fade: 0ms;
+        --motion-mark: 0ms;
+        --motion-unmark: 0ms;
+        --motion-count: 0ms;
+        --motion-limit: 0ms;
+    }
 }
 
 /* Svečio širdelės galerijoje (docs/favorites.md). */
 .heart { min-width: var(--touch-min); min-height: var(--touch-min); padding: 0; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--color-on-dark); cursor: pointer; }
-.grid__item .heart { position: absolute; top: var(--space-1); right: var(--space-1); z-index: 2; background: var(--landing-overlay-scrim); }
 .heart__icon { width: var(--heart-icon); height: var(--heart-icon); fill: none; stroke: currentColor; stroke-width: var(--line-strong); }
 .heart[aria-pressed='true'] .heart__icon { fill: var(--color-heart); stroke: var(--color-heart); }
 .heart:focus-visible { outline: var(--line-strong) solid var(--color-viewer); outline-offset: var(--space-1); }
@@ -1688,6 +1702,42 @@ html:has(.viewer) { overscroll-behavior: none; }
 .favorites__instruction, .favorites__submitted { margin: 0; }
 .favorites__counter { font-weight: 600; }
 .heart:disabled { opacity: var(--heart-disabled-opacity); cursor: not-allowed; }
+
+/* Tinklelyje: apatinis dešinys nuotraukos kampas, paspaudžiama 44 × 44, matomas 32 × 32 kvadratas. Guli ant nuotraukos, todėl
+   spalvos abiejose temose tos pačios. */
+.grid__item .heart {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    align-items: flex-end;
+    justify-content: flex-end;
+    border-radius: 0;
+}
+
+.grid__item .heart::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: var(--heart-box);
+    height: var(--heart-box);
+    background: var(--landing-overlay-scrim);
+}
+
+.grid__item .heart[aria-pressed='true']::before { background: var(--color-on-dark); }
+
+.grid__item .heart .heart__icon {
+    position: relative;
+    width: var(--heart-box-icon);
+    height: var(--heart-box-icon);
+    margin: calc((var(--heart-box) - var(--heart-box-icon)) / 2);
+}
+
+/* Pateikta atranka: pažymėtos širdelės lieka, tuščios dingsta. */
+.grid__item .heart:disabled { opacity: 1; cursor: default; }
+
+.grid__item .heart:disabled:not([aria-pressed='true']) { display: none; }
 
 /* Linijiniai piešiniai tuščiuose ir tarnybiniuose ekranuose (partials/art). Galutinis vaizdas aprašytas be animacijos,
    pradinis – tik „from“, todėl išjungus judesį piešinys lieka pilnas. */

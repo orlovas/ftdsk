@@ -51,6 +51,7 @@ const PAGES = {
         <span class="viewer__downloads"><a class="link viewer__save is-ready" href="/d">Paruošta</a><a class="link viewer__web" href="/w">2048 px</a></span></div>
         <span class="viewer__burst"></span>`, 'viewer'),
     '/grid': doc(`<ul class="grid"><li class="grid__item" style="--ratio: 1.5"><button class="heart" type="button" aria-pressed="false"></button></li>
+        <li class="grid__item" style="--ratio: 1.5"><button class="heart" id="marked" type="button" aria-pressed="true"><svg class="heart__icon" viewBox="0 0 24 24"><path d="M2 2h9v9z"/></svg></button></li>
         <li class="grid__item" style="--ratio: 1.5"><button class="pick" type="button" aria-pressed="true"><span class="pick__mark">Viršelis</span></button></li>
         <li class="grid__item" style="--ratio: 1.5"><label class="pick" id="ticked"><input type="checkbox" checked></label></li></ul>
         <div class="slideshow"><button class="link link--button" id="slide-link" type="button">Kita</button>
@@ -76,7 +77,9 @@ const FIXED = [
     ['/viewer', '.heart', 'color', WHITE],
     ['/viewer', '.heart', 'outlineColor', WHITE, null, true],
     ['/grid', '.heart', 'color', WHITE],
-    ['/grid', '.heart', 'backgroundColor', 'rgba(0, 0, 0, 0.62)'],
+    ['/grid', '.heart', 'backgroundColor', 'rgba(0, 0, 0, 0.62)', '::before'],
+    ['/grid', '#marked', 'backgroundColor', WHITE, '::before'],
+    ['/grid', '#marked .heart__icon', 'fill', 'rgb(239, 68, 68)'],
     ['/grid', '.heart', 'outlineColor', BLACK, null, true],
     ['/grid', '.pick__mark', 'backgroundColor', BLACK],
     ['/grid', '.pick__mark', 'color', WHITE],
