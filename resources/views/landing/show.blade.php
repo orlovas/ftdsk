@@ -338,6 +338,7 @@
                 @if ($reportUrl !== null)
                     <a href="{{ $reportUrl }}">{{ __('landing.footer.report') }}</a>
                 @endif
+                @include('partials.theme')
             </div>
 
             <p class="landing-footer__credits">{{ __('landing.footer.photo_credits') }}</p>

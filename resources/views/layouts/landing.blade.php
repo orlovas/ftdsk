@@ -22,6 +22,7 @@
     @if (! empty($coverPreload))
         <link rel="preload" as="image" href="{{ $coverPreload['href'] }}" imagesrcset="{{ $coverPreload['srcset'] }}" imagesizes="{{ $coverPreload['sizes'] }}" type="image/webp" fetchpriority="high">
     @endif
+    <script src="{{ asset('js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 </head>

@@ -8,11 +8,13 @@ use App\Providers\AppServiceProvider;
 use App\Services\AlbumCreator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
+use Tests\Support\WithoutThemeSwitch;
 use Tests\TestCase;
 
 class LandingTest extends TestCase
 {
     use RefreshDatabase;
+    use WithoutThemeSwitch;
 
     public function test_when_disabled_home_keeps_stub_with_noindex_and_en_returns_404(): void
     {
@@ -69,8 +71,8 @@ class LandingTest extends TestCase
             ->assertDontSee('tel:', false)
             ->assertDontSee('Privatumas')
             ->assertDontSee('security@ftd.sk')
-            ->assertDontSee('<script', false)
             ->assertDontSee('fonts.googleapis.com', false);
+        $this->assertOnlyTheThemeScriptAndSwitch((string) $response->getContent());
 
         config(['ftdsk.landing.price_monthly_cents' => 2490]);
         $this->get('/')->assertOk()->assertSee("24,90\u{00A0}€", false);
@@ -171,9 +173,8 @@ class LandingTest extends TestCase
             $this->assertStringContainsString('<meta property="og:image" content="'.asset('img/landing/cover-1200.webp').'">', $html);
             $this->assertStringContainsString('<link rel="preload" as="image" href="'.asset('img/landing/cover-1200.webp').'"', $html);
 
-            // Jokių <button> ar <script> (11 ir 8 taisyklės).
-            $this->assertStringNotContainsString('<button', $html);
-            $this->assertStringNotContainsString('<script', $html);
+            // Vienintelis <script> ir vieninteliai <button> – temos (11 ir 8 taisyklės).
+            $this->assertOnlyTheThemeScriptAndSwitch((string) $html);
 
             // Telefono maketas turi role="img" ir aria-label, o jo viduje esantys 5 <img> dekoratyvūs (alt="").
             $phoneLabel = __('landing.features.phone_label', [], $locale);
@@ -493,6 +494,15 @@ class LandingTest extends TestCase
             $this->assertIsString($actual[$key]);
             $this->assertNotSame('', trim($actual[$key]));
         }
+    }
+
+    /** Vienas <script src> be kodo viduje ir du mygtukai, abu temos perjungiklyje; daugiau scenarijų ir mygtukų nėra. */
+    private function assertOnlyTheThemeScriptAndSwitch(string $html): void
+    {
+        $this->assertSame(1, substr_count($html, '<script'));
+        $this->assertStringContainsString('<script src="'.asset('js/theme.js').'"></script>', $html);
+        $this->assertSame(2, substr_count($html, '<button'));
+        $this->assertSame(0, substr_count($this->withoutThemeSwitch($html), '<button'));
     }
 
     public function test_two_segment_gallery_routes_are_not_affected(): void

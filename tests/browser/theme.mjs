@@ -1,7 +1,7 @@
 /*
  * Šviesios ir tamsios temos (public/js/theme.js, partials/theme.blade.php, ftdsk.css) patikra tikroje naršyklėje su
  * tikru CSP: perjungimas, pasirinkimo atmintis, įrenginio nustatymas, „Atgal“, neveikianti saugykla, be JS; ir ar tai,
- * kas guli ant juodo arba ant nuotraukos, abiejose temose vienoda. Kur perjungiklis stovi – ThemeTest.
+ * kas guli ant juodo arba ant nuotraukos (ir pradiniame puslapyje, landing.css), abiejose temose vienoda. Kur perjungiklis stovi – ThemeTest.
  *
  *   CHROME=/kelias/iki/chrome node theme.mjs
  */
@@ -14,6 +14,7 @@ import puppeteer from 'puppeteer-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const THEME_JS = fs.readFileSync(path.join(ROOT, 'public/js/theme.js'), 'utf8');
 const FTD_CSS = fs.readFileSync(path.join(ROOT, 'public/css/ftdsk.css'), 'utf8');
+const LANDING_CSS = fs.readFileSync(path.join(ROOT, 'public/css/landing.css'), 'utf8');
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 // Eina iškart po theme.js: ką matytų naršyklė, prieš piešdama pirmą kadrą.
@@ -54,6 +55,9 @@ const PAGES = {
         <li class="grid__item" style="--ratio: 1.5"><label class="pick" id="ticked"><input type="checkbox" checked></label></li></ul>
         <div class="slideshow"><button class="link link--button" id="slide-link" type="button">Kita</button>
         <div class="slideshow__choices"><button class="link link--button" id="choice" type="button" aria-pressed="true">5 s</button></div></div>`),
+    '/landing': doc(`<div class="landing-cover__overlay"><a class="landing-btn landing-btn--inverted" href="/a">Demo</a></div>
+        <span class="landing-heart"></span><section class="landing-dark"><a id="dark-link" href="/b">B</a><span class="landing-dark__icons"></span></section>
+        <div class="landing-phone"><div class="landing-phone__overlay">Rasa</div></div>`, 'landing').replace('</head>', '<link rel="stylesheet" href="/css/landing.css"></head>'),
 };
 
 /** Kas guli ant juodo arba ant nuotraukos: [puslapis, elementas, savybė, laukiama reikšmė, pseudoelementas, fokusas]. */
@@ -84,6 +88,17 @@ const FIXED = [
     ['/grid', '.slideshow', 'color', WHITE],
     ['/grid', '#choice', 'color', WHITE],
     ['/grid', '#slide-link', 'outlineColor', WHITE, null, true],
+    ['/landing', '.landing-cover__overlay', 'color', WHITE],
+    ['/landing', '.landing-btn--inverted', 'backgroundColor', WHITE],
+    ['/landing', '.landing-btn--inverted', 'color', BLACK],
+    ['/landing', '.landing-btn--inverted', 'outlineColor', BLACK, null, true],
+    ['/landing', '.landing-heart', 'backgroundColor', WHITE],
+    ['/landing', '.landing-heart', 'color', BLACK],
+    ['/landing', '.landing-dark', 'backgroundColor', BLACK],
+    ['/landing', '.landing-dark', 'color', WHITE],
+    ['/landing', '#dark-link', 'outlineColor', WHITE, null, true],
+    ['/landing', '.landing-dark__icons', 'color', WHITE],
+    ['/landing', '.landing-phone__overlay', 'color', WHITE],
 ];
 
 function startServer() {
@@ -94,6 +109,7 @@ function startServer() {
         if (pathname === '/js/theme.js') return send('application/javascript; charset=utf-8', THEME_JS);
         if (pathname === '/js/probe.js') return send('application/javascript; charset=utf-8', PROBE_JS);
         if (pathname === '/css/ftdsk.css') return send('text/css', FTD_CSS);
+        if (pathname === '/css/landing.css') return send('text/css', LANDING_CSS);
         if (PAGES[pathname]) return send('text/html; charset=utf-8', PAGES[pathname], { 'Content-Security-Policy': CSP });
         res.writeHead(204);
         res.end();
