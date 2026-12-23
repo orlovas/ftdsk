@@ -39,13 +39,12 @@
         root.toggleAttribute('data-album-collapsed', yes);
     }
 
+    root.setAttribute('data-album-ready', '');
     row(read('row') || '');
     files(read('files') !== 'off');
     collapsed(read('panel') === 'collapsed');
 
     document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-album-js]').forEach(function (element) { element.hidden = false; });
-        document.querySelectorAll('[data-album-nojs]').forEach(function (element) { element.hidden = true; });
         sizes();
         names();
         panel();
@@ -104,14 +103,21 @@
         var manual = notice.querySelector('textarea');
         var timer = null;
 
+        function close() {
+            window.clearTimeout(timer);
+            notice.setAttribute('data-idle', '');
+            message.textContent = '';
+            manual.hidden = true;
+        }
+
         function say(text, field) {
             window.clearTimeout(timer);
-            notice.hidden = false;
+            notice.removeAttribute('data-idle');
             message.textContent = text;
             manual.hidden = field === null;
 
             if (field === null) {
-                timer = window.setTimeout(function () { notice.hidden = true; }, Number(notice.dataset.seconds) * 1000);
+                timer = window.setTimeout(close, Number(notice.dataset.seconds) * 1000);
             } else {
                 manual.value = field;
                 manual.focus();
@@ -119,11 +125,12 @@
             }
         }
 
-        notice.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') notice.hidden = true;
+        // Tekstas kopijavimui ranka lieka, kol paspaudžiama šalia arba Esc: perėjus į kitą skirtuką jis nedingsta.
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') close();
         });
-        notice.addEventListener('focusout', function (event) {
-            if (!manual.hidden && !notice.contains(event.relatedTarget)) notice.hidden = true;
+        document.addEventListener('pointerdown', function (event) {
+            if (!manual.hidden && !notice.contains(event.target)) close();
         });
 
         document.querySelectorAll('[data-album-copy]').forEach(function (button) {

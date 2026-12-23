@@ -356,4 +356,27 @@ class AlbumScreenTest extends TestCase
         $this->album->forceFill(['blocked_at' => now()])->save();
         $this->screen()->assertOk()->assertDontSee($address, false)->assertDontSee(__('ftdsk.share.copy_link'));
     }
+
+    /** Be šių kabliukų album.js tyliai nieko nedarytų; ką jis daro su jais, tikrina tests/browser/album.mjs. */
+    public function test_the_script_and_everything_it_looks_for_is_on_the_screen(): void
+    {
+        $guest = $this->guest('ona@example.test', [$this->ready('a.jpg')]);
+
+        $html = (string) $this->screen(['guest' => $guest->id])->assertOk()->getContent();
+
+        foreach ([
+            '<script src="'.asset('js/album.js'),
+            'data-album-copy="album-url"', 'id="album-url"',
+            'data-album-copy="album-message"', 'id="album-message"',
+            'data-album-copy="album-file-names"', 'id="album-file-names"',
+            'data-album-files', 'data-album-size', 'data-album-toggle',
+            'data-album-notice data-idle', 'data-album-said',
+        ] as $hook) {
+            $this->assertStringContainsString($hook, $html, $hook);
+        }
+
+        // Be adreso nėra ko kopijuoti.
+        $this->account->forceFill(['slug' => null])->save();
+        $this->screen()->assertOk()->assertDontSee('data-album-copy="album-url"', false);
+    }
 }

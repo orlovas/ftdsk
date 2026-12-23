@@ -1,7 +1,8 @@
 /*
  * Fotografo albumo ekrano (public/js/album.js, album.css, ftdsk.css) patikra tikroje naršyklėje su CSP: plytelių
  * dydis, failų vardai, suskleista kolona, kopijavimas, neveikianti saugykla, be JS ir telefono vertikali eilutė.
- * Žymėjimas atkartoja resources/views/app/photos.blade.php, pats šablonas tikrinamas PHP testuose (AlbumScreenTest).
+ * Žymėjimas atkartoja resources/views/app/photos.blade.php; kad šablonas turi tuos pačius data-album-* kabliukus,
+ * tikrina AlbumScreenTest.
  *
  *   CHROME=/kelias/iki/chrome node album.mjs
  */
@@ -25,19 +26,19 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <link rel="stylesheet" href="/css/ftdsk.css"><link rel="stylesheet" href="/css/album.css"><script src="/js/album.js"></script><script src="/probe.js"></script></head>
 <body><main class="page page--album">
 <div class="album__head"><input type="hidden" id="album-url" value="https://ftd.example.test/jonas/rasa">
-    <button class="button album__wide" type="button" data-album-js data-album-copy="album-url" data-done="Nuoroda nukopijuota." hidden>Kopijuoti nuorodą</button></div>
+    <button class="button album__wide" type="button" data-album-js data-album-copy="album-url" data-done="Nuoroda nukopijuota.">Kopijuoti nuorodą</button></div>
 <div class="album__body">
 <nav class="album__sections">${['Visos', 'Ceremonija', 'Vakarėlis', 'Portretai', 'ona@example.test'].map((name, i) => `<a class="album__section" href="#"${i === 4 ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
 <div class="album__main"><div class="album__tools">
-    <button class="link link--button" type="button" data-album-js data-album-copy="album-file-names" data-done="Failų vardai nukopijuoti." hidden>Kopijuoti failų vardus</button>
+    <button class="link link--button" type="button" data-album-js data-album-copy="album-file-names" data-done="Failų vardai nukopijuoti.">Kopijuoti failų vardus</button>
     <details class="album__names" data-album-nojs><summary class="link">Failų vardai</summary><p class="small" id="album-file-names">IMG_1.jpg, IMG_2.jpg</p></details>
-    <div class="album__controls album__wide" data-album-js hidden><label class="album__control"><input type="checkbox" data-album-files checked> Failų vardai</label>
+    <div class="album__controls album__wide" data-album-js><label class="album__control"><input type="checkbox" data-album-files checked> Failų vardai</label>
         <label class="album__control">Dydis <input class="album__size" type="range" min="84" max="260" value="132" data-album-size></label></div></div>
 <div class="album__scroll"><form style="--album-row: 132px; --album-row-phone: 92px"><ul class="grid">${tiles}</ul></form></div></div>
 <aside class="album__settings"><div class="album__settings-head"><h2 class="album__settings-title" id="album-settings">Nustatymai</h2>
-    <button class="link link--button album__toggle album__wide" type="button" aria-labelledby="album-settings" data-album-js data-album-toggle hidden></button></div>
+    <button class="link link--button album__toggle album__wide" type="button" aria-labelledby="album-settings" data-album-js data-album-toggle></button></div>
     <dl class="album__rows"><div class="album__row"><dt>Prieiga</dt><dd>Atvira</dd></div></dl></aside></div>
-<div class="album__notice" role="status" data-album-notice data-seconds="1" data-manual="Nukopijuok pats." hidden><span data-album-said></span>
+<div class="album__notice" role="status" data-album-notice data-idle data-seconds="1" data-manual="Nukopijuok pats."><span data-album-said></span>
     <textarea class="field stack__field stack__field--text" rows="4" readonly aria-label="Tekstas" hidden></textarea></div>
 </main></body></html>`;
 
@@ -50,7 +51,7 @@ const state = () => {
         names: getComputedStyle(document.querySelector('.album__file')).position !== 'absolute',
         panel: Math.round(document.querySelector('.album__settings').getBoundingClientRect().width),
         rows: visible('.album__rows'),
-        notice: notice.hidden ? null : notice.querySelector('[data-album-said]').textContent,
+        notice: notice.hasAttribute('data-idle') ? null : notice.querySelector('[data-album-said]').textContent,
         copy: visible('[data-album-copy="album-url"]'),
     };
 };
@@ -137,13 +138,21 @@ export async function albumChecks(browser) {
             await page.click('[data-album-copy="album-file-names"]');
             const written = await page.evaluate(() => window.written);
             if (written !== 'IMG_1.jpg, IMG_2.jpg') problems.push(`nukopijuota: ${written}`);
-            await page.waitForFunction(() => document.querySelector('[data-album-notice]').hidden, { timeout: 3000 });
+            await page.waitForFunction(() => document.querySelector('[data-album-notice]').hasAttribute('data-idle'), { timeout: 3000 });
 
             await page.evaluate(() => { window.refuse = true; });
             await page.click('[data-album-copy="album-url"]');
             await expect(page, problems, 'atsisakius', { notice: 'Nukopijuok pats.' });
             const selected = await page.evaluate(() => document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd));
             if (selected !== 'https://ftd.example.test/jonas/rasa') problems.push(`pažymėta: ${selected}`);
+            const height = await page.$eval('[data-album-notice] textarea', (el) => el.getBoundingClientRect().height);
+            if (height > 130) problems.push(`laukas ${Math.round(height)} px aukščio`);
+            // Paspaudus patį pranešimą tekstas lieka, paspaudus šalia – dingsta.
+            await page.click('[data-album-said]');
+            await expect(page, problems, 'paspaudus pranešimą', { notice: 'Nukopijuok pats.' });
+            await page.click('.album__sections');
+            await expect(page, problems, 'paspaudus šalia', { notice: null });
+            await page.click('[data-album-copy="album-url"]');
             await page.keyboard.press('Escape');
             await expect(page, problems, 'Esc', { notice: null });
         });

@@ -262,7 +262,6 @@ return [
             'show' => 'Rodyti', // RU: Показать
             'raw_none' => 'Neįkelta', // RU: Не загружено
             'raw_count' => 'Įkelta: :count', // RU: Загружено: :count
-            'link_copied' => 'Nuoroda nukopijuota.', // RU: Ссылка скопирована.
             'text_copied' => 'Tekstas nukopijuotas.', // RU: Текст скопирован.
             'names_copied' => 'Failų vardai nukopijuoti.', // RU: Имена файлов скопированы.
             'copy' => 'Kopijuoti', // RU: Копировать
