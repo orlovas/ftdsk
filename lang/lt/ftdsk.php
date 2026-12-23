@@ -253,6 +253,10 @@ return [
             'all_photos' => 'Visos nuotraukos', // RU: Все фото
             'no_section' => 'Be skyriaus', // RU: Без раздела
             'processing' => 'Ruošiama: :count.', // RU: Готовится: :count.
+            'guests' => 'Svečių atrankos', // RU: Выбор гостей
+            'choosing' => 'Dar renkasi', // RU: Ещё выбирает
+            'marked_by' => 'Pažymėjo :email', // RU: Отметил :email
+            'guest_empty' => 'Šis svečias dar nieko nepažymėjo.', // RU: Гость ещё ничего не отметил.
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

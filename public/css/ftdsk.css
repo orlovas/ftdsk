@@ -25,6 +25,7 @@
     --color-on-dark: #ffffff;
     --color-error: #b3261e;
     --color-heart: #ef4444;
+    --color-badge: rgba(0, 0, 0, 0.62);
     /* Vienos nuotraukos peržiūra: šešėliai po valdikliais, jų matmenys ir antraeilis tekstas. */
     --viewer-shade-top: rgba(0, 0, 0, 0.64);
     --viewer-shade-bottom: rgba(0, 0, 0, 0.72);
@@ -74,6 +75,7 @@
     --album-nav: 232px;
     --album-title: 28px;
     --album-section-row: 36px;
+    --album-guest-row: 52px;
     --album-min-height: 640px;
     --text-file: 12px;
     --cover-current: 160px;

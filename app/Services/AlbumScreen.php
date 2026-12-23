@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Enums\AccessMode;
 use App\Models\Album;
+use App\Models\Guest;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
 use App\Support\BlockedText;
+use App\Support\DisplayTime;
+use App\Support\MarkedPhotos;
 use App\Support\PhotoOrder;
 use App\Support\Sections;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ką rodo fotografo albumo ekranas (app/photos): antraštę, skyrius ir nuotraukų plyteles. Nieko nekeičia; užklausų
@@ -21,10 +25,12 @@ final class AlbumScreen
 
     /**
      * @param  string|null  $requested  skyrius iš adreso: null – visos nuotraukos, '' – be aplanko; nėra tokio – 404
+     * @param  string|null  $guestId  rodyti tik šio albumo svečio pažymėtas; svetimas id – 404
      * @return array<string, mixed>
      */
-    public function of(Album $album, ?string $requested): array
+    public function of(Album $album, ?string $requested, ?string $guestId = null): array
     {
+        $guest = $guestId === null ? null : $album->guests()->findOrFail($guestId);
         $tiles = $this->tiles($album);
         $sections = $tiles->countBy('section');
         $names = $tiles->pluck('section')->uniqueStrict()->values();
@@ -32,6 +38,8 @@ final class AlbumScreen
         // Albume be aplankų „be skyriaus“ – tai visos nuotraukos.
         $current = $requested === '' && $names->all() === [''] ? null : $requested;
         abort_unless($current === null || $names->containsStrict($current), 404);
+        $marked = MarkedPhotos::byGuest($album);
+        $picked = $guest === null ? null : DB::table('guest_marks')->where('guest_id', $guest->id)->pluck('photo_id')->flip();
 
         $share = $this->shares->of($album);
         $open = $album->blocked_at === null;
@@ -56,7 +64,18 @@ final class AlbumScreen
                 'current' => $name === $current,
             ])->all(),
             'current' => $current,
-            'groups' => $tiles->filter(fn (array $tile) => $current === null || $tile['section'] === $current)
+            'guest' => $guest,
+            'names' => $guest === null ? '' : ($marked[$guest->id]['names'] ?? ''),
+            'guests' => $album->guests()->orderBy('created_at')->orderBy('id')->get()->map(fn (Guest $row) => [
+                'id' => $row->id,
+                'email' => $row->email,
+                'count' => $marked[$row->id]['count'] ?? 0,
+                'limit' => $row->pick_limit,
+                'submitted' => DisplayTime::format($row->submitted_at),
+                'current' => $row->id === $guest?->id,
+            ])->all(),
+            'groups' => $tiles->filter(fn (array $tile) => ($current === null || $tile['section'] === $current)
+                && ($picked === null || $picked->has($tile['id'])))
                 ->groupBy('section')
                 ->map(fn (Collection $group, int|string $name) => ['name' => (string) $name, 'tiles' => $group->values()->all()])
                 ->values()->all(),
@@ -85,11 +104,13 @@ final class AlbumScreen
     /**
      * Ta pati tvarka kaip galerijoje: pasirinktas rikiavimas, tada skyriai (D-367).
      *
-     * @return Collection<int, array{id: string, name: string, section: string, thumb: string, width: int, height: int, style: string}>
+     * @return Collection<int, array{id: string, name: string, section: string, thumb: string, width: int, height: int, style: string, hearts: int}>
      */
     private function tiles(Album $album): Collection
     {
         $photos = PhotoOrder::sort($album->visiblePhotos()->with('previews')->get(), $album->sort_mode);
+
+        $hearts = MarkedPhotos::hearts($album);
 
         return Sections::sort($photos->map(fn (Photo $photo) => [
             'id' => $photo->id,
@@ -99,6 +120,7 @@ final class AlbumScreen
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'style' => $photo->tileStyle(),
+            'hearts' => $hearts[$photo->id] ?? 0,
         ]), $album->section_order ?? []);
     }
 }

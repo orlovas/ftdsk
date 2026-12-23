@@ -38,7 +38,7 @@
     <div class="album__body">
         <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}">
             <h2 class="label album__wide">{{ __('ftdsk.gallery.sections') }}</h2>
-            <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null) aria-current="page" @endif>
+            <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null && $guest === null) aria-current="page" @endif>
                 <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small">{{ $total }}</span>
             </a>
             @foreach ($sections as $section)
@@ -49,12 +49,30 @@
             @if ($sections !== [])
                 <a class="link small album__wide album__order" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a>
             @endif
+
+            <h2 class="label album__wide album__guests">{{ __('ftdsk.albums.screen.guests') }}</h2>
+            @forelse ($guests as $person)
+                <a class="album__section album__guest" href="{{ route('app.albums.photos', ['album' => $album->id, 'guest' => $person['id']]) }}" @if ($person['current']) aria-current="page" @endif>
+                    <span class="album__email">{{ $person['email'] }}</span>
+                    <span class="muted small album__wide">{{ $person['limit'] === null ? $person['count'] : $person['count'].' / '.$person['limit'] }}</span>
+                    <span class="muted small album__wide album__state">{{ $person['submitted'] === null ? __('ftdsk.albums.screen.choosing') : __('guests.submitted', ['when' => $person['submitted']]) }}</span>
+                </a>
+            @empty
+                <p class="muted small album__wide album__none">{{ __('guests.none') }}</p>
+            @endforelse
+            <a class="link small album__wide album__order" href="{{ route('app.albums.guests', ['album' => $album->id]) }}">{{ __('guests.request.title') }}</a>
         </nav>
 
         <div class="album__main">
             @if ($total > 0)
-                <div class="album__tools album__wide">
-                    <h2 class="album__heading">{{ match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
+                <div @class(['album__tools', 'album__wide' => $guest === null])>
+                    <h2 class="album__heading">{{ $guest !== null ? __('ftdsk.albums.screen.marked_by', ['email' => $guest->email]) : match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
+                    @if ($names !== '')
+                        <details class="album__names">
+                            <summary class="link">{{ __('guests.files') }}</summary>
+                            <p class="small">{{ $names }}</p>
+                        </details>
+                    @endif
                 </div>
             @endif
             <div class="album__scroll">
@@ -67,6 +85,8 @@
 
                 @if ($total === 0)
                     <p class="muted">{{ __('ftdsk.albums.photos.empty') }}</p>
+                @elseif ($groups === [])
+                    <p class="muted">{{ __('ftdsk.albums.screen.guest_empty') }}</p>
                 @else
                     <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
@@ -82,6 +102,9 @@
                                                 <i class="grid__ratio"></i>
                                                 <img class="grid__image" src="{{ $tile['thumb'] }}" width="{{ $tile['width'] }}" height="{{ $tile['height'] }}" alt="" loading="lazy">
                                                 <input type="checkbox" name="photos[]" value="{{ $tile['id'] }}">
+                                                @if ($tile['hearts'] > 0)
+                                                    <span class="album__hearts">@include('partials.heart-icon') {{ $tile['hearts'] }}</span>
+                                                @endif
                                             </span>
                                             <span class="album__file">{{ $tile['name'] }}</span>
                                         </label>

@@ -369,6 +369,10 @@ return [
             'all_photos' => 'All photos',
             'no_section' => 'No section',
             'processing' => 'Processing: :count.',
+            'guests' => 'Guest selections',
+            'choosing' => 'Still choosing',
+            'marked_by' => 'Marked by :email',
+            'guest_empty' => 'This guest has not marked anything yet.',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [

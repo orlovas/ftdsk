@@ -16,15 +16,16 @@ use Illuminate\Http\Request;
  */
 class AlbumPhotosController extends Controller
 {
-    /** „?section=“ – vienas skyrius; tuščia reikšmė – nuotraukos be aplanko. */
+    /** „?section=“ – vienas skyrius (tuščia reikšmė – nuotraukos be aplanko), „?guest=“ – vieno svečio pažymėtos. */
     public function index(Request $request, Album $album, AlbumScreen $screen): View
     {
         // Iš neapdorotos užklausos eilutės: $request->query apkarpo tarpus, o aplanko varde jie gale galimi.
         parse_str((string) $request->server->get('QUERY_STRING'), $query);
         $section = $query['section'] ?? null;
-        abort_unless($section === null || is_string($section), 404);
+        $guest = $query['guest'] ?? null;
+        abort_unless(($section === null || is_string($section)) && ($guest === null || is_string($guest)), 404);
 
-        return view('app.photos', $screen->of($album, $section));
+        return view('app.photos', $screen->of($album, $section, $guest));
     }
 
     public function destroy(Request $request, Album $album, PhotoTransitions $transitions): RedirectResponse
