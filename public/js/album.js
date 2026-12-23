@@ -1,0 +1,151 @@
+/*
+ * ftdsk: fotografo albumo ekranas (app/photos). Kopijavimas, plytelių dydis, failų vardai ir suskleidžiama
+ * nustatymų kolona. Įkeliamas <head> be defer: tai, ką fotografas pasirinko, uždedama dar prieš pirmą piešimą.
+ *
+ * Be šio failo puslapis veikia: mygtukai, kuriems reikia JS, lieka paslėpti (data-album-js), o tekstą ir vardus
+ * galima išskleisti ir pažymėti ranka.
+ */
+(function () {
+    'use strict';
+
+    var root = document.documentElement;
+    var KEYS = { row: 'ftdsk-album-row', files: 'ftdsk-album-files', panel: 'ftdsk-album-panel' };
+
+    function read(name) {
+        try {
+            return window.localStorage.getItem(KEYS[name]);
+        } catch (error) {
+            return null; // saugykla neprieinama – lieka numatytasis vaizdas
+        }
+    }
+
+    function write(name, value) {
+        try {
+            window.localStorage.setItem(KEYS[name], value);
+        } catch (error) {
+            // Privatus režimas ar pilna saugykla: pasirinkimas galioja iki išėjimo iš puslapio.
+        }
+    }
+
+    function row(value) {
+        if (/^\d+$/.test(value)) root.style.setProperty('--album-row-chosen', value + 'px');
+    }
+
+    function files(shown) {
+        root.toggleAttribute('data-album-no-files', !shown);
+    }
+
+    function collapsed(yes) {
+        root.toggleAttribute('data-album-collapsed', yes);
+    }
+
+    row(read('row') || '');
+    files(read('files') !== 'off');
+    collapsed(read('panel') === 'collapsed');
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-album-js]').forEach(function (element) { element.hidden = false; });
+        document.querySelectorAll('[data-album-nojs]').forEach(function (element) { element.hidden = true; });
+        sizes();
+        names();
+        panel();
+        copying();
+        showCurrent();
+    });
+
+    function sizes() {
+        var slider = document.querySelector('[data-album-size]');
+        if (!slider) return;
+
+        // Naršyklė pati įspraudžia įsimintą dydį į ribas, jei jos nuo tada pasikeitė.
+        var saved = read('row');
+        if (saved !== null) slider.value = saved;
+        row(slider.value);
+
+        slider.addEventListener('input', function () {
+            row(slider.value);
+            write('row', slider.value);
+        });
+    }
+
+    function names() {
+        var box = document.querySelector('[data-album-files]');
+        if (!box) return;
+
+        box.checked = read('files') !== 'off';
+        box.addEventListener('change', function () {
+            files(box.checked);
+            write('files', box.checked ? 'on' : 'off');
+        });
+    }
+
+    function panel() {
+        var button = document.querySelector('[data-album-toggle]');
+        if (!button) return;
+
+        function show() {
+            button.setAttribute('aria-expanded', root.hasAttribute('data-album-collapsed') ? 'false' : 'true');
+        }
+
+        show();
+        button.addEventListener('click', function () {
+            collapsed(!root.hasAttribute('data-album-collapsed'));
+            write('panel', root.hasAttribute('data-album-collapsed') ? 'collapsed' : 'open');
+            show();
+        });
+    }
+
+    // Pranešimas apačioje. Kai nukopijuoti nepavyksta, jame lieka tekstas – pažymėtas, kad būtų galima nukopijuoti ranka.
+    function copying() {
+        var notice = document.querySelector('[data-album-notice]');
+        if (!notice) return;
+
+        var message = notice.querySelector('[data-album-said]');
+        var manual = notice.querySelector('textarea');
+        var timer = null;
+
+        function say(text, field) {
+            window.clearTimeout(timer);
+            notice.hidden = false;
+            message.textContent = text;
+            manual.hidden = field === null;
+
+            if (field === null) {
+                timer = window.setTimeout(function () { notice.hidden = true; }, Number(notice.dataset.seconds) * 1000);
+            } else {
+                manual.value = field;
+                manual.focus();
+                manual.select();
+            }
+        }
+
+        notice.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') notice.hidden = true;
+        });
+        notice.addEventListener('focusout', function (event) {
+            if (!manual.hidden && !notice.contains(event.relatedTarget)) notice.hidden = true;
+        });
+
+        document.querySelectorAll('[data-album-copy]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var source = document.getElementById(button.dataset.albumCopy);
+                var text = source.value === undefined ? source.textContent : source.value;
+                var failed = function () { say(notice.dataset.manual, text); };
+
+                if (!navigator.clipboard) return failed(); // be https
+
+                navigator.clipboard.writeText(text).then(function () { say(button.dataset.done, null); }, failed);
+            });
+        });
+    }
+
+    // Telefone skyriai ir svečiai – viena slenkanti eilutė: pasirinktas turi būti matomas.
+    function showCurrent() {
+        var current = document.querySelector('.album__sections [aria-current="page"]');
+        if (!current) return;
+
+        var strip = current.parentElement;
+        var overflow = current.getBoundingClientRect().right - strip.getBoundingClientRect().right;
+        if (overflow > 0) strip.scrollLeft += overflow + current.offsetWidth / 2;
+    }
+})();

@@ -262,6 +262,12 @@ return [
             'show' => 'Rodyti', // RU: Показать
             'raw_none' => 'Neįkelta', // RU: Не загружено
             'raw_count' => 'Įkelta: :count', // RU: Загружено: :count
+            'link_copied' => 'Nuoroda nukopijuota.', // RU: Ссылка скопирована.
+            'text_copied' => 'Tekstas nukopijuotas.', // RU: Текст скопирован.
+            'names_copied' => 'Failų vardai nukopijuoti.', // RU: Имена файлов скопированы.
+            'copy' => 'Kopijuoti', // RU: Копировать
+            'copy_names' => 'Kopijuoti failų vardus', // RU: Копировать имена файлов
+            'size' => 'Dydis', // RU: Размер
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [

@@ -54,6 +54,9 @@ final class AlbumScreen
             'album' => $album,
             'row' => (int) config('ftdsk.album_screen.row'),
             'rowPhone' => (int) config('ftdsk.album_screen.row_phone'),
+            'rowMin' => (int) config('ftdsk.album_screen.row_min'),
+            'rowMax' => (int) config('ftdsk.album_screen.row_max'),
+            'noticeSeconds' => (int) config('ftdsk.album_screen.notice_seconds'),
             'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
             'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
             'clientText' => $enters ? $share['message'] : null,
@@ -65,6 +68,8 @@ final class AlbumScreen
             'status' => $this->status($album, $share['state']),
             'blocked' => BlockedText::owner($album),
             'guestUrl' => $enters ? $share['url'] : null,
+            // Kopijuoti adresą galima ir tada, kai svečias dar neįeis (kaip įkėlimo ekrane), bet ne užblokavus ir ne tuščiame albume.
+            'shareUrl' => $open && $tiles->isNotEmpty() ? $share['url'] : null,
             'uploadUrl' => $open ? route('app.albums.show', ['album' => $album->id]) : null,
             'total' => $tiles->count(),
             // Skyriai rodoma tvarka; „Be skyriaus“ – tik kai yra ir tikrų skyrių.

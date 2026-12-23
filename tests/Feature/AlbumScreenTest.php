@@ -187,7 +187,7 @@ class AlbumScreenTest extends TestCase
         $this->screen(['guest' => $ona->id])->assertOk()
             ->assertSee($this->tile($first), false)->assertSee($this->tile($second), false)->assertDontSee($this->tile($third), false)
             ->assertSee(__('ftdsk.albums.screen.marked_by', ['email' => 'ona@example.test']))
-            ->assertSee('<p class="small">a.jpg, b.jpg</p>', false);
+            ->assertSee('id="album-file-names">a.jpg, b.jpg</p>', false);
         $this->screen(['guest' => $none->id])->assertOk()
             ->assertSee(__('ftdsk.albums.screen.guest_empty'))
             ->assertDontSee($this->tile($first), false)->assertDontSee('name="confirm"', false);
@@ -342,5 +342,18 @@ class AlbumScreenTest extends TestCase
     private function uploadLink(): string
     {
         return 'href="'.route('app.albums.show', ['album' => $this->album->id]).'"';
+    }
+
+    public function test_the_address_can_be_copied_unless_the_gallery_is_blocked(): void
+    {
+        $this->ready('a.jpg');
+        $address = 'id="album-url" value="'.$this->urlOf($this->album).'"';
+
+        // Uždarytą galeriją svečias neatvers, bet adresą fotografas turi turėti – kaip įkėlimo ekrane.
+        $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
+        $this->screen()->assertOk()->assertSee($address, false)->assertSee(__('ftdsk.share.copy_link'));
+
+        $this->album->forceFill(['blocked_at' => now()])->save();
+        $this->screen()->assertOk()->assertDontSee($address, false)->assertDontSee(__('ftdsk.share.copy_link'));
     }
 }
