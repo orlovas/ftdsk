@@ -74,7 +74,7 @@
 2. **Нет защиты HSTS для поддоменов**: в `docker/prod/Caddyfile:22` отсутствует `includeSubDomains` (поддомены `*.ftd.sk` не покрыты HSTS до решения Sergej по D-351).
 3. **Нет шифрования payload сессий**: в `config/session.php:50` `SESSION_ENCRYPT` по умолчанию `false`.
 4. **Лимит открытой регистрации грубый**: `POST /registracija` ограничен 20 запросами в час на сеть (IPv6 /48, D-415, `throttle:register`); счётчик считает любой POST, включая ошибки валидации, а при превышении человек получает общий 429.
-5. **Нет рабочего теста зарезервированных имён в `PhotographerSlugTest`**: `tests/Feature/PhotographerSlugTest.php:92` читает несуществующий ключ `config('ftdsk.account.reserved_slugs')` вместо `config('ftdsk.names.reserved')` (`0 assertions`, `risky: 1`, временно исключён в `infection.json5:17`); правило проверяется только на уровне `SlugPolicy` в `tests/Feature/ReservedNamesTest.php`.
+5. **Закрыто (#286)**: `tests/Feature/PhotographerSlugTest.php` проверяет зарезервированные имена по `config('ftdsk.names.reserved')`; исключение этого теста в `infection.json5` убрано.
 6. **Нет сбора нарушений CSP и полного отказа от inline-стилей**: в `app/Http/Middleware/SecurityHeaders.php:43` остаётся `style-src-attr 'unsafe-inline'` и нет `report-to`/`report-uri` для мониторинга нарушений CSP в продакшене.
 7. **Нет теста на ограничение размера тела запроса в Caddy**: лимит `request_body.max_size 10MB` (`docker/prod/Caddyfile:31-33`) не проверяется ни в `CI/prod`, ни в `CI/stack`.
 8. **Нет архитектурного теста на неэкранированный `{!! ... !!}` в Blade**: сейчас единственный HTML-случай в `resources/views/legal/beta.blade.php:13` защищён `e()`, но случайное добавление `{!!` в другие шаблоны автоматически не блокируется.

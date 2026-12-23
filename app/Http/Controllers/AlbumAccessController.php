@@ -6,6 +6,7 @@ use App\Enums\AccessMode;
 use App\Models\Account;
 use App\Models\Album;
 use App\Services\GalleryAccess;
+use App\Support\CommonPasswords;
 use App\Support\DisplayTime;
 use App\Zip\ZipPartTransitions;
 use Closure;
@@ -60,12 +61,13 @@ class AlbumAccessController extends Controller
         $length = __('ftdsk.access.password_length', ['min' => $limits['password_min_length'], 'max' => $limits['password_max_length']]);
         $days = __('ftdsk.access.days_invalid', ['max' => $limits['temporary_max_days']]);
         $bytes = __('ftdsk.access.password_bytes');
+        $common = __('ftdsk.access.password_common');
 
         // Laukeliai, kurie nepriklauso pasirinktam režimui, neskaitomi (exclude_unless).
         $validated = $request->validate([
             'mode' => ['required', Rule::enum(AccessMode::class)],
-            'password' => ['exclude_unless:mode,password', Rule::requiredIf(! self::isSet($album->password_hash)), 'nullable', ...$this->passwordRules($bytes)],
-            'temporary_password' => ['exclude_unless:mode,temporary', Rule::requiredIf(! self::isSet($album->temp_password_hash)), 'nullable', ...$this->passwordRules($bytes)],
+            'password' => ['exclude_unless:mode,password', Rule::requiredIf(! self::isSet($album->password_hash)), 'nullable', ...$this->passwordRules($bytes, $common)],
+            'temporary_password' => ['exclude_unless:mode,temporary', Rule::requiredIf(! self::isSet($album->temp_password_hash)), 'nullable', ...$this->passwordRules($bytes, $common)],
             'temporary_days' => ['exclude_unless:mode,temporary', 'required', 'integer', 'min:1', 'max:'.(int) $limits['temporary_max_days']],
         ], [
             'mode.*' => __('ftdsk.access.mode_invalid'),
@@ -148,7 +150,7 @@ class AlbumAccessController extends Controller
     /**
      * @return list<mixed>
      */
-    private function passwordRules(string $message): array
+    private function passwordRules(string $bytesMessage, string $commonMessage): array
     {
         $limits = (array) config('ftdsk.gallery_access');
 
@@ -156,9 +158,19 @@ class AlbumAccessController extends Controller
             'string',
             'min:'.(int) $limits['password_min_length'],
             'max:'.(int) $limits['password_max_length'],
-            function (string $attribute, mixed $value, Closure $fail) use ($message): void {
-                if (is_string($value) && strlen($value) > self::HASH_MAX_BYTES) {
-                    $fail($message);
+            function (string $attribute, mixed $value, Closure $fail) use ($bytesMessage, $commonMessage): void {
+                if (! is_string($value)) {
+                    return;
+                }
+
+                if (strlen($value) > self::HASH_MAX_BYTES) {
+                    $fail($bytesMessage);
+
+                    return;
+                }
+
+                if (CommonPasswords::contains($value)) {
+                    $fail($commonMessage);
                 }
             },
         ];

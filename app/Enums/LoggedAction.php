@@ -13,6 +13,8 @@ enum LoggedAction: string
     case AdminCreated = 'admin_created';
     case AdminDisabled = 'admin_disabled';
     case AdminTotpReset = 'admin_totp_reset';
+    // Operatorius atšaukė paskyros (arba visų paskyrų, kai taikinys null) įrenginių sesijas ir API tokenus per ftdsk:revoke-sessions; be meta.
+    case SessionsRevoked = 'sessions_revoked';
     // Rašymo veiksmo patvirtinimo kodas netiko (D-203); meta: action, locked.
     case StepUpFailed = 'step_up_failed';
     // Administratorius išdavė kvietimą (W3, D-209); taikinys – kvietimas, meta: plan, valid_days. Nuoroda nerašoma.

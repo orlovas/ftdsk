@@ -435,6 +435,7 @@ return [
         'password_required' => 'Enter a password.',
         'password_length' => 'The password must be :min to :max characters.',
         'password_bytes' => 'The password is too long: emoji and other special characters take up more space.',
+        'password_common' => 'This password is too common. Choose another one.',
         'days_invalid' => 'Enter a number of days from 1 to :max.',
     ],
 
