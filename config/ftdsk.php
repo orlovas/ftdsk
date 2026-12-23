@@ -26,7 +26,7 @@ $archiveCopyTimeout = 10 * 60;
 $cookiePrefix = env('FTDSK_COOKIE_PREFIX', '__Host-');
 
 // Lightroom įskiepio versija (L11): iš jos sudaromas ir ZIP vardas (D-501).
-$pluginVersion = '0.1.0';
+$pluginVersion = '0.1.2';
 
 return [
 

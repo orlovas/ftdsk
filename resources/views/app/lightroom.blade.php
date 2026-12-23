@@ -16,6 +16,7 @@
         <p class="muted">{{ __('lightroom.download_soon') }}</p>
     @else
         <a class="link" href="{{ $downloadUrl }}">{{ __('lightroom.download') }}</a>
+        <p class="muted small">{{ __('lightroom.selections') }}</p>
     @endif
 
     @if ($secret !== null)
