@@ -98,6 +98,7 @@ export async function galleryShareChecks(browser) {
     const outcomes = [
         ['meniu gauna pavadinimą ir adresą, puslapyje nieko nerodoma', { share: 'ok', clipboard: 'ok' }, { share: menu, copied: [], text: '' }],
         ['žmogus uždarė meniu – nieko nekopijuojama', { share: 'AbortError', clipboard: 'ok' }, { share: menu, copied: [], text: '' }],
+        ['paspausta antrą kartą, kol meniu atidarytas – nieko nekopijuojama', { share: 'InvalidStateError', clipboard: 'ok' }, { share: menu, copied: [], text: '' }],
         ['meniu nepavyko – nuoroda nukopijuota', { share: 'NotAllowedError', clipboard: 'ok' }, { share: menu, copied: [URL_SHARED], text: COPIED }],
         ['be meniu nuoroda nukopijuojama iškart', { share: null, clipboard: 'ok' }, { share: [], copied: [URL_SHARED], text: COPIED }],
         ['iškarpinė uždrausta – rodomas pats adresas', { share: null, clipboard: 'denied' }, { share: [], copied: [URL_SHARED], text: URL_SHARED }],
@@ -147,6 +148,23 @@ export async function galleryShareChecks(browser) {
                 await page.waitForFunction((text) => document.getElementById('gallery-shared').textContent === text, {}, COPIED);
                 const after = await page.evaluate(layout);
                 if (after.download.top !== download.top) problems.push(`mygtukai pasislinko: ${download.top} → ${after.download.top}`);
+            });
+        }
+        // Adresas rodomas tam, kad jį nusirašytų: skyrių eilutės jis neuždengia ir mygtukų neišplečia.
+        for (const width of [744, 1440]) {
+            await run(`${width} px: ilgas adresas be ZIP mygtuko neužlipa ant skyrių`, { width, env: { share: null, clipboard: null } }, async (page, problems) => {
+                const now = await page.evaluate(async (url) => {
+                    document.querySelector('.gallery__download').remove();
+                    document.querySelector('.gallery__head').insertAdjacentHTML('afterend', '<nav class="gallery__sections"><a class="link" href="#a">Ceremonija</a></nav>');
+                    const buttons = document.querySelector('.gallery__buttons').offsetWidth;
+                    document.getElementById('gallery-share').dataset.url = url;
+                    document.getElementById('gallery-share').click();
+                    await new Promise((resolve) => setTimeout(resolve, 30));
+                    const text = document.getElementById('gallery-shared');
+
+                    return { shown: text.textContent === url, clear: text.getBoundingClientRect().bottom <= document.querySelector('.gallery__sections').getBoundingClientRect().top, same: document.querySelector('.gallery__buttons').offsetWidth === buttons };
+                }, 'https://ftd.sk/aleksandra-vaiciulevicute/aleksandros-ir-konstantino-vaiciuleviciu-zemguliu-vestuves-palangoje');
+                if (JSON.stringify(now) !== JSON.stringify({ shown: true, clear: true, same: true })) problems.push(JSON.stringify(now));
             });
         }
     } finally {

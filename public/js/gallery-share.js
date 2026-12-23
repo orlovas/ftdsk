@@ -28,8 +28,8 @@
         if (!navigator.share) return copy();
 
         navigator.share({ title: link.title, url: link.url }).catch(function (error) {
-            // AbortError – žmogus pats uždarė meniu.
-            if (error.name !== 'AbortError') copy();
+            // AbortError – žmogus pats uždarė meniu; InvalidStateError – meniu jau atidarytas (paspausta du kartus).
+            if (error.name !== 'AbortError' && error.name !== 'InvalidStateError') copy();
         });
     });
     button.hidden = false;
