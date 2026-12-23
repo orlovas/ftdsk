@@ -575,7 +575,7 @@ export async function favoritesChecks(browser) {
             await flush(page);
             const filtered = await page.evaluate(() => ({
                 filterText: document.getElementById('favorites-filter').textContent,
-                pressed: document.getElementById('favorites-filter').hasAttribute('aria-pressed'),
+                hasPressed: document.getElementById('favorites-filter').hasAttribute('aria-pressed'),
                 p1Hidden: document.getElementById('p1').hidden,
                 p2Hidden: document.getElementById('p2').hidden,
                 secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
@@ -583,11 +583,11 @@ export async function favoritesChecks(browser) {
                 secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
                 secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
             }));
-            assert(filtered.filterText === TEXTS.filter_show_all && !filtered.pressed && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
+            assert(filtered.filterText === TEXTS.filter_show_all && !filtered.hasPressed && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
 
             await page.click('#favorites-filter');
             await flush(page);
-            assert(await page.evaluate(() => document.getElementById('favorites-filter').textContent) === TEXTS.show_marked && await page.evaluate(() => !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').textContent) === TEXTS.show_marked && await page.evaluate(() => !document.getElementById('favorites-filter').hasAttribute('aria-pressed') && !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
             await page.click('#favorites-filter');
             await flush(page);
 
