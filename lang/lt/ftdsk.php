@@ -245,8 +245,10 @@ return [
         ],
         // Albumo ekranas. Juodraštis (Q-055).
         'screen' => [
+            'back' => '← Albumai', // RU: ← Альбомы
             'open_guest' => 'Atidaryti kaip svečias', // RU: Открыть как гость
             'add' => 'Pridėti nuotraukų', // RU: Добавить фото
+            'add_short' => 'Pridėti', // RU: Добавить
             'all' => 'Visos', // RU: Все
             'all_photos' => 'Visos nuotraukos', // RU: Все фото
             'no_section' => 'Be skyriaus', // RU: Без раздела

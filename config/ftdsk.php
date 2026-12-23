@@ -208,6 +208,12 @@ return [
         'slug_suffix_alphabet' => 'bcdfghjkmnpqrstvwxz23456789',
     ],
 
+    // Fotografo albumo ekranas: tinklelio eilės aukštis pikseliais prieš ištempiant – kompiuteryje ir telefone.
+    'album_screen' => [
+        'row' => 132,
+        'row_phone' => 92,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Skelbimas
