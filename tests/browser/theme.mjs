@@ -91,7 +91,7 @@ const FIXED = [
     ['/landing', '.landing-cover__overlay', 'color', WHITE],
     ['/landing', '.landing-btn--inverted', 'backgroundColor', WHITE],
     ['/landing', '.landing-btn--inverted', 'color', BLACK],
-    ['/landing', '.landing-btn--inverted', 'outlineColor', BLACK, null, true],
+    ['/landing', '.landing-btn--inverted', 'outlineColor', WHITE, null, true],
     ['/landing', '.landing-heart', 'backgroundColor', WHITE],
     ['/landing', '.landing-heart', 'color', BLACK],
     ['/landing', '.landing-dark', 'backgroundColor', BLACK],

@@ -31,9 +31,9 @@
     outline-color: var(--color-on-dark);
 }
 
-/* Mygtukas ant viršelio nuotraukos: rėmelis abiejose temose tas pats. */
+/* Mygtukas ant viršelio nuotraukos: po juo tamsus šešėlis, todėl rėmelis abiejose temose baltas. */
 .landing-cover__overlay a:focus-visible {
-    outline-color: var(--color-viewer);
+    outline-color: var(--color-on-dark);
 }
 
 .landing-wrap {
