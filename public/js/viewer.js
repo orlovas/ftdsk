@@ -227,7 +227,7 @@
     });
 
     // gestures.js: tas pats perėjimas, kai kadrą perverčia pirštas.
-    window.ftdskViewer = { go: go, link: link, busy: busy, slide: slide };
+    window.ftdskViewer = { go: go, link: link, busy: busy };
 
     // Po PIN ar grįžus į kortelę iš anksto parsiųsti puslapiai pasenę.
     function refresh() {

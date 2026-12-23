@@ -411,6 +411,15 @@ return [
         // Juosta nuo kairio krašto paliekama iOS „atgal“; nuo kiek px aišku, į kurią pusę pirštas juda.
         'back_edge_px' => 24,
         'drag_slop_px' => 8,
+
+        // Ilgiausias bakstelėjimas; per kiek ms ir px du bakstelėjimai yra vienas dvigubas; kiek ms po piršto matoma
+        // širdelė. Kiek px nubraukus žemyn grįžtama į tinklelį; didžiausias priartinimas dviem pirštais.
+        'tap_ms' => 500,
+        'double_tap_ms' => 320,
+        'double_tap_px' => 40,
+        'burst_ms' => 420,
+        'down_px' => 100,
+        'max_zoom' => 4,
     ],
 
     /*

@@ -20,7 +20,7 @@ const TEXTS = {
     expired: 'Paseno.', reload: 'Atnaujinti', wait: 'Palauk :seconds s.', failed: 'Nepavyko išsaugoti. Bandyk dar kartą.', counter: ':count / :limit', submitted_short: 'Pateikta',
 };
 // config/ftdsk.php 'viewer'.
-const VIEWER = { sheet_quiet_ms: 350, swipe_distance: 0.22, swipe_speed: 0.45, edge_resistance: 0.25, back_edge_px: 24, drag_slop_px: 8 };
+const VIEWER = { sheet_quiet_ms: 350, swipe_distance: 0.22, swipe_speed: 0.45, edge_resistance: 0.25, back_edge_px: 24, drag_slop_px: 8, tap_ms: 500, double_tap_ms: 320, double_tap_px: 40, burst_ms: 420, down_px: 100, max_zoom: 4 };
 const VIEWS = { portrait: [390, 844], landscape: [844, 390], desktop: [1440, 900] };
 
 // $n – kadro numeris trijų nuotraukų galerijoje (/p/1…/p/3): listavimo patikroms. Antroji – be web dydžio.
@@ -59,7 +59,7 @@ function pageHtml({ marks = true, download = true, ratio = 0.6667, first = false
 }
 
 function startServer() {
-    const mock = { list: null, marks: [], slow: 0, gone: null, log: [], delay: {}, failState: false, askEmail: false };
+    const mock = { list: null, marks: [], slow: 0, gone: null, log: [], delay: {}, failState: false, askEmail: false, failMark: false };
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
         const send = (type, content, headers = {}) => { res.writeHead(200, { 'Content-Type': type, ...headers }); res.end(content); };
@@ -75,6 +75,7 @@ function startServer() {
         if (url.pathname === '/g/favorites/guest') return send('application/json', JSON.stringify({ guest: { email: 'a@b.lt' }, ask: 'action', marks: [], list: mock.list }));
         if (url.pathname.startsWith('/g/favorites/p')) {
             mock.log.push(`${req.method} ${url.pathname}`);
+            if (mock.failMark) { res.writeHead(500); return res.end(); }
             if (mock.askEmail) {
                 mock.askEmail = false;
 
@@ -476,6 +477,7 @@ export async function photoChecks(browser) {
             mock.delay = {};
             mock.failState = false;
             mock.askEmail = false;
+            mock.failMark = false;
             mock.log = [];
             await page.setViewport({ width: 390, height: 844, hasTouch: touch });
             await page.goto(`${baseUrl}/p/${n}`, { waitUntil: 'networkidle0' });
@@ -593,7 +595,8 @@ export async function photoChecks(browser) {
 
             return seen;
         };
-        const moved = (page) => page.$eval('.viewer__frame', (e) => e.style.transform);
+        // Braukiant juda rėmas, priartinant – pats vaizdas.
+        const moved = (page) => page.evaluate(() => document.querySelector('.viewer__frame').style.transform || document.querySelector('.viewer__image').style.transform);
         const wait = () => new Promise((r) => setTimeout(r, 300));
 
         await run('braukimas: kadras seka pirštą ir perverčia į abi puses be perkrovimo', async ({ page, check }) => {
@@ -624,7 +627,7 @@ export async function photoChecks(browser) {
         await run('braukimas: nuo kairio krašto, žemyn, ant valdiklio ir su atidarytu lapu neverčia', async ({ page, check }) => {
             await start(page, 2, [], true);
             await swipe(page, [10, 400], [200, 0]);
-            await swipe(page, [200, 300], [30, 250]);
+            await swipe(page, [200, 300], [30, 80]);
             const next = await page.$eval('a.viewer__next', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
             await swipe(page, next, [-200, 0]);
             await page.click('#viewer-get');
@@ -648,6 +651,158 @@ export async function photoChecks(browser) {
             await page.touchscreen.touchEnd();
             await wait();
             await expect(page, check, { same: true, path: '/p/2' }, 'neperšoko');
+        });
+
+        const touch = async (page, x = 195, y = 400) => { await page.touchscreen.touchStart(x, y); await page.touchscreen.touchEnd(); };
+        const twice = async (page) => { await touch(page); await touch(page, 200, 405); };
+        const panels = (page) => page.$eval('.viewer__chrome', (e) => getComputedStyle(e).visibility);
+        const marking = () => mock.log.filter((line) => line.includes('/g/favorites/'));
+        // Du pirštai aplink kadro vidurį: atstumas tarp jų iš $from į $to.
+        const pinch = async (page, from, to) => {
+            const cdp = await page.createCDPSession();
+            const points = (d) => [{ x: 195 - d / 2, y: 400, id: 1 }, { x: 195 + d / 2, y: 400, id: 2 }];
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
+            for (let step = 1; step <= 4; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(from + ((to - from) * step) / 4) });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await cdp.detach();
+        };
+
+        await run('bakstelėjimas paslepia valdiklius ir vėl parodo', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            const heart = await page.$eval('.heart', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+            await touch(page);
+            check(await panels(page) === 'visible', 'pasislėpė nepalaukus antro bakstelėjimo');
+            await new Promise((r) => setTimeout(r, 700));
+            check(await panels(page) === 'hidden', 'nepasislėpė');
+            check(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y).closest('button'), heart), 'paslėptas mygtukas paspaudžiamas');
+            await touch(page);
+            await new Promise((r) => setTimeout(r, 700));
+            check(await panels(page) === 'visible', 'negrįžo');
+            await expect(page, check, { same: true, path: '/p/1', marked: 'false' }, 'bakstelėjimas');
+        });
+
+        await run('dvigubas bakstelėjimas pažymi, antrą kartą nenuima, valdiklių neslepia', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await twice(page);
+            check(await page.$('.viewer__burst') !== null, 'nėra širdelės po pirštu');
+            await expect(page, check, { marked: 'true' }, 'pažymėta');
+            await new Promise((r) => setTimeout(r, 700));
+            check(await page.$('.viewer__burst') === null, 'širdelė liko');
+            check(await panels(page) === 'visible', 'valdikliai pasislėpė');
+            await twice(page);
+            await new Promise((r) => setTimeout(r, 300));
+            await expect(page, check, { marked: 'true' }, 'nenuimta');
+            check(marking().length === 1, `užklausos: ${marking()}`);
+        });
+
+        await run('dvigubas bakstelėjimas uždarytame sąraše nieko nedaro', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            mock.list = list(true);
+            await page.reload({ waitUntil: 'networkidle0' });
+            await twice(page);
+            check(await page.$('.viewer__burst') === null && marking().length === 0, `${marking()}`);
+        });
+
+        await run('žymėjimo klaida parodo paslėptus valdiklius', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await touch(page);
+            await new Promise((r) => setTimeout(r, 700));
+            mock.failMark = true;
+            await twice(page);
+            await page.waitForSelector('#favorites-status:not([hidden])', { timeout: 3000 });
+            await new Promise((r) => setTimeout(r, 300));
+            check(await panels(page) === 'visible', 'klaidos nematyti');
+            await expect(page, check, { marked: 'false' }, 'atsukta');
+        });
+
+        await run('du pirštai priartina iki 4×, vienas tempia ir neverčia, naujas kadras – be priartinimo', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await pinch(page, 100, 200);
+            check((await moved(page)).endsWith('scale(2)'), `2×: ${await moved(page)}`);
+            await swipe(page, [300, 400], [-200, 0]);
+            const panned = await moved(page);
+            check(panned.startsWith('translate(-') && panned.endsWith('scale(2)'), `tempimas: ${panned}`);
+            await expect(page, check, { path: '/p/1' }, 'priartintas neverčia');
+            await swipe(page, [300, 400], [-250, 0]);
+            const edge = await page.evaluate(() => [document.querySelector('.viewer__image').getBoundingClientRect().right, innerWidth]);
+            check(Math.abs(edge[0] - edge[1]) < 1.5, `už krašto: ${edge}`);
+            await pinch(page, 60, 340);
+            check((await moved(page)).endsWith('scale(4)'), `riba: ${await moved(page)}`);
+            await pinch(page, 340, 40);
+            check(await moved(page) === '', `atitraukus: ${await moved(page)}`);
+            await pinch(page, 100, 200);
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { path: '/p/2' }, 'klavišu');
+            await wait();
+            check(await moved(page) === '', `naujas kadras priartintas: ${await moved(page)}`);
+        });
+
+        await run('braukimas žemyn: trumpas grįžta, ilgesnis – į tinklelį', async ({ page, check }) => {
+            await start(page, 2, [], true);
+            await swipe(page, [200, 300], [0, 80]);
+            await wait();
+            check(await moved(page) === '', `negrįžo: ${await moved(page)}`);
+            await expect(page, check, { same: true, path: '/p/2' }, 'trumpas');
+            await Promise.all([page.waitForNavigation(), swipe(page, [200, 300], [0, 180])]);
+            const url = new URL(page.url());
+            check(url.pathname + url.hash === '/g#p2', `${page.url()}`);
+        });
+
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const center = (page, selector) => page.$eval(selector, (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+
+        await run('bakstelėjimas ir tuoj pat „Atsisiųsti“: valdikliai nepasislepia', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await touch(page);
+            await touch(page, ...await center(page, '#viewer-get'));
+            await sleep(700);
+            check(await panels(page) === 'visible', 'lapas dingo');
+        });
+
+        await run('bakstelėjimas, braukimas, bakstelėjimas širdelės nededa', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await touch(page);
+            await swipe(page, [300, 400], [-200, 0]);
+            await touch(page);
+            await sleep(500);
+            check(marking().length === 0, `${marking()}`);
+        });
+
+        await run('su matoma klaida bakstelėjimas valdiklių neslepia ir vėliau jie nedingsta', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            mock.failMark = true;
+            await twice(page);
+            await page.waitForSelector('#favorites-status:not([hidden])', { timeout: 3000 });
+            await sleep(400);
+            await touch(page);
+            await sleep(600);
+            await page.keyboard.press('ArrowRight');
+            await expect(page, check, { path: '/p/2' }, 'kitas kadras');
+            await sleep(300);
+            check(await panels(page) === 'visible', 'dingo patys');
+        });
+
+        await run('prie kairio krašto bakstelėjimas veikia; naršyklei priartinus puslapį pirštai lieka jai', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            await touch(page, 10, 400);
+            await sleep(700);
+            check(await panels(page) === 'hidden', 'kraštas nebakstelėjamas');
+            const action = () => page.$eval('.viewer__frame', (e) => getComputedStyle(e).touchAction);
+            check(await action() === 'none', await action());
+            const cdp = await page.createCDPSession();
+            await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 });
+            await sleep(300);
+            check(await action() === 'auto', `priartinus: ${await action()}`);
+            await cdp.detach();
+        });
+
+        await run('dvigubas bakstelėjimas be el. pašto atidaro langą, ir jis lieka atidarytas', async ({ page, check }) => {
+            await start(page, 1, [], true);
+            mock.askEmail = true;
+            await twice(page);
+            await page.waitForSelector('#favorites-dialog[open]', { timeout: 3000 });
+            await sleep(400);
+            check(await page.$('#favorites-dialog[open]') !== null, 'langas užsidarė');
         });
 
         if (process.env.SHOTS) {
