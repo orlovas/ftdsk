@@ -5,7 +5,7 @@
     <div class="picks__row" id="favorites-row" hidden>
         <span class="picks__progress" id="favorites-progress" hidden></span>
         <span class="favorites__counter" id="favorites-counter"></span>
-        <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+        <button class="link link--button" type="button" id="favorites-filter" hidden></button>
         <button class="button button--outline picks__submit" type="button" id="favorites-submit" hidden>{{ __('guests.gallery.submit') }}</button>
     </div>
     <div class="picks__row picks__row--done" id="favorites-done" hidden>

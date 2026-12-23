@@ -132,7 +132,7 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
             <div class="picks__row" id="favorites-row" hidden>
                 <span class="picks__progress" id="favorites-progress" hidden></span>
                 <span class="favorites__counter" id="favorites-counter"></span>
-                <button class="link link--button" type="button" id="favorites-filter" aria-pressed="false" hidden></button>
+                <button class="link link--button" type="button" id="favorites-filter" hidden></button>
                 <button class="button button--outline picks__submit" type="button" id="favorites-submit" hidden>${TEXTS.submit}</button>
             </div>
             <div class="picks__row picks__row--done" id="favorites-done" hidden>
@@ -574,7 +574,8 @@ export async function favoritesChecks(browser) {
             await page.click('#favorites-filter');
             await flush(page);
             const filtered = await page.evaluate(() => ({
-                pressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                filterText: document.getElementById('favorites-filter').textContent,
+                hasPressed: document.getElementById('favorites-filter').hasAttribute('aria-pressed'),
                 p1Hidden: document.getElementById('p1').hidden,
                 p2Hidden: document.getElementById('p2').hidden,
                 secBHidden: document.querySelector('[data-section="Skyrius B"]').hidden,
@@ -582,11 +583,11 @@ export async function favoritesChecks(browser) {
                 secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
                 secALinkHidden: document.querySelector('.gallery__sections a[href="#sec-a"]').hidden,
             }));
-            assert(filtered.pressed === 'true' && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
+            assert(filtered.filterText === TEXTS.filter_show_all && !filtered.hasPressed && !filtered.p1Hidden && filtered.p2Hidden && filtered.secBHidden && filtered.secBHeadHidden && filtered.secBLinkHidden && !filtered.secALinkHidden, `filtras turi paslėpti nepažymėtus ir tuščią skyrių: ${JSON.stringify(filtered)}`, problems);
 
             await page.click('#favorites-filter');
             await flush(page);
-            assert(await page.evaluate(() => document.getElementById('favorites-filter').getAttribute('aria-pressed') === 'false' && !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
+            assert(await page.evaluate(() => document.getElementById('favorites-filter').textContent) === TEXTS.show_marked && await page.evaluate(() => !document.getElementById('favorites-filter').hasAttribute('aria-pressed') && !document.getElementById('p2').hidden), 'antras paspaudimas turi išjungti filtrą', problems);
             await page.click('#favorites-filter');
             await flush(page);
 
@@ -632,10 +633,10 @@ export async function favoritesChecks(browser) {
                 secBLinkHidden: document.querySelector('.gallery__sections a[href="#sec-b"]').hidden,
                 emptyHidden: document.getElementById('favorites-filter-empty').hidden,
                 filterHidden: document.getElementById('favorites-filter').hidden,
-                filterPressed: document.getElementById('favorites-filter').getAttribute('aria-pressed'),
+                filterText: document.getElementById('favorites-filter').textContent,
                 focusTag: document.activeElement?.tagName,
             }));
-            assert(!resetState.p1Hidden && !resetState.p2Hidden && !resetState.secBHidden && !resetState.secAHeadHidden && !resetState.secBHeadHidden && !resetState.navHidden && !resetState.secALinkHidden && !resetState.secBLinkHidden && resetState.emptyHidden && resetState.filterHidden && resetState.filterPressed === 'false' && resetState.focusTag === 'A', `po atstatymo viskas turi matytis ir fokusas ant nuorodos: ${JSON.stringify(resetState)}`, problems);
+            assert(!resetState.p1Hidden && !resetState.p2Hidden && !resetState.secBHidden && !resetState.secAHeadHidden && !resetState.secBHeadHidden && !resetState.navHidden && !resetState.secALinkHidden && !resetState.secBLinkHidden && resetState.emptyHidden && resetState.filterHidden && resetState.filterText === TEXTS.show_marked && resetState.focusTag === 'A', `po atstatymo viskas turi matytis ir fokusas ant nuorodos: ${JSON.stringify(resetState)}`, problems);
 
             // favorites_unavailable aktyviame filtre atstato tinklelį ir paslepia filtrą.
             await page.click('[data-heart="p1"]');
