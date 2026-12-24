@@ -980,12 +980,21 @@ a {
     overflow: hidden;
 }
 
+/* <picture> (kita nuotrauka telefonui) išdėstymo nekeičia. */
+.cover picture {
+    display: contents;
+}
+
+/* Kadrą (taškas ir mastelis) fotografas pasirenka kabinete; kintamuosius įrašo šablonas (CoverFrame::css). */
 .cover__image {
     display: block;
     width: 100%;
     height: auto;
     max-height: 90vh;
     object-fit: cover;
+    object-position: var(--cover-x, 50%) var(--cover-y, 50%);
+    transform: scale(var(--cover-zoom, 1));
+    transform-origin: var(--cover-x, 50%) var(--cover-y, 50%);
 }
 
 /* Užrašas ant viršelio – tik telefone stačiai (žemiau): kitur pavadinimas yra antraštėje po viršeliu. */
@@ -1004,6 +1013,12 @@ a {
         max-height: none;
         background-color: var(--color-viewer) !important;
         color: var(--color-on-dark);
+    }
+
+    .cover__image {
+        object-position: var(--cover-phone-x, 50%) var(--cover-phone-y, 50%);
+        transform: scale(var(--cover-phone-zoom, 1));
+        transform-origin: var(--cover-phone-x, 50%) var(--cover-phone-y, 50%);
     }
 
     .cover__text {
@@ -1045,6 +1060,8 @@ a {
     .cover--whole .cover__image {
         flex: 0 1 auto;
         min-height: 0;
+        object-position: 50% 50%;
+        transform: none;
         object-fit: contain;
     }
 

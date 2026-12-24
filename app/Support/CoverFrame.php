@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Album;
+use Illuminate\Support\Collection;
 
 /**
  * Viršelio kadras: ką priima forma, kaip saugoma ir kada nunyksta. Kadras – taškas nuotraukoje (x, y nuo 0 iki 1)
@@ -75,6 +76,38 @@ final class CoverFrame
             'cover_phone_frame' => $photo === null && $phonePhoto === null ? null : $phone,
             'cover_desktop_frame' => $photo === null ? null : $desktop,
         ];
+    }
+
+    /**
+     * Ką rodyti svečiui. Kadras dedamas tik ant tos nuotraukos, kuriai darytas: pasirinktai dingus rodoma kita, be jo.
+     *
+     * @param  array<string, mixed>  $cover  rodomo viršelio plytelė
+     * @param  Collection<int, covariant array<string, mixed>>  $tiles  visos svečiui matomos
+     * @return array{phone: array<string, mixed>, phoneFrame: array<string, mixed>|null, desktopFrame: array<string, mixed>|null}
+     */
+    public static function shown(Album $album, array $cover, Collection $tiles): array
+    {
+        $separate = $tiles->firstWhere('id', $album->cover_phone_photo_id);
+        $chosen = $cover['id'] === $album->cover_photo_id;
+
+        return [
+            'phone' => $separate ?? $cover,
+            'phoneFrame' => $separate !== null || ($album->cover_phone_photo_id === null && $chosen) ? $album->cover_phone_frame : null,
+            'desktopFrame' => $chosen ? $album->cover_desktop_frame : null,
+        ];
+    }
+
+    /**
+     * CSS kintamieji viršelio antraštei (ftdsk.css, „.cover__image“); be kadro – nieko.
+     *
+     * @param  array<string, mixed>|null  $frame
+     * @param  string  $name  „cover“ arba „cover-phone“
+     */
+    public static function css(?array $frame, string $name): string
+    {
+        return isset($frame['x'], $frame['y'], $frame['zoom'])
+            ? sprintf('; --%1$s-x: %2$s%%; --%1$s-y: %3$s%%; --%1$s-zoom: %4$s', $name, round($frame['x'] * 100, 2), round($frame['y'] * 100, 2), $frame['zoom'])
+            : '';
     }
 
     /**
