@@ -26,7 +26,7 @@ const TEXTS = {
     lt: {
         open: 'Atsisiųsti', title_favorites: 'Atsisiųsti pažymėtas', title_section: 'Atsisiųsti skyrių „:name“',
         count_only: ':count nuotr.', summary: ':count nuotr. · :size', batches: ':count dal.: :ranges',
-        original_note: ':size · spausdinimui', print_note: 'spausdinimui', web_note: ':size · :px px', web_px_note: ':size px',
+        original_note: ':size · :label', original_label: 'originalas', web_note: ':size · :px px', web_px_note: ':size px',
         prepare: 'Paruošti :range', save: 'Išsaugoti :range', retry: 'Pakartoti :range',
         progress: 'Ruošiama :done / :total…', progress_btn: 'Ruošiama…', progress_note: 'Neuždaryk lango, kol nuotraukos ruošiamos.',
         ready_meta: ':range paruošta (:size)', ready_note: 'Bakstelėk „Išsaugoti :range“.',
@@ -48,7 +48,7 @@ const TEXTS = {
     en: {
         open: 'Download', title_favorites: 'Download marked', title_section: 'Download section “:name”',
         count_only: ':count photos', summary: ':count photos · :size', batches: ':count batches: :ranges',
-        original_note: ':size · for printing', print_note: 'for printing', web_note: ':size · :px px', web_px_note: ':size px',
+        original_note: ':size · :label', original_label: 'original', web_note: ':size · :px px', web_px_note: ':size px',
         prepare: 'Prepare :range', save: 'Save :range', retry: 'Retry :range',
         progress: 'Preparing :done / :total…', progress_btn: 'Preparing…', progress_note: 'Keep this window open while photos are prepared.',
         ready_meta: ':range ready (:size)', ready_note: 'Tap “Save :range”.',
@@ -340,6 +340,43 @@ async function run() {
         await new Promise((r) => setTimeout(r, 100));
         assert(serverAborted, 'Mid-stream fetch not aborted');
         assert(errors.filter((e) => !e.includes('429')).length === 0, `Errors: ${errors.join('; ')}`);
+        await page.close();
+    });
+
+    await test('second click while the save dialog is open does not start another one', async () => {
+        storageHandler = (req, res) => { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Access-Control-Allow-Origin': baseUrl }); res.end('once'); };
+        handler = (req, res, url) => {
+            if (url.pathname === '/') return htmlRes(res, pageHtml({ sections: { A: { count: 1, originalBytes: 8, webBytes: 4, allWeb: true } }, storageOrigin }));
+            if (url.pathname === '/g/favorites') return favOk(res);
+            if (url.pathname === '/g/selection') return json(res, { files: [{ id: '1', name: 'a.jpg', bytes: 4 }] });
+            if (url.pathname === '/g/1/download') return json(res, { url: `${storageOrigin}/1`, name: 'a.jpg', type: 'image/jpeg' });
+            res.writeHead(404); res.end();
+        };
+        const { page, errors } = await newPage();
+        await page.evaluate(installPickerMock, false);
+        await page.evaluate(() => {
+            const real = window.showSaveFilePicker;
+            let active = false;
+            window.showSaveFilePicker = async (opts) => {
+                if (active) { window.__pickerCalls += 1; throw new DOMException('File picker already active.', 'NotAllowedError'); }
+                active = true;
+                await new Promise((resolve) => { window.__choose = resolve; });
+                active = false;
+                return real(opts);
+            };
+        });
+        await page.click('[data-selection-scope="section"]');
+        await page.click('#selection-primary');
+        await waitText(page, '#selection-primary', 'Išsaugoti ZIP');
+        await page.click('#selection-primary');
+        await page.click('#selection-primary');
+        await page.click('#selection-size-web');
+        assert((await page.$eval('#selection-size-original', (e) => e.getAttribute('aria-pressed'))) === 'true', 'Size changed while picking');
+        await page.evaluate(() => window.__choose());
+        await waitText(page, '#selection-note', 'Viskas paruošta.');
+        assert(await page.evaluate(() => window.__pickerCalls) === 1, 'Picker called twice');
+        assert(parseZip(await page.evaluate(() => window.__savedBytes))[0].data === 'once', 'Payload mismatch');
+        assert(errors.length === 0, `Errors: ${errors.join('; ')}`);
         await page.close();
     });
 

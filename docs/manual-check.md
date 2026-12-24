@@ -198,7 +198,7 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
    `curl -s -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg"`
    `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
    `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://<SLUG>.ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
-3. **Проверка на iPhone (Safari) и Android (Chrome)**: открыть галерею с ≥ 25 фото (и с суммарным весом > 200 МБ), отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» → дождаться прогресса → отменить системное меню (убедиться, что пачка остаётся готовой) → «Išsaugoti 1–20» → сохранить в Фото → следующая пачка. Проверить `original`, `web`, PIN, email, пропуск HEIC на Android и отсутствие CSP-ошибок в консоли.
+3. **Проверка на iPhone (Safari) и Android (Chrome)**: открыть галерею с ≥ 25 фото (и с суммарным весом > 200 МБ), отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» (в Chrome на Android «Paruošti 1–10»: он принимает не больше 10 файлов и 50 МБ за раз) → дождаться прогресса → отменить системное меню (убедиться, что пачка остаётся готовой) → «Išsaugoti 1–20» → сохранить в Фото → следующая пачка. Проверить `original`, `web`, PIN, email, пропуск HEIC на Android и отсутствие CSP-ошибок в консоли.
 
 ## Избранное и «выберите N»
 

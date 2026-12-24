@@ -7,9 +7,11 @@
 (function () {
     'use strict';
 
-    // Vienos dalies ribos telefone: abi vienoje vietoje, kad būtų patogu parinkti iPhone bandyme.
-    var BATCH_MAX_FILES = 20;
-    var BATCH_MAX_BYTES = 200 * 1024 * 1024;
+    // Vienos dalies ribos telefone: visos vienoje vietoje, kad būtų patogu parinkti iPhone bandyme.
+    // Chromium (Android) per navigator.share() priima ne daugiau kaip 10 failų ir 50 MB (navigator_share.cc), o canShare() apie tai nepasako.
+    var isChromium = /Chrom(e|ium)\//.test(navigator.userAgent);
+    var BATCH_MAX_FILES = isChromium ? 10 : 20;
+    var BATCH_MAX_BYTES = (isChromium ? 50 : 200) * 1024 * 1024;
     // Failo nuoroda – viena užklausa į bendrą viso tinklo limitą (throttle:signed-links, 120 per minutę): vieno svečio
     // eilė jo neturi išsemti kitiems to paties „Wi-Fi“ svečiams, todėl failai pradedami ne dažniau kaip kas tiek.
     var FILE_GAP_MS = 1000;
@@ -147,7 +149,7 @@
         el.origBtn.setAttribute('aria-pressed', ctx.size === 'original' ? 'true' : 'false');
         el.webBtn.setAttribute('aria-pressed', ctx.size === 'web' ? 'true' : 'false');
         var info = ctx.scope === 'section' ? config.sections[ctx.section] : null;
-        el.origNote.textContent = info ? fmt(texts.original_note, { size: formatBytes(info.originalBytes) }) : texts.print_note;
+        el.origNote.textContent = info ? fmt(texts.original_note, { size: formatBytes(info.originalBytes), label: texts.original_label }) : texts.original_label;
         el.webNote.textContent = info ? fmt(texts.web_note, { size: formatBytes(info.webBytes), px: config.webPx }) : fmt(texts.web_px_note, { size: config.webPx });
     }
 
@@ -411,14 +413,16 @@
             return;
         }
         sharing = true;
+        // Pavėluotas ankstesnio meniu atsakymas nebeliečia jau kitos dalies.
+        function isCurrentShare() { return turn === owner && !!ctx && ctx.readyFiles === files; }
         // Chrome Android ne visada praneša, kad meniu užsidarė: mygtukas neturi užstrigti.
-        window.setTimeout(function () { if (turn === owner) sharing = false; }, config.shareLockMs || 3000);
+        window.setTimeout(function () { if (isCurrentShare()) sharing = false; }, config.shareLockMs || 3000);
         waiting.then(function () {
-            if (turn !== owner) return;
+            if (!isCurrentShare()) return;
             sharing = false;
             advanceAfterBatch(true);
         }, function (error) {
-            if (turn !== owner) return;
+            if (!isCurrentShare()) return;
             sharing = false;
             var isAbort = error && error.name === 'AbortError';
             show('ready', Object.assign({}, readyOpts, { error: isAbort ? '' : texts.share_failed }));
@@ -437,7 +441,12 @@
         var signal = aborter ? aborter.signal : undefined;
         show('loading', { meta: summaryMeta(), primary: texts.loading, notice: '' });
 
-        fetchManifest(signal, owner).then(function (files) {
+        // Ką tik uždėta širdelė dar gali keliauti į serverį: sąrašas imamas tik jai pasiekus, kitaip nuotrauka tyliai dingtų.
+        var marksSaved = ctx.scope === 'favorites' && favorites && favorites.marksSaved ? favorites.marksSaved() : Promise.resolve();
+        marksSaved.then(function () {
+            if (turn !== owner) throw abortError();
+            return fetchManifest(signal, owner);
+        }).then(function (files) {
             if (turn !== owner) return;
             aborter = null;
             ctx.files = files; ctx.batches = splitBatches(files); ctx.batchIndex = 0; ctx.zip = null;
@@ -487,7 +496,7 @@
     }
 
     function switchSize(nextSize) {
-        if (!ctx || ctx.size === nextSize || (state !== 'choose' && state !== 'picker' && !(state === 'error' && canSwitchSize()))) return;
+        if (!ctx || (zipAdapter && zipAdapter.isBusy()) || ctx.size === nextSize || (state !== 'choose' && state !== 'picker' && !(state === 'error' && canSwitchSize()))) return;
         if (zipAdapter && zipAdapter.cleanup) zipAdapter.cleanup(ctx);
         ctx.size = nextSize; ctx.files = null; ctx.batches = []; ctx.batchIndex = 0; ctx.zip = null;
         ctx.readyFiles = null; ctx.readyBytes = 0; ctx.skipped = 0;
@@ -499,12 +508,13 @@
         if (el.favRow) el.favRow.classList.toggle('picks__row--download', el.favBtns.length > 0 && favMarks.length > 0);
     }
 
-    document.addEventListener('ftdsk:favorites-change', function (event) {
-        var detail = event.detail || {};
-        // Pateiktas sąrašas užrakintas tik keisti: atsisiųsti jį svečias gali ir toliau (serveris jį atiduoda).
-        favMarks = Array.isArray(detail.marks) ? detail.marks : [];
+    // Pateiktas sąrašas užrakintas tik keisti: atsisiųsti jį svečias gali ir toliau (serveris jį atiduoda).
+    function readMarks() {
+        favMarks = favorites && favorites.marks ? favorites.marks() : [];
         syncFavButton();
-    });
+    }
+
+    document.addEventListener('ftdsk:favorites-change', readMarks);
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-selection-open][data-selection-scope="section"]'), function (btn) { btn.hidden = false; });
     document.addEventListener('click', function (event) {
@@ -514,6 +524,7 @@
     el.origBtn.addEventListener('click', function () { switchSize('original'); });
     el.webBtn.addEventListener('click', function () { switchSize('web'); });
     el.primary.addEventListener('click', function () {
+        if (zipAdapter && zipAdapter.isBusy()) return;
         if (state === 'expired') window.location.reload();
         else if (state === 'ready') {
             if (phoneMode) shareBatch();
@@ -531,5 +542,6 @@
         if (opener && opener.isConnected) opener.focus();
     });
 
-    syncFavButton();
+    // Būsena galėjo ateiti anksčiau, nei įsikėlė šis failas: tada įvykio jau nebebus.
+    readMarks();
 })();

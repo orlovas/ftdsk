@@ -48,6 +48,13 @@ class GallerySelectionTest extends TestCase
         $this->assertStringContainsString('Accept', (string) $response->headers->get('Vary'));
     }
 
+    public function test_section_folder_name_ending_with_a_space_is_found(): void
+    {
+        $photo = $this->ready('Ceremonija /a.jpg');
+
+        $this->assertSame([$photo->id], array_column($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija ']))->assertOk()->json('files'), 'id'));
+    }
+
     public function test_section_returns_files_in_gallery_order_without_urls_and_with_headers(): void
     {
         $this->album->forceFill(['sort_mode' => 'name'])->save();

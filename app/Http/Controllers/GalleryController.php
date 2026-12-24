@@ -364,7 +364,8 @@ class GalleryController extends Controller
             $photos = $ids === [] ? collect() : $album->visiblePhotos()->whereKey($ids)->with($withPreviews)->get();
         } elseif ($scope === 'section' && is_string($section) && $section !== '') {
             $photos = $album->visiblePhotos()->with($withPreviews)->get()
-                ->filter(fn (Photo $photo): bool => Sections::of($photo->original_name) === $section);
+                // Aplanko vardas gali baigtis tarpu, o užklausos parametrus TrimStrings jau apkarpė.
+                ->filter(fn (Photo $photo): bool => Str::trim(Sections::of($photo->original_name)) === Str::trim($section));
         } else {
             return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
         }

@@ -13,6 +13,8 @@
     // Po išsaugojimo dalis atmintyje dar laikoma minutę: naršyklė per tiek ją pasiima, o kelios dalys po 500 MB nesikaupia.
     var BLOB_REVOKE_MS = 60000;
     var clientZipPromise = null;
+    // Kol atidarytas sistemos langas „kur išsaugoti“, antras jo prašymas naršyklėje baigtųsi klaida ir atšauktų pirmą.
+    var picking = false;
     var utf8 = window.TextEncoder ? new TextEncoder() : null;
 
     function canStream() {
@@ -175,6 +177,10 @@
             return;
         }
 
+        picking = true;
+        var picked = function () { picking = false; };
+        pickerPromise.then(picked, picked);
+
         var writable = null, piped = false, total = zip.entries.length, failure = { error: null };
         pickerPromise.then(function (handle) {
             if (!api.isCurrent()) return null;
@@ -183,7 +189,10 @@
                 progress: api.fmt(api.texts.progress, { done: 0, total: total }), percent: 0,
                 primary: api.texts.progress_btn, notice: '',
             });
-            return Promise.all([handle.createWritable(), loadClientZip(api.config.zipModuleUrl)]);
+            // Pirma biblioteka: jei ji neįsikels, diske neliks pradėto failo.
+            return loadClientZip(api.config.zipModuleUrl).then(function (clientZip) {
+                return handle.createWritable().then(function (opened) { return [opened, clientZip]; });
+            });
         }).then(function (ready) {
             if (!ready) return null;
             writable = ready[0];
@@ -258,6 +267,7 @@
         },
         errorText: function (texts) { return texts.zip_failed; },
         canSwitchSize: function (ctx) { return !ctx || !ctx.zip || ctx.zip.partIndex === 0; },
+        isBusy: function () { return picking; },
         cleanup: function (ctx) {
             if (!ctx || !ctx.zip) return;
             revokeReady(ctx.zip);

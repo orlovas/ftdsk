@@ -47,6 +47,7 @@
             'close' => __('ftdsk.gallery.pin.close'),
             'cancel' => __('guests.gallery.cancel'),
             'reload' => __('guests.gallery.reload'),
+            'original_label' => __('ftdsk.gallery.zip.note_original'),
             'web_px_note' => __('ftdsk.gallery.zip.note_web'),
         ],
     ];
