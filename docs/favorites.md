@@ -81,6 +81,18 @@
 | `POST {g}/favorites/submit` | «Pateikti»: закрыть список с `N`, фотографу уходит письмо | состояние |
 | `PUT {g}/favorites/{photo}` | поставить отметку (повтор безвреден) | отметка |
 | `DELETE {g}/favorites/{photo}` | снять | отметка |
+| `GET {g}/selection?scope=favorites\|section&section=<имя>&size=original\|web` | список выбранных фото для браузера (`throttle:signed-links`, без ссылок на файлы) | `{"files": [{"id", "name", "bytes"}]}` |
+
+`GET {g}/selection` отвечает только JSON (`Accept: application/json`; иначе `406`), с `Cache-Control: no-store, private`,
+`Vary: Accept` и `X-Robots-Tag: noindex`, работает и на основном адресе, и на поддомене. Порядок проверок как у `zip()`:
+`canDownload()`, PIN (`single: false`, `web` по `size`), email (`download_email_required` при `guest_email_ask = download`).
+Для `scope=favorites` берутся только видимые отметки текущего гостя из сессии (если гостя нет — `403`, `email_required`;
+`guest`, `guest_id` и списки id из запроса не читаются). Для `scope=section` — видимые фото раздела (`Sections::of()`).
+Порядок — как в галерее. `name` — как у одиночного скачивания (для `size=web` через `ArchiveNames` с расширением web-варианта,
+`.jpg` для конвертированных форматов; `JPG`/`jpeg` сохраняются). Если у любого из выбранных фото нет превью `web`,
+`size=web` отвечает `404`. Неверный `scope` или пустой/отсутствующий `section` — `422`, `invalid_request`.
+Файлы браузер забирает сам по `{g}/{photo}/download` и `{g}/{photo}/web` (там проверки и журнал скачиваний; сам
+`selection` в `guest_downloads` не пишет).
 
 Состояние (`ask` — когда спрашивать email: `entry`, `action` или `download`; без адреса `guest` = `null`):
 

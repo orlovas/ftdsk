@@ -12,6 +12,8 @@ use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Services\GuestDownloads;
+use App\Services\GuestMarks;
+use App\Services\GuestSessions;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\DownloadPinScreen;
@@ -22,6 +24,7 @@ use App\Support\PhotoOrder;
 use App\Support\PublicLink;
 use App\Support\RawDownloadScreen;
 use App\Support\Sections;
+use App\Zip\ArchiveNames;
 use App\Zip\ZipOffer;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
@@ -304,6 +307,91 @@ class GalleryController extends Controller
 
         // Pasenusi web dalis grąžina į web sąrašą: originalų sąraše svečias parsisiųstų kelis kartus daugiau.
         return $this->noindex(redirect($this->zipPage($photographer, $album, $variant)));
+    }
+
+    /**
+     * Atrinktų nuotraukų (širdelių arba vieno skyriaus) sąrašas naršyklės atsisiuntimui (D-442, D-361): tik JSON,
+     * be failų nuorodų (jas naršyklė ima per /{photo}/download arba /{photo}/web). Patikros – kaip zip(): teisė, PIN
+     * (single: false, web pagal size), el. paštas.
+     */
+    public function selection(Request $request, string $photographer, string $gallery, GalleryAccess $guests, GuestDownloads $taken, GuestSessions $sessions, GuestMarks $marks): BaseResponse
+    {
+        $headers = ['Cache-Control' => 'no-store, private', 'Vary' => 'Accept'];
+
+        if (! $request->wantsJson()) {
+            return $this->noindex(response('', 406, $headers));
+        }
+
+        $album = $this->publishedAlbum($photographer, $gallery);
+        $access = $guests->of($album, $request->session());
+
+        if (! $access->canDownload()) {
+            return $this->refuse($request, $album, $access, $photographer);
+        }
+
+        $variant = $this->zipVariant($request);
+        $isWeb = $variant === ZipVariant::Web;
+        $showPage = GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
+
+        if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $showPage, single: false, web: $isWeb)) !== null) {
+            return $asked;
+        }
+
+        $scope = $request->query('scope');
+        $section = $request->query('section');
+
+        if ($scope === 'favorites') {
+            $guest = $sessions->current($album, $request->session());
+
+            if ($guest === null) {
+                return $this->noindex(ApiError::json('email_required', 403, headers: $headers));
+            }
+
+            $ids = $marks->ids($guest);
+            $photos = $ids === [] ? collect() : $album->visiblePhotos()->whereKey($ids)->with('previews')->get();
+        } elseif ($scope === 'section' && is_string($section) && $section !== '') {
+            $photos = $album->visiblePhotos()->with('previews')->get()
+                ->filter(fn (Photo $photo): bool => Sections::of($photo->original_name) === $section);
+        } else {
+            return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
+        }
+
+        $sorted = Sections::sort(
+            PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo): array => [
+                'photo' => $photo,
+                'section' => Sections::of($photo->original_name),
+            ]),
+            $album->section_order ?? [],
+        );
+
+        $webFormat = (string) config('ftdsk.processing.variants.web.format');
+        $files = [];
+
+        foreach ($sorted as $item) {
+            $photo = $item['photo'];
+
+            if ($isWeb) {
+                $preview = $photo->previews->firstWhere('variant', ZipVariant::Web->value);
+
+                if ($preview === null) {
+                    return $this->noindex(ApiError::json('not_found', 404, headers: $headers));
+                }
+
+                $files[] = [
+                    'id' => $photo->id,
+                    'name' => (new ArchiveNames)->nameFor($photo->downloadName(), $webFormat),
+                    'bytes' => $preview->bytes,
+                ];
+            } else {
+                $files[] = [
+                    'id' => $photo->id,
+                    'name' => $photo->downloadName(),
+                    'bytes' => (int) $photo->bytes,
+                ];
+            }
+        }
+
+        return $this->noindex(response()->json(['files' => $files], headers: $headers));
     }
 
     /** ZIP dalių sąrašas tam pačiam dydžiui. */
