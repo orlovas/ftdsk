@@ -12,6 +12,7 @@ use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\GalleryAccess;
 use App\Services\GuestDownloads;
+use App\Services\LinkPreview;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Support\DownloadPinScreen;
@@ -41,17 +42,19 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
  * operatoriaus (D-272) – 451 „galerija neprieinama“.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
  * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
+ * Viena išimtis – slaptažodžio puslapio og:image: atskiras sulietas paveikslas, iš kurio nuotraukos neatkursi (LinkPreview).
  * Kiekvienas atsisiuntimas eina ta pačia tvarka: teisė (canDownload), PIN ir el. paštas (askFirst), tik tada failas.
  */
 class GalleryController extends Controller
 {
-    public function show(Request $request, string $photographer, string $gallery, PreviewStore $previews, GalleryAccess $guests, DownloadPinScreen $pins): BaseResponse
+    public function show(Request $request, string $photographer, string $gallery, PreviewStore $previews, GalleryAccess $guests, DownloadPinScreen $pins, LinkPreview $links): BaseResponse
     {
         $album = $this->publishedAlbum($photographer, $gallery);
         $access = $guests->of($album, $request->session());
+        $address = GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
 
         if ($access === GuestAccess::Locked) {
-            return $this->guestPage($album, response()->view('gallery.locked', ['album' => $album, 'photographer' => $photographer]));
+            return $this->guestPage($album, response()->view('gallery.locked', ['album' => $album, 'photographer' => $photographer, 'preview' => $links->of($album, $address, passwordForm: true)]));
         }
 
         if (! $access->canView()) {
@@ -64,6 +67,7 @@ class GalleryController extends Controller
         return $this->guestPage($album, response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
+            'preview' => $links->of($album, $address),
             'author' => $this->author($album->account),
             // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
             // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.

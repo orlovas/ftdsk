@@ -11,7 +11,7 @@ enum GuestAccess
     // Galerija uždaryta (režimas „closed“ arba laikinas slaptažodis baigė galioti).
     case Closed;
 
-    // Reikia slaptažodžio; kol jo nėra, neatiduodamas nė vienas peržiūros adresas (D-140).
+    // Reikia slaptažodžio; kol jo nėra, neatiduodamas nė vienas peržiūros adresas (D-140), išskyrus sulietą og:image (LinkPreview).
     case Locked;
 
     // Tik peržiūra: originalo nuoroda neišduodama.
