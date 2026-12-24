@@ -212,6 +212,11 @@ return [
     'album_screen' => [
         'row' => 132,
         'row_phone' => 92,
+        // „Dydis“ slankiklio ribos (kompiuteris).
+        'row_min' => 84,
+        'row_max' => 260,
+        // Kiek sekundžių rodomas pranešimas apačioje („Nuoroda nukopijuota.“).
+        'notice_seconds' => 4,
     ],
 
     /*

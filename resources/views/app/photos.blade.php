@@ -5,6 +5,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
+    <script src="{{ asset('js/album.js') }}?v={{ filemtime(public_path('js/album.js')) }}"></script>
 @endpush
 
 @section('nav')
@@ -32,6 +33,10 @@
                 <span class="album__wide">{{ __('ftdsk.albums.screen.add') }}</span>
                 <span class="album__narrow">{{ __('ftdsk.albums.screen.add_short') }}</span>
             </a>
+            @if ($shareUrl !== null)
+                <input type="hidden" id="album-url" value="{{ $shareUrl }}">
+                <button class="button album__wide" type="button" data-album-js data-album-copy="album-url" data-done="{{ __('ftdsk.gallery.zip.copied') }}">{{ __('ftdsk.share.copy_link') }}</button>
+            @endif
         </div>
         @endif
     </div>
@@ -72,10 +77,18 @@
                 <div @class(['album__tools', 'album__wide' => $guest === null])>
                     <h2 class="album__heading">{{ $guest !== null ? __('ftdsk.albums.screen.marked_by', ['email' => $guest->email]) : match ($current) { null => __('ftdsk.albums.screen.all_photos'), '' => __('ftdsk.albums.screen.no_section'), default => $current } }}</h2>
                     @if ($picks !== null && $picks['names'] !== '')
-                        <details class="album__names">
+                        <button class="link link--button" type="button" data-album-js data-album-copy="album-file-names" data-done="{{ __('ftdsk.albums.screen.names_copied') }}">{{ __('ftdsk.albums.screen.copy_names') }}</button>
+                        <details class="album__names" data-album-nojs>
                             <summary class="link">{{ __('guests.files') }}</summary>
-                            <p class="small">{{ $picks['names'] }}</p>
+                            <p class="small" id="album-file-names">{{ $picks['names'] }}</p>
                         </details>
+                    @endif
+                    @if ($groups !== [])
+                        <div class="album__controls album__wide" data-album-js>
+                            <label class="album__control"><input type="checkbox" data-album-files checked> {{ __('guests.files') }}</label>
+                            <label class="album__control">{{ __('ftdsk.albums.screen.size') }}
+                                <input class="album__size" type="range" min="{{ $rowMin }}" max="{{ $rowMax }}" value="{{ $row }}" data-album-size></label>
+                        </div>
                     @endif
                 </div>
             @endif
@@ -123,7 +136,7 @@
                         @endforeach
                         <div class="actions album__delete">
                             <label><input type="checkbox" name="confirm" value="1" required> {{ __('ftdsk.albums.photos.confirm') }}</label>
-                            <button class="button" type="submit">{{ __('ftdsk.albums.photos.delete') }}</button>
+                            <button class="button button--outline" type="submit">{{ __('ftdsk.albums.photos.delete') }}</button>
                         </div>
                     </form>
                 @endif
@@ -131,7 +144,10 @@
         </div>
 
         <aside class="album__settings" aria-labelledby="album-settings">
-            <h2 class="album__settings-title" id="album-settings">{{ __('ftdsk.albums.screen.settings') }}</h2>
+            <div class="album__settings-head">
+                <h2 class="album__settings-title" id="album-settings">{{ __('ftdsk.albums.screen.settings') }}</h2>
+                <button class="link link--button album__toggle album__wide" type="button" aria-labelledby="album-settings" data-album-js data-album-toggle></button>
+            </div>
             <dl class="album__rows">
                 <div class="album__row">
                     <dt class="muted small">{{ __('ftdsk.albums.column.access') }}</dt>
@@ -151,6 +167,7 @@
                                 <summary class="link small">{{ __('ftdsk.albums.screen.show') }}</summary>
                                 <textarea class="field stack__field stack__field--text" id="album-message" rows="6" readonly aria-label="{{ __('ftdsk.share.client_text') }}">{{ $clientText }}</textarea>
                             </details>
+                            <button class="link link--button small" type="button" data-album-js data-album-copy="album-message" data-done="{{ __('ftdsk.albums.screen.text_copied') }}">{{ __('ftdsk.albums.screen.copy') }}</button>
                         </dd>
                     </div>
                 @endif
@@ -193,5 +210,10 @@
                 @include('partials.theme')
             </div>
         </aside>
+    </div>
+    {{-- Visada puslapyje (tik nematomas): kitaip ekrano skaitytuvas naujo pranešimo nepaskelbtų. --}}
+    <div class="album__notice" role="status" data-album-notice data-idle data-seconds="{{ $noticeSeconds }}" data-manual="{{ __('ftdsk.share.copying.copy_manually') }}">
+        <span data-album-said></span>
+        <textarea class="field stack__field stack__field--text" rows="4" readonly aria-label="{{ __('ftdsk.share.copy_text') }}" hidden></textarea>
     </div>
 @endsection

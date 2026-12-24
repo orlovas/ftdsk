@@ -167,6 +167,15 @@
     fill: var(--color-heart);
 }
 
+/*
+ * Ką rodyti su album.js ir be jo, sprendžiama nuo pirmo piešimo: skriptas <head> pažymi <html> data-album-ready.
+ * Kitaip mygtukai atsirastų vėliau ir pastumtų tinklelį.
+ */
+html:not([data-album-ready]) [data-album-js],
+[data-album-ready] [data-album-nojs] {
+    display: none !important;
+}
+
 /* Nustatymai: telefone – po tinkleliu, kompiuteryje – dešinė kolona. Temos perjungiklis čia, puslapio apačios nėra. */
 body:has(> .page--album) > .footer {
     display: none;
@@ -176,9 +185,78 @@ body:has(> .page--album) > .footer {
     padding: var(--space-3);
 }
 
+.album__settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
 .album__settings-title {
     margin: 0;
     font-size: var(--text-body);
+}
+
+.album__toggle {
+    justify-content: center;
+    min-width: var(--touch-min);
+    text-decoration: none;
+}
+
+.album__toggle::before {
+    content: '›';
+}
+
+[data-album-collapsed] .album__toggle::before {
+    content: '‹';
+}
+
+.album__row dd.album__wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    column-gap: var(--space-2);
+}
+
+/* Mygtukas šalia „Rodyti“ – to paties dydžio. */
+.album__wrap .link--button {
+    font-size: var(--text-small);
+}
+
+.album__wrap details[open] {
+    flex-basis: 100%;
+}
+
+/* Pranešimas apačioje: kopija pavyko arba tekstas, kurį reikia nukopijuoti ranka. */
+.album__notice {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-4);
+    z-index: 2;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-3));
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-text);
+    color: var(--color-bg);
+}
+
+.album__notice[data-idle] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* .field eilėje auga į plotį; čia stulpelis, todėl aukštį duoda rows. */
+.album__notice textarea {
+    flex: none;
+    background: var(--color-bg);
+    color: var(--color-text);
 }
 
 .album__rows,
@@ -337,9 +415,19 @@ body:has(> .page--album) > .footer {
         display: none;
     }
 
+    /* Ilgas statusas laužomas savo stulpelyje, veiksmai lieka dešinėje. */
     .album__head {
+        flex-wrap: nowrap;
         padding: var(--space-2) var(--space-4) var(--space-3);
         border-bottom: var(--line) solid var(--color-text);
+    }
+
+    .album__name {
+        flex-basis: 0;
+    }
+
+    .album__actions {
+        flex: none;
     }
 
     .album__blocked {
@@ -422,6 +510,48 @@ body:has(> .page--album) > .footer {
         border-bottom: var(--line) solid var(--color-line);
     }
 
+    .album__controls {
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        margin-left: auto;
+    }
+
+    .album__control {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-height: var(--touch-min);
+        font-size: var(--text-small);
+    }
+
+    .album__size {
+        width: var(--album-size-width);
+        accent-color: var(--color-text);
+    }
+
+    [data-album-collapsed] .album__settings {
+        width: var(--album-settings-collapsed);
+        padding-inline: 0;
+    }
+
+    [data-album-collapsed] .album__settings > :not(.album__settings-head),
+    [data-album-collapsed] .album__settings-title {
+        display: none;
+    }
+
+    [data-album-collapsed] .album__settings-head {
+        justify-content: center;
+    }
+
+    [data-album-no-files] .album__file {
+        position: absolute;
+        width: 1px;
+        min-width: 0;
+        height: 1px;
+        clip-path: inset(50%);
+    }
+
     .album__scroll {
         flex: 1;
         min-height: 0;
@@ -429,7 +559,7 @@ body:has(> .page--album) > .footer {
     }
 
     .album__main .grid {
-        --grid-row: var(--album-row);
+        --grid-row: var(--album-row-chosen, var(--album-row));
         row-gap: var(--space-2);
     }
 

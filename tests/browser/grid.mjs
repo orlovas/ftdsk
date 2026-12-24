@@ -19,6 +19,7 @@ import { galleryShareChecks } from './gallery-share.mjs';
 import { emailNoteChecks } from './email-note.mjs';
 import { photoMarksChecks } from './photo-marks.mjs';
 import { coverPhoneChecks } from './cover-phone.mjs';
+import { albumChecks } from './album.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -126,6 +127,7 @@ failed += await galleryShareChecks(browser);
 failed += await emailNoteChecks(browser);
 failed += await photoMarksChecks(browser);
 failed += await coverPhoneChecks(browser);
+failed += await albumChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);

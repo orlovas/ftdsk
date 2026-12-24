@@ -76,6 +76,8 @@
     --album-section-row: 36px;
     --album-guest-row: 52px;
     --album-settings: 288px;
+    --album-settings-collapsed: 48px;
+    --album-size-width: 112px;
     --cover-thumb-width: 96px;
     --cover-thumb-height: 64px;
     --album-names-height: 30vh;
