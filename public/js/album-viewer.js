@@ -1,7 +1,7 @@
 /*
- * ftdsk: nuotraukos peržiūra fotografo albumo ekrane (kompiuteryje): dvigubas paspaudimas arba tarpas.
- * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę
- * rodytą, o pavartius ji ir pažymima – nebent buvo pažymėtos kelios.
+ * ftdsk: nuotraukos peržiūra fotografo albumo ekrane: telefone palietus, kompiuteryje dvigubu paspaudimu arba tarpu.
+ * Vartoma tai, kas rodoma tinklelyje (su skyriaus ar svečio filtru); uždarius fokusas grįžta į paskutinę rodytą,
+ * o kompiuteryje pavartius ji ir pažymima – nebent buvo pažymėtos kelios.
  */
 (function () {
     'use strict';
@@ -22,6 +22,7 @@
         var tiles = [];
         var at = 0;
         var from = 0; // nuo kurios atidaryta
+        var spaced = false; // uždaryta tarpu: jo atleidimas nebeturi nieko spausti
 
         function show(index) {
             at = Math.max(0, Math.min(tiles.length - 1, index));
@@ -47,6 +48,17 @@
             viewer.showModal();
         }
 
+        // Telefone be režimo „Žymėti“ palietimas atidaro nuotrauką, o ne varnelį.
+        var narrow = window.matchMedia('(max-width: 999.98px)');
+        form.addEventListener('click', function (event) {
+            var tile = event.target.closest('.album__tile');
+            var root = document.documentElement;
+            if (!tile || !narrow.matches || !root.hasAttribute('data-album-select') || root.hasAttribute('data-album-selecting')) return;
+
+            event.preventDefault();
+            open(tile);
+        });
+
         form.addEventListener('dblclick', function (event) {
             var tile = event.target.closest('.album__tile');
             if (!tile || !mouse() || event.target.type === 'checkbox' || event.shiftKey || event.ctrlKey || event.metaKey) return;
@@ -68,7 +80,8 @@
         });
         // Firefox varnelį perjungia atleidžiant tarpą.
         form.addEventListener('keyup', function (event) {
-            if (event.key === ' ' && mouse() && event.target.name === 'photos[]') event.preventDefault();
+            if (event.key === ' ' && (mouse() || spaced) && event.target.name === 'photos[]') event.preventDefault();
+            spaced = false;
         });
 
         previous.addEventListener('click', function () { show(at - 1); });
@@ -78,7 +91,10 @@
         viewer.addEventListener('keydown', function (event) {
             if (event.key === 'ArrowLeft') show(at - 1);
             else if (event.key === 'ArrowRight') show(at + 1);
-            else if (event.key === ' ') viewer.close();
+            else if (event.key === ' ') {
+                spaced = true;
+                viewer.close();
+            }
             else return;
 
             event.preventDefault();
@@ -92,7 +108,7 @@
 
             // Pavartęs fotografas mato kitą nuotrauką – Delete turi galioti jai, o ne tai, nuo kurios pradėta.
             // Kelių pažymėtų vartymas nenuima.
-            if (at !== from && form.querySelectorAll('input[name="photos[]"]:checked').length < 2) {
+            if (mouse() && at !== from && form.querySelectorAll('input[name="photos[]"]:checked').length < 2) {
                 tiles.forEach(function (other) { other.querySelector('input').checked = other === tile; });
                 box.dispatchEvent(new Event('change', { bubbles: true }));
             }
