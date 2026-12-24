@@ -27,31 +27,13 @@ return [
         'text' => 'Registracija tik su pakvietimu.',
     ],
 
-    // Trumpos beta sąlygos (D-111). Juodraštis (Q-055): teisinį tekstą tikrina Sergej su teisininku prieš pirmą išorinį fotografą (Q-080).
-    // /salygos pagal 20-DRAFT-beta-salygos.md (D-255…D-274). Juodraštis (Q-055), teisininko nepatikrinta (D-253).
-    // „updated“ – data, kurią Sergej įrašo prieš sujungimą. Įmonės kodas – iš LANDING_COMPANY_CODE (repozitorijoje jo nėra);
-    // tuščias – eilutė be kodo. „:report“ tekste – nuoroda į formą /pranesti.
-    'beta_terms' => [
-        'link' => 'beta sąlygomis',
-        'title' => 'ftdsk beta sąlygos',
-        'translation_notice' => '', // RU: пометка «перевод; при расхождении действует литовский текст» — только в переводах, в lt пусто
-        'updated' => 'Atnaujinta 2027-01-__.', // TODO Sergej: data prieš sujungimą
-        'provider' => 'Paslaugą teikia :company, Lietuva.',
-        'provider_with_code' => 'Paslaugą teikia :company (įmonės kodas :code), Lietuva.',
-        'report_label' => 'ftd.sk/pranesti',
-        'sections' => [
-            ['title' => 'Kas yra beta', 'text' => 'ftdsk dar kuriamas. Beta metu paslauga nemokama, gali keistis ir kartais neveikti. Apie svarbius pakeitimus pranešime el. paštu. Prieš pradėdami imti mokestį, paskelbsime naujas sąlygas ir paprašysime su jomis sutikti.'],
-            // RU: …у RAW-файлов храним только одну копию.
-            ['title' => 'Tavo nuotraukos', 'text' => 'Nuotraukos lieka tavo. Originalus saugome nepakeistus OVH saugykloje Lenkijoje, antrą kopiją – Hetzner saugykloje Vokietijoje. RAW failų saugome tik vieną kopiją. Sumažintas peržiūros kopijas galerijai saugo ir greitai rodo Bunny CDN tik iš Europos Ekonominės Erdvės serverių. Nuotraukų neparduodame, nerodome reklamai ir niekam kitam neperduodame.'],
-            ['title' => 'Tavo atsakomybė', 'text' => 'Keli tik nuotraukas, kurias turi teisę skelbti, ir dalinkis galerijomis su tais, kuriems jos skirtos. Už slaptažodžius ir nuorodas, kurias siunti klientams, atsakai tu. Už nuotraukose esančių žmonių duomenis atsakai tu kaip duomenų valdytojas, o mes juos tvarkome tik tam, kad veiktų tavo galerijos.'],
-            ['title' => 'Kas negalima', 'text' => 'Negalima kelti turinio, kuris pažeidžia kitų teises ar įstatymus: svetimų nuotraukų be leidimo, intymių nuotraukų be juose esančių žmonių sutikimo, bet kokio vaikų seksualinio išnaudojimo turinio, smurto ar neapykantos kurstymo. Negalima naudoti ftdsk kaip failų archyvo ne nuotraukoms.'],
-            ['title' => 'Pranešimai apie turinį', 'text' => 'Jei galerijoje pamatei neteisėtą turinį, pranešk per formą :report. Pranešimą išnagrinėjame per 2 darbo dienas, akivaizdžiai sunkius atvejus – tą pačią dieną. Jei pranešimas pagrįstas, galeriją užblokuojame, bet nieko neištriname. Apie tai, kodėl užblokavome, galerijos savininkui parašome el. paštu, ir jis gali paprieštarauti.'],
-            // RU: …после окончания ftdsk+ RAW-файлы храним 90 дней, предупредив за 30 и за 7 дней; затем удаляем.
-            ['title' => 'Duomenys apie tave', 'text' => 'Saugome tai, ko reikia paslaugai teikti: el. paštą, adresą ftd.sk/…, profilio duomenis, kuriuos įrašai (vardą, svetainę, Instagram), prijungtų įrenginių sąrašą su naršyklės pavadinimu, albumų pavadinimus ir failų vardus, prisijungimų IP adresus. Serverio žurnalus su IP adresais saugome 30 dienų. Laiškus (prisijungimo nuorodas) siunčia Brevo. Paslaugą prižiūrintis žmogus mato paskyros duomenis (el. paštą, albumų ir failų pavadinimus, dydžius), bet ne nuotraukas; kiekviena tokia peržiūra įrašoma į žurnalą. Ištrintos nuotraukos ir galerijos iš karto nebematomos. 14 dienų jas gali atkurti iš šiukšlinės, po to jos ištrinamos visam laikui; iš visų kopijų, taip pat atsarginių, jos dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Pasibaigus ftdsk+, RAW failus saugome 90 dienų, perspėję likus 30 ir 7 dienoms; tada juos ištriname. Jei nori, kad ištrintume visą paskyrą, parašyk mums – ištrinsime rankiniu būdu per mėnesį.'],
-            ['title' => 'Atsakomybės riba', 'text' => 'Darome viską, kad nuotraukos nedingtų: dvi kopijos pas skirtingus tiekėjus, kasdienė duomenų bazės kopija. RAW failų saugome tik vieną kopiją. Vis dėlto ftdsk skirtas darbams perduoti klientams, o ne archyvui saugoti, todėl laikyk ir savo kopiją. Beta metu, kai paslauga nemokama, mūsų atsakomybė ribojama 100 €, išskyrus tyčią ir didelį neatsargumą, o vartotojams – tiek, kiek leidžia įstatymas.'],
-            ['title' => 'Taikoma teisė', 'text' => 'Taikoma Lietuvos Respublikos teisė, ginčai sprendžiami Lietuvos teismuose. Jei esi vartotojas, išlieki apsaugotas savo šalies įstatymų.'],
-            ['title' => 'Kontaktai', 'text' => 'Klausimai, prašymai, pranešimai apie saugumo spragas ir kreipimaisi institucijų: hello@jodians.com (lietuvių ir anglų kalbomis).'],
-        ],
+    // Nuorodų tekstai į /salygos ir /privatumas (kvietimo ir pradiniame puslapyje).
+    'legal' => [
+        'terms_link' => 'paslaugos sąlygomis', // RU: условиями сервиса
+        'and' => 'ir', // RU: и
+        'privacy_link' => 'privatumo politika', // RU: политикой приватности
+        'terms_title' => 'Paslaugos sąlygos', // RU: Условия сервиса
+        'privacy_title' => 'Privatumo politika', // RU: Политика приватности
     ],
 
     // Pranešimas apie neteisėtą turinį /pranesti (DSA 16 str., D-273). Juodraštis (Q-055); laiško tekstas –

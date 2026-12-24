@@ -87,7 +87,20 @@ class BetaTermsTest extends TestCase
 
         $this->get(route('invite.show', ['token' => $issued['token']]))
             ->assertOk()
-            ->assertSeeInOrder(['href="'.route('legal.terms').'"', '<button'], false);
+            ->assertSeeInOrder(['href="'.route('legal.terms').'"', 'href="'.route('legal.privacy').'"', '<button'], false)
+            ->assertSeeText('paslaugos sąlygomis ir privatumo politika')
+            ->assertDontSeeText('beta sąlygomis');
+    }
+
+    public function test_the_home_page_links_to_terms_and_privacy_without_beta_wording(): void
+    {
+        config(['ftdsk.landing.enabled' => false]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('href="'.route('legal.terms').'"', false)
+            ->assertSee('href="'.route('legal.privacy').'"', false)
+            ->assertDontSeeText('beta sąlygomis');
     }
 
     public function test_activating_an_invite_records_the_acceptance_of_the_terms(): void

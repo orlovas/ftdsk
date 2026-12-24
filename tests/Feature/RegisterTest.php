@@ -47,14 +47,28 @@ class RegisterTest extends TestCase
             ->assertSee('name="terms"', false)
             ->assertSee('name="started"', false)
             ->assertSee('name="'.HumanCheck::HONEYPOT.'"', false)
-            ->assertSee(route('legal.terms'), false);
+            ->assertSeeInOrder([
+                'href="'.route('legal.terms').'"',
+                __('ftdsk.legal.terms_link', [], 'lt'),
+                'href="'.route('legal.privacy').'"',
+                __('ftdsk.legal.privacy_link', [], 'lt'),
+            ], false)
+            ->assertSeeText('paslaugos sąlygomis ir privatumo politika')
+            ->assertDontSeeText('beta sąlygomis');
     }
 
     public function test_an_english_visitor_gets_the_english_form_and_an_english_account(): void
     {
         $english = fn () => $this->asNewBrowser()->withHeader('Accept-Language', 'en-US,en;q=0.9');
 
-        $english()->get(route('register'))->assertOk()->assertSeeText(__('register.submit', [], 'en'));
+        $english()->get(route('register'))->assertOk()
+            ->assertSeeText(__('register.submit', [], 'en'))
+            ->assertSeeInOrder([
+                'href="'.route('legal.terms').'"',
+                __('ftdsk.legal.terms_link', [], 'en'),
+                'href="'.route('legal.privacy').'"',
+                __('ftdsk.legal.privacy_link', [], 'en'),
+            ], false);
 
         $english()->post(route('register.store'), $this->form(['email' => 'john@example.com', 'slug' => 'john-photo']))
             ->assertRedirect(route('register'));

@@ -12,14 +12,12 @@ use Illuminate\Support\Facades\Lang;
  * Kintamieji tekstuose: :company, :code, :address – ftdsk.landing.company_* (tik iš aplinkos), :date – sąlygų redakcija
  * ftdsk.billing.terms_version (D-498). Ta pati reikšmė įrašoma pirkėjui (billing_profiles.terms_version), todėl puslapis
  * ir sutikimas visada rodo vieną redakciją.
- *
- * Kol `legal.*` tekstų dar nėra (jie ateina atskiru PR), /salygos rodo beta sąlygas, o kiti puslapiai atsako 404.
  */
 final class LegalController extends Controller
 {
     public function terms(): View
     {
-        return Lang::has('legal.tos') ? $this->document('tos') : $this->betaTerms();
+        return $this->document('tos');
     }
 
     public function dpa(): View
@@ -76,19 +74,6 @@ final class LegalController extends Controller
                 'privacy' => route('legal.privacy'),
                 'subprocessors' => route('legal.subprocessors'),
             ],
-        ]);
-    }
-
-    private function betaTerms(): View
-    {
-        $company = self::companyName();
-        $code = (string) config('ftdsk.landing.company_code');
-
-        return view('legal.beta', [
-            'provider' => $code === ''
-                ? __('ftdsk.beta_terms.provider', ['company' => $company])
-                : __('ftdsk.beta_terms.provider_with_code', ['company' => $company, 'code' => $code]),
-            'reportLink' => '<a class="link" href="'.e(route('report')).'">'.e(__('ftdsk.beta_terms.report_label')).'</a>',
         ]);
     }
 

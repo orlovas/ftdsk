@@ -57,6 +57,8 @@ return [
     'plan' => 'Planas',
     // RU: «условия»
     'terms_link' => '(sąlygos)',
+    // RU: «политика приватности»
+    'privacy_link' => '(privatumo politika)',
     // RU: «У тебя уже оформлена подписка на ftdsk+.»
     'subscribed' => 'Prenumerata ftdsk+ jau aktyvi.',
     // RU: «Оплата ещё не завершена. Подожди несколько минут или попробуй позже.»
