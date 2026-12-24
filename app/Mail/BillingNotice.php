@@ -8,11 +8,11 @@ use Illuminate\Mail\Mailables\Envelope;
 
 /**
  * Laiškas apie ftdsk+ mokėjimą: payment_failed arba renewal (D-292, D-485, D-486). Tik tekstas, be nuorodų ir sekimo; tekstas –
- * juodraštis (Q-055). Data – plan_until UTC diena.
+ * juodraštis (Q-055). Data – plan_until UTC diena, suma – tik pratęsimo laiške.
  */
 final class BillingNotice extends Mailable
 {
-    public function __construct(public readonly string $kind, public readonly string $date) {}
+    public function __construct(public readonly string $kind, public readonly string $date, public readonly string $amount = '') {}
 
     public function envelope(): Envelope
     {
