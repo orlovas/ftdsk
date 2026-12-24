@@ -202,6 +202,20 @@ return [
         'check_every_seconds' => 15,
     ],
 
+    // Galerijos nuorodos paveikslas žinutėse (og:image). Ne processing.variants: daromas
+    // tik viršeliui. Ilgesnės nei max_bytes žinučių programėlės gali nerodyti, todėl kokybė mažinama žingsniais.
+    'share_image' => [
+        'width' => 1200,
+        'height' => 630,
+        'background' => [243, 243, 243],
+        'quality' => 82,
+        'quality_step' => 5,
+        'max_bytes' => 300 * 1024,
+        // Galerija su slaptažodžiu: sumažinama iki shrink_width taškų, ištempiama, suliejama (blur – Gauso sigma)
+        // ir patamsinama (juodos dalis).
+        'locked' => ['shrink_width' => 32, 'blur' => 12.0, 'darken' => 0.55],
+    ],
+
     'albums' => [
         'slug_base_length' => 80,
         'slug_suffix_length' => 6,
