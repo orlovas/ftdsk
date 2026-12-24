@@ -11,8 +11,7 @@ use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * Viršelio kadro redaktorius kabinete (etapas 6.3): ką jis gauna iš serverio ir ką siunčia atgal. Kaip jis
- * veikia naršyklėje – tests/browser/cover.mjs.
+ * Viršelio kadro redaktorius kabinete (etapas 6.3): ką jis gauna iš serverio ir ką siunčia atgal.
  */
 class AlbumCoverEditorTest extends TestCase
 {
