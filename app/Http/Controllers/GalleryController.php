@@ -15,6 +15,7 @@ use App\Services\GuestDownloads;
 use App\Services\LinkPreview;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\CoverFrame;
 use App\Support\DownloadPinScreen;
 use App\Support\FavoritesScreen;
 use App\Support\GalleryLinks;
@@ -63,15 +64,18 @@ class GalleryController extends Controller
 
         $tiles = $this->tiles($album, $photographer, $previews);
         $sorted = Sections::sort($tiles, $album->section_order ?? []);
+        // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
+        // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.
+        $cover = $album->coverAmong($tiles->sortBy('seq')->values());
 
         return $this->guestPage($album, response()->view('gallery.show', [
             'album' => $album,
             'photographer' => $photographer,
             'preview' => $links->of($album, $address),
             'author' => $this->author($album->account),
-            // Pasirinkta fotografo arba pirmoji; tinklelio tvarka nuo to nesikeičia.
-            // Numatytasis viršelis – pirmoji įkelta, kaip albumų sąraše, nuo tvarkos nepriklauso.
-            'cover' => $album->coverAmong($tiles->sortBy('seq')->values()),
+            'cover' => $cover,
+            // Telefono nuotrauka ir kadrai – tik iš tų pačių matomų plytelių.
+            'framing' => $cover === null ? null : CoverFrame::shown($album, $cover, $tiles),
             'tiles' => $sorted,
             'anchors' => Sections::anchors($sorted),
             'zip' => $access->canDownload()

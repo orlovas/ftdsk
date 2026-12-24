@@ -58,7 +58,7 @@ class GalleryCoverFrameTest extends TestCase
     {
         $cover = $this->cover();
 
-        $this->assertStringStartsWith('<header class="cover cover--whole" data-cover-id="'.$this->wide->id.'"  style="background-color: #807a4e">', $cover);
+        $this->assertMatchesRegularExpression('#^<header class="cover cover--whole" data-cover-id="'.$this->wide->id.'"\s+style="background-color: \#807a4e"\s*>#', $cover);
         $this->assertStringNotContainsString('<picture>', $cover);
         $this->assertStringContainsString('cover__down', $cover);
     }
