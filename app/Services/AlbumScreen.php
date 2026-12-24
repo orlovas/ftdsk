@@ -53,6 +53,7 @@ final class AlbumScreen
         return [
             'album' => $album,
             'row' => (int) config('ftdsk.album_screen.row'),
+            'corner' => (int) config('ftdsk.album_screen.corner'),
             'rowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'rowMin' => (int) config('ftdsk.album_screen.row_min'),
             'rowMax' => (int) config('ftdsk.album_screen.row_max'),
