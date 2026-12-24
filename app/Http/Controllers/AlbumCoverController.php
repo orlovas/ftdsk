@@ -14,6 +14,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +31,7 @@ class AlbumCoverController extends Controller
         $tiles = PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'thumb' => $previews->url($photo->variantKey('thumb')),
+            'view' => $previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'style' => $photo->tileStyle(),
@@ -41,12 +44,37 @@ class AlbumCoverController extends Controller
             'album' => $album,
             'tiles' => $tiles,
             'cover' => $cover,
+            'editor' => $cover === null ? null : $this->editor($album, $cover, $tiles),
             'state' => match (true) {
                 $album->cover_photo_id === null => 'default',
                 $album->cover_photo_id === ($cover['id'] ?? null) => 'chosen',
                 default => 'waiting',
             },
         ]);
+    }
+
+    /**
+     * Redaktoriaus pradžia (public/js/cover.js) – tai, ką dabar mato svečias (CoverFrame::shown).
+     *
+     * @param  array<string, mixed>  $cover
+     * @param  Collection<int, covariant array<string, mixed>>  $tiles
+     * @return array<string, mixed>
+     */
+    private function editor(Album $album, array $cover, Collection $tiles): array
+    {
+        $shown = CoverFrame::shown($album, $cover, $tiles);
+
+        return [
+            'photo' => $cover['id'],
+            'phonePhoto' => $shown['phone']['id'] === $cover['id'] ? null : $shown['phone']['id'],
+            'phoneFrame' => $shown['phoneFrame'],
+            'desktopFrame' => $shown['desktopFrame'],
+            'photos' => $tiles->mapWithKeys(fn (array $tile) => [
+                $tile['id'] => Arr::only($tile, ['view', 'width', 'height'])
+                    + ['mode' => CoverFrame::defaultPhoneMode($tile['width'], $tile['height'])],
+            ])->all(),
+            'step' => (int) config('ftdsk.cover.key_step_pixels'),
+        ];
     }
 
     /**
