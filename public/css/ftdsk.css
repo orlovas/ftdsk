@@ -70,6 +70,8 @@
     --line: 1px;
     --line-strong: 2px;
     --cover-small: 48px;
+    /* Albumų sąrašas telefone. */
+    --cover-list: 88px;
     /* Albumo ekranas kabinete (album.css): skyrių kolona, pavadinimas, failų vardai, mažiausias lango aukštis. */
     --album-nav: 232px;
     --album-title: 28px;
@@ -523,6 +525,220 @@ a {
     height: var(--cover-small);
     object-fit: cover;
     background: var(--color-line);
+}
+
+/*
+ * Kabinetas siauriau nei 1000 px: meniu už mygtuko „Meniu“ (be JS – išskleistas po pavadinimu),
+ * albumų sąrašo lentelės eilutė virsta kortele. Plačiame ekrane nieko iš to nematyti.
+ */
+.bar__links {
+    display: contents;
+}
+
+.bar__toggle,
+.table__narrow,
+.table__progress {
+    display: none;
+}
+
+@media (max-width: 999.98px) {
+    /* Atskirai nuo :has: senesnėje naršyklėje be jo atidarytas meniu kitaip atsidurtų už ekrano. */
+    [data-menu] .bar {
+        position: relative;
+    }
+
+    .bar:has(.bar__links) {
+        padding: 0 var(--space-3);
+    }
+
+    .bar:has(.bar__links) .bar__brand {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--space-6);
+    }
+
+    .bar:has(.bar__links) .bar__nav {
+        flex-basis: 100%;
+    }
+
+    .bar__links {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+    }
+
+    .bar__links .link {
+        min-height: var(--control-height);
+        border-bottom: var(--line) solid var(--color-line);
+        text-decoration: none;
+    }
+
+    [data-menu] .bar:has(.bar__links) .bar__nav {
+        flex-basis: auto;
+    }
+
+    [data-menu] .bar__toggle {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    [data-menu] .bar__links {
+        display: none;
+    }
+
+    /* Atidarytas meniu yra vienintelis puslapio turinys: po juo nei slinkti, nei Tab klavišu nueiti nėra kur. */
+    [data-menu][data-menu-open] body > .page,
+    [data-menu][data-menu-open] body > .footer {
+        display: none;
+    }
+
+    [data-menu][data-menu-open] .bar__links {
+        display: flex;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: 0;
+        min-height: calc(100vh - var(--space-6));
+        padding: 0 var(--space-3);
+        border-top: var(--line) solid var(--color-line);
+        background: var(--color-bg);
+    }
+
+    .page--albums {
+        padding: var(--space-3) var(--space-3) var(--space-5);
+    }
+
+    .page--albums .albums__head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .page--albums .albums__head .button {
+        justify-content: center;
+    }
+
+    .table--albums,
+    .table--albums tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    .table--albums thead {
+        display: none;
+    }
+
+    .table--albums tr {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        align-items: center;
+        column-gap: var(--space-2);
+        min-height: calc(var(--cover-list) + 2 * var(--space-3));
+        padding: var(--space-3) 0 var(--space-2) calc(var(--cover-list) + var(--space-3));
+        border-top: var(--line) solid var(--color-line);
+        overflow-wrap: anywhere;
+    }
+
+    /* Eilutės lūžis tarp „skaičius · data“ ir būsenos. */
+    .table--albums tr::before {
+        content: '';
+        order: 4;
+        flex-basis: 100%;
+    }
+
+    .table--albums td {
+        padding: 0;
+        border: 0;
+        font-size: var(--text-small);
+    }
+
+    .table--albums .table__cover {
+        position: absolute;
+        top: var(--space-3);
+        left: 0;
+        width: var(--cover-list);
+    }
+
+    .table--albums .cover-small,
+    .table--albums .cover-placeholder {
+        width: var(--cover-list);
+        min-width: var(--cover-list);
+        height: var(--cover-list);
+    }
+
+    .table--albums .table__name {
+        display: contents;
+    }
+
+    .table--albums .table__title {
+        order: 1;
+        flex-basis: 100%;
+        font-size: var(--text-large);
+        text-decoration: none;
+    }
+
+    /* Palietus bet kurią kortelės vietą atsidaro albumas. */
+    .table--albums .table__title::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+
+    .table--albums .table__count {
+        order: 2;
+        color: var(--color-muted);
+    }
+
+    /* Taškas prie skaičiaus: siaurai datai nusikėlus, eilutė nuo jo neprasideda. */
+    .table--albums .table__count::after {
+        content: '·';
+        margin-left: var(--space-2);
+    }
+
+    .table--albums .table__date {
+        order: 3;
+    }
+
+
+    .table--albums .table__state {
+        order: 5;
+        flex-basis: 100%;
+    }
+
+    .table--albums .table__access {
+        order: 7;
+    }
+
+    .table--albums .table__access .link,
+    .table--albums .table__add {
+        position: relative;
+        z-index: 1;
+    }
+
+    .table--albums .table__add {
+        display: inline-flex;
+        order: 6;
+        margin-right: var(--space-3);
+    }
+
+    .table--albums .table__access .link {
+        min-width: var(--touch-min);
+    }
+
+    .table--albums .table__wide {
+        display: none;
+    }
+
+    .table--albums .table__narrow {
+        display: inline;
+    }
+
+    .table__progress {
+        display: block;
+        width: 100%;
+        margin-top: var(--space-2);
+    }
 }
 
 /* Įkėlimas (D-122): vienas didelis skaičius, plona linija, apimtis dešinėje. */
