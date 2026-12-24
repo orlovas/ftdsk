@@ -93,7 +93,7 @@ final class EmailChangeApplier
         $this->log->record(ActorType::System, null, LoggedAction::EmailChanged, $account, [], $request);
 
         if ($oldEmail !== null && $oldEmail !== $change->new_email) {
-            SendEmailChangedNotice::dispatch($oldEmail)->afterCommit();
+            SendEmailChangedNotice::dispatch($oldEmail, $account->preferredLocale())->afterCommit();
         }
 
         return self::CHANGED;

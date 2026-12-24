@@ -31,15 +31,15 @@ final class SendAlbumBlockedNotice implements ShouldQueue
     public function handle(): void
     {
         $album = Album::query()->with('account')->find($this->albumId);
-        $email = $album?->account->email;
 
-        if ($album === null || $album->blocked_at === null || $email === null) {
+        if ($album === null || $album->blocked_at === null || $album->account->email === null) {
             return;
         }
 
         // Adresas – iš APP_URL (kaip LoginLinkIssuer), ne iš užklausos; subdomenas, kai jos įjungtos (D-318).
         $url = GalleryLinks::shared((string) $album->account->slug, $album->slug);
 
-        Mail::to($email)->send(new AlbumBlocked($album->title, $url, $album->blocked_at, (string) $album->blocked_reason));
+        // Mail::to($account): laiškas eina paskyros kalba (Account::preferredLocale).
+        Mail::to($album->account)->send(new AlbumBlocked($album->title, $url, $album->blocked_at, (string) $album->blocked_reason));
     }
 }

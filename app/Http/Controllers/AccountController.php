@@ -6,6 +6,7 @@ use App\Http\CurrentDevice;
 use App\Models\Account;
 use App\Services\AlbumPublisher;
 use App\Support\AccountEmail;
+use App\Support\Locales;
 use App\Support\PlainText;
 use App\Support\PublicLink;
 use Closure;
@@ -14,6 +15,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
@@ -46,17 +48,22 @@ class AccountController extends Controller
         return redirect()->route('app.albums');
     }
 
-    /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121). */
+    /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121), ir paskyros kalba. */
     public function profile(Request $request): View
     {
         $account = CurrentDevice::of($request)->account;
 
-        return view('app.profile', ['account' => $account, 'hasInvoices' => $account->invoices()->exists()]);
+        return view('app.profile', [
+            'account' => $account,
+            'locale' => Locales::ofAccount($account) ?? Locales::default(),
+            'hasInvoices' => $account->invoices()->exists(),
+        ]);
     }
 
     /**
      * Visi laukeliai neprivalomi, tuščias – NULL. Keičiama tik prisijungusio įrenginio paskyra. Nuorodas tikrina
-     * PublicLink – ta pati taisyklė, pagal kurią jos rodomos svečiams.
+     * PublicLink – ta pati taisyklė, pagal kurią jos rodomos svečiams. Kalba – tik iš Locales sąrašo; neatsiųsta
+     * (senas atidarytas puslapis) nekeičiama. Kabinetas nauja kalba atsidaro jau po šio nukreipimo.
      */
     public function updateProfile(Request $request): RedirectResponse
     {
@@ -69,6 +76,7 @@ class AccountController extends Controller
             'website_url' => PublicLink::withScheme($request->input('website_url')),
             'instagram' => PublicLink::withoutAt($request->input('instagram')),
             'booking_url' => PublicLink::withScheme($request->input('booking_url')),
+            ...$request->only('locale'),
         ];
 
         $validated = Validator::make($input, [
@@ -76,9 +84,10 @@ class AccountController extends Controller
             'website_url' => ['nullable', self::passing(PublicLink::address(...), __('ftdsk.profile.website_invalid'))],
             'instagram' => ['nullable', self::passing(PublicLink::instagramName(...), __('ftdsk.profile.instagram_invalid'))],
             'booking_url' => ['nullable', self::passing(PublicLink::address(...), __('ftdsk.profile.booking_invalid'))],
-        ], ['display_name.*' => $name])->validate();
+            'locale' => ['sometimes', 'required', 'string', Rule::in(Locales::all())],
+        ], ['display_name.*' => $name, 'locale.*' => __('ftdsk.profile.locale_invalid')])->validate();
 
-        CurrentDevice::of($request)->account->fill($validated)->save();
+        CurrentDevice::of($request)->account->forceFill($validated)->save();
 
         return redirect()->route('app.profile')->with('profile_saved', true);
     }
