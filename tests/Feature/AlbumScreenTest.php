@@ -171,7 +171,7 @@ class AlbumScreenTest extends TestCase
         $this->guest('jonas@example.test', [$first], ['submitted_at' => now()]);
 
         $this->screen()->assertOk()
-            ->assertSeeInOrder(['ona@example.test', '2 / 30', __('ftdsk.albums.screen.choosing'), 'jonas@example.test'])
+            ->assertSeeInOrder(['ona@example.test', '>2</span> / 30</span>', __('ftdsk.albums.screen.choosing'), 'jonas@example.test'], false)
             ->assertSee(route('app.albums.photos', ['album' => $this->album->id, 'guest' => $ona->id]))
             ->assertSee(__('guests.submitted', ['when' => DisplayTime::format(now())]))
             ->assertDontSee(__('guests.none'))
@@ -372,6 +372,7 @@ class AlbumScreenTest extends TestCase
             'data-album-files', 'data-album-size', 'data-album-toggle',
             'data-album-notice data-idle', 'data-album-said',
             '<script src="'.asset('js/album-select.js'), 'data-album-grid', 'data-corner="38"', 'data-album-selection', 'data-album-count', 'data-album-clear',
+            'data-album-delete', 'data-album-action', 'data-album-number="total"', 'data-album-cover', 'data-restore-url=', 'data-undo="10"',
         ] as $hook) {
             $this->assertStringContainsString($hook, $html, $hook);
         }

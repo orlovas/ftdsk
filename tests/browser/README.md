@@ -71,4 +71,4 @@ cd tests/browser && npm ci && node grid.mjs
 
 ## Albumo ekranas kabinete
 
-`album.mjs` tikrina tikrus `album.js`, `album.css` ir `ftdsk.css` naršyklėje su CSP antrašte: plytelių dydį, failų vardus ir suskleistą koloną (įsiminimas iki pirmo piešimo, neveikianti saugykla), kopijavimą ir uždraustą iškarpinę, puslapį be JavaScript ir pasirinktą skirtuką telefone; su `album-select.js` – žymėjimą pele ir klaviatūra, 800 plytelių. Žymėjimas atkartoja `app/photos.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node album.mjs`).
+`album.mjs` tikrina tikrus `album.js`, `album.css` ir `ftdsk.css` naršyklėje su CSP antrašte: plytelių dydį, failų vardus ir suskleistą koloną (įsiminimas iki pirmo piešimo, neveikianti saugykla), kopijavimą ir uždraustą iškarpinę, puslapį be JavaScript ir pasirinktą skirtuką telefone; su `album-select.js` – žymėjimą pele ir klaviatūra, trynimą su „Atkurti“, serverio klaidas ir 800 plytelių (serveris netikras). Žymėjimas atkartoja `app/photos.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node album.mjs`).

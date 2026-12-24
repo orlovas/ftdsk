@@ -49,11 +49,11 @@
         <nav class="album__sections" aria-label="{{ __('ftdsk.gallery.sections') }}, {{ __('ftdsk.albums.screen.guests') }}">
             <h2 class="label album__wide">{{ __('ftdsk.gallery.sections') }}</h2>
             <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id]) }}" @if ($current === null && $guest === null) aria-current="page" @endif>
-                <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small">{{ $total }}</span>
+                <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small" data-album-number="total">{{ $total }}</span>
             </a>
             @foreach ($sections as $section)
                 <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id, 'section' => $section['name']]) }}" @if ($section['current']) aria-current="page" @endif>
-                    <span>{{ $section['name'] === '' ? __('ftdsk.albums.screen.no_section') : $section['name'] }}</span> <span class="muted small">{{ $section['count'] }}</span>
+                    <span>{{ $section['name'] === '' ? __('ftdsk.albums.screen.no_section') : $section['name'] }}</span> <span class="muted small" data-album-number="section:{{ $section['name'] }}">{{ $section['count'] }}</span>
                 </a>
             @endforeach
             @if ($sections !== [])
@@ -64,7 +64,7 @@
             @forelse ($guests as $person)
                 <a class="album__section album__guest" href="{{ route('app.albums.photos', ['album' => $album->id, 'guest' => $person['id']]) }}" @if ($person['current']) aria-current="page" @endif>
                     <span class="album__email">{{ $person['email'] }}</span>
-                    <span class="muted small">{{ $person['limit'] === null ? $person['count'] : $person['count'].' / '.$person['limit'] }}</span>
+                    <span class="muted small"><span data-album-number="guest:{{ $person['id'] }}">{{ $person['count'] }}</span>@if ($person['limit'] !== null) / {{ $person['limit'] }}@endif</span>
                     <span class="muted small album__wide album__state">{{ $person['submitted'] === null ? __('ftdsk.albums.screen.choosing') : __('guests.submitted', ['when' => $person['submitted']]) }}</span>
                 </a>
             @empty
@@ -78,6 +78,7 @@
             {{-- Pažymėjus juosta uždengia įrankių eilutę: tinklelis nepajuda. --}}
             <div class="album__tools album__selection" data-album-selection data-count="{{ __('ftdsk.albums.screen.selected') }}" hidden>
                 <span class="album__heading" data-album-count role="status"></span>
+                <button class="link link--button" type="button" data-album-delete>{{ __('ftdsk.albums.screen.delete') }}</button>
                 <button class="link link--button album__clear" type="button" data-album-clear>{{ __('ftdsk.albums.screen.clear') }}</button>
             </div>
             @if ($total > 0)
@@ -118,7 +119,9 @@
                         default => __('ftdsk.albums.screen.guest_empty'),
                     } }}</p>
                 @else
-                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid data-corner="{{ $corner }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
+                    <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid data-corner="{{ $corner }}" data-guest="{{ $guest?->id }}"
+                        data-restore-url="{{ route('app.albums.trash.restore', ['album' => $album->id]) }}" data-undo="{{ $undoSeconds }}" data-failed="{{ __('guests.failed') }}"
+                        data-deleted="{{ __('ftdsk.albums.photos.deleted') }}" data-restore="{{ __('ftdsk.albums.trash.restore') }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
                         @foreach ($groups as $group)
                             @if ($group['name'] !== '')
@@ -186,7 +189,7 @@
                 </div>
                 <div class="album__row">
                     <dt class="muted small">{{ __('ftdsk.albums.column.cover') }}</dt>
-                    <dd class="album__cover">
+                    <dd class="album__cover" data-album-cover>
                         @if ($cover !== null)
                             <img src="{{ $cover['thumb'] }}" alt="">
                             <span class="small">{{ $cover['name'] }}</span>
@@ -222,6 +225,7 @@
     {{-- Visada puslapyje (tik nematomas): kitaip ekrano skaitytuvas naujo pranešimo nepaskelbtų. --}}
     <div class="album__notice" role="status" data-album-notice data-idle data-seconds="{{ $noticeSeconds }}" data-manual="{{ __('ftdsk.share.copying.copy_manually') }}">
         <span data-album-said></span>
+        <button class="link link--button" type="button" data-album-action hidden></button>
         <textarea class="field stack__field stack__field--text" rows="4" readonly aria-label="{{ __('ftdsk.share.copy_text') }}" hidden></textarea>
     </div>
 @endsection

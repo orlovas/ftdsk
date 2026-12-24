@@ -1,7 +1,9 @@
 /*
- * ftdsk: nuotraukų žymėjimas pele ir klaviatūra fotografo albumo ekrane (kompiuteryje).
+ * ftdsk: nuotraukų žymėjimas fotografo albumo ekrane ir veiksmai su pažymėtomis (kompiuteryje).
  *
- * Pažymėjimas – tie patys formos varneliai photos[], todėl trynimo forma apačioje veikia ir su šiuo failu, ir be jo.
+ * Pažymėjimas – tie patys formos varneliai photos[]: be šio failo (ir telefone) veikia įprasta forma su patvirtinimu.
+ * Trinama be klausimo, bet 10 sekundžių galima atkurti. Skaičius (skyrių, svečių) ir viršelį po veiksmo atsiunčia
+ * serveris; skyrių antraštėse tinklelyje – kiek plytelių po jomis.
  */
 (function () {
     'use strict';
@@ -21,6 +23,7 @@
 
         var corner = Number(form.dataset.corner); // kampas, kuris prideda ir nuima (config/ftdsk.php)
         var anchor = null;
+        var busy = false;
 
         document.documentElement.setAttribute('data-album-select', '');
 
@@ -37,6 +40,7 @@
             // Telefone varneliai lieka formai su patvirtinimu – juostos ten nėra.
             bar.hidden = !mouse() || count === 0;
             bar.querySelector('[data-album-count]').textContent = bar.dataset.count.replace(':count', count);
+            bar.querySelectorAll('button').forEach(function (button) { button.disabled = busy; });
         }
 
         function only(box) {
@@ -121,21 +125,32 @@
             return best;
         }
 
+        // Ne lotyniškoje klaviatūroje key yra kita raidė – tada žiūrima, kuris klavišas paspaustas.
+        function letter(event) {
+            return /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : event.code.replace('Key', '').toLowerCase();
+        }
+
+        // Cmd/Ctrl+Z – tas pats „Atkurti“: iki mygtuko klaviatūra praktiškai nenueitų.
+        document.addEventListener('keydown', function (event) {
+            if (!mouse() || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || letter(event) !== 'z') return;
+            if (event.target !== document.body && !form.contains(event.target)) return;
+            if (window.ftdskAlbumUndo()) event.preventDefault();
+        });
+
         form.addEventListener('keydown', function (event) {
             var box = event.target;
             if (!mouse() || box.name !== 'photos[]' || document.querySelector('dialog[open]')) return;
 
             var command = event.metaKey || event.ctrlKey;
-            // Ne lotyniškoje klaviatūroje key yra kita raidė – tada žiūrima, kuris klavišas paspaustas.
-            var letter = /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : event.code.replace('Key', '').toLowerCase();
-
-            if (command && letter === 'a') {
+            if (command && letter(event) === 'a') {
                 boxes().forEach(function (other) { other.checked = true; });
             } else if (event.key === 'Enter') {
                 box.checked = !box.checked;
                 anchor = box;
             } else if (event.key === 'Escape') {
                 boxes().forEach(function (other) { other.checked = false; });
+            } else if (event.key === 'Delete' || event.key === 'Backspace') {
+                remove();
             } else if (/^Arrow/.test(event.key) && !command && !event.altKey && !event.shiftKey) {
                 // Su klavišais-modifikatoriais rodyklės lieka naršyklei (atgal, slinkimas).
                 var next = neighbour(box, event.key);
@@ -160,5 +175,155 @@
             // Mygtukas dingo kartu su juosta: klaviatūra tęsia tinklelyje.
             if (first) first.focus({ preventScroll: true });
         });
+        bar.querySelector('[data-album-delete]').addEventListener('click', remove);
+
+        // Užklausa JSON kūnu: forma su tūkstančiais laukų atsiremtų į PHP max_input_vars.
+        function send(url, data) {
+            return window.fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                },
+                body: JSON.stringify(data),
+            }).then(function (response) {
+                if (response.status === 401 || response.status === 419) {
+                    window.location.reload(); // įrenginys atšauktas ar sesija pasibaigė
+
+                    return new Promise(function () {});
+                }
+
+                return response.json().catch(function () { return {}; }).then(function (body) {
+                    if (!response.ok) {
+                        // 409 – vienintelis atsakymas, kurio tekstą verta parodyti (nėra vietos).
+                        throw new Error(response.status === 409 && body.message ? body.message : form.dataset.failed);
+                    }
+
+                    return body;
+                });
+            });
+        }
+
+        function reason(error) {
+            return error instanceof TypeError ? form.dataset.failed : error.message;
+        }
+
+        // Serveris pakeitė ne tiek, kiek prašyta: ekraną nupiešia jis. Be filtro – tuščio skyriaus puslapio nėra.
+        function redraw() {
+            window.location.assign(window.location.pathname);
+        }
+
+        function remove() {
+            var picked = chosen();
+            if (busy || picked.length === 0) return;
+
+            var ids = picked.map(function (box) { return box.value; });
+            var from = document.activeElement;
+            busy = true;
+            show();
+
+            send(form.action, { photos: ids, confirm: 1 }).then(function (body) {
+                if (body.deleted !== ids.length) return redraw();
+
+                var at = boxes().indexOf(picked[0]);
+                var removed = picked.map(function (box) {
+                    var item = box.closest('.grid__item');
+                    var place = { item: item, list: item.parentNode, next: item.nextSibling };
+                    box.checked = false;
+                    item.remove();
+
+                    return place;
+                });
+                busy = false;
+                numbers(body);
+                show();
+                // Klaviatūra tęsia nuo tos pačios vietos.
+                var left = boxes();
+                if (left.length) left[Math.min(at, left.length - 1)].focus();
+
+                undo(form.dataset.deleted.replace(':count', ids.length), ids, removed);
+            }, function (error) {
+                busy = false;
+                show();
+                // Mygtukas buvo išjungtas, todėl neteko fokuso.
+                if (from) from.focus({ preventScroll: true });
+                window.ftdskAlbumNotice(reason(error));
+            });
+        }
+
+        function undo(text, ids, removed) {
+            window.ftdskAlbumNotice(text, {
+                seconds: Number(form.dataset.undo),
+                action: form.dataset.restore,
+                run: function () {
+                    if (busy) return false; // dar trinama: pasiūlymas lieka
+                    restore(ids, removed);
+                },
+                // Nebėra ką rodyti: tuščio albumo ar skyriaus ekraną nupiešia serveris.
+                gone: function () { if (boxes().length === 0) redraw(); },
+            });
+        }
+
+        function restore(ids, removed) {
+            busy = true;
+            show();
+
+            send(form.dataset.restoreUrl, { photos: ids }).then(function (body) {
+                if (body.restored !== ids.length) return redraw();
+
+                // Atvirkščia tvarka: kiekvieno kaimynas „po manęs“ jau grįžęs į vietą.
+                removed.slice().reverse().forEach(function (place) {
+                    // Kaimyną galėjo jau išimti kitas trynimas.
+                    place.list.insertBefore(place.item, place.next && place.next.parentNode === place.list ? place.next : null);
+                });
+                busy = false;
+                numbers(body);
+                show();
+                removed[0].item.querySelector('input').focus();
+            }, function (error) {
+                busy = false;
+                show();
+                // Nepavyko: klaidos tekstas ir tas pats „Atkurti“ dar kartą.
+                undo(reason(error), ids, removed);
+            });
+        }
+
+        // Skaičius duoda serveris; skyriaus antraštėje – kiek plytelių po ja (svečio atrankoje tai tik jo dalis).
+        function numbers(body) {
+            document.querySelectorAll('[data-album-number]').forEach(function (element) {
+                var key = element.dataset.albumNumber;
+                var guest = key.indexOf('guest:') === 0 && body.guests[key.slice(6)];
+
+                if (key === 'total') element.textContent = body.total;
+                else if (key.indexOf('section:') === 0) element.textContent = body.sections[key.slice(8)] || 0;
+                else element.textContent = guest ? guest.count : 0;
+            });
+
+            var names = document.getElementById('album-file-names');
+            if (names) names.textContent = (body.guests[form.dataset.guest] || { names: '' }).names;
+
+            form.querySelectorAll('ul.grid').forEach(function (list) {
+                var heading = list.previousElementSibling;
+                var empty = list.children.length === 0;
+                list.hidden = empty;
+
+                if (heading && heading.matches('.album__group')) {
+                    heading.hidden = empty;
+                    heading.querySelector('span').textContent = list.children.length;
+                }
+            });
+
+            var cover = document.querySelector('[data-album-cover] img');
+            if (cover) {
+                var name = cover.nextElementSibling;
+                cover.hidden = name.hidden = !body.cover;
+                if (body.cover) {
+                    cover.src = body.cover.thumb;
+                    name.textContent = body.cover.name;
+                }
+            }
+        }
     });
 })();

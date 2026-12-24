@@ -56,6 +56,7 @@ final class AlbumScreen
             'corner' => (int) config('ftdsk.album_screen.corner'),
             'rowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'rowMin' => (int) config('ftdsk.album_screen.row_min'),
+            'undoSeconds' => (int) config('ftdsk.album_screen.undo_seconds'),
             'rowMax' => (int) config('ftdsk.album_screen.row_max'),
             'noticeSeconds' => (int) config('ftdsk.album_screen.notice_seconds'),
             'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
@@ -95,6 +96,23 @@ final class AlbumScreen
                 ->groupBy('section')
                 ->map(fn (Collection $group, int|string $name) => ['name' => (string) $name, 'tiles' => $group->values()->all()])
                 ->values()->all(),
+        ];
+    }
+
+    /**
+     * Ekrano skaičiai po veiksmo be perkrovimo (trynimas, atkūrimas): skaičiuoja serveris, naršyklė tik įrašo.
+     *
+     * @return array{total: int, sections: array<string, int>, guests: array<string, array{names: string, count: int, deleted: int}>, cover: array{name: string, thumb: string}|null}
+     */
+    public function numbers(Album $album): array
+    {
+        $names = $album->visiblePhotos()->pluck('original_name');
+
+        return [
+            'total' => $names->count(),
+            'sections' => $names->countBy(fn (string $name) => Sections::of($name))->all(),
+            'guests' => MarkedPhotos::byGuest($album),
+            'cover' => $this->cover($album),
         ];
     }
 
