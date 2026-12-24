@@ -645,6 +645,18 @@ return [
             'web_unavailable' => 'Šiam pasirinkimui web dydžio nėra. Parinktas originalas.', // RU: Для этого выбора нет web-размера. Выбран оригинал.
             'empty' => 'Čia nėra nuotraukų atsisiųsti.', // RU: Здесь нет фото для скачивания.
             'expired' => 'Puslapis paseno. Atnaujink jį.', // RU: Страница устарела. Обнови её.
+            'zip_prepare' => 'Atsisiųsti ZIP', // RU: Скачать ZIP
+            'zip_save' => 'Išsaugoti ZIP', // RU: Сохранить ZIP
+            'zip_ready_note' => 'Pasirink, kur išsaugoti ZIP failą.', // RU: Выбери, куда сохранить ZIP-файл.
+            'zip_part' => 'ZIP :number iš :count', // RU: ZIP :number из :count
+            'zip_parts' => ':count ZIP dal.', // RU: :count ч. ZIP
+            'zip_part_note' => 'Archyvas padalytas į :count dal., kad naršyklė galėtų jį išsaugoti.', // RU: Архив разбит на :count ч., чтобы браузер смог его сохранить.
+            'zip_part_saved' => 'ZIP :number iš :count pradėtas siųsti.', // RU: ZIP :number из :count начал скачиваться.
+            'zip_saved' => 'ZIP išsaugotas (:size).', // RU: ZIP сохранён (:size).
+            'zip_parts_done' => 'Visos ZIP dalys paruoštos.', // RU: Все части ZIP готовы.
+            'zip_retry' => 'Pakartoti ZIP', // RU: Повторить ZIP
+            'zip_retry_part' => 'Pakartoti ZIP :number iš :count', // RU: Повторить ZIP :number из :count
+            'zip_failed' => 'Nepavyko sukurti ZIP. Bandyk dar kartą.', // RU: Не удалось создать ZIP. Попробуй ещё раз.
         ],
     ],
 

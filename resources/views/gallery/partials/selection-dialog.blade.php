@@ -34,6 +34,8 @@
             'original' => App\Support\GalleryLinks::route('gallery.photo.download', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => '__PHOTO__']),
             'web' => App\Support\GalleryLinks::route('gallery.photo.web', ['photographer' => $photographer, 'gallery' => $album->slug, 'photo' => '__PHOTO__']),
         ],
+        'zipModuleUrl' => asset('js/vendor/client-zip.js'),
+        'archiveName' => $album->slug,
         'webPx' => (int) config('ftdsk.processing.variants.web.size'),
         'shareLockMs' => (int) config('ftdsk.download.share_lock_ms'),
         'locale' => app()->getLocale(),
@@ -77,4 +79,5 @@
     </div>
 </dialog>
 <script type="application/json" id="selection-config">@json($selectionConfig)</script>
+<script src="{{ asset('js/selection-zip.js') }}" defer></script>
 <script src="{{ asset('js/selection.js') }}" defer></script>

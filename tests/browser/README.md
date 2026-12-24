@@ -80,3 +80,5 @@ cd tests/browser && npm ci && node grid.mjs
 ## Pažymėtų ir skyriaus atsisiuntimas telefone
 
 `selection.mjs` tikrina tikrus `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: dalis po 20 ir 200 MB ribą, meniu atšaukimą (`AbortError`), `429 Retry-After`, PIN ir el. pašto langų pratęsimą, HEIC praleidimą, web nukreipimą, dalies kartojimą po klaidos ir užklausų nutraukimą uždarius langą. Paleidžiama atskirai (`CHROME=/kelias/iki/chrome node selection.mjs`).
+
+`selection-zip.mjs` tikrina tikrus `selection-zip.js`, `vendor/client-zip.js`, `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: srautą per `showSaveFilePicker` (nesuspaustą ZIP, dublikatų pervardijimą, atšaukimą), atsarginį dalijimą po ~500 MB su dalies kartojimu, `429 Retry-After`, PIN ir el. pašto pratęsimą bei užklausos nutraukimą uždarius langą. Paleidžiama atskirai (`CHROME=/kelias/iki/chrome node selection-zip.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
