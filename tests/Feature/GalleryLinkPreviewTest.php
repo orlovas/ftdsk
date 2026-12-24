@@ -90,8 +90,14 @@ class GalleryLinkPreviewTest extends TestCase
 
         $meta = $this->meta($this->get($this->urlOf($this->album), ['Accept-Language' => 'lt'])->assertOk());
 
-        $this->assertSame('Photographer: Jonas Fotografas', $meta['og:description']);
         $this->assertSame($this->urlOfImage('share-locked-en'), $meta['og:image']);
+        // Vardas – tik įvedus slaptažodį; laukelio puslapis jo nerodo.
+        $this->assertArrayNotHasKey('og:description', $meta);
+
+        $this->post($this->urlOf($this->album), ['password' => 'slaptas'])->assertRedirect();
+        $meta = $this->meta($this->get($this->urlOf($this->album), ['Accept-Language' => 'lt'])->assertOk());
+
+        $this->assertSame('Photographer: Jonas Fotografas', $meta['og:description']);
     }
 
     public function test_the_password_page_has_only_the_locked_image_among_preview_addresses(): void

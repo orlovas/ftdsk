@@ -4,6 +4,10 @@
 {{-- viewport-fit: be jo env(safe-area-inset-bottom) visada 0 ir apatinė juosta atsidurtų po telefono brūkšniu. --}}
 @section('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
+@section('head')
+    @include('gallery.partials.link-preview')
+@endsection
+
 @section('content')
     @if ($cover === null)
         @php

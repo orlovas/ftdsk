@@ -42,7 +42,7 @@ final class ShareImages
      */
     public function missing(Album $album, Photo $cover): array
     {
-        $needed = [self::OPEN, self::lockedVariant($this->localeOf($album))];
+        $needed = [self::OPEN, self::lockedVariant(self::localeOf($album))];
 
         return array_values(array_diff($needed, $cover->previews->pluck('variant')->all()));
     }
@@ -63,7 +63,7 @@ final class ShareImages
         $view = $this->view($cover);
 
         foreach ($missing as $variant) {
-            $label = $variant === self::OPEN ? null : resource_path('share/locked-'.$this->localeOf($album).'.png');
+            $label = $variant === self::OPEN ? null : resource_path('share/locked-'.self::localeOf($album).'.png');
             $rendered = new RenderedPreview($variant, $this->renderer->render($view, $label), 'jpg', 'image/jpeg');
 
             foreach ($this->writer->store($cover, [$rendered]) as $stored) {
@@ -72,7 +72,8 @@ final class ShareImages
         }
     }
 
-    private function localeOf(Album $album): string
+    /** Kalba, kuria paveikslas ir kortelė: paskyros, nepasirinkta – numatytoji. */
+    public static function localeOf(Album $album): string
     {
         return Locales::ofAccount($album->account) ?? Locales::default();
     }
