@@ -2,13 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendAlbumBlockedNotice;
+use App\Jobs\SendEmailChangedNotice;
+use App\Mail\AlbumBlocked;
+use App\Mail\EmailChanged;
+use App\Mail\EmailChangeLink;
 use App\Mail\LoginLink;
 use App\Models\Account;
+use App\Models\Album;
+use App\Services\EmailChangeIssuer;
 use App\Services\LoginLinkIssuer;
 use App\Support\Locales;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -77,6 +85,31 @@ class ProfileLocaleTest extends TestCase
         app(LoginLinkIssuer::class)->send('jonas@example.com');
 
         Mail::assertSent(LoginLink::class, fn (LoginLink $mail): bool => $mail->hasTo('jonas@example.com') && $mail->locale === $this->other);
+    }
+
+    public function test_letters_that_do_not_go_through_the_account_address_follow_the_choice_too(): void
+    {
+        Mail::fake();
+        $this->account->forceFill(['email' => 'senas@example.com', 'slug' => 'jonas'])->save();
+        $this->save(['locale' => $this->other])->assertSessionHasNoErrors();
+
+        $album = Album::query()->create(['account_id' => $this->account->id, 'slug' => 'vestuves-bcdfgh', 'title' => 'Vestuvės']);
+        $album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'x'])->save();
+        (new SendAlbumBlockedNotice($album->id))->handle();
+        Mail::assertSent(AlbumBlocked::class, fn (AlbumBlocked $mail): bool => $mail->hasTo('senas@example.com') && $mail->locale === $this->other);
+
+        $url = '';
+        app(EmailChangeIssuer::class)->send($this->account->id, 'naujas@example.com');
+        Mail::assertSent(EmailChangeLink::class, function (EmailChangeLink $mail) use (&$url): bool {
+            $url = $mail->url;
+
+            return $mail->hasTo('naujas@example.com') && $mail->locale === $this->other;
+        });
+
+        // Eilė testuose netikra (TestCase): pastatytą užduotį vykdo pats testas.
+        $this->asNewBrowser()->post($url)->assertOk();
+        Queue::pushed(SendEmailChangedNotice::class)->sole()->handle();
+        Mail::assertSent(EmailChanged::class, fn (EmailChanged $mail): bool => $mail->hasTo('senas@example.com') && $mail->locale === $this->other);
     }
 
     /**

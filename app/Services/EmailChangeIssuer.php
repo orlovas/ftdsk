@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\EmailChangeLink;
+use App\Models\Account;
 use App\Models\EmailChangeRequest;
 use App\Support\SecretToken;
 use Illuminate\Support\Carbon;
@@ -42,6 +43,9 @@ final class EmailChangeIssuer
         // Adresas – iš APP_URL, ne iš užklausos (kaip LoginLinkIssuer).
         $url = rtrim((string) config('app.url'), '/').route('email-change.show', ['token' => $token], false);
 
-        Mail::to($newEmail)->send(new EmailChangeLink($url, $hours));
+        // Naujas adresas dar ne paskyros, todėl kalba nurodoma atskirai.
+        $locale = Account::query()->find($accountId)?->preferredLocale();
+
+        Mail::to($newEmail)->locale($locale)->send(new EmailChangeLink($url, $hours));
     }
 }

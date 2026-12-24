@@ -10,7 +10,8 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Pranešimas senam adresui, kad paskyros el. paštas pakeistas (D-208). Be nuorodų ir be naujo adreso.
+ * Pranešimas senam adresui, kad paskyros el. paštas pakeistas (D-208). Be nuorodų ir be naujo adreso. Senas adresas
+ * paskyrai nebepriklauso, todėl jos kalba perduodama kartu; null – numatytoji.
  */
 final class SendEmailChangedNotice implements ShouldQueue
 {
@@ -20,13 +21,15 @@ final class SendEmailChangedNotice implements ShouldQueue
 
     public int $backoff = 60;
 
-    public function __construct(public readonly string $oldEmail)
-    {
+    public function __construct(
+        public readonly string $oldEmail,
+        public readonly ?string $locale = null,
+    ) {
         $this->onQueue((string) config('ftdsk.login.mail_queue'));
     }
 
     public function handle(): void
     {
-        Mail::to($this->oldEmail)->send(new EmailChanged);
+        Mail::to($this->oldEmail)->locale($this->locale)->send(new EmailChanged);
     }
 }
