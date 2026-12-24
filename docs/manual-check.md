@@ -187,6 +187,16 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
    Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
 5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.
 
+## Скачивание избранного и раздела: CORS `GET` (OVH и Bunny)
+
+Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для домена `https://ftd.sk` (и поддоменов `https://*.ftd.sk`, если включены поддомены). Панели Bunny и OVH настраивает Sergej.
+
+1. **OVH Object Storage** — проверить CORS `GET` (в ответе должен быть `access-control-allow-origin: https://ftd.sk` или `*`, и `GET` в `access-control-allow-methods`):
+   `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: GET" | head -12`
+2. **Bunny Pull Zone** — проверить заголовок `access-control-allow-origin` на реальном превью `web` (в панели Bunny должна быть включена опция CORS для расширений `jpg` / заголовка `Access-Control-Allow-Origin`):
+   `curl -s -I "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin"`
+3. **Проверка на iPhone (Safari)**: открыть галерею с ≥ 25 фото, отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» → дождаться прогресса → «Išsaugoti 1–20» → сохранить в Фото → повторить для `21–25`. Проверить и `original`, и `web`.
+
 ## Избранное и «выберите N»
 
 Подготовка для этого и следующих разделов: `make invite ARGS="--slug=v1foto --plan=plus"`, открыть ссылку, указать `v1foto@example.com`, загрузить папку с двумя подпапками, всего 6–8 фото, дождаться публикации.

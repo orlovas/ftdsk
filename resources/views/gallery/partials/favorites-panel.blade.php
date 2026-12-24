@@ -6,6 +6,9 @@
         <span class="picks__progress" id="favorites-progress" hidden></span>
         <span class="favorites__counter" id="favorites-counter"></span>
         <button class="link link--button" type="button" id="favorites-filter" hidden></button>
+        @if (($zip ?? null) !== null)
+            <button class="button button--outline picks__submit" type="button" id="favorites-download" data-selection-open data-selection-scope="favorites" hidden>{{ __('guests.gallery.download') }}</button>
+        @endif
         <button class="button button--outline picks__submit" type="button" id="favorites-submit" hidden>{{ __('guests.gallery.submit') }}</button>
     </div>
     <div class="picks__row picks__row--done" id="favorites-done" hidden>

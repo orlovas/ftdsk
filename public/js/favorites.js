@@ -208,6 +208,9 @@
         if (el.submitOpen) el.submitOpen.hidden = !list || locked;
         if ((!list || locked) && el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
+        document.dispatchEvent(new window.CustomEvent('ftdsk:favorites-change', {
+            detail: { marks: state && Array.isArray(state.marks) ? state.marks.slice() : [], count: count, hasList: !!list, locked: locked },
+        }));
     }
 
     // count – null, kai serverio skaičiumi pasikliauti negalima: tada pridedamas pokytis.

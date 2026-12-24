@@ -95,7 +95,12 @@
                 @if ((string) $name !== '')
                     <div @class(['gallery__section-head', 'gallery__section-head--first' => $loop->first])>
                         <h2 class="gallery__section display-font" id="{{ $anchors[$name] }}">{{ $name }}</h2>
-                        <button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
+                        <div class="gallery__section-actions">
+                            @if ($zip !== null)
+                                <button class="link link--button gallery__section-play" type="button" data-selection-open data-selection-scope="section" data-selection-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.selection.open') }}</button>
+                            @endif
+                            <button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
+                        </div>
                     </div>
                 @endif
                 <ul class="grid" data-section="{{ (string) $name }}">
@@ -191,5 +196,8 @@
         @isset($pin)
             @include('gallery.partials.pin-dialog', ['photoNumber' => null])
         @endisset
+        @if ($zip !== null)
+            @include('gallery.partials.selection-dialog')
+        @endif
     @endif
 @endsection

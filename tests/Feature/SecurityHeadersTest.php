@@ -99,7 +99,7 @@ class SecurityHeadersTest extends TestCase
         $directives = $this->directivesOf($this->get('/'));
 
         $this->assertSame("'self' data: https://ftdsk.b-cdn.net", $directives['img-src']);
-        $this->assertSame("'self' https://s3.waw.io.cloud.ovh.net", $directives['connect-src']);
+        $this->assertSame("'self' https://s3.waw.io.cloud.ovh.net https://ftdsk.b-cdn.net", $directives['connect-src']);
 
         // form-action – vienintelė vieta su fiksuotu svetimu adresu: Stripe Checkout (D-484); jis nuo konfigūracijos nepriklauso.
         $this->assertSame("'self' https://checkout.stripe.com", $directives['form-action']);

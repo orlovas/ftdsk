@@ -76,3 +76,7 @@ cd tests/browser && npm ci && node grid.mjs
 ## Kabineto meniu ir albumų sąrašas telefone
 
 `menu.mjs` tikrina tikrus `menu.js` ir `ftdsk.css` naršyklėje su CSP antrašte: meniu mygtuką ir Esc, puslapį be JavaScript, lentelę kompiuteryje ir korteles 320–999 px ekrane. Žymėjimas atkartoja `app/_nav.blade.php` ir `app/albums.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node menu.mjs`).
+
+## Pažymėtų ir skyriaus atsisiuntimas telefone
+
+`selection.mjs` tikrina tikrus `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: dalis po 20 ir 200 MB ribą, meniu atšaukimą (`AbortError`), `429 Retry-After`, PIN ir el. pašto langų pratęsimą, HEIC praleidimą, web nukreipimą, dalies kartojimą po klaidos ir užklausų nutraukimą uždarius langą. Paleidžiama atskirai (`CHROME=/kelias/iki/chrome node selection.mjs`).

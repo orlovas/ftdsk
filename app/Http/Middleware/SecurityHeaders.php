@@ -36,14 +36,16 @@ final class SecurityHeaders
      */
     private function policy(): string
     {
+        $bunny = $this->origin(config('ftdsk.previews.bunny.public_url'));
         $directives = [
             'default-src' => ["'self'"],
             'script-src' => ["'self'"],
             'style-src-elem' => ["'self'"],
             'style-src-attr' => ["'unsafe-inline'"],
-            'img-src' => ["'self'", 'data:', $this->origin(config('ftdsk.previews.bunny.public_url'))],
+            'img-src' => ["'self'", 'data:', $bunny],
             // Saugyklos adresą naršyklei duoda S3OriginalStore: viešasis, o jei jo nėra – tas pats, kuriuo kreipiasi programa.
-            'connect-src' => ["'self'", $this->origin(config('ftdsk.originals.public_endpoint') ?: config('ftdsk.originals.endpoint'))],
+            // Bunny – web dydžio failams (302 nukreipimas iš /{photo}/web, D-442, D-361).
+            'connect-src' => ["'self'", $this->origin(config('ftdsk.originals.public_endpoint') ?: config('ftdsk.originals.endpoint')), $bunny],
             'font-src' => ["'self'"],
             'frame-ancestors' => ["'self'"],
             // Mokėjimo forma siunčiama mūsų serveriui, o jis nukreipia į Stripe Checkout (D-484): naršyklė tokį nukreipimą po formos tikrina.

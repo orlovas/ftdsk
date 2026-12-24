@@ -20,7 +20,7 @@
         pin: { box: $('pin-code'), input: $('pin-input'), error: $('pin-error') },
         email: { box: $('pin-email'), input: $('pin-email-input'), error: $('pin-email-error') },
     };
-    var needsEmail = config.email, state = 'ask', target = null, file = null, busy = false, aborter = null;
+    var needsEmail = config.email, state = 'ask', target = null, afterAccepted = null, afterCancel = null, file = null, busy = false, aborter = null;
     // Kiekvienas lango atidarymas gauna numerį: pavėlavę senų užklausų atsakymai nieko nebekeičia.
     var turn = 0;
 
@@ -60,16 +60,26 @@
         ({ ask: el.pin.input, email: el.email.input, preparing: el.title }[next] || el.primary).focus();
     }
 
-    function open(link) {
+    function openDialog(link, callback, onCancel) {
         if (dialog.open) return;
         turn += 1;
         target = link;
+        afterAccepted = callback;
+        afterCancel = onCancel || null;
         file = null;
         busy = false;
         needsEmail = needsEmail && !favorites.hasGuest();
         el.pin.input.value = '';
         dialog.showModal();
         show('ask');
+    }
+
+    function open(link) {
+        openDialog(link, null, null);
+    }
+
+    function require(callback, onCancel) {
+        openDialog(null, callback, onCancel);
     }
 
     function go() {
@@ -85,6 +95,14 @@
     }
 
     function proceed() {
+        if (afterAccepted) {
+            var callback = afterAccepted;
+            afterAccepted = afterCancel = null;
+            dialog.close();
+            callback();
+            return;
+        }
+
         var photo = window.ftdskPhoto;
 
         if (!photo || target !== photo.link || !photo.supported()) return go();
@@ -194,9 +212,11 @@
     dialog.addEventListener('close', function () {
         turn += 1;
         if (aborter) aborter.abort();
-        aborter = file = null;
+        var cancelled = afterCancel;
+        aborter = file = afterAccepted = afterCancel = null;
         el.pin.input.value = '';
-        if (target && target.isConnected) target.focus();
+        if (cancelled) cancelled();
+        else if (target && target.isConnected) target.focus();
     });
 
     // Prieš photo.js: su PIN pažymėtą nuorodą pirma atidaro langas. Naujas skirtukas ir pan. – įprasta nuoroda, t. y. PIN puslapis.
@@ -209,5 +229,5 @@
     }, true);
 
     // viewer.js: nuotrauka pasikeitė be puslapio perkrovimo.
-    window.ftdskPin = { open: open, photo: function (text) { texts.photo = text; } };
+    window.ftdskPin = { open: open, require: require, photo: function (text) { texts.photo = text; } };
 })();

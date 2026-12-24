@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AccessMode;
+use App\Http\GuestLocale;
+use App\Models\Photo;
+use App\Models\Preview;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\Support\GalleryFixtures;
+use Tests\TestCase;
+
+/**
+ * Atrinktų nuotraukų ir skyriaus atsisiuntimo sąsaja (selection-phone, D-442, D-446, D-447):
+ * be JS mygtukai ir langas paslėpti, laikinas slaptažodis mygtukų negauna, web matomas tik kai jį turi visos skyriaus nuotraukos.
+ */
+class GallerySelectionUiTest extends TestCase
+{
+    use GalleryFixtures;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpGallery();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownGallery();
+
+        parent::tearDown();
+    }
+
+    public function test_open_gallery_renders_hidden_controls_and_config_with_web_info(): void
+    {
+        $withWeb = $this->ready('Ceremonija/a.jpg');
+        $withoutWeb = $this->ready('Portretai/b.jpg');
+        $this->withWebSize($withWeb, 250);
+
+        $html = (string) $this->get($this->urlOf($this->album))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/id="favorites-download"[^>]*hidden/', $html);
+        $this->assertMatchesRegularExpression('/button--outline[^>]*id="favorites-download"/', $html);
+        $this->assertMatchesRegularExpression('/data-selection-scope="section"[^>]*data-selection-section="Ceremonija"[^>]*hidden/', $html);
+        $this->assertStringContainsString('id="selection-dialog"', $html);
+        $this->assertStringContainsString('js/selection.js', $html);
+
+        preg_match('#<script type="application/json" id="selection-config">(.*?)</script>#s', $html, $found);
+        $config = json_decode($found[1], true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame([$withoutWeb->id], $config['missingWeb']);
+        $this->assertTrue($config['sections']['Ceremonija']['allWeb']);
+        $this->assertSame(250, $config['sections']['Ceremonija']['webBytes']);
+        $this->assertFalse($config['sections']['Portretai']['allWeb']);
+        $this->assertSame(route('gallery.selection', ['photographer' => 'jonas', 'gallery' => $this->album->slug]), $config['urls']['manifest']);
+    }
+
+    public function test_temporary_password_gallery_has_no_selection_buttons_or_dialog(): void
+    {
+        $this->ready('Ceremonija/a.jpg');
+        $this->album->forceFill([
+            'access_mode' => AccessMode::Temporary,
+            'temp_password_hash' => Hash::make('laikinas'),
+            'temp_password_expires_at' => now()->addDay(),
+        ])->save();
+        $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
+
+        $html = (string) $this->get($this->urlOf($this->album))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('favorites-download', $html);
+        $this->assertStringNotContainsString('data-selection-open', $html);
+        $this->assertStringNotContainsString('selection-dialog', $html);
+        $this->assertStringNotContainsString('js/selection.js', $html);
+    }
+
+    public function test_texts_follow_guest_locale(): void
+    {
+        $this->ready('Ceremonija/a.jpg');
+
+        $lt = $this->selectionConfig((string) $this->withCookie(GuestLocale::cookieName(), 'lt')->get($this->urlOf($this->album))->assertOk()->getContent())['texts'];
+        $en = $this->selectionConfig((string) $this->withCookie(GuestLocale::cookieName(), 'en')->get($this->urlOf($this->album))->assertOk()->getContent())['texts'];
+
+        $this->assertSame('Atsisiųsti pažymėtas', $lt['title_favorites']);
+        $this->assertSame('Download marked', $en['title_favorites']);
+        $this->assertSame('Paruošti :range', $lt['prepare']);
+        $this->assertSame('Prepare :range', $en['prepare']);
+    }
+
+    /** @return array<string, mixed> */
+    private function selectionConfig(string $html): array
+    {
+        preg_match('#<script type="application/json" id="selection-config">(.*?)</script>#s', $html, $found);
+
+        return json_decode($found[1], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function withWebSize(Photo $photo, int $bytes): void
+    {
+        $preview = new Preview;
+        $preview->photo_id = $photo->id;
+        $preview->variant = 'web';
+        $preview->key = Photo::previewKey($this->album->id, $photo->id, 'web', substr(md5($photo->id.'web'), 0, 16), 'jpg');
+        $preview->bytes = $bytes;
+        $preview->save();
+    }
+}
