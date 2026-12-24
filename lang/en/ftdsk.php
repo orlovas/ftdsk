@@ -138,6 +138,13 @@ return [
         'instagram_hint' => 'Account name only, without @ and without a link.',
         'booking' => 'Link for booking a shoot',
         'booking_hint' => 'A page or form on your website. Guests open it with the "Book a shoot" button.',
+        'locale' => 'Language',
+        'locale_hint' => 'For your account pages, ftdsk emails and the preview of your gallery link in messages. Guests choose the gallery language themselves.',
+        'locale_names' => [
+            'lt' => 'Lithuanian',
+            'en' => 'English',
+        ],
+        'locale_invalid' => 'Choose a language from the list.',
         'save' => 'Save',
         'saved' => 'Saved.',
         'display_name_invalid' => 'Enter a name of up to :max characters on one line.',

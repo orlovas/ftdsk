@@ -21,6 +21,18 @@
         @include('app._profile-field', ['name' => 'website_url', 'inputmode' => 'url', 'label' => __('ftdsk.profile.website'), 'hint' => __('ftdsk.profile.website_hint')])
         @include('app._profile-field', ['name' => 'instagram', 'inputmode' => 'url', 'label' => __('ftdsk.profile.instagram'), 'hint' => __('ftdsk.profile.instagram_hint')])
         @include('app._profile-field', ['name' => 'booking_url', 'inputmode' => 'url', 'label' => __('ftdsk.profile.booking'), 'hint' => __('ftdsk.profile.booking_hint')])
+        <div class="stack stack--tight">
+            <label class="label" for="profile-locale">{{ __('ftdsk.profile.locale') }}</label>
+            <select class="field stack__field" id="profile-locale" name="locale" aria-describedby="profile-locale-hint" @error('locale') aria-invalid="true" @enderror>
+                @foreach (\App\Support\Locales::all() as $code)
+                    <option value="{{ $code }}" @selected(old('locale', $locale) === $code)>{{ __('ftdsk.profile.locale_names.'.$code) }}</option>
+                @endforeach
+            </select>
+            <p class="muted small" id="profile-locale-hint">{{ __('ftdsk.profile.locale_hint') }}</p>
+            @error('locale')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+        </div>
         <button class="button" type="submit">{{ __('ftdsk.profile.save') }}</button>
     </form>
 
