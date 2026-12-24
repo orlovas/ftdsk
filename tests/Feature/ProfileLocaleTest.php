@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
 use Tests\TestCase;
 
 /**
@@ -110,6 +111,18 @@ class ProfileLocaleTest extends TestCase
         $this->asNewBrowser()->post($url)->assertOk();
         Queue::pushed(SendEmailChangedNotice::class)->sole()->handle();
         Mail::assertSent(EmailChanged::class, fn (EmailChanged $mail): bool => $mail->hasTo('senas@example.com') && $mail->locale === $this->other);
+    }
+
+    public function test_a_notice_queued_before_the_language_was_added_still_goes_out(): void
+    {
+        Mail::fake();
+
+        // Eilė atkuria objektą be konstruktoriaus: senoje užduotyje lauko „locale“ nėra.
+        $old = (new ReflectionClass(SendEmailChangedNotice::class))->newInstanceWithoutConstructor();
+        (fn () => $this->oldEmail = 'senas@example.com')->call($old);
+        $old->handle();
+
+        Mail::assertSent(EmailChanged::class, fn (EmailChanged $mail): bool => $mail->hasTo('senas@example.com') && $mail->locale === null);
     }
 
     /**

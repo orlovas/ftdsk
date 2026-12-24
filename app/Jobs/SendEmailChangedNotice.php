@@ -30,6 +30,7 @@ final class SendEmailChangedNotice implements ShouldQueue
 
     public function handle(): void
     {
-        Mail::to($this->oldEmail)->locale($this->locale)->send(new EmailChanged);
+        // „?? null“: užduotis, pastatyta į eilę dar be šio lauko, atkuriama be konstruktoriaus, todėl laukas neinicijuotas.
+        Mail::to($this->oldEmail)->locale($this->locale ?? null)->send(new EmailChanged);
     }
 }
