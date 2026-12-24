@@ -136,8 +136,14 @@
     function showNotice(message) { el.notice.textContent = message || ''; el.notice.hidden = !message; }
     function showError(message) { el.error.textContent = message || ''; el.error.hidden = !message; }
 
+    function canSwitchSize() {
+        if (!ctx) return false;
+        if (phoneMode) return ctx.batchIndex === 0;
+        return !(zipAdapter && zipAdapter.canSwitchSize) || zipAdapter.canSwitchSize(ctx);
+    }
+
     function setSizeButtons() {
-        var showSizes = !!(ctx && ctx.allWeb && (state === 'choose' || (state === 'error' && ctx.batchIndex === 0)));
+        var showSizes = !!(ctx && ctx.allWeb && (state === 'choose' || state === 'picker' || (state === 'error' && canSwitchSize())));
         el.sizes.hidden = !showSizes;
         if (!ctx) return;
         el.origBtn.setAttribute('aria-pressed', ctx.size === 'original' ? 'true' : 'false');
@@ -178,7 +184,8 @@
             if (phoneMode && ctx.batches.length > 1) {
                 return base + ' · ' + fmt(texts.batches, { count: ctx.batches.length, ranges: ctx.batches.map(function (_, i) { return rangeLabel(i); }).join(', ') });
             }
-            return base;
+            var zipSuffix = !phoneMode && zipAdapter && zipAdapter.summarySuffix ? zipAdapter.summarySuffix(ctx, texts, fmt) : '';
+            return zipSuffix ? base + ' · ' + zipSuffix : base;
         }
         if (ctx.scope === 'section' && config.sections[ctx.section]) {
             var info = config.sections[ctx.section];
@@ -190,7 +197,7 @@
     function showInitial() {
         var label = phoneMode
             ? (ctx.batches.length > 0 ? fmt(texts.prepare, { range: rangeLabel(ctx.batchIndex) }) : fmt(texts.prepare, { range: initialRange() }))
-            : (zipAdapter ? zipAdapter.label(ctx) : texts.open);
+            : (zipAdapter ? zipAdapter.label(ctx, texts, fmt) : texts.open);
         show('choose', { meta: summaryMeta(), primary: label, notice: '' });
     }
 
@@ -220,7 +227,7 @@
     }
 
     function checkResponse(response, webNotFound) {
-        if (response.status === 451) { window.location.reload(); throw abortError(); }
+        if (response.status === 451) { turn += 1; window.location.reload(); throw abortError(); }
         if (response.status === 419) throw Object.assign(new Error('419'), { code: 'expired' });
         if (response.status === 403) return readRefusal(response);
         // 404 be web dydžio reiškia, kad nuotraukos ar galerijos nebėra: kartoti beprasmiška, padeda tik naujas puslapis.
@@ -309,13 +316,16 @@
         // Likęs 403 – pasikeitė galerijos slaptažodis ar režimas, arba PIN / el. paštą įjungė jau atidarius puslapį (jo lango čia nėra).
         if (error && (error.code === 'expired' || error.status === 403)) { show('expired', { error: texts.expired, primary: texts.reload, notice: '' }); return; }
         if (error && error.code === 'web_unavailable') {
-            ctx.allWeb = false; ctx.size = 'original'; ctx.files = null; ctx.batches = [];
+            if (zipAdapter && zipAdapter.cleanup) zipAdapter.cleanup(ctx);
+            ctx.allWeb = false; ctx.size = 'original'; ctx.files = null; ctx.batches = []; ctx.zip = null;
             ctx.batchIndex = 0; ctx.readyFiles = null; ctx.readyBytes = 0; ctx.skipped = 0;
-            show('choose', { meta: summaryMeta(), primary: phoneMode ? fmt(texts.prepare, { range: initialRange() }) : texts.open, notice: texts.web_unavailable });
+            show('choose', { meta: summaryMeta(), primary: phoneMode ? fmt(texts.prepare, { range: initialRange() }) : (zipAdapter ? zipAdapter.label(ctx, texts, fmt) : texts.open), notice: texts.web_unavailable });
             return;
         }
         var range = ctx.batches.length > 0 ? rangeLabel(ctx.batchIndex) : initialRange();
-        show('error', { meta: summaryMeta(), error: texts.failed, primary: phoneMode ? fmt(texts.retry, { range: range }) : texts.open, notice: '' });
+        var errMsg = !phoneMode && zipAdapter && zipAdapter.errorText ? zipAdapter.errorText(texts) : texts.failed;
+        var retryBtn = phoneMode ? fmt(texts.retry, { range: range }) : (zipAdapter ? zipAdapter.retryLabel(ctx, texts, fmt) : texts.open);
+        show('error', { meta: summaryMeta(), error: errMsg, primary: retryBtn, notice: '' });
     }
 
     function prepareBatch() {
@@ -419,11 +429,11 @@
         });
     }
 
-    function start() {
+    function start(fromGesture) {
         if (ctx.files) {
             if (ctx.files.length === 0) { show('done', { note: texts.empty, primary: '', notice: '' }); return; }
             if (phoneMode) prepareBatch();
-            else runZip();
+            else runZip(fromGesture);
             return;
         }
         var owner = ++turn;
@@ -439,10 +449,10 @@
         }).then(function (files) {
             if (turn !== owner) return;
             aborter = null;
-            ctx.files = files; ctx.batches = splitBatches(files); ctx.batchIndex = 0;
+            ctx.files = files; ctx.batches = splitBatches(files); ctx.batchIndex = 0; ctx.zip = null;
             if (files.length === 0) { show('done', { note: texts.empty, primary: '', notice: '' }); return; }
             if (phoneMode) prepareBatch();
-            else runZip();
+            else runZip(false);
         }, function (error) {
             if (turn !== owner) return;
             aborter = null;
@@ -450,16 +460,21 @@
         });
     }
 
-    function runZip() {
+    function runZip(fromGesture) {
         if (!zipAdapter) return;
         var owner = ++turn;
         aborter = window.AbortController ? new window.AbortController() : null;
         var signal = aborter ? aborter.signal : undefined;
         zipAdapter.run({
-            ctx: ctx, texts: texts, config: config, signal: signal,
+            ctx: ctx, texts: texts, config: config, signal: signal, fromGesture: !!fromGesture,
             isCurrent: function () { return turn === owner; },
             fetchFile: function (meta, restoreText) { return fetchFile(meta, signal, owner, restoreText); },
-            show: show, formatBytes: formatBytes, fmt: fmt,
+            setProgress: function (text, percent) {
+                if (turn !== owner) return;
+                el.progressText.textContent = text;
+                el.fill.style.width = Math.max(0, Math.min(100, percent || 0)) + '%';
+            },
+            summaryMeta: summaryMeta, show: show, formatBytes: formatBytes, fmt: fmt,
             onError: function (error) { if (turn === owner) { aborter = null; handleFailure(error, runZip); } },
             onDone: function () { if (turn === owner) aborter = null; },
         });
@@ -474,15 +489,16 @@
             : favMarks.length > 0 && favMarks.every(function (id) { return !missingWeb.has(id); });
         ctx = {
             scope: scope, section: section, size: 'original', allWeb: allWeb, opener: trigger,
-            files: null, batches: [], batchIndex: 0, readyFiles: null, readyBytes: 0, skipped: 0,
+            files: null, batches: [], batchIndex: 0, readyFiles: null, readyBytes: 0, skipped: 0, zip: null,
         };
         dialog.showModal();
         showInitial();
     }
 
     function switchSize(nextSize) {
-        if (!ctx || ctx.size === nextSize || (state !== 'choose' && !(state === 'error' && ctx.batchIndex === 0))) return;
-        ctx.size = nextSize; ctx.files = null; ctx.batches = []; ctx.batchIndex = 0;
+        if (!ctx || (zipAdapter && zipAdapter.isBusy()) || ctx.size === nextSize || (state !== 'choose' && state !== 'picker' && !(state === 'error' && canSwitchSize()))) return;
+        if (zipAdapter && zipAdapter.cleanup) zipAdapter.cleanup(ctx);
+        ctx.size = nextSize; ctx.files = null; ctx.batches = []; ctx.batchIndex = 0; ctx.zip = null;
         ctx.readyFiles = null; ctx.readyBytes = 0; ctx.skipped = 0;
         showInitial();
     }
@@ -508,15 +524,20 @@
     el.origBtn.addEventListener('click', function () { switchSize('original'); });
     el.webBtn.addEventListener('click', function () { switchSize('web'); });
     el.primary.addEventListener('click', function () {
+        if (zipAdapter && zipAdapter.isBusy()) return;
         if (state === 'expired') window.location.reload();
-        else if (state === 'ready') shareBatch();
-        else if (state === 'choose' || state === 'next' || state === 'error') start();
+        else if (state === 'ready') {
+            if (phoneMode) shareBatch();
+            else if (zipAdapter && zipAdapter.saveReady) zipAdapter.saveReady(ctx, { texts: texts, show: show, formatBytes: formatBytes, fmt: fmt });
+        }
+        else if (state === 'choose' || state === 'picker' || state === 'next' || state === 'error') start(true);
     });
     el.secondary.addEventListener('click', function () { dialog.close(); });
     dialog.addEventListener('keydown', function (event) { if (favorites && favorites.trapTab) favorites.trapTab(dialog, event); });
     dialog.addEventListener('close', function () {
         if (pausingForAuth) { pausingForAuth = false; return; }
         turn += 1; if (aborter) aborter.abort(); aborter = null; sharing = false;
+        if (zipAdapter && zipAdapter.cleanup) zipAdapter.cleanup(ctx);
         var opener = ctx ? ctx.opener : null; ctx = null;
         if (opener && opener.isConnected) opener.focus();
     });

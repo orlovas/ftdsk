@@ -17,8 +17,11 @@ const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
 const ASSETS = Object.fromEntries(['js/favorites.js', 'js/pin.js', 'js/selection.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
 // Failai pradedami ne dažniau kaip kas sekundę. Tikras tempas tikrinamas atskiroje grupėje, kitur jo nelaukiama.
 const FILE_GAP = 'var FILE_GAP_MS = 1000;';
-if (!ASSETS['/js/selection.js'].includes(FILE_GAP)) throw new Error('selection.js: nerasta FILE_GAP_MS');
-const UNPACED = ASSETS['/js/selection.js'].replace(FILE_GAP, 'var FILE_GAP_MS = 0;');
+export function unpaced(script) {
+    if (!script.includes(FILE_GAP)) throw new Error('selection.js: nerasta FILE_GAP_MS');
+    return script.replace(FILE_GAP, 'var FILE_GAP_MS = 0;');
+}
+const UNPACED = unpaced(ASSETS['/js/selection.js']);
 
 const TEXTS = {
     open: 'Atsisiųsti', title_favorites: 'Atsisiųsti pažymėtas', title_section: 'Atsisiųsti skyrių „:name“',
