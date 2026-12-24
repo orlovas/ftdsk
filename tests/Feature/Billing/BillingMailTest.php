@@ -8,6 +8,7 @@ use App\Jobs\SendPlanNotice;
 use App\Mail\BillingNotice;
 use App\Models\Account;
 use App\Services\Billing\Renewal;
+use App\Services\PaymentGateway;
 use App\Services\PlanExpirer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\FakePaymentGateway;
 use Tests\Support\SendsStripeEvents;
 use Tests\TestCase;
 
@@ -33,6 +35,7 @@ class BillingMailTest extends TestCase
 
         Carbon::setTestNow('2027-04-12 09:00:00');
         $this->useWebhookSecret();
+        $this->app->instance(PaymentGateway::class, new FakePaymentGateway);
     }
 
     protected function tearDown(): void

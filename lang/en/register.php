@@ -9,7 +9,6 @@ return [
     'slug_hint' => 'Your galleries will be at :host/address/… 3 to 63 characters: lowercase Latin letters, digits and hyphens between them. Once your first gallery is published, you can\'t change the address.',
     'slug_taken' => 'This address is taken. If it\'s your unfinished sign-up, get a new link on the sign-in page.',
     'terms_before' => 'I agree to the',
-    'terms_link' => 'terms',
     'submit' => 'Sign up',
     'have_account' => 'Already have an account? Sign in',
     'no_account' => 'No account yet? Sign up',

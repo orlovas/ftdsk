@@ -2,6 +2,8 @@
 
 @section('title', $album->title)
 @section('page-class', 'page--album')
+{{-- Be viewport-fit=cover telefono env(safe-area-inset-*) visada 0 ir apatinė juosta atsidurtų po brūkšneliu. --}}
+@section('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
@@ -16,7 +18,10 @@
 
 @section('content')
     <div class="album__head">
-        <a class="link album__narrow album__back" href="{{ route('app.albums') }}">{{ __('ftdsk.albums.screen.back') }}</a>
+        <div class="album__narrow album__top">
+            <a class="link album__back" href="{{ route('app.albums') }}">{{ __('ftdsk.albums.screen.back') }}</a>
+            <button class="link link--button" type="button" data-album-js data-album-sheet-open>{{ __('ftdsk.albums.screen.settings') }}</button>
+        </div>
         <div class="album__name">
             <h1 class="album__title display-font">{{ $album->title }}</h1>
             <p class="muted small">{{ $date }} · <span class="album__narrow">{{ $access }} · </span>{{ $status }}</p>
@@ -28,6 +33,10 @@
         {{-- Užblokuotoje galerijoje veiksmų nėra – be tuščio bloko ir jo tarpo. --}}
         @if ($uploadUrl !== null)
         <div class="album__actions">
+            {{-- Pirmas telefone: Tab eina ta pačia tvarka, kaip matoma. --}}
+            @if ($shareUrl !== null)
+                <button class="button album__narrow album__send" type="button" data-album-js data-album-send>{{ __('ftdsk.albums.screen.send') }}</button>
+            @endif
             @if ($guestUrl !== null)
                 <a class="link album__wide" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a>
             @endif
@@ -37,7 +46,7 @@
             </a>
             @if ($shareUrl !== null)
                 <input type="hidden" id="album-url" value="{{ $shareUrl }}">
-                <button class="button album__wide" type="button" data-album-js data-album-copy="album-url" data-done="{{ __('ftdsk.gallery.zip.copied') }}">{{ __('ftdsk.share.copy_link') }}</button>
+                <button class="button album__copy" type="button" data-album-js data-album-copy="album-url" data-done="{{ __('ftdsk.gallery.zip.copied') }}">{{ __('ftdsk.share.copy_link') }}</button>
             @endif
         </div>
         @endif
@@ -79,11 +88,13 @@
             {{-- Pažymėjus juosta uždengia įrankių eilutę: tinklelis nepajuda. --}}
             <div class="album__tools album__selection" data-album-selection data-count="{{ __('ftdsk.albums.screen.selected') }}" hidden>
                 <span class="album__heading" data-album-count role="status"></span>
+                <div class="album__picked">
                 <button class="link link--button" type="button" data-album-move="start">{{ __('ftdsk.albums.order.to_start') }}</button>
                 <button class="link link--button" type="button" data-album-move="end">{{ __('ftdsk.albums.order.to_end') }}</button>
                 <button class="link link--button" type="button" data-album-cover-set>{{ __('ftdsk.cover.mark') }}</button>
                 <button class="link link--button" type="button" data-album-delete>{{ __('ftdsk.albums.screen.delete') }}</button>
-                <button class="link link--button album__clear" type="button" data-album-clear>{{ __('ftdsk.albums.screen.clear') }}</button>
+                </div>
+                <button class="link link--button album__clear" type="button" data-album-clear><span class="album__wide">{{ __('ftdsk.albums.screen.clear') }}</span><span class="album__narrow">{{ __('ftdsk.albums.screen.done') }}</span></button>
             </div>
             @if ($total > 0)
                 <div @class(['album__tools', 'album__wide' => $guest === null])>
@@ -138,6 +149,9 @@
                         data-restore-url="{{ route('app.albums.trash.restore', ['album' => $album->id]) }}" data-undo="{{ $undoSeconds }}" data-failed="{{ __('guests.failed') }}"
                         data-deleted="{{ __('ftdsk.albums.photos.deleted') }}" data-restore="{{ __('ftdsk.albums.trash.restore') }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
                         @csrf
+                        <div class="album__narrow album__mark" data-album-js>
+                            <button class="link link--button" type="button" data-album-mark>{{ __('ftdsk.albums.screen.mark') }}</button>
+                        </div>
                         @foreach ($groups as $group)
                             @if ($group['name'] !== '')
                                 <h3 class="album__group">{{ $group['name'] }} <span class="muted small">{{ count($group['tiles']) }}</span></h3>
@@ -174,6 +188,7 @@
             <div class="album__settings-head">
                 <h2 class="album__settings-title" id="album-settings">{{ __('ftdsk.albums.screen.settings') }}</h2>
                 <button class="link link--button album__toggle album__wide" type="button" aria-labelledby="album-settings" data-album-js data-album-toggle></button>
+                <button class="link link--button album__sheet-close" type="button" data-album-sheet-close>{{ __('ftdsk.gallery.slideshow.close') }}</button>
             </div>
             <dl class="album__rows">
                 <div class="album__row">
@@ -225,6 +240,12 @@
                 @if ($guestUrl !== null)
                     <li class="album__narrow"><a class="link" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a></li>
                 @endif
+                @if ($shareUrl !== null)
+                    <li class="album__narrow" data-album-js><button class="link link--button" type="button" data-album-copy="album-url" data-done="{{ __('ftdsk.gallery.zip.copied') }}">{{ __('ftdsk.share.copy_link') }}</button></li>
+                @endif
+                @if ($clientText !== null)
+                    <li class="album__narrow" data-album-js><button class="link link--button" type="button" data-album-copy="album-message" data-done="{{ __('ftdsk.albums.screen.text_copied') }}">{{ __('ftdsk.albums.screen.copy_client_text') }}</button></li>
+                @endif
                 @if ($sections !== [])
                     <li class="album__narrow"><a class="link" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a></li>
                 @endif
@@ -238,6 +259,8 @@
             </div>
         </aside>
     </div>
+    {{-- Telefone „Nustatymai“: album.js perkelia į jį tą pačią koloną, kompiuteryje ji lieka vietoje. --}}
+    <dialog class="album__sheet" data-album-sheet aria-labelledby="album-settings"></dialog>
     {{-- Visada puslapyje (tik nematomas): kitaip ekrano skaitytuvas naujo pranešimo nepaskelbtų. --}}
     @if ($groups !== [])
     <dialog class="album__viewer" tabindex="-1" data-album-viewer aria-label="{{ __('ftdsk.albums.screen.viewer') }}" data-position="{{ __('ftdsk.gallery.position') }}">
