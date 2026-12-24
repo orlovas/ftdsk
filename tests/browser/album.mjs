@@ -160,7 +160,7 @@ export async function albumChecks(browser) {
             if (broken) await page.evaluateOnNewDocument(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('uždrausta'); } }));
             if (saved) await page.evaluateOnNewDocument((values) => Object.entries(values).forEach(([key, value]) => window.localStorage.setItem(key, value)), saved);
             // Sistemos „Bendrinti“ meniu: yra arba nėra, nepriklausomai nuo naršyklės.
-            if (share !== null) await page.evaluateOnNewDocument((has) => Object.defineProperty(navigator, 'share', { value: has ? (data) => { (window.shared ||= []).push(data); return Promise.resolve(); } : undefined }), share);
+            if (share !== null) await page.evaluateOnNewDocument((has) => Object.defineProperty(navigator, 'share', { writable: true, value: has ? (data) => { (window.shared ||= []).push(data); return Promise.resolve(); } : undefined }), share);
             // Iškarpinė: įsimena, kas įrašyta, arba atsisako.
             await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'clipboard', { value: {
                 writeText(text) { if (window.refuse) return Promise.reject(new Error('ne')); window.written = text; return Promise.resolve(); },
@@ -712,12 +712,36 @@ export async function albumChecks(browser) {
             is(problems, 'nukopijuota', await page.evaluate(() => window.written), 'https://ftd.example.test/jonas/rasa');
         });
 
-        await run('praplatinus langą režimas „Žymėti“ baigiasi', { path: 'select', width: 800 }, async (page, problems) => {
+        await run('keičiant plotį pažymėjimas lieka: plačiame be režimo, siaurame – „Žymėti“', { path: 'select', width: 800 }, async (page, problems) => {
+            const selecting = () => page.evaluate(() => document.documentElement.hasAttribute('data-album-selecting'));
             await page.click('[data-album-mark]');
             await tap(page, 1);
             await page.setViewport({ width: 1280, height: 800 });
             await page.waitForFunction(() => !document.documentElement.hasAttribute('data-album-selecting'), { timeout: 3000 });
-            is(problems, 'nuimta', await picked(page), '');
+            is(problems, 'plačiame', await picked(page), 'p1');
+            await page.setViewport({ width: 800, height: 800 });
+            await page.waitForFunction(() => document.documentElement.hasAttribute('data-album-selecting'), { timeout: 3000 });
+            is(problems, 'siaurame', `${await picked(page)} ${await selecting()} ${await text(page, '[data-album-count]')}`, 'p1 true Pažymėta: 1');
+        });
+
+        await run('telefone atšaukus ar dukart palietus „Nusiųsti klientui“ – tyla, o klaida parodo tekstą', { width: 390, touch: true, share: true }, async (page, problems) => {
+            const fail = async (name) => {
+                await page.evaluate((error) => { navigator.share = () => Promise.reject(Object.assign(new Error('x'), { name: error })); }, name);
+                await page.click('[data-album-send]');
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            };
+            await fail('AbortError');
+            await expect(page, problems, 'atšaukta', { notice: null });
+            await fail('InvalidStateError');
+            await expect(page, problems, 'dukart', { notice: null });
+            await fail('NotAllowedError');
+            await expect(page, problems, 'klaida', { notice: 'Nukopijuok pats.' });
+        });
+
+        await run('telefone be kliento teksto siunčiamas adresas', { width: 390, touch: true, share: true }, async (page, problems) => {
+            await page.$eval('#album-message', (el) => el.remove());
+            await page.click('[data-album-send]');
+            is(problems, 'perduota', await page.evaluate(() => JSON.stringify(window.shared)), '[{"text":"https://ftd.example.test/jonas/rasa"}]');
         });
 
         await run('800 nuotraukų: pažymėti viską, ištrinti ir atkurti', { path: 'select?n=800' }, async (page, problems) => {

@@ -22,6 +22,7 @@
         var tiles = [];
         var at = 0;
         var from = 0; // nuo kurios atidaryta
+        var spaced = false; // uždaryta tarpu: jo atleidimas nebeturi nieko spausti
 
         function show(index) {
             at = Math.max(0, Math.min(tiles.length - 1, index));
@@ -79,7 +80,8 @@
         });
         // Firefox varnelį perjungia atleidžiant tarpą.
         form.addEventListener('keyup', function (event) {
-            if (event.key === ' ' && mouse() && event.target.name === 'photos[]') event.preventDefault();
+            if (event.key === ' ' && (mouse() || spaced) && event.target.name === 'photos[]') event.preventDefault();
+            spaced = false;
         });
 
         previous.addEventListener('click', function () { show(at - 1); });
@@ -89,7 +91,10 @@
         viewer.addEventListener('keydown', function (event) {
             if (event.key === 'ArrowLeft') show(at - 1);
             else if (event.key === 'ArrowRight') show(at + 1);
-            else if (event.key === ' ') viewer.close();
+            else if (event.key === ' ') {
+                spaced = true;
+                viewer.close();
+            }
             else return;
 
             event.preventDefault();

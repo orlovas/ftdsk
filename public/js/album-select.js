@@ -1,14 +1,15 @@
 /*
  * ftdsk: nuotraukų žymėjimas fotografo albumo ekrane ir veiksmai su pažymėtomis (kompiuteryje).
  *
- * Pažymėjimas – tie patys formos varneliai photos[]: be šio failo (ir telefone) veikia įprasta forma su patvirtinimu.
+ * Pažymėjimas – tie patys formos varneliai photos[]: be šio failo veikia įprasta forma su patvirtinimu.
+ * Siauriau nei 1000 px juosta atsiranda režime „Žymėti“.
  * Trinama be klausimo, bet 10 sekundžių galima atkurti. Skaičius (skyrių, svečių) ir viršelį po veiksmo atsiunčia
  * serveris; skyrių antraštėse tinklelyje – kiek plytelių po jomis.
  */
 (function () {
     'use strict';
 
-    // Platus ekranas be lietimo. Telefone ir planšetėje paspaudimas toliau tik perjungia varnelį.
+    // Platus ekranas be lietimo. Planšetėje paspaudimas tik perjungia varnelį.
     var wide = window.matchMedia('(min-width: 1000px)');
     var touch = window.matchMedia('(pointer: coarse)');
 
@@ -100,11 +101,16 @@
 
         form.addEventListener('change', show);
 
-        function select(on) {
+        function turn(on) {
             selecting = on;
             document.documentElement.toggleAttribute('data-album-selecting', on);
-            if (!on) boxes().forEach(function (other) { other.checked = false; });
             show();
+        }
+
+        // „Žymėti“ ir „Baigti“: baigus pažymėjimas nuimamas.
+        function select(on) {
+            if (!on) boxes().forEach(function (other) { other.checked = false; });
+            turn(on);
         }
         var picking = form.querySelector('[data-album-mark]');
         picking.addEventListener('click', function () {
@@ -113,8 +119,8 @@
         });
         function adapt() {
             document.documentElement.toggleAttribute('data-album-mouse', mouse());
-            if (wide.matches && selecting) return select(false);
-            show();
+            // Pažymėjimas lieka: siaurame ekrane jis matomas režime „Žymėti“, plačiame – be režimo.
+            turn(!wide.matches && (selecting || chosen().length > 0));
         }
         [wide, touch].forEach(function (query) {
             if (query.addEventListener) query.addEventListener('change', adapt);

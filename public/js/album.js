@@ -42,6 +42,8 @@
     root.setAttribute('data-album-ready', '');
     // Telefone „Nusiųsti klientui“ atidaro sistemos meniu; kur jo nėra, toje vietoje lieka „Kopijuoti nuorodą“.
     if (navigator.share) root.setAttribute('data-album-share', '');
+    // Langai iš apačios ir peržiūra – tik kur naršyklė moka <dialog>.
+    if (window.HTMLDialogElement) root.setAttribute('data-album-dialogs', '');
     row(read('row') || '');
     files(read('files') !== 'off');
     collapsed(read('panel') === 'collapsed');
@@ -193,8 +195,8 @@
                 var text = client ? client.value : document.getElementById('album-url').value;
 
                 navigator.share({ text: text }).catch(function (error) {
-                    // Atšaukė pats – tylim; kitaip tekstą galima nukopijuoti ranka.
-                    if (error.name !== 'AbortError') say(notice.dataset.manual, text);
+                    // Atšaukė pats arba meniu jau atidarytas (dvigubas palietimas) – tylim; kitaip kopijuojama ranka.
+                    if (error.name !== 'AbortError' && error.name !== 'InvalidStateError') say(notice.dataset.manual, text);
                 });
             });
         }

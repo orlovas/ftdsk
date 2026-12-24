@@ -233,7 +233,7 @@ body:has(> .page--album) > .footer {
 .album__notice {
     position: fixed;
     left: 50%;
-    bottom: var(--space-4);
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
     z-index: 2;
     transform: translateX(-50%);
     display: flex;
@@ -374,7 +374,7 @@ body:has(> .page--album) > .footer {
     height: 100%;
     max-height: 100%;
     margin: 0;
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     border: 0;
     background: var(--color-viewer);
     color: var(--color-on-dark);
@@ -473,10 +473,6 @@ body:has(> .page--album) > .footer {
     }
 
     /* „Nusiųsti klientui“ pirmas; kur sistemos meniu nėra – toje vietoje „Kopijuoti nuorodą“. */
-    .album__send {
-        order: -1;
-    }
-
     .album__copy {
         order: -1;
     }
@@ -486,8 +482,18 @@ body:has(> .page--album) > .footer {
         display: none;
     }
 
-    [data-album-ready] .album__body > .album__settings {
+    /* Kolona pereina į langą iš apačios; naršyklėje be <dialog> ji lieka po tinkleliu. */
+    [data-album-dialogs] .album__body > .album__settings {
         display: none;
+    }
+
+    html:not([data-album-dialogs]) [data-album-sheet-open] {
+        display: none;
+    }
+
+    /* Iškyla ir namų brūkšnelis (viewport-fit=cover): turinys į juos nelenda. */
+    .page--album {
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     }
 
     /* Be režimo „Žymėti“ varnelių nėra: palietus atsidaro peržiūra. Forma su patvirtinimu – tik be JS. */
@@ -495,9 +501,14 @@ body:has(> .page--album) > .footer {
         display: none;
     }
 
-    [data-album-select]:not([data-album-selecting]) .album__frame input {
+    [data-album-dialogs][data-album-select]:not([data-album-selecting]) .album__frame input {
         opacity: 0;
         pointer-events: none;
+    }
+
+    /* Uždarius peržiūrą fokusas grįžta į nematomą varnelį: rėmelis – tik klaviatūrai, ne palietus. */
+    [data-album-dialogs][data-album-select]:not([data-album-selecting]) .album__frame:focus-within:not(:has(:focus-visible)) {
+        outline: 0;
     }
 
     /* „Žymėti“ – pirmo skyriaus antraštės eilutėje, dešinėje. */
@@ -512,12 +523,29 @@ body:has(> .page--album) > .footer {
         margin-top: calc(-1 * var(--touch-min));
     }
 
+    /* Ilgas skyriaus pavadinimas po „Žymėti“ nelenda. */
+    [data-album-ready] .album__mark + .album__group h3 {
+        padding-right: calc(2 * var(--touch-min) + var(--space-3));
+    }
+
+    .album__mark .link,
+    .album__sheet .album__sheet-close {
+        justify-content: flex-end;
+        min-width: var(--touch-min);
+    }
+
     [data-album-selecting] .album__mark {
         visibility: hidden;
     }
 
+    /* Klaviatūra: sufokusuota nuotrauka nelieka po juostomis. */
+    html[data-album-selecting] {
+        scroll-padding: var(--album-viewer-bar) 0 calc(var(--touch-min) + var(--space-5));
+    }
+
     /* Režimas „Žymėti“: viršuje juoda antraštė su skaičiumi, apačioje veiksmai. */
-    .album__selection {
+    /* Dvi klasės: juosta turi ir .album__tools, kurios paminkštinimas žemiau. */
+    .album__tools.album__selection {
         position: fixed;
         top: 0;
         right: 0;
@@ -527,7 +555,7 @@ body:has(> .page--album) > .footer {
         align-items: center;
         justify-content: space-between;
         min-height: var(--album-viewer-bar);
-        padding: env(safe-area-inset-top, 0px) var(--space-3) 0;
+        padding: env(safe-area-inset-top, 0px) max(var(--space-3), env(safe-area-inset-right, 0px)) 0 max(var(--space-3), env(safe-area-inset-left, 0px));
         background: var(--color-text);
         color: var(--color-bg);
     }
@@ -541,12 +569,13 @@ body:has(> .page--album) > .footer {
         /* Stulpeliai pagal žodžius: ir 320 px eilutė nelūžta, o netilpus lūžta, ne išlenda. */
         grid-template-columns: repeat(4, auto);
         column-gap: var(--space-2);
-        padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom, 0px));
+        padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right, 0px)) max(var(--space-2), env(safe-area-inset-bottom, 0px)) max(var(--space-2), env(safe-area-inset-left, 0px));
         background: var(--color-text);
     }
 
     .album__selection .link {
         justify-content: center;
+        min-width: var(--touch-min);
         min-height: var(--touch-min);
         color: var(--color-bg);
     }
@@ -627,9 +656,9 @@ body:has(> .page--album) > .footer {
 .album__sheet {
     width: 100%;
     max-width: 100%;
-    max-height: 85%;
+    max-height: var(--album-sheet-height);
     margin: auto 0 0;
-    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     border: 0;
     border-top: var(--line) solid var(--color-text);
     background: var(--color-bg);

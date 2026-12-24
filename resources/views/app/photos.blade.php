@@ -2,6 +2,8 @@
 
 @section('title', $album->title)
 @section('page-class', 'page--album')
+{{-- Be viewport-fit=cover telefono env(safe-area-inset-*) visada 0 ir apatinė juosta atsidurtų po brūkšneliu. --}}
+@section('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/album.css') }}?v={{ filemtime(public_path('css/album.css')) }}">
@@ -31,6 +33,10 @@
         {{-- Užblokuotoje galerijoje veiksmų nėra – be tuščio bloko ir jo tarpo. --}}
         @if ($uploadUrl !== null)
         <div class="album__actions">
+            {{-- Pirmas telefone: Tab eina ta pačia tvarka, kaip matoma. --}}
+            @if ($shareUrl !== null)
+                <button class="button album__narrow album__send" type="button" data-album-js data-album-send>{{ __('ftdsk.albums.screen.send') }}</button>
+            @endif
             @if ($guestUrl !== null)
                 <a class="link album__wide" href="{{ $guestUrl }}" target="_blank" rel="noopener">{{ __('ftdsk.albums.screen.open_guest') }}</a>
             @endif
@@ -40,7 +46,6 @@
             </a>
             @if ($shareUrl !== null)
                 <input type="hidden" id="album-url" value="{{ $shareUrl }}">
-                <button class="button album__narrow album__send" type="button" data-album-js data-album-send>{{ __('ftdsk.albums.screen.send') }}</button>
                 <button class="button album__copy" type="button" data-album-js data-album-copy="album-url" data-done="{{ __('ftdsk.gallery.zip.copied') }}">{{ __('ftdsk.share.copy_link') }}</button>
             @endif
         </div>
