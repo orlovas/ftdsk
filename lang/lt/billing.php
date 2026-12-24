@@ -1,7 +1,7 @@
 <?php
 
 // ftdsk+ pirkimas (B4, B10, B11, D-255, D-460). Visi tekstai – juodraštis (Q-055): Sergej skaito PR, teisininkas vėliau (T2).
-// Formą ir laiškus jungia stripe-checkout PR; angliškus parašo G (cabinet-en).
+// Angliškai – lang/en/billing.php, tie patys raktai.
 return [
     // RU: «Выбрать ftdsk+»
     'title' => 'Rinktis ftdsk+',

@@ -19,8 +19,6 @@ class BetaTermsEnglishTest extends TestCase
 
     /** @var list<string> */
     private const ALLOWED_LITHUANIAN_NAMES = [
-        'Atšaukti ftdsk+',
-        'Atsisakyti per 14 dienų',
         'Ryšių reguliavimo tarnyba',
         'Valstybinė vartotojų teisių apsaugos tarnyba',
         'Valstybinė duomenų apsaugos inspekcija',
