@@ -85,9 +85,15 @@ class EnglishBillingTest extends TestCase
         $this->account->forceFill(['plan' => Plan::Plus, 'plan_until' => '2028-03-31 23:59:59'])->save();
 
         $this->english(route('app.billing'))->assertSeeText('30 days before your current ftdsk+ ends.');
+
+        $this->account->forceFill(['plan_until' => Carbon::now()->addDays(20)])->save();
+        $this->english(route('app.billing'))->assertSeeText('Until then you can cancel without paying anything.');
+
+        $this->account->forceFill(['plan_until' => Carbon::now()->addHours(20)])->save();
+        $this->english(route('app.billing'))->assertSeeText('and we charge nothing yet.');
     }
 
-    public function test_every_state_of_the_subscription_is_english(): void
+    public function test_the_states_of_the_subscription_are_english(): void
     {
         $this->subscribe();
         InvoiceFixtures::invoice($this->account, ['service_from' => '2027-04-12', 'service_to' => '2027-05-12', 'stripe_invoice_id' => 'in_1', 'stripe_charge_id' => null, 'issued_at' => '2027-04-12 09:00:00']);
@@ -110,7 +116,21 @@ class EnglishBillingTest extends TestCase
             ->assertSeeText('your subscription becomes "Yearly subscription": €199.')
             ->assertSeeText('Cancel the switch');
 
-        $this->account->forceFill(['subscription_cancel_at' => '2027-05-12 09:00:00'])->save();
+        $this->gateway->fails = true;
+        $this->english(route('app.billing'))->assertSeeText('an email also counts as a withdrawal');
+        $this->gateway->fails = false;
+
+        foreach (['cancelled', 'withdrawn', 'resumed', 'interval', 'reverted'] as $done) {
+            $this->withSession(['billing_done' => $done]);
+            $this->english(route('app.billing').'?card=sent')
+                ->assertSeeText((string) trans('billing.sub.done.'.$done, [], 'en'))
+                ->assertSeeText('Your card was passed to the payment system');
+        }
+
+        $this->account->forceFill(['subscription_status' => 'trialing'])->save();
+        $this->english(route('app.billing'))->assertSeeText('There has been no charge yet.');
+
+        $this->account->forceFill(['subscription_status' => 'active', 'subscription_cancel_at' => '2027-05-12 09:00:00'])->save();
         $this->english(route('app.billing'))->assertSeeText('there will be no more charges')->assertSeeText('Continue ftdsk+');
 
         $this->account->forceFill(['subscription_status' => 'trialing'])->save();

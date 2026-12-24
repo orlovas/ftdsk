@@ -16,7 +16,7 @@ return [
     ],
     'field' => [
         'name' => 'Full name or company name',
-        'company_code' => 'Company or self-employment registration number',
+        'company_code' => 'Company or self-employment code',
         'vat_code' => 'VAT number (if you have one)',
         'address' => 'Address',
         'country' => 'Country',
@@ -38,7 +38,7 @@ return [
     'privacy_link' => '(privacy policy)',
     'subscribed' => 'Your ftdsk+ subscription is already active.',
     'incomplete' => 'The payment is not finished yet. Wait a few minutes or try again later.',
-    'disputed' => 'A dispute about your payment is open or was lost. New purchases are closed for now; write to us if this is a mistake.',
+    'disputed' => 'A dispute about your payment is open or was resolved against us. New purchases are closed for now; write to us if this is a mistake.',
     'unavailable_now' => 'Buying is not available right now. Try again later.',
     'not_needed' => 'You do not need to pay: your ftdsk+ has no end date.',
     'return' => [
@@ -83,7 +83,7 @@ return [
         'withdraw' => 'Withdraw within 14 days',
         'withdraw_refund' => 'We will refund :amount to your card, and ftdsk+ will end immediately. You can withdraw until :date inclusive.',
         'withdraw_free' => 'Nothing has been charged yet and nothing will be.',
-        'withdraw_unknown' => 'We could not check how much we will refund right now. Refresh the page or write to :email: an email also counts as a withdrawal.',
+        'withdraw_unknown' => 'Right now we cannot check how much we will refund. Refresh the page or write to :email: an email also counts as a withdrawal.',
         'withdraw_confirm' => 'Yes, I withdraw',
         'resume' => 'Continue ftdsk+',
         'change_card' => 'Change card',
