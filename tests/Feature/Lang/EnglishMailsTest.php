@@ -5,6 +5,7 @@ namespace Tests\Feature\Lang;
 use App\Enums\InvoiceKind;
 use App\Enums\ReportStatus;
 use App\Mail\AlbumBlocked;
+use App\Mail\BillingNotice;
 use App\Mail\EmailChanged;
 use App\Mail\EmailChangeLink;
 use App\Mail\GuestListSubmitted;
@@ -49,6 +50,8 @@ class EnglishMailsTest extends TestCase
             'plan-ending' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com')],
             'plan-ending-with-raw' => [fn () => new PlanEnding(7, '2026-12-25', '100', 25, 'hello@example.com', ['Wedding'], 90)],
             'withdrawal-received' => [fn () => new WithdrawalReceived('jonas@example.com (jonas)', 'sub_1', '2026-12-22 09:41:07 (Europe/Vilnius, UTC+02:00)', 'hello@example.com')],
+            'payment-failed' => [fn () => new BillingNotice('payment_failed', '2027-05-11')],
+            'renewal' => [fn () => new BillingNotice('renewal', '2027-05-11')],
             'raw-erasing' => [fn () => new RawErasing(7, '2027-03-25', ['Wedding'], 'hello@example.com')],
         ];
     }
@@ -65,6 +68,6 @@ class EnglishMailsTest extends TestCase
         $this->assertNotSame('', trim($subject));
         $this->assertSame([], $this->lithuanianLeftovers($subject), 'Subject: '.$subject);
         $this->assertSame([], $this->lithuanianLeftovers($body), 'Body: '.$body);
-        $this->assertDoesNotMatchRegularExpression('/\b(ftdsk|plan|register|lightroom|guests)\.[a-z_]+\.[a-z_.]+\b/', $subject.$body, 'A raw translation key is shown.');
+        $this->assertDoesNotMatchRegularExpression('/\b(ftdsk|plan|register|lightroom|guests|billing)\.[a-z_]+\.[a-z_.]+\b/', $subject.$body, 'A raw translation key is shown.');
     }
 }

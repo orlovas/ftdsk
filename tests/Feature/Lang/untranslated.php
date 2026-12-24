@@ -2,6 +2,4 @@
 
 // LOC3: raktai ir prefiksai, kurie kol kas yra tik lang/lt/ ir dar neišversti į lang/en/.
 // Sąrašas gali tik mažėti: išvertus raktą ar grupę į lang/en/, įrašą iš čia būtina pašalinti.
-return [
-    'billing.*',
-];
+return [];

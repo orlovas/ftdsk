@@ -95,6 +95,12 @@ final class Locales
         return self::isSupported($locale) ? $locale : null;
     }
 
+    /** Prisijungusio fotografo kalba: kabineto ir teisinių puslapių, kuriuos jis atsidaro iš kabineto. */
+    public static function ofDevice(DeviceSession $device): string
+    {
+        return self::ofAccount($device->account) ?? self::default();
+    }
+
     public static function resolve(Request $request): string
     {
         $route = $request->route();
@@ -107,7 +113,7 @@ final class Locales
         $device = $request->attributes->get(CurrentDevice::ATTRIBUTE);
 
         if ($device instanceof DeviceSession) {
-            return self::ofAccount($device->account) ?? self::default();
+            return self::ofDevice($device);
         }
 
         return GuestLocale::resolve($request);

@@ -137,7 +137,7 @@
   Checkout создаётся с `billing_cycle_anchor = plan_until` и `proration_behavior=none`: сейчас ничего не списывается,
   первый платёж и счёт — в момент `plan_until`. Нулевой `invoice.paid` (если придёт) `plan_until` не двигает и документа не создаёт.
 - **D-487** — красная зона до 21 файла; в неё добавлен `app/Support/StripeSignature.php` (проверка подписи вебхука).
-- **D-488** — `lang/en/billing.php` пустой, `billing.*` в `tests/Feature/Lang/untranslated.php`; английские тексты пишет G.
+- **D-488** — английские тексты в `lang/en/billing.php`, ключи те же, что в `lang/lt`. Названия кнопок отмены и отказа повторены в английских условиях (п. 5.5 и 12.1), их связь проверяет `EnglishBillingTest`.
 - **D-494 (подтверждено 21.12.2026)** — в `Checkout.Session#create` (`subscription` и `setup`) вместо удалённого с API `2026-09-30.endive` параметра `payment_method_types` передаётся `allowed_payment_method_types: ['card']` (`stripe/stripe-php` v24.0.0 закрепляет `2026-12-16.endive`). Проверка в живом test-режиме — **Q-138**.
 - **D-495 (21.12.2026)** — спор по карте (chargeback):
   - `charge.dispute.created`: сначала берём текущий статус у Stripe (`disputes->retrieve`). Если уже закрыт без потерь (`won`, `warning_closed`, `prevented`) — флаг не ставим и подписку не трогаем. Если `lost` — путь проигранного спора. Иначе ставим `payment_disputed_at`, снимаем `SubscriptionSchedule` и переводим подписку в `cancel_at_period_end` (`active`/`trialing`/`past_due`; `unpaid` отменяем сразу без ожидания; `incomplete`/мёртвую не трогаем), ftdsk+ до `plan_until`, новая покупка и возобновление закрыты.

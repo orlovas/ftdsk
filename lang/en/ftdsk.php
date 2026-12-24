@@ -404,6 +404,10 @@ return [
             'order' => 'Order',
             'cover_changed' => 'Cover changed.',
             'viewer' => 'Photo viewer',
+            'send' => 'Send to client',
+            'mark' => 'Select',
+            'done' => 'Done',
+            'copy_client_text' => 'Copy text for client',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [
@@ -520,6 +524,21 @@ return [
         'empty' => 'You will be able to choose a cover once at least one photo is ready.',
         'empty_chosen' => 'Your choice is saved, but no photo is shown at the moment.',
         'invalid' => 'This photo cannot be the cover: guests cannot see it.',
+        'editor' => [
+            'phone' => 'Phone',
+            'desktop' => 'Computer',
+            'for_phone' => 'For the phone',
+            'for_desktop' => 'For the computer',
+            'whole' => 'Whole photo',
+            'fill' => 'Full screen',
+            'zoom' => 'Zoom',
+            'hint_fill' => 'Drag the photo to choose the crop. The original does not change.',
+            'hint_whole' => 'The whole photo is visible. The original does not change.',
+            'approx' => 'The preview is approximate: guests’ screens differ.',
+            'frame' => ':screen: drag the photo or use the arrow keys',
+            'clear' => 'Reset',
+            'save' => 'Save',
+        ],
     ],
 
     'upload' => [
