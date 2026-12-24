@@ -19,7 +19,8 @@ interface PreviewStore
     public function put(string $key, string $contents, string $contentType): void;
 
     /**
-     * Visas varianto turinys. Naudoja tik web dydžio ZIP sudarymas (WS2): variantai nedideli, todėl grąžinami eilute.
+     * Visas varianto turinys. Naudoja web dydžio ZIP sudarymas (WS2) ir nuorodos paveikslas (ShareImages): variantai
+     * nedideli, todėl grąžinami eilute.
      * Ar atėjo tie patys baitai, sprendžia kvietėjas (dydis ir turinio maiša iš rakto).
      *
      * @throws PreviewStoreUnavailable kai saugykla neatsako ar skaitymas nutrūko

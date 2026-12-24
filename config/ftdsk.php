@@ -202,7 +202,7 @@ return [
         'check_every_seconds' => 15,
     ],
 
-    // Galerijos nuorodos paveikslas žinutėse (og:image). Ne processing.variants: daromas
+    // Galerijos nuorodos paveikslas žinutėse (og:image, App\Services\ShareImages). Ne processing.variants: daromas
     // tik viršeliui. Ilgesnės nei max_bytes žinučių programėlės gali nerodyti, todėl kokybė mažinama žingsniais.
     'share_image' => [
         'width' => 1200,
@@ -214,6 +214,10 @@ return [
         // Galerija su slaptažodžiu: sumažinama iki shrink_width taškų, ištempiama, suliejama (blur – Gauso sigma)
         // ir patamsinama (juodos dalis).
         'locked' => ['shrink_width' => 32, 'blur' => 12.0, 'darken' => 0.55],
+        // Eilės jungtis (duomenų bazės), kaip dažnai tikrinama, ko trūksta, ir po kiek laiko bandoma iš naujo.
+        'connection' => 'database',
+        'check_every_minutes' => 5,
+        'retry_after_seconds' => 3600,
     ],
 
     'albums' => [

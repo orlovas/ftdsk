@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PhotoStatus;
+use App\Jobs\PrepareShareImages;
 use App\Models\Account;
 use App\Models\Album;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,8 +30,17 @@ final class AlbumPublisher
             $published += DB::transaction(function () use ($accountId): int {
                 Account::query()->whereKey($accountId)->lockForUpdate()->first();
 
+                $ids = $this->candidates(null)->where('account_id', $accountId)->pluck('id');
+
                 // Viena užklausa: published_at jau yra sąlygoje, todėl pirmas paskelbimo laikas niekada nekeičiamas.
-                return $this->candidates(null)->where('account_id', $accountId)->update(['published_at' => Carbon::now()]);
+                $count = $this->candidates(null)->where('account_id', $accountId)->update(['published_at' => Carbon::now()]);
+
+                // Nuorodą fotografas siunčia iškart po paskelbimo: paveikslas statomas nelaukiant tvarkaraščio.
+                foreach ($ids as $id) {
+                    PrepareShareImages::dispatch((string) $id)->afterCommit();
+                }
+
+                return $count;
             });
         }
 

@@ -7,6 +7,7 @@ use App\Console\Commands\CreateInvoicePdfs;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ExpirePlans;
 use App\Console\Commands\PrepareExports;
+use App\Console\Commands\PrepareShareImages;
 use App\Console\Commands\ProcessPending;
 use App\Console\Commands\PruneEmailChanges;
 use App\Console\Commands\PruneRegistrations;
@@ -41,6 +42,11 @@ Schedule::command(ProcessPending::class)
 // Baigti albumai skelbiami patys (D-074); sąlygos – AlbumPublisher.
 Schedule::command(PublishAlbums::class)
     ->cron('*/'.(int) config('ftdsk.publication.check_every_minutes').' * * * *')
+    ->withoutOverlapping(10);
+
+// Galerijų nuorodos paveikslai, kurių trūksta po viršelio ar kalbos pakeitimo (App\Services\ShareImages).
+Schedule::command(PrepareShareImages::class)
+    ->cron('*/'.(int) config('ftdsk.share_image.check_every_minutes').' * * * *')
     ->withoutOverlapping(10);
 
 // ZIP dalys sulyginamos su albumų sudėtimi ir pastatomos jų sudarymo užduotys (jungtis „zip“, vienas darbuotojas).
