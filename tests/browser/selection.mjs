@@ -15,6 +15,13 @@ import puppeteer from 'puppeteer-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
 const ASSETS = Object.fromEntries(['js/favorites.js', 'js/pin.js', 'js/selection.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
+// Failai pradedami ne dažniau kaip kas sekundę. Tikras tempas tikrinamas atskiroje grupėje, kitur jo nelaukiama.
+const FILE_GAP = 'var FILE_GAP_MS = 1000;';
+export function unpaced(script) {
+    if (!script.includes(FILE_GAP)) throw new Error('selection.js: nerasta FILE_GAP_MS');
+    return script.replace(FILE_GAP, 'var FILE_GAP_MS = 0;');
+}
+const UNPACED = unpaced(ASSETS['/js/selection.js']);
 
 const TEXTS = {
     open: 'Atsisiųsti', title_favorites: 'Atsisiųsti pažymėtas', title_section: 'Atsisiųsti skyrių „:name“',
@@ -78,7 +85,11 @@ function pageHtml(sections, missingWeb, pinEmail, storageOrigin) {
             <button class="button button--outline picks__submit" type="button" id="favorites-download" data-selection-open data-selection-scope="favorites" hidden>Atsisiųsti</button>
             <button class="button button--outline picks__submit" type="button" id="favorites-submit" hidden>Pateikti</button>
         </div>
-        <div class="picks__row" id="favorites-done" hidden><p id="favorites-submitted" hidden></p></div>
+        <div class="picks__row picks__row--done" id="favorites-done" hidden>
+            <svg class="picks__check" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
+            <p class="favorites__submitted" tabindex="-1" id="favorites-submitted" role="status" hidden>Pateikta</p>
+            <button class="button button--outline picks__submit" type="button" id="favorites-download-done" data-selection-open data-selection-scope="favorites" hidden>Atsisiųsti</button>
+        </div>
     </div>
     ${sectionButtons}
 </main>
@@ -131,7 +142,7 @@ async function startServers() {
     const fresh = () => ({
         files: [], marks: [], guest: null, needsPin: false, needsEmail: false, pinEmail: false,
         rateLimitManifestOnce: false, rateLimitOnce: null, failStorageOnce: false, slowFileId: null, slowMs: 0,
-        aborted: [], sections: { Ceremonija: { count: 1, originalBytes: 1000, webBytes: 200, allWeb: true } },
+        aborted: [], list: null, paced: false, refuse: null, goneId: null, times: [], sections: { Ceremonija: { count: 1, originalBytes: 1000, webBytes: 200, allWeb: true } },
         missingWeb: [], log: [], storageLog,
     });
     const mock = { ...fresh(), reset(changes = {}) { storageLog.length = 0; Object.assign(this, fresh(), changes); } };
@@ -143,12 +154,13 @@ async function startServers() {
         const send = (status, type, content, headers = {}) => { res.writeHead(status, { 'Content-Type': type, ...headers }); res.end(content); };
         const json = (status, content, headers = {}) => send(status, 'application/json', JSON.stringify(content), headers);
 
+        if (p === '/js/selection.js' && !mock.paced) return send(200, 'application/javascript; charset=utf-8', UNPACED);
         if (ASSETS[p]) return send(200, p.endsWith('.css') ? 'text/css' : 'application/javascript; charset=utf-8', ASSETS[p]);
         if (p === '/gallery') {
             const { html, csp } = pageHtml(mock.sections, mock.missingWeb, mock.pinEmail, storage.origin);
             return send(200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': csp });
         }
-        if (p === '/g/favorites') return json(200, { guest: mock.guest ? { email: mock.guest } : null, ask: mock.needsEmail ? 'download' : 'action', marks: mock.marks, list: null });
+        if (p === '/g/favorites') return json(200, { guest: mock.guest ? { email: mock.guest } : null, ask: mock.needsEmail ? 'download' : 'action', marks: mock.marks, list: mock.list });
         if (p === '/g/favorites/guest') {
             mock.guest = JSON.parse(await body(req)).email;
             mock.needsEmail = false;
@@ -162,6 +174,7 @@ async function startServers() {
         if (p === '/g/selection') {
             mock.log.push(`MANIFEST:${u.search}`);
             if (mock.rateLimitManifestOnce) { mock.rateLimitManifestOnce = false; return json(429, {}, { 'Retry-After': '1' }); }
+            if (mock.refuse) return json(403, mock.refuse);
             if (mock.needsPin) return json(403, { error: 'download_pin_required', message: 'Reikia PIN.' });
             if (mock.needsEmail) return json(403, { error: 'download_email_required', message: 'Reikia pašto.' });
             if (u.searchParams.get('scope') === 'favorites' && !mock.guest) return json(403, { error: 'email_required', message: 'Reikia pašto.' });
@@ -171,6 +184,8 @@ async function startServers() {
         if (dl) {
             const [, id, kind] = dl;
             mock.log.push(`${kind.toUpperCase()}:${id}`);
+            mock.times.push(Date.now());
+            if (mock.goneId === id) return json(404, { message: '' });
             if (mock.rateLimitOnce === id) { mock.rateLimitOnce = null; return json(429, {}, { 'Retry-After': '1' }); }
             if (mock.slowFileId === id) {
                 await new Promise((resolve) => {
@@ -227,194 +242,254 @@ async function runGroup(name, fn) {
     return 0;
 }
 
-const { app, storage, mock, baseUrl } = await startServers();
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
-let failed = 0;
+export async function selectionChecks(browser) {
+    const { app, storage, mock, baseUrl } = await startServers();
+    let failed = 0;
 
-try {
-    failed += await runGroup('batches 1-20 and 21-25, focus on done', async (problems) => {
-        const files = Array.from({ length: 25 }, (_, i) => ({ id: `p${i + 1}`, name: `IMG_${i + 1}.jpg`, bytes: 1024 }));
-        mock.reset({ files, sections: { Ceremonija: { count: 25, originalBytes: 25600, webBytes: 5000, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
-        await page.waitForSelector('#selection-dialog[open]');
-        assert((await page.$eval('#selection-primary', (el) => el.textContent)) === 'Paruošti 1–20', 'pirmas mygtukas turi būti Paruošti 1–20', problems);
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–20');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 21–25');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 21–25');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
-        assert(await page.evaluate(() => document.activeElement?.id === 'selection-secondary'), 'done fokusas turi eiti ant Uždaryti', problems);
-        const shares = await page.evaluate(() => window.__shares);
-        assert(shares.length === 2 && shares[0].length === 20 && shares[1].length === 5, `netikėtos dalys: ${JSON.stringify(shares.map((s) => s.length))}`, problems);
-        await page.close();
-    });
-
-    failed += await runGroup('favorites button 320px/360px layout, single black button, hidden web toggle', async (problems) => {
-        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], missingWeb: ['p1'] });
-        for (const width of [320, 360]) {
-            const page = await openPhone(browser, baseUrl, { width });
-            await page.waitForSelector('#favorites-download:not([hidden])');
-            const info = await page.evaluate(() => {
-                const f = document.getElementById('favorites-filter').getBoundingClientRect();
-                const d = document.getElementById('favorites-download').getBoundingClientRect();
-                const black = [...document.querySelectorAll('.gallery__download, #favorites-download, #favorites-submit')].filter((el) => el.getClientRects().length > 0 && !el.classList.contains('button--outline'));
-                return { filterW: f.width, dlRight: d.right, vw: innerWidth, blackCount: black.length, overflow: document.documentElement.scrollWidth > innerWidth };
-            });
-            assert(info.filterW >= 100 && info.dlRight <= info.vw && !info.overflow && info.blackCount === 1, `${width}px: ${JSON.stringify(info)}`, problems);
-            await page.click('#favorites-download');
+    try {
+        failed += await runGroup('batches 1-20 and 21-25, focus on done', async (problems) => {
+            const files = Array.from({ length: 25 }, (_, i) => ({ id: `p${i + 1}`, name: `IMG_${i + 1}.jpg`, bytes: 1024 }));
+            mock.reset({ files, sections: { Ceremonija: { count: 25, originalBytes: 25600, webBytes: 5000, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
             await page.waitForSelector('#selection-dialog[open]');
-            assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'web pasirinkimas turi būti paslėptas', problems);
-            assert((await page.$eval('#selection-meta', (el) => el.textContent)) === '1 nuotr.', 'turi rodyti pažymėtų skaičių', problems);
+            assert((await page.$eval('#selection-primary', (el) => el.textContent)) === 'Paruošti 1–20', 'pirmas mygtukas turi būti Paruošti 1–20', problems);
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–20');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 21–25');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 21–25');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
+            assert(await page.evaluate(() => document.activeElement?.id === 'selection-secondary'), 'done fokusas turi eiti ant Uždaryti', problems);
+            const shares = await page.evaluate(() => window.__shares);
+            assert(shares.length === 2 && shares[0].length === 20 && shares[1].length === 5, `netikėtos dalys: ${JSON.stringify(shares.map((s) => s.length))}`, problems);
             await page.close();
+        });
+
+        failed += await runGroup('favorites button 320px/360px layout, single black button, hidden web toggle', async (problems) => {
+            mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], missingWeb: ['p1'] });
+            for (const width of [320, 360]) {
+                const page = await openPhone(browser, baseUrl, { width });
+                await page.waitForSelector('#favorites-download:not([hidden])');
+                const info = await page.evaluate(() => {
+                    const f = document.getElementById('favorites-filter').getBoundingClientRect();
+                    const d = document.getElementById('favorites-download').getBoundingClientRect();
+                    const black = [...document.querySelectorAll('.gallery__download, #favorites-download, #favorites-submit')].filter((el) => el.getClientRects().length > 0 && !el.classList.contains('button--outline'));
+                    return { filterW: f.width, dlRight: d.right, vw: innerWidth, blackCount: black.length, overflow: document.documentElement.scrollWidth > innerWidth };
+                });
+                assert(info.filterW >= 100 && info.dlRight <= info.vw && !info.overflow && info.blackCount === 1, `${width}px: ${JSON.stringify(info)}`, problems);
+                await page.click('#favorites-download');
+                await page.waitForSelector('#selection-dialog[open]');
+                assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'web pasirinkimas turi būti paslėptas', problems);
+                assert((await page.$eval('#selection-meta', (el) => el.textContent)) === '1 nuotr.', 'turi rodyti pažymėtų skaičių', problems);
+                await page.close();
+            }
+        });
+
+        failed += await runGroup('cancel share menu keeps batch ready', async (problems) => {
+            const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
+            mock.reset({ files, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl, { shareOutcomes: ['abort', 'ok'] });
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+            const beforeDl = mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length;
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
+            assert(beforeDl === 2 && mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length === 2, 'neturi siųstis iš naujo', problems);
+            await page.close();
+        });
+
+        failed += await runGroup('429 Retry-After waits on manifest and file and shows message', async (problems) => {
+            const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
+            mock.reset({ files, rateLimitManifestOnce: true, rateLimitOnce: 'p2', sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
+            const t0 = Date.now();
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-notice').textContent.includes('Laukiama 1 s'));
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+            assert(Date.now() - t0 >= 1900, 'turi laukti 2 kartus po 1 s', problems);
+            assert(mock.log.filter((l) => l === 'DOWNLOAD:p2').length === 2, 'turi pakartoti p2 po 429', problems);
+            await page.close();
+        });
+
+        failed += await runGroup('PIN wrong, cancel, and email+PIN resume', async (problems) => {
+            mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], needsPin: true, pinEmail: true, needsEmail: true });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForSelector('#pin-dialog[open]');
+            await page.click('#pin-secondary');
+            await page.waitForFunction(() => !document.getElementById('pin-dialog').open && !document.getElementById('selection-dialog').open);
+
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForSelector('#pin-dialog[open]');
+            await page.type('#pin-input', '0000');
+            await page.type('#pin-email-input', 'ona@example.test');
+            await page.click('#pin-primary');
+            await page.waitForFunction(() => document.getElementById('pin-error').textContent.includes('PIN'));
+            await page.type('#pin-input', '1234');
+            await page.click('#pin-primary');
+            await page.waitForFunction(() => document.getElementById('selection-dialog').open && document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+            await page.close();
+        });
+
+        failed += await runGroup('email dialog resumes favorites download', async (problems) => {
+            mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], needsEmail: true });
+            const page = await openPhone(browser, baseUrl);
+            await page.waitForSelector('#favorites-download:not([hidden])');
+            await page.click('#favorites-download');
+            await page.click('#selection-primary');
+            await page.waitForSelector('#favorites-dialog[open]');
+            await page.type('#favorites-email-input', 'ona@example.test');
+            await page.click('#favorites-form button[type="submit"]');
+            await page.waitForFunction(() => document.getElementById('selection-dialog').open && document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+            await page.close();
+        });
+
+        failed += await runGroup('byte limit splits before 20 files', async (problems) => {
+            const MB90 = 90 * 1024 * 1024;
+            const files = [{ id: 'p1', name: '1.jpg', bytes: MB90 }, { id: 'p2', name: '2.jpg', bytes: MB90 }, { id: 'p3', name: '3.jpg', bytes: MB90 }];
+            mock.reset({ files, sections: { Ceremonija: { count: 3, originalBytes: 3 * MB90, webBytes: 300, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 3');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 3');
+            await page.close();
+        });
+
+        failed += await runGroup('HEIC skipped before download, all-HEIC reports unsupported, cross-origin web CSP works', async (problems) => {
+            mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl, { rejectHeic: true });
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+            assert(!mock.log.includes('DOWNLOAD:p1'), 'HEIC neturi būti siunčiamas', problems);
+            assert((await page.$eval('#selection-notice', (el) => el.textContent)).includes('(1)'), 'turi pranešti apie praleistą failą', problems);
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
+            await page.close();
+
+            mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 100, webBytes: 50, allWeb: true } } });
+            const pageAll = await openPhone(browser, baseUrl, { rejectHeic: true });
+            await pageAll.click('[data-selection-scope="section"]');
+            await pageAll.click('#selection-primary');
+            await pageAll.waitForFunction(() => document.getElementById('selection-meta').textContent === 'Nė vienas šios dalies failas čia nepalaikomas.');
+            assert(await pageAll.evaluate(() => document.getElementById('selection-note').textContent === ''), 'neturi sakyti Viskas paruošta', problems);
+            await pageAll.close();
+
+            mock.reset({ files: [{ id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 200, webBytes: 100, allWeb: true } } });
+            const pageWeb = await openPhone(browser, baseUrl);
+            await pageWeb.click('[data-selection-scope="section"]');
+            await pageWeb.click('#selection-size-web');
+            await pageWeb.click('#selection-primary');
+            await pageWeb.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+            assert(mock.log.includes('WEB:p2') && mock.storageLog.includes('/p/p2.jpg'), 'cross-origin /web turi pereiti per storage origin', problems);
+            await pageWeb.close();
+        });
+
+        failed += await runGroup('storage error retries batch 2 without size toggle and close aborts p1', async (problems) => {
+            const MB120 = 120 * 1024 * 1024;
+            const files = [{ id: 'p1', name: '1.jpg', bytes: MB120 }, { id: 'p2', name: '2.jpg', bytes: MB120 }];
+            mock.reset({ files, failStorageOnce: true, sections: { Ceremonija: { count: 2, originalBytes: 2 * MB120, webBytes: 200, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 2');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Pakartoti 2');
+            assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'klaida 2 dalyje neturi rodyti dydžio pasirinkimo', problems);
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 2');
+            assert(mock.log.filter((l) => l === 'DOWNLOAD:p1').length === 1, 'p1 neturi kartotis', problems);
+            await page.close();
+
+            mock.reset({ files: [{ id: 'p1', name: '1.jpg', bytes: 100 }, { id: 'p2', name: '2.jpg', bytes: 100 }], slowFileId: 'p1', slowMs: 2000, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+            const page2 = await openPhone(browser, baseUrl);
+            await page2.click('[data-selection-scope="section"]');
+            await page2.click('#selection-primary');
+            await page2.waitForFunction(() => document.getElementById('selection-progress').hidden === false);
+            await page2.click('#selection-secondary');
+            await new Promise((r) => setTimeout(r, 300));
+            assert(mock.aborted.includes('p1') && !mock.log.includes('DOWNLOAD:p2'), `p1 turi nutraukti ryšį: ${JSON.stringify(mock.aborted)}`, problems);
+            await page2.close();
+        });
+
+        failed += await runGroup('submitted list can still be downloaded, one black button', async (problems) => {
+            mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], guest: 'ona@example.test', list: { limit: 1, count: 1, instruction: null, submitted: true } });
+            for (const width of [320, 390]) {
+                const page = await openPhone(browser, baseUrl, { width });
+                await page.waitForSelector('#favorites-download-done:not([hidden])');
+                const info = await page.evaluate(() => {
+                    const shown = (el) => el.getClientRects().length > 0;
+                    const done = document.getElementById('favorites-download-done').getBoundingClientRect();
+                    return {
+                        row: shown(document.getElementById('favorites-download')), right: done.right, height: done.height, vw: innerWidth,
+                        black: [...document.querySelectorAll('.gallery__download, .picks__submit')].filter((el) => shown(el) && !el.classList.contains('button--outline')).length,
+                        overflow: document.documentElement.scrollWidth > innerWidth,
+                    };
+                });
+                assert(!info.row && info.right <= info.vw && info.height >= 44 && info.black === 1 && !info.overflow, `${width}px: ${JSON.stringify(info)}`, problems);
+                await page.click('#favorites-download-done');
+                await page.waitForSelector('#selection-dialog[open]');
+                await page.click('#selection-primary');
+                await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+                await page.click('#selection-secondary');
+                await page.waitForFunction(() => document.activeElement?.id === 'favorites-download-done');
+                await page.close();
+            }
+        });
+
+        failed += await runGroup('files start at most once per second', async (problems) => {
+            const files = [1, 2, 3].map((i) => ({ id: `p${i}`, name: `${i}.jpg`, bytes: 100 }));
+            mock.reset({ files, paced: true, sections: { Ceremonija: { count: 3, originalBytes: 300, webBytes: 100, allWeb: true } } });
+            const page = await openPhone(browser, baseUrl);
+            await page.click('[data-selection-scope="section"]');
+            await page.click('#selection-primary');
+            await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–3');
+            const gaps = mock.times.slice(1).map((at, i) => at - mock.times[i]);
+            assert(gaps.length === 2 && gaps.every((gap) => gap >= 900 && gap < 3000), `tarpai: ${gaps}`, problems);
+            await page.close();
+        });
+
+        failed += await runGroup('changed password or deleted photo asks to reload instead of retrying', async (problems) => {
+            for (const changes of [{ refuse: { message: '' } }, { goneId: 'p1' }]) {
+                mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], ...changes });
+                const page = await openPhone(browser, baseUrl);
+                await page.click('[data-selection-scope="section"]');
+                await page.click('#selection-primary');
+                await page.waitForFunction(() => !document.getElementById('selection-error').hidden);
+                const shown = await page.evaluate(() => [document.getElementById('selection-error').textContent, document.getElementById('selection-primary').textContent]);
+                assert(shown[0] === 'Paseno.' && shown[1] === 'Atnaujinti', JSON.stringify([changes, shown]), problems);
+                await Promise.all([page.waitForNavigation(), page.click('#selection-primary')]);
+                await page.close();
+            }
+        });
+    } finally {
+        for (const server of [app, storage]) {
+            server.closeAllConnections();
+            server.close();
         }
-    });
+    }
 
-    failed += await runGroup('cancel share menu keeps batch ready', async (problems) => {
-        const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
-        mock.reset({ files, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl, { shareOutcomes: ['abort', 'ok'] });
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        const beforeDl = mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length;
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
-        assert(beforeDl === 2 && mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length === 2, 'neturi siųstis iš naujo', problems);
-        await page.close();
-    });
-
-    failed += await runGroup('429 Retry-After waits on manifest and file and shows message', async (problems) => {
-        const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
-        mock.reset({ files, rateLimitManifestOnce: true, rateLimitOnce: 'p2', sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
-        const t0 = Date.now();
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-notice').textContent.includes('Laukiama 1 s'));
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        assert(Date.now() - t0 >= 1900, 'turi laukti 2 kartus po 1 s', problems);
-        assert(mock.log.filter((l) => l === 'DOWNLOAD:p2').length === 2, 'turi pakartoti p2 po 429', problems);
-        await page.close();
-    });
-
-    failed += await runGroup('PIN wrong, cancel, and email+PIN resume', async (problems) => {
-        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], needsPin: true, pinEmail: true, needsEmail: true });
-        const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForSelector('#pin-dialog[open]');
-        await page.click('#pin-secondary');
-        await page.waitForFunction(() => !document.getElementById('pin-dialog').open && !document.getElementById('selection-dialog').open);
-
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForSelector('#pin-dialog[open]');
-        await page.type('#pin-input', '0000');
-        await page.type('#pin-email-input', 'ona@example.test');
-        await page.click('#pin-primary');
-        await page.waitForFunction(() => document.getElementById('pin-error').textContent.includes('PIN'));
-        await page.type('#pin-input', '1234');
-        await page.click('#pin-primary');
-        await page.waitForFunction(() => document.getElementById('selection-dialog').open && document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
-        await page.close();
-    });
-
-    failed += await runGroup('email dialog resumes favorites download', async (problems) => {
-        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], needsEmail: true });
-        const page = await openPhone(browser, baseUrl);
-        await page.waitForSelector('#favorites-download:not([hidden])');
-        await page.click('#favorites-download');
-        await page.click('#selection-primary');
-        await page.waitForSelector('#favorites-dialog[open]');
-        await page.type('#favorites-email-input', 'ona@example.test');
-        await page.click('#favorites-form button[type="submit"]');
-        await page.waitForFunction(() => document.getElementById('selection-dialog').open && document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
-        await page.close();
-    });
-
-    failed += await runGroup('byte limit splits before 20 files', async (problems) => {
-        const MB90 = 90 * 1024 * 1024;
-        const files = [{ id: 'p1', name: '1.jpg', bytes: MB90 }, { id: 'p2', name: '2.jpg', bytes: MB90 }, { id: 'p3', name: '3.jpg', bytes: MB90 }];
-        mock.reset({ files, sections: { Ceremonija: { count: 3, originalBytes: 3 * MB90, webBytes: 300, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 3');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 3');
-        await page.close();
-    });
-
-    failed += await runGroup('HEIC skipped before download, all-HEIC reports unsupported, cross-origin web CSP works', async (problems) => {
-        mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl, { rejectHeic: true });
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        assert(!mock.log.includes('DOWNLOAD:p1'), 'HEIC neturi būti siunčiamas', problems);
-        assert((await page.$eval('#selection-notice', (el) => el.textContent)).includes('(1)'), 'turi pranešti apie praleistą failą', problems);
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
-        await page.close();
-
-        mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 100, webBytes: 50, allWeb: true } } });
-        const pageAll = await openPhone(browser, baseUrl, { rejectHeic: true });
-        await pageAll.click('[data-selection-scope="section"]');
-        await pageAll.click('#selection-primary');
-        await pageAll.waitForFunction(() => document.getElementById('selection-meta').textContent === 'Nė vienas šios dalies failas čia nepalaikomas.');
-        assert(await pageAll.evaluate(() => document.getElementById('selection-note').textContent === ''), 'neturi sakyti Viskas paruošta', problems);
-        await pageAll.close();
-
-        mock.reset({ files: [{ id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const pageWeb = await openPhone(browser, baseUrl);
-        await pageWeb.click('[data-selection-scope="section"]');
-        await pageWeb.click('#selection-size-web');
-        await pageWeb.click('#selection-primary');
-        await pageWeb.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
-        assert(mock.log.includes('WEB:p2') && mock.storageLog.includes('/p/p2.jpg'), 'cross-origin /web turi pereiti per storage origin', problems);
-        await pageWeb.close();
-    });
-
-    failed += await runGroup('storage error retries batch 2 without size toggle and close aborts p1', async (problems) => {
-        const MB120 = 120 * 1024 * 1024;
-        const files = [{ id: 'p1', name: '1.jpg', bytes: MB120 }, { id: 'p2', name: '2.jpg', bytes: MB120 }];
-        mock.reset({ files, failStorageOnce: true, sections: { Ceremonija: { count: 2, originalBytes: 2 * MB120, webBytes: 200, allWeb: true } } });
-        const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 2');
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Pakartoti 2');
-        assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'klaida 2 dalyje neturi rodyti dydžio pasirinkimo', problems);
-        await page.click('#selection-primary');
-        await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 2');
-        assert(mock.log.filter((l) => l === 'DOWNLOAD:p1').length === 1, 'p1 neturi kartotis', problems);
-        await page.close();
-
-        mock.reset({ files: [{ id: 'p1', name: '1.jpg', bytes: 100 }, { id: 'p2', name: '2.jpg', bytes: 100 }], slowFileId: 'p1', slowMs: 2000, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const page2 = await openPhone(browser, baseUrl);
-        await page2.click('[data-selection-scope="section"]');
-        await page2.click('#selection-primary');
-        await page2.waitForFunction(() => document.getElementById('selection-progress').hidden === false);
-        await page2.click('#selection-secondary');
-        await new Promise((r) => setTimeout(r, 300));
-        assert(mock.aborted.includes('p1') && !mock.log.includes('DOWNLOAD:p2'), `p1 turi nutraukti ryšį: ${JSON.stringify(mock.aborted)}`, problems);
-        await page2.close();
-    });
-} finally {
-    await browser.close();
-    app.close();
-    storage.close();
+    return failed;
 }
 
-process.exit(failed ? 1 : 0);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+    const failed = await selectionChecks(browser);
+    await browser.close();
+    process.exit(failed === 0 ? 0 : 1);
+}

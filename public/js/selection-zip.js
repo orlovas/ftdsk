@@ -10,7 +10,8 @@
 
     // Dydžio riba ir blob nuorodos gyvavimo laikas; config/ftdsk.php šiam PR neliečiamas.
     var ZIP_PART_MAX_BYTES = 500 * 1024 * 1024;
-    var BLOB_REVOKE_MS = 300000;
+    // Po išsaugojimo dalis atmintyje dar laikoma minutę: naršyklė per tiek ją pasiima, o kelios dalys po 500 MB nesikaupia.
+    var BLOB_REVOKE_MS = 60000;
     var clientZipPromise = null;
     var utf8 = window.TextEncoder ? new TextEncoder() : null;
 

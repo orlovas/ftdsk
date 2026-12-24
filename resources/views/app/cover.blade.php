@@ -15,15 +15,15 @@
     @if (session('cover_saved'))
         <p role="status">{{ __('ftdsk.cover.saved') }}</p>
     @endif
-    @error('photo')
-        <p class="error" role="alert">{{ $message }}</p>
-    @enderror
+    {{-- Visų laukų klaida viena (ftdsk.cover.invalid). --}}
+    @if ($errors->any())
+        <p class="error" role="alert">{{ $errors->first() }}</p>
+    @endif
 
     @if ($cover === null)
         {{-- Rodyti nėra ko, todėl ir „grąžinti pirmąją“ čia nėra: paspaudus išsaugotas pasirinkimas tik dingtų. --}}
         <p class="muted">{{ __($album->cover_photo_id === null ? 'ftdsk.cover.empty' : 'ftdsk.cover.empty_chosen') }}</p>
     @else
-        <img class="cover-current" src="{{ $cover['thumb'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="">
         <p>{{ __('ftdsk.cover.state.'.$state) }}</p>
 
         @if ($album->cover_photo_id !== null)
@@ -34,6 +34,11 @@
             </form>
         @endif
 
+        @include('app._cover-editor')
+
+        {{-- Redaktoriui veikiant (cover.js) šią dalį jis paslepia. --}}
+        <div class="stack" data-cover-picker>
+        <img class="cover-current" src="{{ $cover['thumb'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="">
         <p class="muted">{{ __('ftdsk.cover.lead') }}</p>
 
         {{-- Be JS: kiekviena miniatiūra – formos mygtukas, vienas paspaudimas išsaugo. --}}
@@ -53,5 +58,6 @@
                 @endforeach
             </ul>
         </form>
+        </div>
     @endif
 @endsection

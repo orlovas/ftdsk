@@ -147,7 +147,7 @@ final class SubscriptionOverview
 
     private function amount(BillingInterval $interval, string $locale): string
     {
-        return Euro::format((int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents'), $locale);
+        return Euro::format($interval->listPriceCents(), $locale);
     }
 
     private function date(Carbon $at, string $locale): string

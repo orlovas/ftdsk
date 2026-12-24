@@ -11,6 +11,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { unpaced } from './selection.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
@@ -18,6 +19,8 @@ const ASSETS = Object.fromEntries(
     ['js/favorites.js', 'js/pin.js', 'js/selection-zip.js', 'js/selection.js', 'js/vendor/client-zip.js', 'css/ftdsk.css']
         .map((file) => [`/${file}`, read(file)]),
 );
+// Tempą (failas per sekundę) tikrina selection.mjs; čia jo nelaukiama.
+ASSETS['/js/selection.js'] = unpaced(ASSETS['/js/selection.js']);
 
 const TEXTS = {
     lt: {
@@ -250,7 +253,6 @@ async function run() {
         handler(req, res, url);
     });
     baseUrl = await listen(server);
-    browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 
     const passed = [];
     const test = async (name, fn) => { await fn(); passed.push(name); console.log(`PASS ${name}`); };
@@ -487,8 +489,26 @@ async function run() {
     console.log(`ALL ${passed.length} PASSED`);
 }
 
-try { await run(); } finally {
-    if (browser) await browser.close();
-    if (server) server.close();
-    if (storage) storage.close();
+export async function selectionZipChecks(sharedBrowser) {
+    browser = sharedBrowser;
+    try {
+        await run();
+        return 0;
+    } catch (error) {
+        console.error(`FAIL selection-zip: ${error.stack}`);
+        return 1;
+    } finally {
+        for (const one of [server, storage]) {
+            if (!one) continue;
+            one.closeAllConnections();
+            one.close();
+        }
+    }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const own = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+    const failed = await selectionZipChecks(own);
+    await own.close();
+    process.exit(failed === 0 ? 0 : 1);
 }

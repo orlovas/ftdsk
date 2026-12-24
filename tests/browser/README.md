@@ -69,6 +69,10 @@ cd tests/browser && npm ci && node grid.mjs
 
 `cover-phone.mjs` tikrina `ftdsk.css` viršelio taisykles: telefone stačiai (nuo 320 × 568) viršelis užima pirmą ekraną, o pavadinimas matomas su atrankos juosta ir be jos; kompiuteryje, planšetėje ir gulsčiame telefone vaizdas lyginamas pikselis į pikselį su viršeliu be užrašo. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node cover-phone.mjs`).
 
+## Viršelio kadras
+
+`cover.mjs` tikrina tikrus `cover.js` ir `ftdsk.css` naršyklėje su CSP antrašte: redaktorių (tempimas, rodyklės, mastelis, kita nuotrauka telefonui, „Atstatyti“, išsaugojimas ir tas pats vaizdas perkrovus, telefono skirtukai) ir svečio viršelį su išsaugotu kadru (telefonas siunčia tik savo nuotrauką). Serveris netikras, žymėjimas atkartoja `app/_cover-editor.blade.php` ir `gallery/show.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node cover.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
+
 ## Albumo ekranas kabinete
 
 `album.mjs` tikrina tikrus `album.js`, `album.css` ir `ftdsk.css` naršyklėje su CSP antrašte: plytelių dydį, failų vardus ir suskleistą koloną (įsiminimas iki pirmo piešimo, neveikianti saugykla), kopijavimą ir uždraustą iškarpinę, puslapį be JavaScript ir pasirinktą skirtuką telefone; su `album-select.js` – žymėjimą pele ir klaviatūra, trynimą su „Atkurti“, serverio klaidas ir 800 plytelių (serveris netikras). Žymėjimas atkartoja `app/photos.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node album.mjs`).
@@ -79,6 +83,6 @@ cd tests/browser && npm ci && node grid.mjs
 
 ## Pažymėtų ir skyriaus atsisiuntimas telefone
 
-`selection.mjs` tikrina tikrus `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: dalis po 20 ir 200 MB ribą, meniu atšaukimą (`AbortError`), `429 Retry-After`, PIN ir el. pašto langų pratęsimą, HEIC praleidimą, web nukreipimą, dalies kartojimą po klaidos ir užklausų nutraukimą uždarius langą. Paleidžiama atskirai (`CHROME=/kelias/iki/chrome node selection.mjs`).
+`selection.mjs` tikrina tikrus `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: dalis po 20 ir 200 MB ribą, meniu atšaukimą (`AbortError`), `429 Retry-After`, PIN ir el. pašto langų pratęsimą, HEIC praleidimą, web nukreipimą, dalies kartojimą po klaidos, užklausų nutraukimą uždarius langą, atsisiuntimą po „Pateikti“, tempą (failas per sekundę) ir pasenusį puslapį. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node selection.mjs`).
 
-`selection-zip.mjs` tikrina tikrus `selection-zip.js`, `vendor/client-zip.js`, `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: srautą per `showSaveFilePicker` (nesuspaustą ZIP, dublikatų pervardijimą, atšaukimą), atsarginį dalijimą po ~500 MB su dalies kartojimu, `429 Retry-After`, PIN ir el. pašto pratęsimą bei užklausos nutraukimą uždarius langą. Paleidžiama atskirai (`CHROME=/kelias/iki/chrome node selection-zip.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
+`selection-zip.mjs` tikrina tikrus `selection-zip.js`, `vendor/client-zip.js`, `selection.js`, `pin.js`, `favorites.js` ir `ftdsk.css` naršyklėje su CSP antrašte: srautą per `showSaveFilePicker` (nesuspaustą ZIP, dublikatų pervardijimą, atšaukimą), atsarginį dalijimą po ~500 MB su dalies kartojimu, `429 Retry-After`, PIN ir el. pašto pratęsimą bei užklausos nutraukimą uždarius langą. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node selection-zip.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.

@@ -10,6 +10,9 @@
     // Vienos dalies ribos telefone: abi vienoje vietoje, kad būtų patogu parinkti iPhone bandyme.
     var BATCH_MAX_FILES = 20;
     var BATCH_MAX_BYTES = 200 * 1024 * 1024;
+    // Failo nuoroda – viena užklausa į bendrą viso tinklo limitą (throttle:signed-links, 120 per minutę): vieno svečio
+    // eilė jo neturi išsemti kitiems to paties „Wi-Fi“ svečiams, todėl failai pradedami ne dažniau kaip kas tiek.
+    var FILE_GAP_MS = 1000;
     var MAX_429_RETRIES = 5;
     var DEFAULT_RETRY_MS = 60000;
     var MAX_RETRY_MS = 60000;
@@ -41,11 +44,12 @@
         progress: $('selection-progress'), progressText: $('selection-progress-text'), fill: $('selection-fill'),
         error: $('selection-error'), notice: $('selection-notice'),
         primary: $('selection-primary'), secondary: $('selection-secondary'),
-        favBtn: $('favorites-download'), favRow: $('favorites-row'),
+        // Du mygtukai: juostoje žymint ir „Pateikta“ eilutėje. Kuris matomas, sprendžia juostos eilutė (favorites.js).
+        favBtns: Array.prototype.slice.call(document.querySelectorAll('[data-selection-open][data-selection-scope="favorites"]')), favRow: $('favorites-row'),
     };
 
     var MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff' };
-    var favMarks = [], ctx = null, state = 'idle', aborter = null, turn = 0, pausingForAuth = false, sharing = false;
+    var favMarks = [], ctx = null, state = 'idle', aborter = null, turn = 0, pausingForAuth = false, sharing = false, nextFileAt = 0;
 
     function fmt(template, vars) {
         return String(template || '').replace(/:([a-z]+)/g, function (_, k) { return vars[k] !== undefined ? String(vars[k]) : ':' + k; });
@@ -119,6 +123,12 @@
             function onAbort() { window.clearTimeout(timer); reject(abortError()); }
             if (signal) signal.addEventListener('abort', onAbort, { once: true });
         });
+    }
+
+    function waitForTurn(signal) {
+        var now = window.performance.now(), at = Math.max(now, nextFileAt);
+        nextFileAt = at + FILE_GAP_MS;
+        return at > now ? sleep(at - now, signal) : Promise.resolve();
     }
 
     function showNotice(message) { el.notice.textContent = message || ''; el.notice.hidden = !message; }
@@ -218,7 +228,8 @@
         if (response.status === 451) { turn += 1; window.location.reload(); throw abortError(); }
         if (response.status === 419) throw Object.assign(new Error('419'), { code: 'expired' });
         if (response.status === 403) return readRefusal(response);
-        if (webNotFound && response.status === 404) throw Object.assign(new Error('404'), { code: 'web_unavailable' });
+        // 404 be web dydžio reiškia, kad nuotraukos ar galerijos nebėra: kartoti beprasmiška, padeda tik naujas puslapis.
+        if (response.status === 404) throw Object.assign(new Error('404'), { code: webNotFound ? 'web_unavailable' : 'expired' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response;
     }
@@ -236,6 +247,10 @@
     }
 
     function fetchFile(meta, signal, owner, restoreText) {
+        return waitForTurn(signal).then(function () { return requestFile(meta, signal, owner, restoreText); });
+    }
+
+    function requestFile(meta, signal, owner, restoreText) {
         // Accept: application/json reikalingas ir /web: be jo askInstead() grąžintų 302 į HTML PIN puslapį.
         var reqOpts = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
         var url = (ctx.size === 'web' ? config.urls.web : config.urls.original).replace('__PHOTO__', encodeURIComponent(meta.id));
@@ -296,7 +311,8 @@
     function handleFailure(error, retryFn) {
         if (error && error.name === 'AbortError') return;
         if (handleAuth(error, retryFn)) return;
-        if (error && error.code === 'expired') { show('expired', { error: texts.expired, primary: texts.reload, notice: '' }); return; }
+        // Likęs 403 – pasikeitė galerijos slaptažodis ar režimas, arba PIN / el. paštą įjungė jau atidarius puslapį (jo lango čia nėra).
+        if (error && (error.code === 'expired' || error.status === 403)) { show('expired', { error: texts.expired, primary: texts.reload, notice: '' }); return; }
         if (error && error.code === 'web_unavailable') {
             if (zipAdapter && zipAdapter.cleanup) zipAdapter.cleanup(ctx);
             ctx.allWeb = false; ctx.size = 'original'; ctx.files = null; ctx.batches = []; ctx.zip = null;
@@ -479,14 +495,14 @@
     }
 
     function syncFavButton() {
-        if (!el.favBtn) return;
-        el.favBtn.hidden = favMarks.length === 0;
-        if (el.favRow) el.favRow.classList.toggle('picks__row--download', !el.favBtn.hidden);
+        el.favBtns.forEach(function (btn) { btn.hidden = favMarks.length === 0; });
+        if (el.favRow) el.favRow.classList.toggle('picks__row--download', el.favBtns.length > 0 && favMarks.length > 0);
     }
 
     document.addEventListener('ftdsk:favorites-change', function (event) {
         var detail = event.detail || {};
-        favMarks = detail.locked ? [] : (Array.isArray(detail.marks) ? detail.marks : []);
+        // Pateiktas sąrašas užrakintas tik keisti: atsisiųsti jį svečias gali ir toliau (serveris jį atiduoda).
+        favMarks = Array.isArray(detail.marks) ? detail.marks : [];
         syncFavButton();
     });
 
