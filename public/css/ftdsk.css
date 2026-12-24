@@ -398,7 +398,8 @@ a {
     font-size: var(--landing-text-md);
 }
 
-.dialog--pin .button:disabled {
+.dialog--pin .button:disabled,
+.cover-editor .button:disabled {
     background: var(--color-muted);
     cursor: default;
 }

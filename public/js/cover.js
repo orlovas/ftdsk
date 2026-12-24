@@ -8,7 +8,6 @@
     var root = document.querySelector('[data-cover-editor]');
     if (!root) return;
 
-    var STEP = 12; // rodyklės žingsnis pikseliais
     var data = JSON.parse(root.getAttribute('data-cover-editor'));
     var state = { photo: data.photo, phonePhoto: data.phonePhoto, phone: data.phoneFrame, desktop: data.desktopFrame };
     var frames = { phone: root.querySelector('[data-frame="phone"]'), desktop: root.querySelector('[data-frame="desktop"]') };
@@ -19,6 +18,9 @@
     var strip = root.querySelector('.cover-editor__strip');
     var on = 'phone';
     var drag = null;
+    // Siunčiama tik tai, kas keista: pasirinkimas, kurio dabar nematyti (nuotrauka šiukšlinėje), lieka serveryje.
+    var dirty = {};
+    var save = form.querySelector('[type="submit"]');
 
     function shownOn(screen) {
         return (screen === 'phone' && state.phonePhoto) || state.photo;
@@ -37,13 +39,12 @@
         if (state.phonePhoto === state.photo) state.phonePhoto = null;
         if (shownOn('desktop') !== before.desktop) state.desktop = null;
         if (shownOn('phone') !== before.phone) state.phone = null;
+        dirty[on] = true;
         draw();
     }
 
     function mode() {
-        var photo = photoOf('phone');
-
-        return state.phone ? state.phone.mode : (photo.height > photo.width ? 'fill' : 'whole');
+        return state.phone ? state.phone.mode : photoOf('phone').mode;
     }
 
     function point(screen) {
@@ -54,6 +55,7 @@
 
     function change(screen, changes) {
         state[screen] = Object.assign(screen === 'phone' ? { mode: mode() } : {}, point(screen), changes);
+        dirty[screen] = true;
         draw();
     }
 
@@ -107,9 +109,13 @@
 
         fields.textContent = '';
         field('photo', state.photo);
-        field('phone_photo', state.phonePhoto || '');
-        frameFields('desktop_frame', state.desktop, ['x', 'y', 'zoom']);
-        frameFields('phone_frame', state.phone, state.phone && state.phone.mode === 'whole' ? ['mode'] : ['mode', 'x', 'y', 'zoom']);
+        if (dirty.desktop) frameFields('desktop_frame', state.desktop, ['x', 'y', 'zoom']);
+        if (dirty.phone) {
+            // Kadras – konkrečios nuotraukos, todėl ji įrašoma kartu.
+            field('phone_photo', state.phonePhoto || '');
+            frameFields('phone_frame', state.phone, state.phone && state.phone.mode === 'whole' ? ['mode'] : ['mode', 'x', 'y', 'zoom']);
+        }
+        save.disabled = Object.keys(dirty).length === 0;
     }
 
     function select(screen) {
@@ -121,7 +127,7 @@
 
     // Nuotrauka juda kartu su pirštu: kiek jos netelpa lange (su masteliu), tiek ir eiga nuo 0 iki 1.
     function shift(screen, dx, dy) {
-        if (screen === 'phone' && mode() === 'whole') return;
+        if (screen === 'phone' && mode() === 'whole') return false;
 
         var frame = frames[screen];
         var photo = photoOf(screen);
@@ -132,7 +138,11 @@
         var x = overX > 1 ? Math.min(1, Math.max(0, at.x - dx / overX)) : at.x;
         var y = overY > 1 ? Math.min(1, Math.max(0, at.y - dy / overY)) : at.y;
 
-        if (x !== at.x || y !== at.y) change(screen, { x: x, y: y });
+        if (x === at.x && y === at.y) return false;
+
+        change(screen, { x: x, y: y });
+
+        return true;
     }
 
     Object.keys(frames).forEach(function (screen) {
@@ -157,11 +167,11 @@
             frame.addEventListener(type, function () { drag = null; });
         });
         frame.addEventListener('keydown', function (event) {
-            var step = { ArrowLeft: [STEP, 0], ArrowRight: [-STEP, 0], ArrowUp: [0, STEP], ArrowDown: [0, -STEP] }[event.key];
-            if (!step || (screen === 'phone' && mode() === 'whole')) return;
+            var step = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+            // Su klavišais-modifikatoriais – naršyklės komandos; kai nuotraukai nėra kur judėti, slenka puslapis.
+            if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
-            event.preventDefault();
-            shift(screen, step[0], step[1]);
+            if (shift(screen, step[0] * data.step, step[1] * data.step)) event.preventDefault();
         });
     });
 
@@ -174,6 +184,7 @@
 
         if (event.target.closest('[data-clear]')) {
             state.phonePhoto = state.phone = state.desktop = null;
+            dirty.phone = dirty.desktop = true;
             draw();
         }
     });

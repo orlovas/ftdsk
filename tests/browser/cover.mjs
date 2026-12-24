@@ -31,7 +31,7 @@ const doc = (body, bodyClass = '') => `<!doctype html><html lang="lt"><head><met
     <link rel="stylesheet" href="/css/ftdsk.css"></head><body class="${bodyClass}">${body}</body></html>`;
 
 function editor(saved) {
-    const data = { ...saved, photos: Object.fromEntries(Object.entries(PHOTOS).map(([name, [width, height]]) => [name, { view: `/p/${name}.svg`, width, height }])) };
+    const data = { ...saved, step: 12, photos: Object.fromEntries(Object.entries(PHOTOS).map(([name, [width, height]]) => [name, { view: `/p/${name}.svg`, width, height, mode: height > width ? 'fill' : 'whole' }])) };
     const screens = ['phone', 'desktop'];
 
     return doc(`<main class="page page--cover">
@@ -67,14 +67,20 @@ function guest(saved) {
         <div class="cover__text"><p class="cover__title">Rasa ir Tomas</p></div></header><main style="height: 2000px"></main>`, 'gallery');
 }
 
-/** Formos laukai – kaip juos priima AlbumCoverController (tuščia reikšmė – null). */
-function parse(body) {
+/** Formos laukai – kaip juos priima AlbumCoverController: tuščia reikšmė – null, neatsiųstas laukas lieka. */
+function parse(body, was) {
     const fields = new URLSearchParams(body);
+    const sent = (name) => [...fields.keys()].some((key) => key === name || key.startsWith(`${name}[`));
     const frame = (name, keys) => (fields.has(`${name}[${keys[0]}]`)
         ? Object.fromEntries(keys.filter((k) => fields.has(`${name}[${k}]`)).map((k) => [k, k === 'mode' ? fields.get(`${name}[${k}]`) : Number(fields.get(`${name}[${k}]`))]))
         : null);
 
-    return { photo: fields.get('photo'), phonePhoto: fields.get('phone_photo') || null, phoneFrame: frame('phone_frame', ['mode', 'x', 'y', 'zoom']), desktopFrame: frame('desktop_frame', ['x', 'y', 'zoom']) };
+    return {
+        photo: fields.get('photo'),
+        phonePhoto: sent('phone_photo') ? fields.get('phone_photo') || null : was.phonePhoto,
+        phoneFrame: sent('phone_frame') ? frame('phone_frame', ['mode', 'x', 'y', 'zoom']) : was.phoneFrame,
+        desktopFrame: sent('desktop_frame') ? frame('desktop_frame', ['x', 'y', 'zoom']) : was.desktopFrame,
+    };
 }
 
 export async function coverChecks(browser) {
@@ -87,7 +93,7 @@ export async function coverChecks(browser) {
         if (request.method === 'POST') {
             let body = '';
             request.on('data', (chunk) => { body += chunk; });
-            request.on('end', () => { saved = parse(body); response.writeHead(303, { location: '/editor' }).end(); });
+            request.on('end', () => { saved = parse(body, saved); response.writeHead(303, { location: '/editor' }).end(); });
         } else if (FILES[pathname]) send(...FILES[pathname]);
         else if (pathname.startsWith('/p/')) { requested.push(pathname.slice(3, -4)); send('image/svg+xml', svg(pathname.slice(3, -4))); } else if (pathname === '/editor') send('text/html', editor(saved));
         else if (pathname === '/guest') send('text/html', guest(saved));
@@ -150,7 +156,8 @@ export async function coverChecks(browser) {
     await run('be pasirinkimo rodoma kaip svečiui ir nieko nesiunčiama', async (check) => {
         await open('/editor', 1440, 900, {});
         const form = await fields();
-        check(form.desktop_frame === '' && form.phone_frame === '' && form.phone_photo === '' && form.photo === 'plati', `laukai ${JSON.stringify(form)}`);
+        check(Object.keys(form).filter((k) => k !== 'cover_view').join() === 'photo' && form.photo === 'plati', `laukai ${JSON.stringify(form)}`);
+        check(await page.$eval('.cover-editor__controls .button', (b) => b.disabled), 'nieko nepakeitus „Išsaugoti“ turi būti neaktyvus');
         check((await phone()).fit === 'contain', 'plati nuotrauka telefone turi būti visa');
         check(await page.$eval('[data-cover-picker]', (el) => el.hidden), 'pasirinkimas be JS nepaslėptas');
         check((await pressed()).join() === 'plati', 'juostoje nepažymėta rodoma');
@@ -167,7 +174,7 @@ export async function coverChecks(browser) {
         await page.keyboard.press('ArrowLeft');
         check((await phone()).x < moved.x, 'rodyklė nepaslinko');
         await drag('desktop', 0, 0);
-        check((await fields()).desktop_frame === '', 'bakstelėjimas be judesio neturi kurti kadro');
+        check(!('desktop_frame' in await fields()), 'bakstelėjimas be judesio neturi kurti kadro');
         await zoom('1.6');
         await drag('desktop', -60, 40);
         const before = [await phone(), await desktop()];
@@ -191,15 +198,16 @@ export async function coverChecks(browser) {
         await page.click('[data-photo="auksta"]');
         check((await phone()).src === '/p/auksta.svg' && (await desktop()).src === '/p/plati.svg', 'telefonui kita, kompiuteriui ta pati');
         let form = await fields();
-        check(form.phone_photo === 'auksta' && form.phone_frame === '' && form['desktop_frame[x]'] === '0.2', `laukai ${JSON.stringify(form)}`);
+        check(form.phone_photo === 'auksta' && form.phone_frame === '' && !('desktop_frame[x]' in form), `laukai ${JSON.stringify(form)}`);
         await page.click('[name="cover_view"][value="whole"]');
         check((await phone()).fit === 'contain', '„Visa nuotrauka“');
         form = await fields();
         check(form['phone_frame[mode]'] === 'whole' && !('phone_frame[x]' in form), `laukai ${JSON.stringify(form)}`);
         await save();
-        check(saved.phonePhoto === 'auksta' && saved.phoneFrame.mode === 'whole', `išsaugota ${JSON.stringify(saved)}`);
+        check(saved.phonePhoto === 'auksta' && saved.phoneFrame.mode === 'whole' && saved.desktopFrame.x === 0.2, `išsaugota ${JSON.stringify(saved)}`);
         await page.click('[data-photo="plati"]');
         check((await fields()).phone_photo === '', 'ta pati nuotrauka kaip kompiuteriui – ne atskira');
+        check(!await page.$eval('.cover-editor__controls .button', (b) => b.disabled), '„Išsaugoti“ po pakeitimo');
         await page.focus('[data-frame="desktop"]');
         await page.click('[data-photo="kvadratine"]');
         form = await fields();
