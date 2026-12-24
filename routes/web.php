@@ -287,6 +287,12 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
                 ->name($name.'favorites.unmark');
         });
 
+        // Atrinktų nuotraukų (širdelių ar skyriaus) sąrašas naršyklės atsisiuntimui (D-442, D-361); nuorodų jame nėra.
+        Route::get($prefix.'/{gallery}/selection', [GalleryController::class, 'selection'])
+            ->where($where)
+            ->middleware('throttle:signed-links')
+            ->name($name.'selection');
+
         // Nuotraukos adreso dalis – jos ULID mažosiomis raidėmis (taip jį saugo HasUlids).
         Route::get($prefix.'/{gallery}/{photo}', [GalleryController::class, 'photo'])
             ->where($where + ['photo' => '[0-9a-z]{26}'])
