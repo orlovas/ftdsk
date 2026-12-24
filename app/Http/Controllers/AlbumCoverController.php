@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\PrepareShareImages;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
@@ -70,6 +71,8 @@ class AlbumCoverController extends Controller
             // Užklausa, ne $album->save(): modelis užkrautas prieš užraktą, ir „nepasikeitusi“ reikšmė nebūtų įrašyta.
             Album::query()->whereKey($album->id)->update(['cover_photo_id' => $photo]);
         });
+
+        PrepareShareImages::dispatch($album->id);
 
         // Albumo ekranas (JSON) perkelia „Viršelis“ ženklą ir miniatiūrą nustatymuose.
         return $request->wantsJson()
