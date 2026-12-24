@@ -23,6 +23,9 @@ use Illuminate\Support\Collection;
  * @property string $title
  * @property Carbon|null $shot_on
  * @property string|null $cover_photo_id
+ * @property string|null $cover_phone_photo_id
+ * @property array<string, mixed>|null $cover_phone_frame
+ * @property array<string, mixed>|null $cover_desktop_frame
  * @property AccessMode|null $access_mode
  * @property string|null $password_hash
  * @property string|null $temp_password_hash
@@ -92,6 +95,8 @@ class Album extends Model
             'trashed_at' => 'datetime',
             'purged_at' => 'datetime',
             'section_order' => 'array',
+            'cover_phone_frame' => 'array',
+            'cover_desktop_frame' => 'array',
             'blocked_at' => 'datetime',
             'raw_for_guests' => 'boolean',
             'guest_email_ask' => GuestEmailAsk::class,
