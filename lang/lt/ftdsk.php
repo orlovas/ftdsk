@@ -643,8 +643,7 @@ return [
             'count_only' => ':count nuotr.', // RU: :count фото
             'summary' => ':count nuotr. · :size', // RU: :count фото · :size
             'batches' => ':count dal.: :ranges', // RU: :count пач.: :ranges
-            'original_note' => ':size · spausdinimui', // RU: :size · для печати
-            'print_note' => 'spausdinimui', // RU: для печати
+            'original_note' => ':size · :label', // RU: :size · :label
             'web_note' => ':size · :px px', // RU: :size · :px px
             'prepare' => 'Paruošti :range', // RU: Подготовить :range
             'save' => 'Išsaugoti :range', // RU: Сохранить :range

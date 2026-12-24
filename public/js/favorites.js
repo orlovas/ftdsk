@@ -31,7 +31,7 @@
 
     var state = null, unavailable = false, submitting = false, sendingSubmit = false, stateSeq = 0, filterOnly = false, stale = false, markFailed = false, afterMarks = null, hintDecided = false, panelSeen = false;
     // Žymos, kurių serveris dar nepatvirtino: id → { was: kaip yra pas jį, want: ko nori žmogus, busy: užklausa išsiųsta }.
-    var inFlight = Object.create(null), pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
+    var inFlight = Object.create(null), marksWaiting = [], pendingAction = null, pendingResolve = null, lastFocus = null, submitLastFocus = null;
 
     // Judesys tik nuo žmogaus veiksmo. Trukmė – iš ftdsk.css; ribojant judesį ji 0 ir nieko nepaleidžiama.
     function play(node, frames, token) {
@@ -208,9 +208,8 @@
         if (el.submitOpen) el.submitOpen.hidden = !list || locked;
         if ((!list || locked) && el.submitDialog && el.submitDialog.open) el.submitDialog.close('cancel');
         el.hearts.forEach(function (btn) { btn.disabled = locked; });
-        document.dispatchEvent(new window.CustomEvent('ftdsk:favorites-change', {
-            detail: { marks: state && Array.isArray(state.marks) ? state.marks.slice() : [], count: count, hasList: !!list, locked: locked },
-        }));
+        // selection.js: žymas pasiima per ftdskFavorites.marks().
+        document.dispatchEvent(new window.CustomEvent('ftdsk:favorites-change'));
     }
 
     // count – null, kai serverio skaičiumi pasikliauti negalima: tada pridedamas pokytis.
@@ -410,6 +409,7 @@
     function settle(failed) {
         markFailed = markFailed || failed;
         if (Object.keys(inFlight).length) return;
+        marksWaiting.splice(0).forEach(function (resolve) { resolve(); });
         var next = afterMarks, lost = markFailed;
         afterMarks = null;
         markFailed = false;
@@ -579,6 +579,13 @@
         // PIN langui (pin.js): ta pati užklausa, tie patys klaidų tekstai ir ta pati svečio būsena.
         request: request, messageOf: messageOf, setState: setState, trapTab: trapTab, guestUrl: config.urls.guest,
         hasGuest: function () { return !!(state && state.guest); },
+        // Atsisiuntimui (selection.js): serverio patvirtintos žymos ir palaukimas, kol patvirtins išsiųstas.
+        marks: function () { return !unavailable && state && Array.isArray(state.marks) ? state.marks.slice() : []; },
+        marksSaved: function () {
+            return new Promise(function (resolve) {
+                if (Object.keys(inFlight).length) marksWaiting.push(resolve); else resolve();
+            });
+        },
         // viewer.js: tas pats mygtukas dabar žymi kitą nuotrauką.
         photoChanged: function () {
             // Būsena dar neatėjo (ar nepavyko): kitame puslapyje ji būtų paprašyta iš naujo, tai prašome ir čia.
