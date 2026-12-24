@@ -23,8 +23,6 @@ class LegalPagesTest extends TestCase
 
     /** @var list<string> */
     private const ENGLISH_LT_LETTER_EXCEPTIONS = [
-        'Atšaukti ftdsk+',
-        'Atsisakyti per 14 dienų',
         'Ryšių reguliavimo tarnyba',
         'Valstybinė vartotojų teisių apsaugos tarnyba',
         'Valstybinė duomenų apsaugos inspekcija',

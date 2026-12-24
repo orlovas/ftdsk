@@ -273,7 +273,7 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 1. Переключить аккаунт: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['locale'=>'en']);"`. После оплаты в браузере открыт кабинет другого аккаунта, поэтому войти заново: в приватном окне на `/login` запросить ссылку для `v1foto@example.com` и открыть её там же. Письмо со ссылкой английское.
 2. Пройти список альбомов, альбом, загрузку, доступ, гостей, корзину, профиль, Lightroom, выгрузку. Литовских слов нет, кроме названий и текстов, которые ввёл сам. В «Guests» у `jonas@example.com` нажать «Allow changes».
 3. Включить PIN и email перед скачиванием. Новый гость (другой браузер) нажимает `EN` внизу галереи: английские сама галерея, просмотр, окна email и PIN, ZIP. Язык держится после обновления страницы. Ввести `jonas@example.com` и отправить список: письмо фотографу английское. PIN и email вернуть как было.
-4. Оплата — после PR `billing-en`: `/app/billing` и письма о платеже. Счёт PDF остаётся литовским (так решено, B12).
+4. Оплата: `/app/billing` этого аккаунта на английском, если покупка включена (цепочка первого окна из раздела «Оплата в test-режиме Stripe», потом снова выключить); кнопки «Cancel ftdsk+» и «Withdraw within 14 days» названы так же, как в `/salygos` на английском, п. 5.5 и 12.1. Счёт PDF остаётся литовским (так решено, B12).
 5. Вернуть: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['locale'=>null]);"`
 
 ## Блокировка галереи по жалобе (DSA): ручная очистка превью и ZIP

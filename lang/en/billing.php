@@ -1,4 +1,106 @@
 <?php
 
-// Angliškus tekstus parašo G (cabinet-en, LIM5); kol kas visi billing.* raktai – untranslated.php.
-return [];
+// Buying and managing ftdsk+ in English (B4, B10, B11, D-255, D-460, D-489). Keys match lang/lt/billing.php. Draft (Q-055).
+// "Cancel" ends the plan at the end of the paid period, "withdraw" is the consumer's 14-day right (terms 5.5 and 12.1).
+return [
+    'title' => 'Choose ftdsk+',
+    'interval' => [
+        'month' => ':price per month',
+        'year' => ':price per year',
+    ],
+    'buyer' => [
+        'legend' => 'Buyer',
+        'person' => 'I am buying as a private individual',
+        'company' => 'I am buying as a company or a self-employed person',
+        'company_no_withdrawal' => 'The 14-day right of withdrawal does not apply when buying as a company or a self-employed person.',
+    ],
+    'field' => [
+        'name' => 'Full name or company name',
+        'company_code' => 'Company or self-employment registration number',
+        'vat_code' => 'VAT number (if you have one)',
+        'address' => 'Address',
+        'country' => 'Country',
+    ],
+    'only_lithuania' => 'For now, we only sell ftdsk+ to buyers with an address in Lithuania. The free plan works for everyone.',
+    'consent' => [
+        'terms' => 'I agree to the terms of service and the privacy policy.',
+        'immediate_start' => 'I ask you to start providing the service immediately. I understand that if I withdraw within 14 days, I will pay only for the days already used.',
+    ],
+    'window' => [
+        'opens_at' => 'The "Choose ftdsk+" button will appear on :date, :days days before your current ftdsk+ ends.',
+        'trial' => 'You enter your card now, and we will charge :amount on :date, when your current ftdsk+ ends. Until then you can cancel without paying anything.',
+        'anchored' => 'You enter your card now, and we charge nothing yet. We will charge :amount on :date, when your current ftdsk+ ends.',
+        'charge_now' => 'We will charge :amount immediately.',
+    ],
+    'submit' => 'Continue to payment',
+    'plan' => 'Plan',
+    'terms_link' => '(terms)',
+    'privacy_link' => '(privacy policy)',
+    'subscribed' => 'Your ftdsk+ subscription is already active.',
+    'incomplete' => 'The payment is not finished yet. Wait a few minutes or try again later.',
+    'disputed' => 'A dispute about your payment is open or was lost. New purchases are closed for now; write to us if this is a mistake.',
+    'unavailable_now' => 'Buying is not available right now. Try again later.',
+    'not_needed' => 'You do not need to pay: your ftdsk+ has no end date.',
+    'return' => [
+        'waiting' => 'We are waiting for the payment system to confirm the payment. Once it does, ftdsk+ will turn on by itself; you can close this page.',
+        'back' => 'To galleries',
+    ],
+    'error' => [
+        'required' => 'Fill in this field.',
+        'invalid' => 'Check this field: the value is not valid.',
+        'terms' => 'You need to agree to the terms and the privacy policy.',
+        'immediate_start' => 'This box must be ticked so that we can start providing the service immediately.',
+        'unavailable' => 'You cannot buy ftdsk+ right now. See the explanation below.',
+        'gateway' => 'Could not open the payment page. Nothing was charged; try again a little later.',
+    ],
+    'mail' => [
+        'payment_failed' => [
+            'subject' => 'We could not charge the ftdsk+ fee',
+            'lead' => 'We could not charge the ftdsk+ fee. Your ftdsk+ is still valid until :date.',
+            'how' => 'We will try the payment again. To avoid an interruption, update your card in your account, in the ftdsk+ section. If nothing changes, after :date your plan will become free; your photos and galleries stay.',
+        ],
+        'renewal' => [
+            'subject' => 'ftdsk+ will soon renew for a year',
+            'lead' => 'Your ftdsk+ will renew for a year on :date.',
+            'how' => 'When it renews, the yearly price will be charged to your card. If you do not want to renew, cancel in your account, in the ftdsk+ section, "Cancel ftdsk+": until :date everything will work as usual.',
+        ],
+    ],
+    'sub' => [
+        'heading' => 'Your ftdsk+ subscription',
+        'plan' => [
+            'month' => 'Monthly subscription',
+            'year' => 'Yearly subscription',
+        ],
+        'until' => 'ftdsk+ is valid until :date.',
+        'next' => 'Next charge: :amount, :date.',
+        'cancelled' => 'The subscription is cancelled. ftdsk+ will work until :date, and there will be no more charges.',
+        'cancelled_trial' => 'The subscription is cancelled: nothing was charged and nothing will be.',
+        'trial' => 'There has been no charge yet.',
+        'card' => 'Card: :card',
+        'pending' => 'From :date your subscription becomes ":plan": :amount.',
+        'card_sent' => 'Your card was passed to the payment system; it will appear here in a minute.',
+        'cancel' => 'Cancel ftdsk+',
+        'withdraw' => 'Withdraw within 14 days',
+        'withdraw_refund' => 'We will refund :amount to your card, and ftdsk+ will end immediately. You can withdraw until :date inclusive.',
+        'withdraw_free' => 'Nothing has been charged yet and nothing will be.',
+        'withdraw_unknown' => 'We could not check how much we will refund right now. Refresh the page or write to :email: an email also counts as a withdrawal.',
+        'withdraw_confirm' => 'Yes, I withdraw',
+        'resume' => 'Continue ftdsk+',
+        'change_card' => 'Change card',
+        'to_year' => 'Switch to the yearly subscription',
+        'to_month' => 'Switch to the monthly subscription',
+        'revert' => 'Cancel the switch',
+        'switch_hint' => 'The change takes effect when the paid period ends, without extra charges or refunds.',
+        'done' => [
+            'cancelled' => 'The subscription is cancelled.',
+            'withdrawn' => 'You have withdrawn from ftdsk+. If you were charged, we will refund the money to your card within 14 days.',
+            'resumed' => 'The subscription continues.',
+            'interval' => 'The change is scheduled.',
+            'reverted' => 'The change is cancelled.',
+        ],
+        'error' => [
+            'unavailable' => 'This action is not available for your subscription right now.',
+            'amount_changed' => 'We have received your withdrawal but have not finished it yet: the refund amount changed while the page was open. Check it and confirm again.',
+        ],
+    ],
+];
