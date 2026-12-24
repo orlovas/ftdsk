@@ -11,6 +11,9 @@ return [
         'devices' => 'Įrenginiai',
         'profile' => 'Profilis',
         'trash' => 'Šiukšlinė', // RU: Корзина
+        // Telefone: mygtukas, už kurio – kabineto meniu. Juodraštis (Q-055).
+        'menu' => 'Meniu', // RU: Меню
+        'close' => 'Uždaryti', // RU: Закрыть
     ],
 
     'theme' => [

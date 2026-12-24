@@ -11,6 +11,8 @@ return [
         'devices' => 'Devices',
         'profile' => 'Profile',
         'trash' => 'Trash',
+        'menu' => 'Menu',
+        'close' => 'Close',
     ],
 
     'theme' => [
