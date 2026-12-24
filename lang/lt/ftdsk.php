@@ -617,7 +617,7 @@ return [
             'lt' => 'LT',
             'en' => 'EN',
         ],
-        // Atrinktų nuotraukų ir skyriaus atsisiuntimas telefone (D-442, D-446, D-447). Juodraštis (Q-055).
+        // Atrinktų nuotraukų ir skyriaus atsisiuntimas telefone ir naršyklės ZIP (D-442, D-361, D-446, D-447). Juodraštis (Q-055).
         'selection' => [
             'title_favorites' => 'Atsisiųsti pažymėtas', // RU: Скачать отмеченные
             'title_section' => 'Atsisiųsti skyrių „:name“', // RU: Скачать раздел «:name»
@@ -647,12 +647,15 @@ return [
             'expired' => 'Puslapis paseno. Atnaujink jį.', // RU: Страница устарела. Обнови её.
             'zip_prepare' => 'Atsisiųsti ZIP', // RU: Скачать ZIP
             'zip_save' => 'Išsaugoti ZIP', // RU: Сохранить ZIP
+            'zip_save_part' => 'Išsaugoti ZIP :number iš :count', // RU: Сохранить ZIP :number из :count
             'zip_ready_note' => 'Pasirink, kur išsaugoti ZIP failą.', // RU: Выбери, куда сохранить ZIP-файл.
+            'zip_part_ready_meta' => 'ZIP :number iš :count paruoštas (:size)', // RU: ZIP :number из :count готов (:size)
+            'zip_part_ready_note' => 'Spausk mygtuką, kad pradėtum atsisiųsti ZIP failą.', // RU: Нажми кнопку, чтобы начать скачивание ZIP-файла.
             'zip_part' => 'ZIP :number iš :count', // RU: ZIP :number из :count
             'zip_parts' => ':count ZIP dal.', // RU: :count ч. ZIP
             'zip_part_note' => 'Archyvas padalytas į :count dal., kad naršyklė galėtų jį išsaugoti.', // RU: Архив разбит на :count ч., чтобы браузер смог его сохранить.
             'zip_part_saved' => 'ZIP :number iš :count pradėtas siųsti.', // RU: ZIP :number из :count начал скачиваться.
-            'zip_saved' => 'ZIP išsaugotas (:size).', // RU: ZIP сохранён (:size).
+            'zip_saved' => 'ZIP (:size) pradėtas siųsti.', // RU: ZIP (:size) начал скачиваться.
             'zip_parts_done' => 'Visos ZIP dalys paruoštos.', // RU: Все части ZIP готовы.
             'zip_retry' => 'Pakartoti ZIP', // RU: Повторить ZIP
             'zip_retry_part' => 'Pakartoti ZIP :number iš :count', // RU: Повторить ZIP :number из :count
