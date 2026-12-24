@@ -35,7 +35,7 @@
 7. Алерт о всплеске регистраций, после PR `register-alert`: `docker compose exec app php artisan ftdsk:register-alert`
    Ожидаем `registered in 24 h: N, threshold: 20, alert: none`. Для проверки алерта нужны минимум две регистрации за сутки (пп. 1 и 4 их дают): в `.env` поставить `REGISTER_ALERT_THRESHOLD=1`, перезапустить `make up`, повторить: `alert: sent` один раз (сообщение смотреть в `docker compose logs app` или в Telegram, если он настроен), при повторе в те же сутки `alert: none`.
 8. Смена адреса, после PR `slug-change`: в кабинете открыть `/app/address` (ссылка из кабинета — после PR полосы A). Ввести `Testfoto-Dva`: «Adresas pakeistas», в поле `testfoto-dva`. Ввести `admin`: ошибка «rezervuotas». После публикации первой галереи (раздел 2) страница `/app/address` без поля, с пояснением.
-9. Письмо об окончании плана, после PR `plan-notice-locale`: письмо «перед окончанием» уходит только за 30, 7 или 1 день до `plan_until`, поэтому вручную его получить можно, поставив `plan_until` на сегодня+1 день через tinker и запустив `docker compose exec app php artisan ftdsk:expire-plans`. Ожидаем `notices queued: 1`, письмо в Mailpit. Текст пока только литовский (английского `plan.php` нет), даже для аккаунта с `locale=en`.
+9. Письмо об окончании плана, после PR `plan-notice-locale`: письмо «перед окончанием» уходит только за 30 и 7 дней до `plan_until` (D-456), поэтому вручную его получить можно, поставив `plan_until` на сегодня+7 дней через tinker и запустив `docker compose exec app php artisan ftdsk:expire-plans`. Ожидаем `notices queued: 1`, письмо в Mailpit. Для аккаунта с `locale=en` письмо английское (`lang/en/plan.php`).
 
 ## 2. Поддомены и старые пути
 
@@ -66,13 +66,13 @@
    Ожидаем ссылку. Открыть её, указать email. Тариф и дату окончания смотреть в админке: `/admin/accounts/…` (в кабинете их до PR `cabinet-plan` нет).
 2. Условия в админке: `/admin` → Paskyros → `plusfoto`, блок «Paskyros sąlygos»: apimtis `20,5`, failas `2`, įrenginių `3`, свежий код. Ожидаем «Sąlygos išsaugotos.». На экране загрузки этого фотографа подсказка про предел файла 2 MB, в `/admin/log` строка `account_terms_changed` без текста заметки. Повторная отправка без изменений: «Nieko nepakeista.», без новой строки.
 3. Истечение: админка не принимает прошедшую дату, поэтому поставить её через tinker: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','plusfoto')->update(['plan_until'=>now()->subDay()->toDateString()]);"`, затем `docker compose exec app php artisan ftdsk:expire-plans`
-   Ожидаем `expired: 1, notices queued: 0` (письма «перед окончанием» уходят за 30, 7 и 1 день, не после); в журнале `plan_expired`; загруженное осталось, новые загрузки идут по лимитам Free.
+   Ожидаем `expired: 1, notices queued: 0` (так считаются только письма за 30 и 7 дней; письмо «ftdsk+ baigėsi» приходит отдельно); в журнале `plan_expired`; загруженное осталось, новые загрузки идут по лимитам Free.
 4. Кабинет с тарифом, лимитами и баннером окончания — после PR полосы A `cabinet-plan`.
 
 ## 4. Язык, реестр медиатипов, CSP
 
 1. Язык: `curl -s http://localhost:8000/login | grep -o '<html lang="[a-z]*"'`
-   Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Тексты кабинета на английском — после PR `cabinet-en`.
+   Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Подробно — в разделе «Английский».
 2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
    Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
 3. CSP включён (S2b). В локальном `.env` строка `CSP_ENFORCE` должна быть `true` или отсутствовать. `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:'`
@@ -186,6 +186,95 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
    antraštės nepaiso; jei „CORS error“ – 412 naršyklė nemato. Abiem atvejais grąžinti `false`.
    Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
 5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.
+
+## Избранное и «выберите N»
+
+Подготовка для этого и следующих разделов: `make invite ARGS="--slug=v1foto --plan=plus"`, открыть ссылку, указать `v1foto@example.com`, загрузить папку с двумя подпапками, всего 6–8 фото, дождаться публикации.
+
+«Новый гость» — закрыть **все** приватные окна Chrome и открыть одно новое: приватные окна делят одну сессию, поэтому второе окно рядом — тот же гость. Сначала нажать `LT` внизу галереи: язык берётся из браузера, а тексты ниже литовские.
+
+1. Новый гость: нажать сердечко на фото. Окно «Tavo el. paštas», ввести `ona@example.com`. Отметить ещё два. Обновить страницу: все три сердечка на месте, «Rodyti pažymėtas» оставляет только их.
+2. Кабинет → галерея → «Svečiai ir atrankos»: `ona@example.com`, «Pažymėta: 3». Писем нет (http://localhost:8025): отметки без «Pateikti» никому не пишут.
+3. Там же «Paprašyti atrankos»: `jonas@example.com`, 3 фото, пометка «Albumui». Новый гость нажимает сердечко и вводит этот адрес: видна пометка и счётчик `1 / 3`. Отметить ещё два. Четвёртое сердечко не ставится: «Jau pažymėta 3 iš 3».
+4. «Pateikti» → «Taip, pateikti». Сердечки больше не меняются. В Mailpit одно письмо «Svečias pateikė atranką». В кабинете «Leisti keisti»: после обновления страницы гость снова может менять отметки.
+5. Гость снова отправляет список. Удалить в кабинете одно отмеченное фото: у `jonas@example.com` «Ištrintų nuotraukų: 1». Восстановить из «Šiukšlinė»: отметка вернулась.
+6. Телефон (iPhone и Android), на проде с тестовой галереей: двойное касание ставит сердечко, нижняя панель не закрыта строкой браузера. Локально не проверить: сайт и хранилище открываются только на `localhost`.
+
+## Email перед скачиванием
+
+1. «Svečiai ir atrankos» → «Kada klausti svečio el. pašto» → «Prieš bet kokį atsisiuntimą…», сохранить. Новый гость открывает фото и скачивает «Spausdinimui»: сначала окно с email. Ввести `rasa@example.com`: файл скачивается.
+2. Новый гость на странице ZIP: без адреса скачать нельзя. Ввести тот же `rasa@example.com`: можно. В «Svečiai» у этого адреса «Atsisiųsta spausdinimui: 1» и «Atsisiuntė ZIP».
+3. Вернуть «Kai pirmą kartą pažymi nuotrauką», сохранить: новый гость скачивает без вопросов.
+
+## PIN на скачивание
+
+1. Галерея → доступ → «PIN atsisiuntimui» → «Atsitiktinis PIN»: «Dabar: PIN …». Новый гость видит фото и ставит сердечки, а при скачивании — окно «Atsisiuntimo PIN». Неверный PIN: «PIN neteisingas.». Верный: файл скачивается, второй раз PIN не спрашивается, ZIP тоже открыт. Окно не закрывать, оно нужно в п. 3.
+2. Скачивание без PIN, в другом браузере (например, Firefox, новое приватное окно). «Daugiau nustatymų» → «Pavienes nuotraukas galima atsisiųsti be PIN» → «Išsaugoti PIN»: одно фото скачивается без PIN, ZIP — только с PIN. Снять эту отметку, поставить «Nuotraukas telefonui ir socialiniams tinklams…» → «Išsaugoti PIN»: фото для телефона без PIN, для печати с PIN.
+3. Нажать «Atsitiktinis PIN»: число сменилось. Гость из п. 1 обновляет страницу и должен ввести новый.
+4. Перебор: 10 неверных PIN подряд, на следующий ответ «Per daug bandymų…». Снять раньше срока: `docker compose exec app php artisan cache:clear`
+5. «Išjungti PIN»: новый гость скачивает, ничего не вводя.
+
+## Слайдшоу
+
+1. Гость → «Peržiūrėti»: полный экран, фото меняются сами каждые 5 с. Выбрать 8 и 10 с. «Pristabdyti» останавливает, «Tęsti» продолжает. Клавиатура: пробел, стрелки, Esc.
+2. «Peržiūrėti» рядом с названием раздела: только фото раздела; «Visa galerija» показывает всё.
+3. Телефон, на проде: свайпы в обе стороны, поворот экрана.
+
+## Lightroom
+
+Нужен Lightroom Classic на Mac. Шаги и ожидания — `integrations/lightroom/README.md`: «Установка», «Проверить за 5 минут», «Проверка разделов, порядка и корзины», «Проверка выбора гостей», «Язык» (после PR `lightroom-lt`). Аккаунт `v1foto` подходит, приглашение из п. 2 README не нужно. Плагин скачать в кабинете → «Lightroom».
+
+1. Пройти все шаги README по порядку, записать номер первого, где результат другой.
+2. Проверить, что плагин и `main` одной версии: `unzip -p public/downloads/ftdsk-lightroom-*.zip ftdsk.lrplugin/Info.lua | grep VERSION && grep -n 'pluginVersion =' config/ftdsk.php`
+   Ожидаем одинаковые числа.
+3. Без ftdsk+ загрузка отклоняется с понятным текстом, токен остаётся: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['plan_until'=>now()->subDay()->toDateString()]);" && docker compose exec app php artisan ftdsk:expire-plans`, затем «Publish» в Lightroom. Вернуть: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['plan'=>'plus','plan_until'=>now()->addYear()->toDateString()]);"`
+
+## Выгрузка всех альбомов
+
+1. Кабинет → «Atsisiųsti visus albumus» → кнопка. «Ruošiame…», страницу можно закрыть. Не ждать расписания: `docker compose exec app php artisan ftdsk:reconcile-zips && docker compose exec app php artisan ftdsk:prepare-exports`
+   Ожидаем `ready: 1, waiting: 0, failed: 0`; `waiting: 1` — ZIP ещё собирается, повторить через минуту; все нули — расписание уже подготовило выгрузку само, обновить страницу.
+2. Письмо «Tavo albumai paruošti atsisiųsti». На странице части ZIP по каждой галерее и «Duomenys (JSON)»; срок ссылок — 7 дней. Скачать всё: `unzip -t` без ошибок, число файлов равно числу фото, в JSON есть разделы и отметки `ona@example.com`.
+3. RAW и галереи из корзины в выгрузку не входят. Новой выгрузки сразу попросить нельзя: «Kitą kartą eksporto galėsi paprašyti …» (30 дней).
+
+## Оплата в test-режиме Stripe
+
+Настоящих денег нет. Нужны два окна терминала в папке проекта и Stripe CLI: `brew install stripe/stripe-cli/stripe && stripe login` (в браузере выбрать тестовый аккаунт MB Jodian).
+
+Проверить настройки в `.env`: `grep -cE '^(STRIPE_SECRET=sk_test_|STRIPE_PRICE_(MONTH|YEAR)(_INVITED)?=price_|LANDING_COMPANY_CODE=.|LANDING_COMPANY_ADDRESS=")' .env`
+
+Ожидаем `7`. Если меньше — один раз выполнить цепочку. Она спросит тестовый ключ (Stripe Dashboard того же аккаунта → Developers → API keys → Secret key, начинается с `sk_test_`; при вводе не виден), создаст четыре цены (19,90 € в месяц и 199 € в год, обычные и для приглашённых) и впишет всё в `.env` с выдуманными реквизитами фирмы. Потом повторить проверку:
+
+`printf 'sk_test_: ' && read -rs K && echo && price() { stripe prices create --api-key "$K" --currency eur --unit-amount "$1" -d "recurring[interval]=$2" -d "product_data[name]=ftdsk+" | grep -o 'price_[A-Za-z0-9]*' | head -1; } && grep -vE '^(STRIPE_SECRET|STRIPE_PRICE_[A-Z_]+|LANDING_COMPANY_(CODE|ADDRESS))=' .env > /tmp/ftdsk-env && printf '\nSTRIPE_SECRET=%s\nSTRIPE_PRICE_MONTH=%s\nSTRIPE_PRICE_MONTH_INVITED=%s\nSTRIPE_PRICE_YEAR=%s\nSTRIPE_PRICE_YEAR_INVITED=%s\nLANDING_COMPANY_CODE=000000000\nLANDING_COMPANY_ADDRESS="Testo g. 1, Vilnius"\n' "$K" "$(price 1990 month)" "$(price 1990 month)" "$(price 19900 year)" "$(price 19900 year)" >> /tmp/ftdsk-env && cat /tmp/ftdsk-env > .env && rm /tmp/ftdsk-env; unset K`
+
+Первое окно: включить покупку и слушать события. Не закрывать, пока идёт раздел:
+
+`S=$(stripe listen --print-secret) && grep -vE '^(FTDSK_BILLING_ENABLED|STRIPE_WEBHOOK_SECRET)=' .env > /tmp/ftdsk-env && printf '\nFTDSK_BILLING_ENABLED=true\nSTRIPE_WEBHOOK_SECRET=%s\n' "$S" >> /tmp/ftdsk-env && cat /tmp/ftdsk-env > .env && rm /tmp/ftdsk-env && docker compose restart app worker scheduler && docker compose up -d --wait && stripe listen --forward-to localhost:8000/api/stripe/webhook`
+
+Второе окно — для всех команд ниже. Аккаунт Free: `make invite ARGS="--slug=pirkejas"`, открыть ссылку, в кабинете вписать email `pirkejas@example.com`. Дальше http://localhost:8000/app/billing.
+
+1. Покупка: частное лицо, имя, Литва, помесячно. Без отметок не пускает. С отметками → страница Stripe. Записать, если там предлагается что-то кроме карты (Q-138). `4242 4242 4242 4242`, любой будущий срок и CVC. Возврат: «Laukiame mokėjimo patvirtinimo…», в окне `stripe listen` у всех событий `[200]`, затем на `/app/billing` «Mėnesinė prenumerata», «ftdsk+ galioja iki …», «Kitas nuskaitymas: …».
+2. Счёт: `docker compose exec app php artisan ftdsk:invoice-pdfs`. Одно письмо с PDF: литовский, 19,90 €, номер `FTD-…`, пометка «JUODRAŠTIS», реквизиты MB Jodian. Тот же документ в списке счетов кабинета.
+3. Повтор события не создаёт второй счёт: `stripe events resend "$(stripe events list --type invoice.paid --limit 1 | grep -o 'evt_[A-Za-z0-9]*' | head -1)"`. В `stripe listen` снова `invoice.paid` и `[200]`, на `/app/billing/invoices` по-прежнему один документ.
+4. «Pereiti prie metinės prenumeratos»: «Nuo … prenumerata taps…», 199 €; «Atšaukti perėjimą» возвращает как было.
+5. «Pakeisti kortelę», карта `5555 5555 5555 4444`: через минуту «Kortelė: …» с `4444`. Денег не списано.
+6. «Atšaukti ftdsk+»: «ftdsk+ veiks iki …, daugiau nuskaitymų nebus». «Tęsti ftdsk+» возвращает подписку.
+7. Отказ: «Atsisakyti per 14 dienų» показывает сумму → «Taip, atsisakau». ftdsk+ закончился сразу, письмо «Gavome tavo pareiškimą…», в Stripe возврат на ту же сумму. `docker compose exec app php artisan ftdsk:invoice-pdfs`: второй документ `FTDK-…` со знаком минус.
+8. Фирма: второй аккаунт `make invite ARGS="--slug=pirkejas2"`, email `pirkejas2@example.com`, «Perku kaip įmonė…»: код и адрес обязательны, кнопки отказа после покупки нет, реквизиты фирмы на PDF.
+9. Спор по карте: третий аккаунт `make invite ARGS="--slug=pirkejas3"`, email `pirkejas3@example.com`, карта `4000 0000 0000 0259`. ftdsk+ включается, затем приходит `charge.dispute.created`: в админке у аккаунта отметка о споре, новая покупка закрыта.
+10. Месячный отчёт: `/admin/accounting`, свежий код, текущий месяц. В CSV счета, кредитный документ с минусом и платежи Stripe с комиссией.
+
+Здесь не проверить: продление, неудачное списание и письма о нём. Для них нужны test clocks Stripe.
+
+Выключить: `grep -v '^FTDSK_BILLING_ENABLED=' .env > /tmp/ftdsk-env && printf '\nFTDSK_BILLING_ENABLED=false\n' >> /tmp/ftdsk-env && cat /tmp/ftdsk-env > .env && rm /tmp/ftdsk-env && docker compose restart app worker scheduler && docker compose up -d --wait`
+Ожидаем: `/app/billing` отвечает `404`, список счетов `/app/billing/invoices` открывается.
+
+## Английский
+
+1. Переключить аккаунт: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['locale'=>'en']);"`. После оплаты в браузере открыт кабинет другого аккаунта, поэтому войти заново: в приватном окне на `/login` запросить ссылку для `v1foto@example.com` и открыть её там же. Письмо со ссылкой английское.
+2. Пройти список альбомов, альбом, загрузку, доступ, гостей, корзину, профиль, Lightroom, выгрузку. Литовских слов нет, кроме названий и текстов, которые ввёл сам. В «Guests» у `jonas@example.com` нажать «Allow changes».
+3. Включить PIN и email перед скачиванием. Новый гость (другой браузер) нажимает `EN` внизу галереи: английские сама галерея, просмотр, окна email и PIN, ZIP. Язык держится после обновления страницы. Ввести `jonas@example.com` и отправить список: письмо фотографу английское. PIN и email вернуть как было.
+4. Оплата — после PR `billing-en`: `/app/billing` и письма о платеже. Счёт PDF остаётся литовским (так решено, B12).
+5. Вернуть: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','v1foto')->update(['locale'=>null]);"`
 
 ## Блокировка галереи по жалобе (DSA): ручная очистка превью и ZIP
 
