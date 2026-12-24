@@ -44,6 +44,8 @@ class GallerySelectionUiTest extends TestCase
 
         $this->assertMatchesRegularExpression('/id="favorites-download"[^>]*hidden/', $html);
         $this->assertMatchesRegularExpression('/button--outline[^>]*id="favorites-download"/', $html);
+        // „Pateikta“ eilutėje – tas pats atsisiuntimas: sąrašas užrakintas tik keisti.
+        $this->assertMatchesRegularExpression('/id="favorites-done"[^>]*>.*button--outline[^>]*id="favorites-download-done"[^>]*data-selection-scope="favorites"[^>]*hidden/s', $html);
         $this->assertMatchesRegularExpression('/data-selection-scope="section"[^>]*data-selection-section="Ceremonija"[^>]*hidden/', $html);
         $this->assertStringContainsString('id="selection-dialog"', $html);
         $this->assertStringContainsString('js/selection.js', $html);

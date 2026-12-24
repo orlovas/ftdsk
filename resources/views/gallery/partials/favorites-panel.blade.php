@@ -14,5 +14,8 @@
     <div class="picks__row picks__row--done" id="favorites-done" hidden>
         <svg class="picks__check" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
         <p class="favorites__submitted" tabindex="-1" id="favorites-submitted" role="status" hidden>{{ __('guests.gallery.submitted') }}</p>
+        @if (($zip ?? null) !== null)
+            <button class="button button--outline picks__submit" type="button" id="favorites-download-done" data-selection-open data-selection-scope="favorites" hidden>{{ __('guests.gallery.download') }}</button>
+        @endif
     </div>
 </div>
