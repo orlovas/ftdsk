@@ -76,6 +76,16 @@ class ShareRendererTest extends TestCase
         $this->assertLessThan(200, $image->extract_area(0, 0, 285, 630)->max());
     }
 
+    public function test_a_heavy_image_is_written_at_a_lower_quality(): void
+    {
+        $view = SyntheticImages::photo(1600, 1067, 1)->writeToBuffer('.jpg', ['Q' => 90]);
+        $first = strlen(app(ShareRenderer::class)->render($view, null));
+
+        config(['ftdsk.share_image.max_bytes' => $first - 1]);
+
+        $this->assertLessThan($first, strlen(app(ShareRenderer::class)->render($view, null)));
+    }
+
     /** Smulkių detalių (čia – 8 taškų juodos ir baltos juostos) lieka tik keli atspalviai, o ne raštas. */
     public function test_fine_detail_does_not_survive_the_locked_image(): void
     {
