@@ -1,7 +1,7 @@
 /*
  * Fotografo albumo ekrano (public/js/album.js, album-select.js, album.css, ftdsk.css) patikra tikroje naršyklėje su CSP:
  * plytelių dydis, failų vardai, suskleista kolona, kopijavimas, neveikianti saugykla, be JS, telefono vertikali eilutė,
- * žymėjimas pele ir klaviatūra.
+ * žymėjimas pele ir klaviatūra, trynimas su „Atkurti“ (serveris čia netikras).
  * Žymėjimas atkartoja resources/views/app/photos.blade.php; kad šablonas turi tuos pačius data-album-* kabliukus,
  * tikrina AlbumScreenTest.
  *
@@ -44,7 +44,7 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 </main></body></html>`;
 
 // Žymėjimo ekranas: n plytelių, pirma pusė be skyriaus, antra – skyriuje „Ceremonija“.
-function selectPage(n) {
+function selectPage(n, undo) {
     const item = (i) => `<li class="grid__item" style="--ratio: 1.5"><label class="album__tile"><span class="pick album__frame"><i class="grid__ratio"></i><img class="grid__image" alt=""><input type="checkbox" name="photos[]" value="p${i}"></span><span class="album__file">IMG_${i}.jpg</span></label></li>`;
     const all = Array.from({ length: n }, (_, i) => item(i));
     const half = Math.ceil(n / 2);
@@ -52,18 +52,43 @@ function selectPage(n) {
     return `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/css/ftdsk.css"><link rel="stylesheet" href="/css/album.css"><script src="/js/album.js"></script><script src="/js/album-select.js" defer></script></head>
 <body><main class="page page--album"><div class="album__body">
-<nav class="album__sections"><a class="album__section" href="#">Visos <span>${n}</span></a><a class="album__section" href="#">Ceremonija <span>${n - half}</span></a></nav>
+<nav class="album__sections"><a class="album__section" href="#">Visos <span data-album-number="total">${n}</span></a><a class="album__section" href="#">ona@example.test <span data-album-number="guest:g1">2</span></a><a class="album__section" href="#">Ceremonija <span data-album-number="section:Ceremonija">${n - half}</span></a></nav>
 <div class="album__main">
 <div class="album__bar"><div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
-    <button class="link link--button album__clear" type="button" data-album-clear>Nuimti žymėjimą</button></div>
+    <button class="link link--button" type="button" data-album-delete>Ištrinti</button><button class="link link--button album__clear" type="button" data-album-clear>Nuimti žymėjimą</button></div>
 <div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls">${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
-<div class="album__scroll"><form method="post" action="/delete" data-album-grid data-corner="38" style="--album-row: 132px; --album-row-phone: 92px">
+<textarea id="album-file-names" hidden>a.jpg</textarea><dl><dd class="album__cover" data-album-cover><img src="/sena.jpg" alt=""><span class="small">sena.jpg</span></dd></dl>
+<div class="album__scroll"><form method="post" action="/delete" data-album-grid data-guest="g1" data-corner="38" data-restore-url="/restore" data-undo="${undo}" data-failed="Nepavyko išsaugoti." data-deleted="Ištrinta nuotraukų: :count" data-restore="Atkurti" style="--album-row: 132px; --album-row-phone: 92px">
+    <input type="hidden" name="_token" value="zetonas">
     <ul class="grid album__loose">${all.slice(0, half).join('')}</ul><h3 class="album__group">Ceremonija <span>${n - half}</span></h3><ul class="grid">${all.slice(half).join('')}</ul>
     <div class="album__delete"><label><input type="checkbox" name="confirm" value="1"> Suprantu</label><button class="button button--outline">Ištrinti pažymėtas</button></div>
 </form></div></div></div>
 <div class="album__notice" role="status" data-album-notice data-idle data-seconds="1" data-manual="Nukopijuok pats."><span data-album-said></span>
     <button class="link link--button" type="button" data-album-action hidden></button><textarea class="field stack__field" rows="4" readonly aria-label="Tekstas" hidden></textarea></div>
 </main></body></html>`;
+}
+
+// Netikras serveris: atsako kaip AlbumPhotosController::destroy ir TrashController::restorePhotos.
+function fakeAlbum(n) {
+    const gone = new Set();
+    // wait – pažadas, kurio laukia atsakymas; short – kiek nuotraukų serveris „nepakeitė“; extra – svečiai ir viršelis.
+    const api = { log: [], fail: null, wait: null, short: 0, extra: {}, gone };
+
+    api.answer = async (pathname, request, body) => {
+        api.log.push({ pathname, body, token: request.headers['x-csrf-token'], accept: request.headers.accept });
+        await api.wait;
+        if (api.fail) return api.fail;
+        const ids = body.photos;
+        ids.forEach((id) => (pathname === '/delete' ? gone.add(id) : gone.delete(id)));
+        const left = Array.from({ length: n }, (_, i) => i).filter((i) => !gone.has(`p${i}`));
+
+        return [200, {
+            [pathname === '/delete' ? 'deleted' : 'restored']: ids.length - api.short, total: left.length,
+            sections: { Ceremonija: left.filter((i) => i >= Math.ceil(n / 2)).length }, guests: {}, cover: null, ...api.extra,
+        }];
+    };
+
+    return api;
 }
 
 const state = () => {
@@ -83,9 +108,21 @@ const state = () => {
 export async function albumChecks(browser) {
     let failed = 0;
 
+    let album = fakeAlbum(12);
     const server = http.createServer((request, response) => {
         const { pathname, searchParams } = new URL(request.url, 'http://test');
-        const body = pathname === '/' ? HTML : pathname === '/select' ? selectPage(Number(searchParams.get('n') || 12))
+        if (request.method === 'POST') {
+            let text = '';
+            request.on('data', (chunk) => { text += chunk; });
+            request.on('end', async () => {
+                const [status, answer] = await album.answer(pathname, request, JSON.parse(text));
+                response.writeHead(status, { 'Content-Type': 'application/json' });
+                response.end(JSON.stringify(answer));
+            });
+
+            return;
+        }
+        const body = pathname === '/' ? HTML : pathname === '/select' ? selectPage(Number(searchParams.get('n') || 12), searchParams.get('undo') || 10)
             : pathname === '/probe.js' ? PROBE_JS : FILES[pathname];
         response.writeHead(body === undefined ? 404 : 200, {
             'Content-Type': pathname.endsWith('.css') ? 'text/css' : pathname.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8',
@@ -111,6 +148,7 @@ export async function albumChecks(browser) {
             await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'clipboard', { value: {
                 writeText(text) { if (window.refuse) return Promise.reject(new Error('ne')); window.written = text; return Promise.resolve(); },
             } }));
+            album = fakeAlbum(Number(new URL(address + at).searchParams.get('n') || 12));
             await page.goto(address + at, { waitUntil: 'load' });
             await check(page, problems);
         } catch (error) {
@@ -184,7 +222,7 @@ export async function albumChecks(browser) {
 
         await run('be JS mygtukų nėra, o vardus galima išskleisti', { js: false }, async (page, problems) => {
             await expect(page, problems, 'be JS', { row: 132, copy: false, notice: null, panel: 288 });
-                const shown = await page.evaluate(() => ['.album__controls', '.album__toggle', '.album__names'].map((s) => document.querySelector(s).getClientRects().length > 0).join(' '));
+            const shown = await page.evaluate(() => ['.album__controls', '.album__toggle', '.album__names'].map((s) => document.querySelector(s).getClientRects().length > 0).join(' '));
             if (shown !== 'false false true') problems.push(`matoma: ${shown}`);
         });
 
@@ -194,6 +232,8 @@ export async function albumChecks(browser) {
             if (left < 0 || right > 360) problems.push(`skirtukas ${Math.round(left)}–${Math.round(right)}`);
         });
         const picked = (page) => page.$$eval('input[name="photos[]"]:checked', (boxes) => boxes.map((b) => b.value).join(' '));
+        const shown = (page) => page.$$eval('input[name="photos[]"]', (boxes) => boxes.map((b) => b.value).join(' '));
+        const said = (page) => page.$eval('[data-album-notice]', (el) => el.hasAttribute('data-idle') ? null : el.querySelector('[data-album-said]').textContent);
         const is = (problems, step, now, wanted) => { if (now !== wanted) problems.push(`${step}: ${now}, laukta ${wanted}`); };
         const frame = (page, i) => page.$eval(`input[value="p${i}"]`, (el) => { const r = el.parentElement.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
         // Paspaudimas plytelės viduryje arba nurodytoje vietoje nuo kairio viršaus, su klavišu.
@@ -208,6 +248,7 @@ export async function albumChecks(browser) {
             await page.keyboard.press(key);
             if (modifier) await page.keyboard.up(modifier);
         };
+        const settled = (page, count) => page.waitForFunction((n) => document.querySelectorAll('input[name="photos[]"]').length === n, { timeout: 5000 }, count);
         const text = (page, selector) => page.$eval(selector, (el) => (el.hidden ? null : el.textContent));
         const all = Array.from({ length: 12 }, (_, i) => `p${i}`).join(' ');
 
@@ -256,6 +297,136 @@ export async function albumChecks(browser) {
             is(problems, 'kairėn', await picked(page), 'p6');
             await press(page, 'Enter');
             is(problems, 'Enter nuima', await picked(page), '');
+            is(problems, 'forma neišsiųsta', album.log.length, 0);
+        });
+
+        await run('trynimas ir „Atkurti“: tvarka, skaičiai, pranešimas lieka po Esc', { path: 'select' }, async (page, problems) => {
+            await tap(page, 1);
+            await tap(page, 2, { key: 'Control' });
+            await tap(page, 7, { key: 'Control' });
+            await press(page, 'Delete');
+            await settled(page, 9);
+            const [sent] = album.log;
+            is(problems, 'užklausa', `${sent.pathname} ${JSON.stringify(sent.body)} ${sent.token} ${sent.accept}`, '/delete {"photos":["p1","p2","p7"],"confirm":1} zetonas application/json');
+            is(problems, 'pranešimas', await said(page), 'Ištrinta nuotraukų: 3');
+            is(problems, 'visos', await text(page, '[data-album-number="total"]'), '9');
+            is(problems, 'skyrius', await text(page, '[data-album-number="section:Ceremonija"]'), '5');
+            is(problems, 'antraštė', await text(page, '.album__group span'), '5');
+            await press(page, 'Escape');
+            is(problems, 'po Esc', await said(page), 'Ištrinta nuotraukų: 3');
+            await page.click('[data-album-action]');
+            await settled(page, 12);
+            is(problems, 'atkurta', await shown(page), all);
+            is(problems, 'visos po atkūrimo', await text(page, '[data-album-number="total"]'), '12');
+            is(problems, 'pranešimo nėra', await said(page), null);
+        });
+
+        await run('serverio klaida nieko nekeičia, o vietos trūkumas parodomas', { path: 'select' }, async (page, problems) => {
+            await tap(page, 1);
+            album.fail = [500, {}];
+            await press(page, 'Backspace');
+            await page.waitForFunction(() => !document.querySelector('[data-album-notice]').hasAttribute('data-idle'), { timeout: 3000 });
+            is(problems, '500', await said(page), 'Nepavyko išsaugoti.');
+            is(problems, 'plytelės', await shown(page), all);
+            is(problems, 'žymėjimas', await picked(page), 'p1');
+            album.fail = null;
+            await page.click('[data-album-delete]');
+            await settled(page, 11);
+            album.fail = [409, { message: 'Nėra vietos.' }];
+            await page.click('[data-album-action]');
+            await page.waitForFunction(() => document.querySelector('[data-album-said]').textContent === 'Nėra vietos.', { timeout: 3000 });
+            is(problems, '409', (await shown(page)).split(' ').length, 11);
+            // „Atkurti“ lieka: atsiradus vietos galima bandyti dar kartą.
+            album.fail = null;
+            await page.click('[data-album-action]');
+            await settled(page, 12);
+        });
+
+        await run('po nepavykusio trynimo mygtuku fokusas grįžta į jį', { path: 'select' }, async (page, problems) => {
+            await tap(page, 1);
+            album.fail = [500, {}];
+            await page.focus('[data-album-delete]');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !document.querySelector('[data-album-notice]').hasAttribute('data-idle'), { timeout: 3000 });
+            is(problems, 'fokusas', await page.evaluate(() => document.activeElement.hasAttribute('data-album-delete')), true);
+        });
+
+        await run('Ctrl+Z atkuria ir perkelia fokusą į pirmą grąžintą', { path: 'select' }, async (page, problems) => {
+            await tap(page, 3);
+            await press(page, 'Delete');
+            await settled(page, 11);
+            await press(page, 'KeyZ', 'Control');
+            await settled(page, 12);
+            is(problems, 'atkurta', await shown(page), all);
+            is(problems, 'fokusas', await page.evaluate(() => document.activeElement.value), 'p3');
+            // Nebėra ko atkurti – klavišas nieko nesiunčia.
+            await press(page, 'KeyZ', 'Control');
+            is(problems, 'užklausos', album.log.length, 2);
+        });
+
+        await run('kitas pranešimas „Atkurti“ neištrina, o kol trinama – jis nespaudžiamas', { path: 'select' }, async (page, problems) => {
+            await tap(page, 0);
+            await press(page, 'Delete');
+            await settled(page, 11);
+            let release;
+            album.wait = new Promise((resolve) => { release = resolve; });
+            album.fail = [500, {}];
+            await tap(page, 1);
+            await press(page, 'Delete');
+            is(problems, 'mygtukai', await page.$$eval('[data-album-selection] button', (all) => all.map((b) => b.disabled).join(' ')), 'true true');
+            await page.click('[data-album-action]');
+            is(problems, 'pasiūlymas lieka', await said(page), 'Ištrinta nuotraukų: 1');
+            release();
+            await page.waitForFunction(() => document.querySelector('[data-album-said]').textContent === 'Nepavyko išsaugoti.', { timeout: 3000 });
+            is(problems, 'užklausos', album.log.length, 2);
+            // Klaidos pranešimas trunka sekundę (data-seconds), po jo „Atkurti“ grįžta.
+            await page.waitForFunction(() => document.querySelector('[data-album-said]').textContent === 'Ištrinta nuotraukų: 1', { timeout: 3000 });
+            album.wait = album.fail = null;
+            await page.click('[data-album-action]');
+            await settled(page, 12);
+        });
+
+        await run('svečio skaičius, failų vardai ir viršelis atnaujinami iš atsakymo', { path: 'select' }, async (page, problems) => {
+            const cover = () => page.$eval('[data-album-cover]', (el) => [...el.children].map((c) => c.hidden ? '-' : (c.getAttribute('src') ?? c.textContent)).join(' '));
+            album.extra = { guests: { g1: { count: 1, names: 'b.jpg' } }, cover: { id: 'p1', name: 'nauja.jpg', thumb: '/nauja.jpg' } };
+            await tap(page, 0);
+            await press(page, 'Delete');
+            await settled(page, 11);
+            is(problems, 'svečias', await text(page, '[data-album-number="guest:g1"]'), '1');
+            is(problems, 'vardai', await page.$eval('#album-file-names', (el) => el.textContent), 'b.jpg');
+            is(problems, 'viršelis', await cover(), '/nauja.jpg nauja.jpg');
+            album.extra = { cover: null };
+            await tap(page, 1);
+            await press(page, 'Delete');
+            await settled(page, 10);
+            is(problems, 'svečio nebėra', await text(page, '[data-album-number="guest:g1"]'), '0');
+            is(problems, 'viršelio nebėra', await cover(), '- -');
+        });
+
+        await run('serveris ištrynė mažiau, nei prašyta – ekraną perkrauna', { path: 'select' }, async (page) => {
+            album.short = 1;
+            await tap(page, 0);
+            await Promise.all([page.waitForNavigation({ timeout: 4000 }), press(page, 'Delete')]);
+        });
+
+        await run('pasibaigusi sesija perkrauna puslapį', { path: 'select' }, async (page) => {
+            album.fail = [419, {}];
+            await tap(page, 0);
+            await Promise.all([page.waitForNavigation({ timeout: 4000 }), press(page, 'Delete')]);
+        });
+
+        await run('antras trynimas turi savo „Atkurti“, o tuščią ekraną po jo perkrauna', { path: 'select?undo=1' }, async (page, problems) => {
+            await tap(page, 0);
+            await press(page, 'Delete');
+            await settled(page, 11);
+            // Po trynimo fokusas lieka tinklelyje.
+            await press(page, 'KeyA', 'Control');
+            await press(page, 'Delete');
+            await settled(page, 0);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            is(problems, 'pranešimas', await said(page), 'Ištrinta nuotraukų: 11');
+            is(problems, 'mygtukas', await text(page, '[data-album-action]'), 'Atkurti');
+            await page.waitForNavigation({ timeout: 4000 });
         });
 
         await run('juosta nepajudina tinklelio, o fokusas lieka jame', { path: 'select' }, async (page, problems) => {
@@ -301,15 +472,16 @@ export async function albumChecks(browser) {
             is(problems, 'forma', form, true);
         });
 
-        await run('800 nuotraukų: pažymėti viską ir nuimti', { path: 'select?n=800' }, async (page, problems) => {
+        await run('800 nuotraukų: pažymėti viską, ištrinti ir atkurti', { path: 'select?n=800' }, async (page, problems) => {
             await tap(page, 0);
             const start = Date.now();
             await press(page, 'KeyA', 'Control');
-            is(problems, 'juosta', await text(page, '[data-album-count]'), 'Pažymėta: 800');
-            await press(page, 'Escape');
-            is(problems, 'nuėmus', await picked(page), '');
+            await press(page, 'Delete');
+            await settled(page, 0);
+            await page.click('[data-album-action]');
+            await settled(page, 800);
             const took = Date.now() - start;
-            if (took > 3000) problems.push(`truko ${took} ms`);
+            if (took > 8000) problems.push(`truko ${took} ms`);
             else console.log(`      800 nuotraukų: ${took} ms`);
         });
     } finally {

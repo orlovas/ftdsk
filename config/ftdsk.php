@@ -219,6 +219,8 @@ return [
         'corner' => 38,
         // Kiek sekundžių rodomas pranešimas apačioje („Nuoroda nukopijuota.“).
         'notice_seconds' => 4,
+        // Kiek sekundžių po trynimo rodoma „Atkurti“.
+        'undo_seconds' => 10,
     ],
 
     /*

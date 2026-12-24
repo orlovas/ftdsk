@@ -6,11 +6,13 @@ use App\Exceptions\QuotaExceeded;
 use App\Http\CurrentDevice;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\AlbumScreen;
 use App\Services\AlbumTrash;
 use App\Services\PhotoTransitions;
 use App\Storage\PreviewStore;
 use App\Support\DisplayTime;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -90,7 +92,7 @@ class TrashController extends Controller
         ]);
     }
 
-    public function restorePhotos(Request $request, Album $album, PhotoTransitions $transitions): RedirectResponse
+    public function restorePhotos(Request $request, Album $album, PhotoTransitions $transitions, AlbumScreen $screen): RedirectResponse|JsonResponse
     {
         $none = __('ftdsk.albums.trash.none_selected');
         $valid = $request->validate(
@@ -103,9 +105,16 @@ class TrashController extends Controller
         $back = redirect()->route('app.albums.trash', ['album' => $album->id]);
 
         try {
-            return $back->with('photos_restored', $transitions->restore($album, array_values($valid['photos'])));
+            $restored = $transitions->restore($album, array_values($valid['photos']));
         } catch (QuotaExceeded) {
-            return $back->withErrors(['trash' => __('ftdsk.albums.trash.no_space')]);
+            $full = __('ftdsk.albums.trash.no_space');
+
+            return $request->wantsJson() ? response()->json(['message' => $full], 409) : $back->withErrors(['trash' => $full]);
         }
+
+        // „Atkurti“ albumo ekrane (album-select.js).
+        return $request->wantsJson()
+            ? response()->json(['restored' => $restored] + $screen->numbers($album))
+            : $back->with('photos_restored', $restored);
     }
 }

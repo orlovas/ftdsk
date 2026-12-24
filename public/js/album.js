@@ -101,23 +101,68 @@
 
         var message = notice.querySelector('[data-album-said]');
         var manual = notice.querySelector('textarea');
+        var button = notice.querySelector('[data-album-action]');
         var timer = null;
+        var offer = null; // nepanaudotas pasiūlymas su mygtuku: { text, options, until }
 
+        // Uždarius kitą pranešimą, dar galiojantis pasiūlymas grįžta.
         function close() {
             window.clearTimeout(timer);
+            button.hidden = true;
+            manual.hidden = true;
             notice.setAttribute('data-idle', '');
             message.textContent = '';
-            manual.hidden = true;
+            if (!offer) return;
+
+            var left = offer.until - Date.now();
+            if (left > 100) return present(left);
+            var gone = offer.options.gone;
+            offer = null;
+            if (gone) gone();
         }
 
-        function say(text, field) {
-            window.clearTimeout(timer);
+        function present(left) {
             notice.removeAttribute('data-idle');
-            message.textContent = text;
+            message.textContent = offer.text;
+            button.textContent = offer.options.action;
+            button.hidden = false;
+            timer = window.setTimeout(close, left);
+        }
+
+        // false – pasiūlymo nėra. run() grąžina false, kai dar negali: tada pasiūlymas lieka.
+        function take() {
+            if (!offer || offer.until <= Date.now()) return false;
+
+            if (offer.options.run() !== false) {
+                offer = null;
+                close();
+            }
+
+            return true;
+        }
+
+        button.addEventListener('click', take);
+
+        // options: seconds, action (mygtuko tekstas), run (paspaudus), gone (pasibaigus nepanaudotam).
+        function say(text, field, options) {
+            options = options || {};
+            var lasts = (options.seconds || Number(notice.dataset.seconds)) * 1000;
+            window.clearTimeout(timer);
+            button.hidden = true;
             manual.hidden = field === null;
 
+            if (options.action) {
+                // Naujas pasiūlymas pakeičia ankstesnį – ankstesnio „gone“ nebereikia.
+                offer = { text: text, options: options, until: Date.now() + lasts };
+
+                return present(lasts);
+            }
+
+            notice.removeAttribute('data-idle');
+            message.textContent = text;
+
             if (field === null) {
-                timer = window.setTimeout(close, Number(notice.dataset.seconds) * 1000);
+                timer = window.setTimeout(close, lasts);
             } else {
                 manual.value = field;
                 manual.focus();
@@ -126,12 +171,17 @@
         }
 
         // Tekstas kopijavimui ranka lieka, kol paspaudžiama šalia arba Esc: perėjus į kitą skirtuką jis nedingsta.
+        // Pranešimo su mygtuku Esc neuždaro: tinklelyje jis nuima žymėjimą, o „Atkurti“ turi likti visą laiką.
         document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') close();
+            if (event.key === 'Escape' && button.hidden) close();
         });
         document.addEventListener('pointerdown', function (event) {
             if (!manual.hidden && !notice.contains(event.target)) close();
         });
+
+        // Tas pats pranešimas ir album-select.js veiksmams.
+        window.ftdskAlbumNotice = function (text, options) { say(text, null, options); };
+        window.ftdskAlbumUndo = take;
 
         document.querySelectorAll('[data-album-copy]').forEach(function (button) {
             button.addEventListener('click', function () {

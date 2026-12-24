@@ -271,6 +271,7 @@ return [
             'copy_names' => 'Kopijuoti failų vardus', // RU: Копировать имена файлов
             'size' => 'Dydis', // RU: Размер
             'selected' => 'Pažymėta: :count', // RU: Выделено: :count
+            'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
