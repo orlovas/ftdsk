@@ -72,7 +72,7 @@
 ## 4. Язык, реестр медиатипов, CSP
 
 1. Язык: `curl -s http://localhost:8000/login | grep -o '<html lang="[a-z]*"'`
-   Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Подробно — в разделе «Английский».
+   Ожидаем `lt`; та же команда с `curl -s -H 'Accept-Language: en'` даёт `en`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Подробно — в разделе «Английский».
 2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
    Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
 3. CSP включён (S2b). В локальном `.env` строка `CSP_ENFORCE` должна быть `true` или отсутствовать. `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:'`
@@ -288,6 +288,7 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 3. Включить PIN и email перед скачиванием. Новый гость (другой браузер) нажимает `EN` внизу галереи: английские сама галерея, просмотр, окна email и PIN, ZIP. Язык держится после обновления страницы. Ввести `jonas@example.com` и отправить список: письмо фотографу английское. PIN и email вернуть как было.
 4. Оплата (покупка включена цепочкой первого окна из раздела «Оплата в test-режиме Stripe», потом снова выключить). Новый аккаунт Free: `make invite ARGS="--slug=pirkejas4"`, открыть ссылку в обычном окне (не в приватном, где кабинет `v1foto`), вписать email `pirkejas4@example.com`, в «Profilis» выбрать «English» и сохранить. На `/app/billing` форма английская, цены «€19.90 per month» и «€199 per year». Купить как частное лицо картой `4242 4242 4242 4242`: на экране подписки кнопки «Cancel ftdsk+» и «Withdraw within 14 days». В этом же окне открыть `/salygos`: страница на английском, даже если браузер на литовском, в п. 5.5 и 12.1 кнопки названы так же. Счёт PDF остаётся литовским (так решено, B12).
 5. Вернуть: в приватном окне, в кабинете `v1foto`, «Profile» → «Language» → «Lithuanian» → «Save»: страница сразу литовская.
+6. Страницы до входа: в Chrome с английским первым в списке языков (`chrome://settings/languages`) открыть в новом приватном окне `/login` и новое приглашение (`make invite`): обе английские. Поставить первым литовский, закрыть приватные окна, открыть снова: обе литовские. Нажать `EN` внизу галереи с адресом `http://localhost:8000/…` (не на поддомене) и открыть `/login` в том же окне: английская. Кабинет после входа идёт на языке из профиля, а не браузера.
 
 ## Блокировка галереи по жалобе (DSA): ручная очистка превью и ZIP
 

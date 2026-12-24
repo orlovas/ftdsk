@@ -53,7 +53,8 @@ foreach (Locales::all() as $locale) {
         ->name(Locales::homeRoute($locale));
 }
 // Teisiniai puslapiai (24-LEGAL-PROD.md): sąlygos, jų priedas DPA, privatumo politika, subtvarkytojai. Vieši, kalba – kaip
-// svečio (D-331). Pirmi segmentai „salygos“, „privatumas“, „subtvarkytojai“ rezervuoti, todėl su galerijomis nesikerta.
+// svečio (D-331), prisijungusiam fotografui – paskyros (LegalController). Pirmi segmentai „salygos“, „privatumas“,
+// „subtvarkytojai“ rezervuoti, todėl su galerijomis nesikerta.
 Route::middleware(SetLocale::class)->group(function () {
     Route::get('/salygos', [LegalController::class, 'terms'])->name('legal.terms');
     Route::get('/salygos/duomenu-tvarkymas', [LegalController::class, 'dpa'])->name('legal.dpa');
@@ -73,27 +74,31 @@ Route::middleware(SetLocale::class)->group(function () {
     Route::post('/registracija', [RegisterController::class, 'store'])->middleware('throttle:register')->name('register.store');
 });
 
-Route::get('/invite/{token}', [InviteController::class, 'show'])->middleware('throttle:30,1,token-page')->name('invite.show');
-Route::post('/invite/{token}', [InviteController::class, 'activate'])
-    ->middleware('throttle:10,1')
-    ->name('invite.activate');
+// Puslapiai iki prisijungimo: pakvietimas, nuoroda iš laiško, el. pašto patvirtinimas. Grupė parenka tik kalbą – kaip svečio
+// (slapukas, Accept-Language); užklausų ribos – prie kiekvieno maršruto.
+Route::middleware(SetLocale::class)->group(function () {
+    Route::get('/invite/{token}', [InviteController::class, 'show'])->middleware('throttle:30,1,token-page')->name('invite.show');
+    Route::post('/invite/{token}', [InviteController::class, 'activate'])
+        ->middleware('throttle:10,1')
+        ->name('invite.activate');
 
-// Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073); užklausų ir laiškų ribos – LoginController::send().
-Route::get('/login', [LoginController::class, 'create'])->name('login');
-Route::post('/login', [LoginController::class, 'send'])->name('login.send');
-Route::get('/login/{token}', [LoginController::class, 'show'])->middleware('throttle:30,1,token-page')->name('login.show');
-Route::post('/login/{token}', [LoginController::class, 'activate'])
-    ->middleware('throttle:10,1')
-    ->name('login.activate');
+    // Prisijungimas naujame įrenginyje nuoroda iš laiško (D-073); užklausų ir laiškų ribos – LoginController::send().
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'send'])->name('login.send');
+    Route::get('/login/{token}', [LoginController::class, 'show'])->middleware('throttle:30,1,token-page')->name('login.show');
+    Route::post('/login/{token}', [LoginController::class, 'activate'])
+        ->middleware('throttle:10,1')
+        ->name('login.activate');
 
-// El. pašto keitimo patvirtinimas (W5b, D-208): GET parodo, POST pritaiko. Trys dalys, žetonas 64 ženklai – su galerijos
-// nuotraukos adresu (26 ženklai) nesikerta, o „login“ – rezervuotas žodis.
-Route::get('/login/email/{token}', [EmailChangeController::class, 'show'])
-    ->middleware('throttle:10,1')
-    ->name('email-change.show');
-Route::post('/login/email/{token}', [EmailChangeController::class, 'apply'])
-    ->middleware('throttle:10,1')
-    ->name('email-change.apply');
+    // El. pašto keitimo patvirtinimas (W5b, D-208): GET parodo, POST pritaiko. Trys dalys, žetonas 64 ženklai – su galerijos
+    // nuotraukos adresu (26 ženklai) nesikerta, o „login“ – rezervuotas žodis.
+    Route::get('/login/email/{token}', [EmailChangeController::class, 'show'])
+        ->middleware('throttle:10,1')
+        ->name('email-change.show');
+    Route::post('/login/email/{token}', [EmailChangeController::class, 'apply'])
+        ->middleware('throttle:10,1')
+        ->name('email-change.apply');
+});
 
 // Paslaugos savininko administravimas (ADR-B17, D-200): tik su ADMIN_ENABLED=true ir būtinai prieš galerijos
 // maršrutus, nes /admin/x tinka galerijos šablonui. Visi routes/admin.php maršrutai gauna AuthenticateAdmin čia;
