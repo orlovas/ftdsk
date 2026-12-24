@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Plan;
 use App\Http\GuestLocale;
 use App\Models\Account;
 use App\Models\EmailChangeRequest;
@@ -77,6 +78,32 @@ class EntryLocaleTest extends TestCase
             $this->browser($this->other)->followingRedirects()->post(route('login.send'), ['email' => 'jonas@example.com']),
             200,
             'ftdsk.login.sent.title',
+            $this->other,
+        );
+    }
+
+    public function test_the_other_faces_of_the_same_addresses_speak_the_same_language(): void
+    {
+        // Registracijos patvirtinimas – tas pats adresas /login/{token}, kol paskyra dar be pakvietimo ir įrenginio.
+        $registered = new Account(['plan' => Plan::Free]);
+        $registered->forceFill(['email' => 'ona@example.com', 'slug' => 'ona'])->save();
+        $this->assertTrue($registered->awaitsVerification());
+        $this->assertPage(
+            $this->browser($this->other)->get(route('login.show', ['token' => $this->loginToken($registered)])),
+            200,
+            'register.confirm.title',
+            $this->other,
+        );
+
+        $plus = route('invite.show', ['token' => $token = $this->issueInvite(Plan::Plus)['token']]);
+        $this->browser($this->other)->from($plus)->post(route('invite.activate', ['token' => $token]), ['email' => 'ne adresas'])
+            ->assertRedirect($plus)
+            ->assertSessionHasErrors(['email' => __('ftdsk.email.invalid', [], $this->other)]);
+
+        $this->assertPage(
+            $this->browser($this->other)->withHeader('User-Agent', 'Instagram 300.0')->get($plus),
+            200,
+            'ftdsk.invite.in_app.title',
             $this->other,
         );
     }
