@@ -68,7 +68,7 @@ final class LegalController extends Controller
         // Prisijungęs fotografas sutinka su sąlygomis kabineto kalba, todėl ir skaito jas ta pačia, o ne naršyklės. Ankstesnę
         // kalbą po atsakymo grąžina SetLocale, kurio viduje šis valdiklis veikia.
         if ($device !== null) {
-            Locales::activate(Locales::ofAccount($device->account) ?? Locales::default());
+            Locales::activate(Locales::ofDevice($device));
         }
 
         // Tekstai ir šablonas ateina kartu (PR legal-pages); trūkstant bet kurio – 404, ne 500.

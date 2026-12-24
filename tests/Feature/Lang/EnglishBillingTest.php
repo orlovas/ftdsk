@@ -3,10 +3,12 @@
 namespace Tests\Feature\Lang;
 
 use App\Enums\Plan;
+use App\Exceptions\PaymentGatewayFailed;
 use App\Jobs\SendBillingNotice;
 use App\Mail\BillingNotice;
 use App\Models\Account;
 use App\Services\Billing\Renewal;
+use App\Services\Billing\SubscriptionManager;
 use App\Services\PaymentGateway;
 use App\Support\FirstPayment;
 use App\Support\SubscriptionDetails;
@@ -14,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\FakePaymentGateway;
@@ -158,6 +161,8 @@ class EnglishBillingTest extends TestCase
             $this->asDevice($this->device)->withHeader('Accept-Language', 'lt')->get($path)->assertOk()->assertSee('<html lang="en"', false);
         }
 
+        $this->assertSame('lt', app()->getLocale(), 'The language of one request must not leak into the next.');
+
         // Kalba nenurodyta – kaip kabinete, numatytoji, nors naršyklė angliška.
         $this->account->forceFill(['locale' => null])->save();
         foreach ($paths as $path) {
@@ -180,24 +185,72 @@ class EnglishBillingTest extends TestCase
         $this->gateway->details['sub_1'] = new SubscriptionDetails;
         $this->assertRenewalSays('€199 will be charged to your card');
 
+        // Suplanuota kita metinė kaina – laiške ji, ne dabartinė.
+        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_y', Carbon::parse('2027-05-12', 'UTC')->getTimestamp(), 15900, 24900);
+        $this->assertRenewalSays('€249 will be charged to your card');
+
+        // Stripe neatsako: pirmi bandymai kartojami, paskutinis siunčia sąrašo kainą.
         $this->gateway->fails = true;
-        $this->assertRenewalSays('€199 will be charged to your card');
+        Mail::fake();
+        try {
+            $this->renewalLetter();
+            $this->fail('The first attempt must be repeated.');
+        } catch (PaymentGatewayFailed) {
+            Mail::assertNothingSent();
+        }
+        $this->assertRenewalSays('€199 will be charged to your card', attempt: 3);
         $this->gateway->fails = false;
+        $this->gateway->details['sub_1'] = new SubscriptionDetails;
+
+        $this->account->forceFill(['subscription_status' => 'trialing'])->save();
+        $this->assertRenewalSays('€199 will be charged to your card');
 
         $this->account->forceFill(['locale' => null])->save();
-        $this->assertRenewalSays("199\u{a0}€");
+        $this->assertRenewalSays("Pratęsiant nuo kortelės bus nuskaičiuota 199\u{a0}€.");
 
         // Suplanuotas perėjimas prie mėnesio: metinio nuskaitymo nebus, tad ir priminimo apie jį.
         $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_m', Carbon::parse('2027-05-12', 'UTC')->getTimestamp());
         Mail::fake();
-        (new SendBillingNotice((string) $this->account->id, 'renewal'))->handle(app(Renewal::class));
+        $this->renewalLetter();
         Mail::assertNothingSent();
     }
 
-    private function assertRenewalSays(string $text): void
+    public function test_a_renewal_that_comes_back_after_the_reminder_day_is_announced_at_once(): void
+    {
+        $this->subscribe();
+        $manager = app(SubscriptionManager::class);
+        $sent = function (string $interval, string $until, callable $action): int {
+            Queue::fake();
+            $this->account->forceFill(['subscription_interval' => $interval, 'plan_until' => $until, 'subscription_cancel_at' => null])->save();
+            $action();
+
+            return Queue::pushed(SendBillingNotice::class, fn (SendBillingNotice $job): bool => $job->kind === 'renewal')->count();
+        };
+        $revert = fn () => $manager->revertIntervalChange($this->account);
+        $resume = function () use ($manager): void {
+            $this->account->forceFill(['subscription_cancel_at' => $this->account->plan_until])->save();
+            $manager->resume($this->account);
+        };
+
+        foreach ([$revert, $resume] as $action) {
+            $this->assertSame(1, $sent('year', '2027-05-02 23:59:59', $action), '20 days left');
+            $this->assertSame(1, $sent('year', '2027-05-12 23:59:59', $action), 'the reminder day itself');
+            $this->assertSame(0, $sent('year', '2027-05-13 23:59:59', $action), 'the usual reminder is still ahead');
+            $this->assertSame(0, $sent('month', '2027-05-02 23:59:59', $action), 'monthly');
+        }
+    }
+
+    private function renewalLetter(int $attempt = 1): void
+    {
+        $job = (new SendBillingNotice((string) $this->account->id, 'renewal'))->withFakeQueueInteractions();
+        $job->job->attempts = $attempt;
+        $job->handle(app(Renewal::class));
+    }
+
+    private function assertRenewalSays(string $text, int $attempt = 1): void
     {
         Mail::fake();
-        (new SendBillingNotice((string) $this->account->id, 'renewal'))->handle(app(Renewal::class));
+        $this->renewalLetter($attempt);
         Mail::assertSent(BillingNotice::class, function (BillingNotice $mail) use ($text): bool {
             $mail->assertSeeInText($text);
 

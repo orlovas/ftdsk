@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Enums\BillingInterval;
 use App\Enums\Plan;
+use App\Exceptions\PaymentGatewayFailed;
 use App\Mail\BillingNotice;
 use App\Models\Account;
 use App\Services\Billing\Renewal;
@@ -47,7 +49,7 @@ final class SendBillingNotice implements ShouldQueue
         $amount = '';
 
         if ($this->kind === 'renewal') {
-            $cents = $renewal->yearlyAmountCents($account);
+            $cents = $this->renewalCents($renewal, $account);
 
             if ($cents === null) {
                 return;
@@ -58,5 +60,21 @@ final class SendBillingNotice implements ShouldQueue
 
         // UTC data (D-486): tarifas baigiasi UTC dienos pabaigoje, kaip ir kituose laiškuose.
         Mail::to($account)->send(new BillingNotice($this->kind, $account->plan_until->copy()->utc()->format('Y-m-d'), $amount));
+    }
+
+    /** Stripe neatsakė – bandoma dar; paskutinį kartą laiškas išeina su sąrašo kaina, nes priminti pažadėta (ToS 5.4). */
+    private function renewalCents(Renewal $renewal, Account $account): ?int
+    {
+        try {
+            return $renewal->yearlyAmountCents($account);
+        } catch (PaymentGatewayFailed $e) {
+            if ($this->attempts() < $this->tries) {
+                throw $e;
+            }
+
+            report($e);
+
+            return BillingInterval::Year->listPriceCents();
+        }
     }
 }
