@@ -104,6 +104,9 @@ final class ExportManifest
             'blocked' => $album->blocked_at !== null,
             'order' => $album->sort_mode,
             'cover' => $album->cover_photo_id,
+            'cover_phone' => $album->cover_phone_photo_id,
+            'cover_phone_frame' => $album->cover_phone_frame,
+            'cover_desktop_frame' => $album->cover_desktop_frame,
             'photos' => Sections::sort($photos, $album->section_order ?? [])->all(),
             // Patys RAW į eksportą neįeina, jie atsisiunčiami iš albumo (D-451).
             'raw_files' => $album->rawFiles()->downloadable()->orderBy('original_name')->get()

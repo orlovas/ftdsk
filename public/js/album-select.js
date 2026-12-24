@@ -1,14 +1,15 @@
 /*
  * ftdsk: nuotraukų žymėjimas fotografo albumo ekrane ir veiksmai su pažymėtomis (kompiuteryje).
  *
- * Pažymėjimas – tie patys formos varneliai photos[]: be šio failo (ir telefone) veikia įprasta forma su patvirtinimu.
+ * Pažymėjimas – tie patys formos varneliai photos[]: be šio failo veikia įprasta forma su patvirtinimu.
+ * Siauriau nei 1000 px juosta atsiranda režime „Žymėti“.
  * Trinama be klausimo, bet 10 sekundžių galima atkurti. Skaičius (skyrių, svečių) ir viršelį po veiksmo atsiunčia
  * serveris; skyrių antraštėse tinklelyje – kiek plytelių po jomis.
  */
 (function () {
     'use strict';
 
-    // Platus ekranas be lietimo. Telefone ir planšetėje paspaudimas toliau tik perjungia varnelį.
+    // Platus ekranas be lietimo. Planšetėje paspaudimas tik perjungia varnelį.
     var wide = window.matchMedia('(min-width: 1000px)');
     var touch = window.matchMedia('(pointer: coarse)');
 
@@ -25,6 +26,7 @@
         var mode = document.querySelector('[data-album-mode]');
         var anchor = null;
         var busy = false;
+        var selecting = false; // telefono režimas „Žymėti“
         var reordered = 0; // kiek kartų perkelta: po to „Atkurti“ vietas nupiešia serveris
 
         document.documentElement.setAttribute('data-album-select', '');
@@ -39,11 +41,15 @@
 
         function show() {
             var count = chosen().length;
-            // Telefone varneliai lieka formai su patvirtinimu – juostos ten nėra.
-            bar.hidden = !mouse() || count === 0;
+            var cover = bar.querySelector('[data-album-cover-set]');
+            // Pele juosta atsiranda pažymėjus, telefone – režime „Žymėti“, ir ten negalimi veiksmai lieka blankūs.
+            bar.hidden = mouse() ? count === 0 : !selecting;
             bar.querySelector('[data-album-count]').textContent = bar.dataset.count.replace(':count', count);
-            bar.querySelectorAll('button').forEach(function (button) { button.disabled = busy; });
-            bar.querySelector('[data-album-cover-set]').hidden = count !== 1;
+            cover.hidden = mouse() && count !== 1;
+            bar.querySelectorAll('button').forEach(function (button) {
+                var needs = !button.hasAttribute('data-album-clear');
+                button.disabled = busy || (needs && (count === 0 || (button === cover && count !== 1)));
+            });
             if (mode) mode.disabled = busy;
             // Kol serveris keičia sąrašą, peržiūra neatidaroma (album-viewer.js).
             form.toggleAttribute('data-busy', busy);
@@ -94,9 +100,27 @@
         });
 
         form.addEventListener('change', show);
+
+        function turn(on) {
+            selecting = on;
+            document.documentElement.toggleAttribute('data-album-selecting', on);
+            show();
+        }
+
+        // „Žymėti“ ir „Baigti“: baigus pažymėjimas nuimamas.
+        function select(on) {
+            if (!on) boxes().forEach(function (other) { other.checked = false; });
+            turn(on);
+        }
+        var picking = form.querySelector('[data-album-mark]');
+        picking.addEventListener('click', function () {
+            select(true);
+            bar.querySelector('[data-album-clear]').focus({ preventScroll: true });
+        });
         function adapt() {
             document.documentElement.toggleAttribute('data-album-mouse', mouse());
-            show();
+            // Pažymėjimas lieka: siaurame ekrane jis matomas režime „Žymėti“, plačiame – be režimo.
+            turn(!wide.matches && (selecting || chosen().length > 0));
         }
         [wide, touch].forEach(function (query) {
             if (query.addEventListener) query.addEventListener('change', adapt);
@@ -178,6 +202,11 @@
         });
 
         bar.querySelector('[data-album-clear]').addEventListener('click', function () {
+            if (selecting) {
+                select(false);
+
+                return picking.focus({ preventScroll: true });
+            }
             var first = chosen()[0];
             boxes().forEach(function (other) { other.checked = false; });
             show();

@@ -2,8 +2,12 @@
 
 @section('title', $album->title)
 
+@section('head')
+    @include('gallery.partials.link-preview')
+@endsection
+
 @section('content')
-    {{-- Iki slaptažodžio – nė vieno peržiūros adreso (D-140): tik pavadinimas ir laukelis. --}}
+    {{-- Iki slaptažodžio puslapyje – tik pavadinimas ir laukelis; vienintelis peržiūros adresas – sulietas og:image (LinkPreview, išimtis iš D-140). --}}
     <main>
         <form class="page page--narrow" method="post" action="{{ App\Support\GalleryLinks::route('gallery.unlock', ['photographer' => $photographer, 'gallery' => $album->slug]) }}">
             @csrf

@@ -258,6 +258,10 @@ return [
             'order' => 'Tvarka', // RU: Порядок
             'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
             'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
+            'send' => 'Nusiųsti klientui', // RU: Отправить клиенту
+            'mark' => 'Žymėti', // RU: Выделить
+            'done' => 'Baigti', // RU: Готово
+            'copy_client_text' => 'Kopijuoti tekstą klientui', // RU: Копировать текст клиенту
         ],
         // F3: šiukšlinė (D-358). Juodraštis (Q-055); be daugiskaitos formų.
         'trash' => [
@@ -374,6 +378,21 @@ return [
         'empty' => 'Viršelį galėsi pasirinkti, kai bent viena nuotrauka bus paruošta.',
         'empty_chosen' => 'Pasirinkimas išsaugotas, bet šiuo metu nė viena nuotrauka nerodoma.',
         'invalid' => 'Šios nuotraukos viršeliu pasirinkti negalima: svečiai jos nemato.',
+        'editor' => [
+            'phone' => 'Telefonas', // RU: Телефон
+            'desktop' => 'Kompiuteris', // RU: Компьютер
+            'for_phone' => 'Telefonui', // RU: Для телефона
+            'for_desktop' => 'Kompiuteriui', // RU: Для компьютера
+            'whole' => 'Visa nuotrauka', // RU: Всё фото
+            'fill' => 'Per visą ekraną', // RU: На весь экран
+            'zoom' => 'Mastelis', // RU: Масштаб
+            'hint_fill' => 'Tempk nuotrauką, kad parinktum kadrą. Originalas nesikeičia.', // RU: Перетащи фото, чтобы выбрать кадр. Оригинал не меняется.
+            'hint_whole' => 'Nuotrauka matoma visa. Originalas nesikeičia.', // RU: Фото видно целиком. Оригинал не меняется.
+            'approx' => 'Peržiūra apytikslė: svečių ekranai skiriasi.', // RU: Предпросмотр приблизительный: экраны гостей различаются.
+            'frame' => ':screen: tempk nuotrauką arba naudok rodykles', // RU: :screen: перетащи фото или используй стрелки
+            'clear' => 'Atstatyti', // RU: Сбросить
+            'save' => 'Išsaugoti', // RU: Сохранить
+        ],
     ],
 
     // Fotografo adreso dalis (ftd.sk/{slug}/…): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.

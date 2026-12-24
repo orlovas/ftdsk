@@ -155,7 +155,7 @@ class BillingController extends Controller implements HasMiddleware
     /** Sąrašo kaina (D-269: pakviestiems ta pati 19,90 € ir 199 €). */
     private function money(BillingInterval $interval, string $locale): string
     {
-        return Euro::format((int) config('ftdsk.landing.price_'.($interval === BillingInterval::Month ? 'monthly' : 'yearly').'_cents'), $locale);
+        return Euro::format($interval->listPriceCents(), $locale);
     }
 
     /**

@@ -186,7 +186,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '5.5',
-                        'text' => 'You can cancel the plan at any time in your account using the button "Atšaukti ftdsk+". Cancellation takes effect at the end of the paid period. You can change your card at any time; switching from the monthly plan to the yearly plan or vice versa takes effect at the end of the current period, without extra charges or refunds.',
+                        'text' => 'You can cancel the plan at any time in your account using the button "Cancel ftdsk+". Cancellation takes effect at the end of the paid period. You can change your card at any time; switching from the monthly plan to the yearly plan or vice versa takes effect at the end of the current period, without extra charges or refunds.',
                     ],
                     [
                         'type' => 'item',
@@ -401,7 +401,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '12.1',
-                        'text' => 'A consumer may withdraw from the ftdsk+ agreement within 14 days of concluding it, without giving a reason, in their account using the button "Atsisakyti per 14 dienų" or by writing to hello@jodians.com.',
+                        'text' => 'A consumer may withdraw from the ftdsk+ agreement within 14 days of concluding it, without giving a reason, in their account using the button "Withdraw within 14 days" or by writing to hello@jodians.com.',
                     ],
                     [
                         'type' => 'item',
@@ -411,7 +411,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '12.3',
-                        'text' => 'When purchasing as a company or for individual activity, clauses 12.1 and 12.2 do not apply.',
+                        'text' => 'When buying as a company or a self-employed person, clauses 12.1 and 12.2 do not apply.',
                     ],
                     [
                         'type' => 'item',

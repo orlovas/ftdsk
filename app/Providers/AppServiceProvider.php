@@ -9,6 +9,8 @@ use App\Alerts\TelegramAlertChannel;
 use App\Http\DeviceCookie;
 use App\Media\MediaRegistry;
 use App\Processing\PreviewRenderer;
+use App\Processing\ShareRenderer;
+use App\Processing\VipsShareRenderer;
 use App\Services\Billing\AfterCommitAlerts;
 use App\Services\GalleryAccess;
 use App\Services\PaymentGateway;
@@ -73,6 +75,8 @@ class AppServiceProvider extends ServiceProvider
             config('ftdsk.processing.background'),
             (int) config('ftdsk.processing.max_image_pixels'),
         ));
+
+        $this->app->bind(ShareRenderer::class, fn () => new VipsShareRenderer(config('ftdsk.share_image')));
     }
 
     /**

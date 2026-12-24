@@ -69,6 +69,10 @@ cd tests/browser && npm ci && node grid.mjs
 
 `cover-phone.mjs` tikrina `ftdsk.css` viršelio taisykles: telefone stačiai (nuo 320 × 568) viršelis užima pirmą ekraną, o pavadinimas matomas su atrankos juosta ir be jos; kompiuteryje, planšetėje ir gulsčiame telefone vaizdas lyginamas pikselis į pikselį su viršeliu be užrašo. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node cover-phone.mjs`).
 
+## Viršelio kadras
+
+`cover.mjs` tikrina tikrus `cover.js` ir `ftdsk.css` naršyklėje su CSP antrašte: redaktorių (tempimas, rodyklės, mastelis, kita nuotrauka telefonui, „Atstatyti“, išsaugojimas ir tas pats vaizdas perkrovus, telefono skirtukai) ir svečio viršelį su išsaugotu kadru (telefonas siunčia tik savo nuotrauką). Serveris netikras, žymėjimas atkartoja `app/_cover-editor.blade.php` ir `gallery/show.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node cover.mjs`); `SHOTS=aplankas` įrašo ekrano nuotraukas.
+
 ## Albumo ekranas kabinete
 
 `album.mjs` tikrina tikrus `album.js`, `album.css` ir `ftdsk.css` naršyklėje su CSP antrašte: plytelių dydį, failų vardus ir suskleistą koloną (įsiminimas iki pirmo piešimo, neveikianti saugykla), kopijavimą ir uždraustą iškarpinę, puslapį be JavaScript ir pasirinktą skirtuką telefone; su `album-select.js` – žymėjimą pele ir klaviatūra, trynimą su „Atkurti“, serverio klaidas ir 800 plytelių (serveris netikras). Žymėjimas atkartoja `app/photos.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node album.mjs`).
