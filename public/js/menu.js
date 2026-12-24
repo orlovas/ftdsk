@@ -29,7 +29,8 @@
     });
 
     // Grįžus naršyklės mygtuku „Atgal“, puslapis iš atminties atsidaro su uždarytu meniu.
-    window.addEventListener('pageshow', function () {
-        set(false);
+    // Įprasto įkėlimo pabaigoje neuždaroma: meniu jau galėjo būti atidarytas.
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) set(false);
     });
 }());

@@ -73,7 +73,7 @@
                                     <span class="muted small">{{ __('ftdsk.albums.problems', ['count' => $album->photos_problem]) }}</span>
                                 @endif
                                 @if ($album->photos_uploading > 0)
-                                    <progress class="table__progress" max="{{ $album->storedCount() + $album->photos_uploading }}" value="{{ $album->storedCount() }}" aria-hidden="true"></progress>
+                                    <div class="meter table__progress" aria-hidden="true"><div class="meter__fill" style="width: {{ intdiv(100 * $album->storedCount(), $album->storedCount() + $album->photos_uploading) }}%"></div></div>
                                 @endif
                             </td>
                             <td class="table__access"><a class="link" href="{{ route('app.albums.access', ['album' => $album->id]) }}">{{ ($album->access_mode ?? \App\Enums\AccessMode::Closed)->label() }}</a></td>

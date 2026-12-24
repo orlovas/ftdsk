@@ -41,14 +41,18 @@ class CabinetPhoneListTest extends TestCase
         $this->ready('a.jpg');
         $count = trans_choice('ftdsk.gallery.count', 1, ['count' => 1]);
 
-        $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()
-            ->assertSee('table table--albums', false)
+        $list = $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()
             ->assertSee('<span class="table__narrow">'.$count.'</span>', false)
             ->assertDontSee('table__progress', false);
+
+        // Tie kabliukai, kuriuos stiliai dėlioja į kortelę (tests/browser/menu.mjs juos atkartoja).
+        foreach (['page--albums', 'albums__head', 'table--albums', 'table__cover', 'table__name', 'table__title', 'table__add', 'table__date', 'table__count', 'table__wide', 'table__state', 'table__access', 'bar__toggle'] as $hook) {
+            $list->assertSee($hook, false);
+        }
 
         $this->transitions->startUpload($this->album, new DeclaredFile('b.jpg', 1000), now()->addHour());
 
         $this->asDevice($this->ownerDevice)->get(route('app.albums'))->assertOk()
-            ->assertSee('<progress class="table__progress" max="2" value="1" aria-hidden="true"></progress>', false);
+            ->assertSee('<div class="meter__fill" style="width: 50%"></div>', false);
     }
 }
