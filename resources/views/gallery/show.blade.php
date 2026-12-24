@@ -31,7 +31,7 @@
             $count = trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]);
             // Be $framing (šablonas atvaizduotas ne per GalleryController) telefonas rodo tą patį viršelį be kadro.
             $phone = $framing['phone'] ?? $cover;
-            $view = $framing['phoneFrame']['mode'] ?? ($phone['height'] > $phone['width'] ? 'fill' : 'whole');
+            $view = $framing['phoneFrame']['mode'] ?? ($phone['height'] > $phone['width'] ? \App\Support\CoverFrame::PHONE_FILL : \App\Support\CoverFrame::PHONE_WHOLE);
             $style = ($cover['color'] === null ? '' : 'background-color: '.$cover['color'])
                 .\App\Support\CoverFrame::css($framing['desktopFrame'] ?? null, 'cover')
                 .\App\Support\CoverFrame::css($framing['phoneFrame'] ?? null, 'cover-phone');
@@ -41,7 +41,7 @@
             {{-- Kita nuotrauka telefonui – per <picture>, kad telefonas nesiųstų abiejų. Sąlyga – kaip ftdsk.css. --}}
             @if ($phone['id'] !== $cover['id'])
             <picture>
-                <source media="(max-width: 743.98px) and (orientation: portrait)" srcset="{{ $phone['view'] }}" width="{{ $phone['width'] }}" height="{{ $phone['height'] }}">
+                <source media="screen and (max-width: 743.98px) and (orientation: portrait)" srcset="{{ $phone['view'] }}" width="{{ $phone['width'] }}" height="{{ $phone['height'] }}">
             @endif
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
             @if ($phone['id'] !== $cover['id'])

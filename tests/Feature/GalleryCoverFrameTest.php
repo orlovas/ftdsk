@@ -8,14 +8,14 @@ use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * Viršelio kadras svečio puslapyje (etapas 6.2). Kaip jis atrodo naršyklėje – tests/browser/cover.mjs.
+ * Viršelio kadras svečio puslapyje (etapas 6.2).
  */
 class GalleryCoverFrameTest extends TestCase
 {
     use GalleryFixtures;
     use RefreshDatabase;
 
-    private const PHONE = '(max-width: 743.98px) and (orientation: portrait)';
+    private const PHONE = 'screen and (max-width: 743.98px) and (orientation: portrait)';
 
     private Photo $wide;
 
@@ -52,6 +52,34 @@ class GalleryCoverFrameTest extends TestCase
     private function source(Photo $photo): string
     {
         return '<source media="'.self::PHONE.'" srcset="'.url('_previews/'.$this->keyOf($photo, 'view')).'" width="'.$photo->width.'" height="'.$photo->height.'">';
+    }
+
+    public function test_the_phone_photo_and_the_phone_styles_start_at_the_same_screen(): void
+    {
+        $this->assertStringContainsString('@media '.self::PHONE.' {', (string) file_get_contents(public_path('css/ftdsk.css')));
+    }
+
+    public function test_the_frame_does_not_change_the_link_preview_picture(): void
+    {
+        $this->cover(['cover_photo_id' => $this->wide->id]);
+        $before = $this->previewTags();
+
+        $this->cover(['cover_photo_id' => $this->wide->id, 'cover_phone_photo_id' => $this->tall->id,
+            'cover_phone_frame' => ['mode' => 'fill', 'x' => 0.2, 'y' => 0.25, 'zoom' => 1.5],
+            'cover_desktop_frame' => ['x' => 0.2, 'y' => 0.25, 'zoom' => 2]]);
+
+        $this->assertSame($before, $this->previewTags());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function previewTags(): array
+    {
+        preg_match_all('#<meta property="og:[^>]*>#', (string) $this->get($this->urlOf($this->album))->getContent(), $tags);
+        $this->assertNotEmpty($tags[0]);
+
+        return $tags[0];
     }
 
     public function test_without_a_choice_the_markup_is_as_before(): void
