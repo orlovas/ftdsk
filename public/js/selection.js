@@ -3,7 +3,6 @@
  *
  * Failų sąrašas ateina iš GET {g}/selection (be nuorodų); failus naršyklė ima pati iš /{photo}/download ir /{photo}/web
  * (4 invariantas). Pažymėtoms ir skyriui galioja tas pats PIN ir el. paštas (pin.js, favorites.js).
- * Kompiuteriams ir telefonams be Web Share su failais ZIP režimą prijungia window.ftdskSelectionZip (PR 3).
  */
 (function () {
     'use strict';
@@ -11,6 +10,10 @@
     // Vienos dalies ribos telefone: abi vienoje vietoje, kad būtų patogu parinkti iPhone bandyme.
     var BATCH_MAX_FILES = 20;
     var BATCH_MAX_BYTES = 200 * 1024 * 1024;
+    var MAX_429_RETRIES = 5;
+    var DEFAULT_RETRY_MS = 60000;
+    var MAX_RETRY_MS = 60000;
+    var MIN_RETRY_MS = 1000;
 
     var $ = function (id) { return document.getElementById(id); };
     var configEl = $('selection-config'), dialog = $('selection-dialog'), favorites = window.ftdskFavorites;
@@ -30,6 +33,7 @@
 
     var config = JSON.parse(configEl.textContent), texts = config.texts;
     var missingWeb = new Set(config.missingWeb || []);
+    var numFmt = new Intl.NumberFormat(config.locale || undefined, { maximumFractionDigits: 1 });
     var el = {
         title: $('selection-title'), meta: $('selection-meta'), note: $('selection-note'),
         sizes: $('selection-sizes'), origBtn: $('selection-size-original'), webBtn: $('selection-size-web'),
@@ -40,20 +44,27 @@
         favBtn: $('favorites-download'), favRow: $('favorites-row'),
     };
 
-    var favMarks = [], favHasList = false;
-    var ctx = null; // { scope, section, size, allWeb, opener, files, batches, batchIndex, readyFiles, readyBytes, skipped }
-    var state = 'idle', aborter = null, turn = 0, pausingForAuth = false, sharing = false;
+    var MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff' };
+    var favMarks = [], ctx = null, state = 'idle', aborter = null, turn = 0, pausingForAuth = false, sharing = false;
 
     function fmt(template, vars) {
         return String(template || '').replace(/:([a-z]+)/g, function (_, k) { return vars[k] !== undefined ? String(vars[k]) : ':' + k; });
     }
 
     function formatBytes(bytes) {
-        var n = Math.max(0, Number(bytes) || 0);
-        if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
-        if (n >= 1024 * 1024) return (n >= 100 * 1024 * 1024 ? Math.round(n / (1024 * 1024)) : (n / (1024 * 1024)).toFixed(1)) + ' MB';
-        if (n >= 1024) return Math.round(n / 1024) + ' KB';
-        return n + ' B';
+        var n = Math.max(0, Number(bytes) || 0), units = ['B', 'KB', 'MB', 'GB'], i = 0;
+        while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+        return (i === 0 ? Math.round(n) : numFmt.format(n)) + ' ' + units[i];
+    }
+
+    function guessMime(name) {
+        var dot = String(name || '').lastIndexOf('.');
+        var ext = dot === -1 ? '' : String(name).slice(dot + 1).toLowerCase();
+        return MIME_BY_EXT[ext] || 'image/jpeg';
+    }
+
+    function canShareMeta(meta) {
+        return !phoneMode || navigator.canShare({ files: [new File([''], meta.name, { type: guessMime(meta.name) })] });
     }
 
     function sumBytes(list) {
@@ -65,27 +76,25 @@
         files.forEach(function (file) {
             var size = Math.max(0, Number(file.bytes) || 0);
             if (current.length > 0 && (current.length >= BATCH_MAX_FILES || bytes + size > BATCH_MAX_BYTES)) {
-                batches.push(current);
-                current = [];
-                bytes = 0;
+                batches.push(current); current = []; bytes = 0;
             }
-            current.push(file);
-            bytes += size;
+            current.push(file); bytes += size;
         });
         if (current.length > 0) batches.push(current);
         return batches;
     }
 
-    function batchOffset(index) {
-        var offset = 0;
-        for (var i = 0; i < index; i += 1) offset += ctx.batches[i].length;
-        return offset;
-    }
-
     function rangeLabel(index) {
-        var start = batchOffset(index) + 1;
+        var start = 1;
+        for (var i = 0; i < index; i += 1) start += ctx.batches[i].length;
         var end = start + ctx.batches[index].length - 1;
         return start === end ? String(start) : start + '–' + end;
+    }
+
+    function initialRange() {
+        var count = ctx.scope === 'section' && config.sections[ctx.section] ? config.sections[ctx.section].count : favMarks.length;
+        var end = Math.min(count, BATCH_MAX_FILES);
+        return end <= 1 ? '1' : '1–' + end;
     }
 
     function abortError() {
@@ -93,11 +102,11 @@
     }
 
     function retryAfterMs(header) {
-        if (!header) return 5000;
+        if (!header) return DEFAULT_RETRY_MS;
         var raw = String(header).trim();
-        if (/^\d+(\.\d+)?$/.test(raw)) return Math.max(0, Math.round(parseFloat(raw) * 1000));
-        var ts = Date.parse(raw);
-        return Number.isNaN(ts) ? 5000 : Math.max(0, ts - Date.now());
+        var ms = /^\d+$/.test(raw) ? parseInt(raw, 10) * 1000 : Date.parse(raw) - Date.now();
+        if (Number.isNaN(ms)) return DEFAULT_RETRY_MS;
+        return Math.min(MAX_RETRY_MS, Math.max(MIN_RETRY_MS, ms));
     }
 
     function sleep(ms, signal) {
@@ -107,42 +116,31 @@
                 if (signal) signal.removeEventListener('abort', onAbort);
                 resolve();
             }, ms);
-            function onAbort() {
-                window.clearTimeout(timer);
-                reject(abortError());
-            }
+            function onAbort() { window.clearTimeout(timer); reject(abortError()); }
             if (signal) signal.addEventListener('abort', onAbort, { once: true });
         });
     }
 
+    function showNotice(message) { el.notice.textContent = message || ''; el.notice.hidden = !message; }
+    function showError(message) { el.error.textContent = message || ''; el.error.hidden = !message; }
+
     function setSizeButtons() {
-        el.sizes.hidden = !(ctx && ctx.allWeb && (state === 'choose' || state === 'error'));
+        var showSizes = !!(ctx && ctx.allWeb && (state === 'choose' || (state === 'error' && ctx.batchIndex === 0)));
+        el.sizes.hidden = !showSizes;
         if (!ctx) return;
         el.origBtn.setAttribute('aria-pressed', ctx.size === 'original' ? 'true' : 'false');
         el.webBtn.setAttribute('aria-pressed', ctx.size === 'web' ? 'true' : 'false');
         var info = ctx.scope === 'section' ? config.sections[ctx.section] : null;
-        el.origNote.textContent = info ? fmt(texts.original_note, { size: formatBytes(info.originalBytes) }) : fmt(texts.original_note, { size: texts.original });
-        el.webNote.textContent = info ? fmt(texts.web_note, { size: formatBytes(info.webBytes), px: config.webPx }) : fmt(texts.web_note, { size: '', px: config.webPx }).replace(/^\s*·\s*/, '');
-    }
-
-    function showNotice(message) {
-        el.notice.textContent = message || '';
-        el.notice.hidden = !message;
-    }
-
-    function showError(message) {
-        el.error.textContent = message || '';
-        el.error.hidden = !message;
+        el.origNote.textContent = info ? fmt(texts.original_note, { size: formatBytes(info.originalBytes) }) : texts.print_note;
+        el.webNote.textContent = info ? fmt(texts.web_note, { size: formatBytes(info.webBytes), px: config.webPx }) : fmt(texts.web_px_note, { size: config.webPx });
     }
 
     function show(next, opts) {
         opts = opts || {};
         state = next;
         el.title.textContent = ctx.scope === 'section' ? fmt(texts.title_section, { name: ctx.section }) : texts.title_favorites;
-        el.meta.textContent = opts.meta || '';
-        el.meta.hidden = !opts.meta;
-        el.note.textContent = opts.note || '';
-        el.note.hidden = !opts.note;
+        el.meta.textContent = opts.meta || ''; el.meta.hidden = !opts.meta;
+        el.note.textContent = opts.note || ''; el.note.hidden = !opts.note;
         el.progress.hidden = next !== 'preparing';
         if (next === 'preparing') {
             el.progressText.textContent = opts.progress || '';
@@ -157,50 +155,47 @@
         el.primary.textContent = primaryText;
         el.primary.disabled = next === 'preparing' || next === 'loading';
         el.secondary.textContent = next === 'done' || next === 'ready' || next === 'next' ? texts.close : texts.cancel;
-        if (opts.focusTitle !== false && (next === 'choose' || next === 'preparing' || next === 'loading')) el.title.focus();
+        if (next === 'choose' || next === 'preparing' || next === 'loading') el.title.focus();
         else if (!el.primary.hidden && !el.primary.disabled) el.primary.focus();
+        else el.secondary.focus();
     }
 
     function summaryMeta() {
-        var files = ctx.files;
-        if (files) {
-            var base = fmt(texts.summary, { count: files.length, size: formatBytes(sumBytes(files)) });
+        if (ctx.files) {
+            var base = fmt(texts.summary, { count: ctx.files.length, size: formatBytes(sumBytes(ctx.files)) });
             if (phoneMode && ctx.batches.length > 1) {
-                var ranges = ctx.batches.map(function (_, i) { return rangeLabel(i); }).join(', ');
-                return base + ' · ' + fmt(texts.batches, { count: ctx.batches.length, ranges: ranges });
+                return base + ' · ' + fmt(texts.batches, { count: ctx.batches.length, ranges: ctx.batches.map(function (_, i) { return rangeLabel(i); }).join(', ') });
             }
             return base;
         }
         if (ctx.scope === 'section' && config.sections[ctx.section]) {
             var info = config.sections[ctx.section];
-            var bytes = ctx.size === 'web' ? info.webBytes : info.originalBytes;
-            return fmt(texts.summary, { count: info.count, size: formatBytes(bytes) });
+            return fmt(texts.summary, { count: info.count, size: formatBytes(ctx.size === 'web' ? info.webBytes : info.originalBytes) });
         }
-        return '';
-    }
-
-    function initialRange() {
-        var count = ctx.scope === 'section' && config.sections[ctx.section] ? config.sections[ctx.section].count : favMarks.length;
-        var end = Math.min(count, BATCH_MAX_FILES);
-        return end <= 1 ? '1' : '1–' + end;
+        return favMarks.length > 0 ? fmt(texts.count_only, { count: favMarks.length }) : '';
     }
 
     function showInitial() {
         var label = phoneMode
-            ? (ctx.batches && ctx.batches.length > 0 ? fmt(texts.prepare, { range: rangeLabel(ctx.batchIndex) }) : fmt(texts.prepare, { range: initialRange() }))
+            ? (ctx.batches.length > 0 ? fmt(texts.prepare, { range: rangeLabel(ctx.batchIndex) }) : fmt(texts.prepare, { range: initialRange() }))
             : (zipAdapter ? zipAdapter.label(ctx) : texts.open);
         show('choose', { meta: summaryMeta(), primary: label, notice: '' });
     }
 
-    function fetchWithRetry(url, fetchOpts, signal, owner) {
+    function fetchWithRetry(url, fetchOpts, signal, owner, attempt, restoreText) {
+        attempt = attempt || 0;
         return fetch(url, Object.assign({}, fetchOpts, { signal: signal })).then(function (response) {
             if (turn !== owner) throw abortError();
-            if (response.status === 429) {
+            if (response.status === 429 && attempt < MAX_429_RETRIES) {
                 var ms = retryAfterMs(response.headers.get('Retry-After'));
-                var message = fmt(texts.wait, { seconds: Math.max(1, Math.ceil(ms / 1000)) });
+                var message = fmt(texts.wait, { seconds: Math.ceil(ms / 1000) });
                 if (state === 'preparing') el.progressText.textContent = message;
                 else showNotice(message);
-                return sleep(ms, signal).then(function () { return fetchWithRetry(url, fetchOpts, signal, owner); });
+                return sleep(ms, signal).then(function () {
+                    if (state === 'preparing' && restoreText) el.progressText.textContent = restoreText;
+                    else if (state !== 'preparing') showNotice('');
+                    return fetchWithRetry(url, fetchOpts, signal, owner, attempt + 1, restoreText);
+                });
             }
             return response;
         });
@@ -233,22 +228,22 @@
             .then(function (data) { return data.files || []; });
     }
 
-    function fetchFile(meta, signal, owner) {
+    function fetchFile(meta, signal, owner, restoreText) {
+        // Accept: application/json reikalingas ir /web: be jo askInstead() grąžintų 302 į HTML PIN puslapį.
         var reqOpts = { headers: { Accept: 'application/json' }, credentials: 'same-origin' };
         var url = (ctx.size === 'web' ? config.urls.web : config.urls.original).replace('__PHOTO__', encodeURIComponent(meta.id));
         if (ctx.size === 'web') {
-            return fetchWithRetry(url, reqOpts, signal, owner)
-                .then(function (r) { return checkResponse(r, false); })
+            return fetchWithRetry(url, reqOpts, signal, owner, 0, restoreText)
+                .then(function (r) { return checkResponse(r, true); })
                 .then(function (r) { return r.blob(); })
-                .then(function (blob) { return new File([blob], meta.name, { type: 'image/jpeg' }); });
+                .then(function (blob) { return new File([blob], meta.name, { type: blob.type || 'image/jpeg' }); });
         }
-        return fetchWithRetry(url, reqOpts, signal, owner)
+        return fetchWithRetry(url, reqOpts, signal, owner, 0, restoreText)
             .then(function (r) { return checkResponse(r, false); })
             .then(function (r) { return r.json(); })
             .then(function (issued) {
-                return fetchWithRetry(issued.url, { credentials: 'omit' }, signal, owner)
-                    .then(function (r) { return checkResponse(r, false); })
-                    .then(function (r) { return r.blob(); })
+                return fetchWithRetry(issued.url, { credentials: 'omit' }, signal, owner, 0, restoreText)
+                    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
                     .then(function (blob) { return new File([blob], issued.name, { type: issued.type }); });
             });
     }
@@ -294,48 +289,45 @@
     function handleFailure(error, retryFn) {
         if (error && error.name === 'AbortError') return;
         if (handleAuth(error, retryFn)) return;
-        if (error && error.code === 'expired') {
-            show('expired', { error: texts.expired, primary: texts.reload });
-            return;
-        }
+        if (error && error.code === 'expired') { show('expired', { error: texts.expired, primary: texts.reload, notice: '' }); return; }
         if (error && error.code === 'web_unavailable') {
-            ctx.allWeb = false;
-            ctx.size = 'original';
-            ctx.files = null;
-            ctx.batches = [];
+            ctx.allWeb = false; ctx.size = 'original'; ctx.files = null; ctx.batches = [];
+            ctx.batchIndex = 0; ctx.readyFiles = null; ctx.readyBytes = 0; ctx.skipped = 0;
             show('choose', { meta: summaryMeta(), primary: phoneMode ? fmt(texts.prepare, { range: initialRange() }) : texts.open, notice: texts.web_unavailable });
             return;
         }
-        var label = phoneMode && ctx.batches.length > 0 ? fmt(texts.retry, { range: rangeLabel(ctx.batchIndex) }) : texts.open;
-        show('error', { meta: summaryMeta(), error: texts.failed, primary: label });
+        var range = ctx.batches.length > 0 ? rangeLabel(ctx.batchIndex) : initialRange();
+        show('error', { meta: summaryMeta(), error: texts.failed, primary: phoneMode ? fmt(texts.retry, { range: range }) : texts.open, notice: '' });
     }
 
     function prepareBatch() {
         var owner = ++turn;
         aborter = window.AbortController ? new window.AbortController() : null;
         var signal = aborter ? aborter.signal : undefined;
-        var batch = ctx.batches[ctx.batchIndex];
-        var range = rangeLabel(ctx.batchIndex);
+        var batch = ctx.batches[ctx.batchIndex], range = rangeLabel(ctx.batchIndex);
         var loaded = [], skipped = 0;
 
         show('preparing', {
-            meta: summaryMeta(),
-            note: texts.progress_note,
-            progress: fmt(texts.progress, { done: 0, total: batch.length }),
-            percent: 0,
-            primary: texts.progress_btn,
-            notice: ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : '',
+            meta: summaryMeta(), note: texts.progress_note,
+            progress: fmt(texts.progress, { done: 0, total: batch.length }), percent: 0,
+            primary: texts.progress_btn, notice: ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : '',
         });
 
         var chain = Promise.resolve();
         batch.forEach(function (meta, idx) {
             chain = chain.then(function () {
                 if (turn !== owner) throw abortError();
-                return fetchFile(meta, signal, owner).then(function (file) {
+                var done = idx + 1, progressLabel = fmt(texts.progress, { done: idx, total: batch.length });
+                if (!canShareMeta(meta)) {
+                    skipped += 1;
+                    el.progressText.textContent = fmt(texts.progress, { done: done, total: batch.length });
+                    el.fill.style.width = Math.round((done / batch.length) * 100) + '%';
+                    return;
+                }
+                return fetchFile(meta, signal, owner, progressLabel).then(function (file) {
                     if (turn !== owner) throw abortError();
                     if (navigator.canShare({ files: [file] })) loaded.push(file);
                     else skipped += 1;
-                    var done = idx + 1;
                     el.progressText.textContent = fmt(texts.progress, { done: done, total: batch.length });
                     el.fill.style.width = Math.round((done / batch.length) * 100) + '%';
                 });
@@ -348,7 +340,7 @@
             ctx.skipped += skipped;
             var notice = ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : '';
             if (loaded.length === 0) {
-                advanceAfterShare(notice);
+                advanceAfterBatch(false, notice);
                 return;
             }
             ctx.readyFiles = loaded;
@@ -366,25 +358,16 @@
         });
     }
 
-    function advanceAfterShare(notice) {
+    function advanceAfterBatch(shared, notice) {
         var range = rangeLabel(ctx.batchIndex);
-        ctx.readyFiles = null;
-        ctx.readyBytes = 0;
+        ctx.readyFiles = null; ctx.readyBytes = 0;
+        var meta = shared ? fmt(texts.saved_batch, { range: range }) : texts.all_skipped;
+        var extra = notice || (ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : '');
         if (ctx.batchIndex + 1 < ctx.batches.length) {
             ctx.batchIndex += 1;
-            var nextRange = rangeLabel(ctx.batchIndex);
-            show('next', {
-                meta: fmt(texts.saved_batch, { range: range }),
-                primary: fmt(texts.next, { range: nextRange }),
-                notice: notice || (ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : ''),
-            });
+            show('next', { meta: meta, primary: fmt(texts.prepare, { range: rangeLabel(ctx.batchIndex) }), notice: extra });
         } else {
-            show('done', {
-                meta: fmt(texts.saved_batch, { range: range }),
-                note: texts.done,
-                primary: '',
-                notice: notice || (ctx.skipped > 0 ? fmt(texts.skipped, { count: ctx.skipped }) : ''),
-            });
+            show('done', { meta: meta, note: shared ? texts.done : '', primary: '', notice: extra });
         }
     }
 
@@ -392,56 +375,47 @@
     function shareBatch() {
         if (!ctx || !ctx.readyFiles || sharing) return;
         var owner = turn, files = ctx.readyFiles, range = rangeLabel(ctx.batchIndex), waiting;
-        try {
-            waiting = navigator.share({ files: files });
-        } catch (error) {
-            show('ready', {
-                meta: fmt(texts.ready_meta, { range: range, size: formatBytes(ctx.readyBytes) }),
-                note: fmt(texts.ready_note, { range: range }),
-                error: texts.failed,
-                primary: fmt(texts.save, { range: range }),
-            });
+        var readyOpts = { meta: fmt(texts.ready_meta, { range: range, size: formatBytes(ctx.readyBytes) }), note: fmt(texts.ready_note, { range: range }), primary: fmt(texts.save, { range: range }) };
+        if (!navigator.canShare({ files: files })) {
+            show('ready', Object.assign({}, readyOpts, { error: texts.share_failed }));
+            return;
+        }
+        try { waiting = navigator.share({ files: files }); } catch (error) {
+            show('ready', Object.assign({}, readyOpts, { error: texts.share_failed }));
             return;
         }
         sharing = true;
+        // Chrome Android ne visada praneša, kad meniu užsidarė: mygtukas neturi užstrigti.
+        window.setTimeout(function () { if (turn === owner) sharing = false; }, config.shareLockMs || 3000);
         waiting.then(function () {
             if (turn !== owner) return;
             sharing = false;
-            advanceAfterShare();
+            advanceAfterBatch(true);
         }, function (error) {
             if (turn !== owner) return;
             sharing = false;
-            // Atšaukus meniu (AbortError), ta pati dalis lieka paruošta: galima dar kartą bakstelėti „Išsaugoti“.
             var isAbort = error && error.name === 'AbortError';
-            show('ready', {
-                meta: fmt(texts.ready_meta, { range: range, size: formatBytes(ctx.readyBytes) }),
-                note: fmt(texts.ready_note, { range: range }),
-                error: isAbort ? '' : texts.failed,
-                primary: fmt(texts.save, { range: range }),
-            });
+            show('ready', Object.assign({}, readyOpts, { error: isAbort ? '' : texts.share_failed }));
         });
     }
 
     function start() {
         if (ctx.files) {
-            if (ctx.files.length === 0) { show('done', { note: texts.empty, primary: '' }); return; }
+            if (ctx.files.length === 0) { show('done', { note: texts.empty, primary: '', notice: '' }); return; }
             if (phoneMode) prepareBatch();
             else runZip();
             return;
         }
-
         var owner = ++turn;
         aborter = window.AbortController ? new window.AbortController() : null;
         var signal = aborter ? aborter.signal : undefined;
-        show('loading', { meta: summaryMeta(), primary: texts.loading });
+        show('loading', { meta: summaryMeta(), primary: texts.loading, notice: '' });
 
         fetchManifest(signal, owner).then(function (files) {
             if (turn !== owner) return;
             aborter = null;
-            ctx.files = files;
-            ctx.batches = splitBatches(files);
-            ctx.batchIndex = 0;
-            if (files.length === 0) { show('done', { note: texts.empty, primary: '' }); return; }
+            ctx.files = files; ctx.batches = splitBatches(files); ctx.batchIndex = 0;
+            if (files.length === 0) { show('done', { note: texts.empty, primary: '', notice: '' }); return; }
             if (phoneMode) prepareBatch();
             else runZip();
         }, function (error) {
@@ -459,7 +433,7 @@
         zipAdapter.run({
             ctx: ctx, texts: texts, config: config, signal: signal,
             isCurrent: function () { return turn === owner; },
-            fetchFile: function (meta) { return fetchFile(meta, signal, owner); },
+            fetchFile: function (meta, restoreText) { return fetchFile(meta, signal, owner, restoreText); },
             show: show, formatBytes: formatBytes, fmt: fmt,
             onError: function (error) { if (turn === owner) { aborter = null; handleFailure(error, runZip); } },
             onDone: function () { if (turn === owner) aborter = null; },
@@ -482,38 +456,29 @@
     }
 
     function switchSize(nextSize) {
-        if (!ctx || ctx.size === nextSize || (state !== 'choose' && state !== 'error')) return;
-        ctx.size = nextSize;
-        ctx.files = null;
-        ctx.batches = [];
-        ctx.batchIndex = 0;
-        ctx.readyFiles = null;
-        ctx.skipped = 0;
+        if (!ctx || ctx.size === nextSize || (state !== 'choose' && !(state === 'error' && ctx.batchIndex === 0))) return;
+        ctx.size = nextSize; ctx.files = null; ctx.batches = []; ctx.batchIndex = 0;
+        ctx.readyFiles = null; ctx.readyBytes = 0; ctx.skipped = 0;
         showInitial();
     }
 
     function syncFavButton() {
         if (!el.favBtn) return;
         el.favBtn.hidden = favMarks.length === 0;
-        if (el.favRow) el.favRow.classList.toggle('picks__row--limit', favHasList && !el.favBtn.hidden);
+        if (el.favRow) el.favRow.classList.toggle('picks__row--download', !el.favBtn.hidden);
     }
 
     document.addEventListener('ftdsk:favorites-change', function (event) {
         var detail = event.detail || {};
         favMarks = detail.locked ? [] : (Array.isArray(detail.marks) ? detail.marks : []);
-        favHasList = !!detail.hasList;
         syncFavButton();
     });
 
-    Array.prototype.forEach.call(document.querySelectorAll('[data-selection-open][data-selection-scope="section"]'), function (btn) {
-        btn.hidden = false;
-    });
-
+    Array.prototype.forEach.call(document.querySelectorAll('[data-selection-open][data-selection-scope="section"]'), function (btn) { btn.hidden = false; });
     document.addEventListener('click', function (event) {
         var btn = event.target.closest ? event.target.closest('[data-selection-open]') : null;
         if (btn) open(btn);
     });
-
     el.origBtn.addEventListener('click', function () { switchSize('original'); });
     el.webBtn.addEventListener('click', function () { switchSize('web'); });
     el.primary.addEventListener('click', function () {
@@ -522,20 +487,11 @@
         else if (state === 'choose' || state === 'next' || state === 'error') start();
     });
     el.secondary.addEventListener('click', function () { dialog.close(); });
-    dialog.addEventListener('keydown', function (event) {
-        if (favorites && favorites.trapTab) favorites.trapTab(dialog, event);
-    });
+    dialog.addEventListener('keydown', function (event) { if (favorites && favorites.trapTab) favorites.trapTab(dialog, event); });
     dialog.addEventListener('close', function () {
-        if (pausingForAuth) {
-            pausingForAuth = false;
-            return;
-        }
-        turn += 1;
-        if (aborter) aborter.abort();
-        aborter = null;
-        sharing = false;
-        var opener = ctx ? ctx.opener : null;
-        ctx = null;
+        if (pausingForAuth) { pausingForAuth = false; return; }
+        turn += 1; if (aborter) aborter.abort(); aborter = null; sharing = false;
+        var opener = ctx ? ctx.opener : null; ctx = null;
         if (opener && opener.isConnected) opener.focus();
     });
 

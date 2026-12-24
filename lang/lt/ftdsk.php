@@ -619,18 +619,17 @@ return [
         ],
         // Atrinktų nuotraukų ir skyriaus atsisiuntimas telefone (D-442, D-446, D-447). Juodraštis (Q-055).
         'selection' => [
-            'open' => 'Atsisiųsti', // RU: Скачать
             'title_favorites' => 'Atsisiųsti pažymėtas', // RU: Скачать отмеченные
             'title_section' => 'Atsisiųsti skyrių „:name“', // RU: Скачать раздел «:name»
+            'count_only' => ':count nuotr.', // RU: :count фото
             'summary' => ':count nuotr. · :size', // RU: :count фото · :size
             'batches' => ':count dal.: :ranges', // RU: :count пач.: :ranges
-            'original' => 'Originalas', // RU: Оригинал
             'original_note' => ':size · spausdinimui', // RU: :size · для печати
+            'print_note' => 'spausdinimui', // RU: для печати
             'web_note' => ':size · :px px', // RU: :size · :px px
             'prepare' => 'Paruošti :range', // RU: Подготовить :range
             'save' => 'Išsaugoti :range', // RU: Сохранить :range
             'retry' => 'Pakartoti :range', // RU: Повторить :range
-            'next' => 'Paruošti :range', // RU: Подготовить :range
             'progress' => 'Ruošiama :done / :total…', // RU: Готовим :done / :total…
             'progress_btn' => 'Ruošiama…', // RU: Готовим…
             'progress_note' => 'Neuždaryk lango, kol nuotraukos ruošiamos.', // RU: Не закрывай окно, пока фото готовятся.
@@ -640,14 +639,12 @@ return [
             'done' => 'Viskas paruošta.', // RU: Всё готово.
             'wait' => 'Per daug užklausų. Laukiama :seconds s…', // RU: Слишком много запросов. Ждём :seconds с…
             'failed' => 'Nepavyko paruošti šios dalies. Bandyk dar kartą.', // RU: Не удалось подготовить эту пачку. Попробуй ещё раз.
+            'share_failed' => 'Nepavyko atidaryti telefono meniu. Bandyk dar kartą.', // RU: Не удалось открыть меню телефона. Попробуй ещё раз.
             'skipped' => 'Dalis failų čia nepalaikomi ir praleisti (:count).', // RU: Часть файлов здесь не поддерживается и пропущена (:count).
+            'all_skipped' => 'Nė vienas šios dalies failas čia nepalaikomas.', // RU: Ни один файл из этой пачки здесь не поддерживается.
             'web_unavailable' => 'Šiam pasirinkimui web dydžio nėra. Parinktas originalas.', // RU: Для этого выбора нет web-размера. Выбран оригинал.
             'empty' => 'Čia nėra nuotraukų atsisiųsti.', // RU: Здесь нет фото для скачивания.
-            'loading' => 'Tikrinama…', // RU: Проверяем…
-            'close' => 'Uždaryti', // RU: Закрыть
-            'cancel' => 'Atšaukti', // RU: Отмена
             'expired' => 'Puslapis paseno. Atnaujink jį.', // RU: Страница устарела. Обнови её.
-            'reload' => 'Atnaujinti puslapį', // RU: Обновить страницу
         ],
     ],
 

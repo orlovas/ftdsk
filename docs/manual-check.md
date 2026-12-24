@@ -191,11 +191,14 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 
 Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для домена `https://ftd.sk` (и поддоменов `https://*.ftd.sk`, если включены поддомены). Панели Bunny и OVH настраивает Sergej.
 
-1. **OVH Object Storage** — проверить CORS `GET` (в ответе должен быть `access-control-allow-origin: https://ftd.sk` или `*`, и `GET` в `access-control-allow-methods`):
+1. **OVH Object Storage** — проверить CORS `GET` и для корня, и для поддомена (в ответе должен быть соответствующий `access-control-allow-origin` и `GET` в `access-control-allow-methods`):
    `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: GET" | head -12`
-2. **Bunny Pull Zone** — проверить заголовок `access-control-allow-origin` на реальном превью `web` (в панели Bunny должна быть включена опция CORS для расширений `jpg` / заголовка `Access-Control-Allow-Origin`):
-   `curl -s -I "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin"`
-3. **Проверка на iPhone (Safari)**: открыть галерею с ≥ 25 фото, отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» → дождаться прогресса → «Išsaugoti 1–20» → сохранить в Фото → повторить для `21–25`. Проверить и `original`, и `web`.
+   `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://<SLUG>.ftd.sk" -H "Access-Control-Request-Method: GET" | head -12`
+2. **Bunny Pull Zone** — сначала сделать обычный `GET` **без** `Origin` (прогреть кэш), затем `GET` с `Origin` корня и поддомена (проверить `access-control-allow-origin` и `vary: Origin`, чтобы кэш без заголовка не ломал `fetch()`):
+   `curl -s -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg"`
+   `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
+   `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://<SLUG>.ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
+3. **Проверка на iPhone (Safari) и Android (Chrome)**: открыть галерею с ≥ 25 фото (и с суммарным весом > 200 МБ), отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» → дождаться прогресса → отменить системное меню (убедиться, что пачка остаётся готовой) → «Išsaugoti 1–20» → сохранить в Фото → следующая пачка. Проверить `original`, `web`, PIN, email, пропуск HEIC на Android и отсутствие CSP-ошибок в консоли.
 
 ## Избранное и «выберите N»
 

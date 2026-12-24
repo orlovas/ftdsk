@@ -61,7 +61,10 @@
     }
 
     function openDialog(link, callback, onCancel) {
-        if (dialog.open) return;
+        if (dialog.open) {
+            if (onCancel) onCancel();
+            return;
+        }
         turn += 1;
         target = link;
         afterAccepted = callback;

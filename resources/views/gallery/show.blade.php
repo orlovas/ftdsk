@@ -97,7 +97,7 @@
                         <h2 class="gallery__section display-font" id="{{ $anchors[$name] }}">{{ $name }}</h2>
                         <div class="gallery__section-actions">
                             @if ($zip !== null)
-                                <button class="link link--button gallery__section-play" type="button" data-selection-open data-selection-scope="section" data-selection-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.selection.open') }}</button>
+                                <button class="link link--button gallery__section-play" type="button" data-selection-open data-selection-scope="section" data-selection-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.download_menu') }}</button>
                             @endif
                             <button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="{{ $name }}" hidden>{{ __('ftdsk.gallery.slideshow.start') }}</button>
                         </div>

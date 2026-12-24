@@ -1,7 +1,8 @@
 /*
  * Pažymėtų nuotraukų ir skyriaus atsisiuntimas telefone (selection.js + pin.js + favorites.js):
- * dalys po 20, byte riba 200 MB, meniu atšaukimas (AbortError), 429 Retry-After, PIN, el. paštas,
- * nepalaikomas HEIC failas, dalies kartojimas po klaidos, užklausų nutraukimas uždarius langą.
+ * dalys po 20, 200 MB riba, 320/360 px juosta, meniu atšaukimas (AbortError), 429 Retry-After (ir ant manifest),
+ * PIN (atšaukimas, neteisingas, su el. paštu), el. paštas, HEIC praleidimas prieš siuntimą ir visa HEIC dalis,
+ * tikras cross-origin /web nukreipimas, dalies kartojimas po klaidos, užklausų ir 429 laukimo nutraukimas uždarius langą.
  *
  *   CHROME=/kelias/iki/chrome node selection.mjs
  */
@@ -14,39 +15,19 @@ import puppeteer from 'puppeteer-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
 const ASSETS = Object.fromEntries(['js/favorites.js', 'js/pin.js', 'js/selection.js', 'css/ftdsk.css'].map((file) => [`/${file}`, read(file)]));
-const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:*; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 const TEXTS = {
-    open: 'Atsisiųsti',
-    title_favorites: 'Atsisiųsti pažymėtas',
-    title_section: 'Atsisiųsti skyrių „:name“',
-    summary: ':count nuotr. · :size',
-    batches: ':count dal.: :ranges',
-    original: 'Originalas',
-    original_note: ':size · spausdinimui',
-    web_note: ':size · :px px',
-    web: 'Telefonui ir socialiniams tinklams',
-    prepare: 'Paruošti :range',
-    save: 'Išsaugoti :range',
-    retry: 'Pakartoti :range',
-    next: 'Paruošti :range',
-    progress: 'Ruošiama :done / :total…',
-    progress_btn: 'Ruošiama…',
-    progress_note: 'Neuždaryk lango.',
-    ready_meta: ':range paruošta (:size)',
-    ready_note: 'Bakstelėk „Išsaugoti :range“.',
-    saved_batch: ':range perduota.',
-    done: 'Viskas paruošta.',
-    wait: 'Per daug užklausų. Laukiama :seconds s…',
-    failed: 'Nepavyko paruošti šios dalies.',
-    skipped: 'Dalis failų čia nepalaikomi ir praleisti (:count).',
-    web_unavailable: 'Web dydžio nėra.',
-    empty: 'Nėra nuotraukų.',
-    loading: 'Tikrinama…',
-    close: 'Uždaryti',
-    cancel: 'Atšaukti',
-    expired: 'Paseno.',
-    reload: 'Atnaujinti',
+    open: 'Atsisiųsti', title_favorites: 'Atsisiųsti pažymėtas', title_section: 'Atsisiųsti skyrių „:name“',
+    count_only: ':count nuotr.', summary: ':count nuotr. · :size', batches: ':count dal.: :ranges',
+    original_note: ':size · spausdinimui', print_note: 'spausdinimui', web_note: ':size · :px px', web_px_note: ':size px',
+    prepare: 'Paruošti :range', save: 'Išsaugoti :range', retry: 'Pakartoti :range',
+    progress: 'Ruošiama :done / :total…', progress_btn: 'Ruošiama…', progress_note: 'Neuždaryk lango.',
+    ready_meta: ':range paruošta (:size)', ready_note: 'Bakstelėk „Išsaugoti :range“.',
+    saved_batch: ':range perduota.', done: 'Viskas paruošta.', wait: 'Per daug užklausų. Laukiama :seconds s…',
+    failed: 'Nepavyko paruošti šios dalies.', share_failed: 'Nepavyko atidaryti telefono meniu.',
+    skipped: 'Dalis failų čia nepalaikomi ir praleisti (:count).', all_skipped: 'Nė vienas šios dalies failas čia nepalaikomas.',
+    web_unavailable: 'Web dydžio nėra.', empty: 'Nėra nuotraukų.', loading: 'Tikrinama…',
+    close: 'Uždaryti', cancel: 'Atšaukti', expired: 'Paseno.', reload: 'Atnaujinti',
 };
 
 const FAVORITES = {
@@ -55,7 +36,7 @@ const FAVORITES = {
     texts: {
         mark: ':number', email_title: 'Paštas', email_lead: 'Paštas', change: ':email', gone: 'Nebėra.', expired: 'Paseno.',
         reload: 'Atnaujinti', wait: 'Palauk :seconds s.', failed: 'Klaida.', hint: 'Žymėk.', marked: 'Pažymėta: :count',
-        show_marked: 'Rodyti', limit_full: 'Pilna', filter_empty: 'Tuščia', filter_show_all: 'Visos',
+        show_marked: 'Rodyti pažymėtas', limit_full: 'Pilna', filter_empty: 'Tuščia', filter_show_all: 'Visos',
         counter: ':count / :limit', submit: 'Pateikti', submitted: 'Pateikta', submitted_short: 'Pateikta',
         submit_title: 'Pateikti?', submit_lead: ':count / :limit', submit_confirm: 'Taip', download_email_lead: 'Įrašyk el. paštą.',
     },
@@ -68,26 +49,26 @@ const PIN_TEXTS = {
     checking: 'Tikrinama…', failed: 'Klaida.',
 };
 
-function pageHtml(baseUrl, sections, missingWeb = []) {
+function pageHtml(sections, missingWeb, pinEmail, storageOrigin) {
+    const csp = `default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${storageOrigin}; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'`;
     const selectionConfig = {
         urls: { manifest: '/g/selection', original: '/g/__PHOTO__/download', web: '/g/__PHOTO__/web' },
-        webPx: 2048,
-        missingWeb,
-        sections,
-        texts: TEXTS,
+        webPx: 2048, shareLockMs: 250, locale: 'lt', missingWeb, sections, texts: TEXTS,
     };
-    const pinConfig = { url: '/g/pin', email: false, digits: 4, texts: PIN_TEXTS };
+    const pinConfig = { url: '/g/pin', email: pinEmail, digits: 4, texts: PIN_TEXTS };
     const sectionButtons = Object.keys(sections).map((name) =>
         `<div class="gallery__section-head"><h2 class="gallery__section">${name}</h2>`
-        + `<div class="gallery__section-actions"><button class="link link--button gallery__section-play" type="button" data-selection-open data-selection-scope="section" data-selection-section="${name}" hidden>Atsisiųsti</button></div></div>`,
+        + `<div class="gallery__section-actions">`
+        + `<button class="link link--button gallery__section-play" type="button" data-selection-open data-selection-scope="section" data-selection-section="${name}" hidden>Atsisiųsti</button>`
+        + `<button class="link link--button gallery__section-play" type="button" data-slideshow-open data-slideshow-section="${name}" hidden>Peržiūrėti</button>`
+        + `</div></div>`,
     ).join('');
 
-    return `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>
-<body class="gallery">
-<main class="gallery__main">
+    const html = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>
+<body class="gallery"><main class="gallery__main">
+    <a class="button gallery__download" href="#zip">Atsisiųsti</a>
     <button class="link link--button" type="button" id="favorites-email" hidden></button>
-    <p id="favorites-hint" hidden></p>
-    <div id="favorites-list" hidden><p id="favorites-instruction" hidden></p></div>
+    <p id="favorites-hint" hidden></p><div id="favorites-list" hidden><p id="favorites-instruction" hidden></p></div>
     <div class="picks" id="favorites-panel">
         <div id="favorites-bar" hidden><p id="favorites-status" role="status" hidden></p><button type="button" id="favorites-reload" hidden>R</button></div>
         <div class="picks__row" id="favorites-row" hidden>
@@ -114,13 +95,12 @@ function pageHtml(baseUrl, sections, missingWeb = []) {
 </form></dialog>
 <dialog class="dialog dialog--pin" id="selection-dialog" aria-labelledby="selection-title"><div class="dialog__body">
     <h2 class="dialog__title" id="selection-title" tabindex="-1"></h2>
-    <p class="muted" id="selection-meta" hidden></p>
-    <p id="selection-note" hidden></p>
-    <div class="selection__sizes" id="selection-sizes" role="group" hidden>
-        <button class="selection__size" type="button" id="selection-size-original" data-selection-size="original" aria-pressed="true"><span class="zip__size-name">Originalas</span><span class="muted small" id="selection-original-note"></span></button>
-        <button class="selection__size" type="button" id="selection-size-web" data-selection-size="web" aria-pressed="false"><span class="zip__size-name">Web</span><span class="muted small" id="selection-web-note"></span></button>
+    <p class="muted" id="selection-meta" hidden></p><p id="selection-note" hidden></p>
+    <div class="gallery__sizes selection__sizes" id="selection-sizes" role="group" hidden>
+        <button class="zip__size selection__size" type="button" id="selection-size-original" data-selection-size="original" aria-pressed="true"><span class="zip__size-name">Spausdinimui</span><span class="muted small" id="selection-original-note"></span></button>
+        <button class="zip__size selection__size" type="button" id="selection-size-web" data-selection-size="web" aria-pressed="false"><span class="zip__size-name">Web</span><span class="muted small" id="selection-web-note"></span></button>
     </div>
-    <div class="selection__progress" id="selection-progress" hidden><p role="status" id="selection-progress-text"></p><div class="selection__track"><div class="selection__fill" id="selection-fill"></div></div></div>
+    <div class="selection__progress" id="selection-progress" hidden><p role="status" id="selection-progress-text"></p><div class="meter"><div class="meter__fill" id="selection-fill"></div></div></div>
     <p class="error" id="selection-error" role="alert" hidden></p>
     <p class="muted small" id="selection-notice" role="status" hidden></p>
     <div class="actions selection__actions"><button class="button" type="button" id="selection-primary"></button><button class="link link--button" type="button" id="selection-secondary">Atšaukti</button></div>
@@ -128,34 +108,49 @@ function pageHtml(baseUrl, sections, missingWeb = []) {
 <script type="application/json" id="favorites-config">${JSON.stringify(FAVORITES)}</script>
 <script type="application/json" id="pin-config">${JSON.stringify(pinConfig)}</script>
 <script type="application/json" id="selection-config">${JSON.stringify(selectionConfig)}</script>
-<script src="/js/favorites.js" defer></script>
-<script src="/js/pin.js" defer></script>
-<script src="/js/selection.js" defer></script>
+<script src="/js/favorites.js" defer></script><script src="/js/pin.js" defer></script><script src="/js/selection.js" defer></script>
 </body></html>`;
+    return { html, csp };
 }
 
-function startServer() {
-    const fresh = () => ({
-        files: [], marks: [], guest: null, needsPin: false, needsEmail: false,
-        rateLimitOnce: null, failOnceId: null, slowFileId: null, slowMs: 0,
-        sections: { Ceremonija: { count: 1, originalBytes: 1000, webBytes: 200, allWeb: true } },
-        missingWeb: [], log: [],
+function listen(handler) {
+    return new Promise((resolve) => {
+        const server = http.createServer(handler);
+        server.listen(0, '127.0.0.1', () => resolve({ server, origin: `http://127.0.0.1:${server.address().port}` }));
     });
-    const mock = { ...fresh(), reset(changes = {}) { Object.assign(this, fresh(), changes); } };
+}
+
+async function startServers() {
+    const storageLog = [];
+    const storage = await listen((req, res) => {
+        storageLog.push(req.url);
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Access-Control-Allow-Origin': '*' });
+        res.end('IMGDATA');
+    });
+
+    const fresh = () => ({
+        files: [], marks: [], guest: null, needsPin: false, needsEmail: false, pinEmail: false,
+        rateLimitManifestOnce: false, rateLimitOnce: null, failStorageOnce: false, slowFileId: null, slowMs: 0,
+        aborted: [], sections: { Ceremonija: { count: 1, originalBytes: 1000, webBytes: 200, allWeb: true } },
+        missingWeb: [], log: [], storageLog,
+    });
+    const mock = { ...fresh(), reset(changes = {}) { storageLog.length = 0; Object.assign(this, fresh(), changes); } };
     const body = async (req) => { let raw = ''; for await (const c of req) raw += c; return raw; };
 
-    const server = http.createServer(async (req, res) => {
+    const app = await listen(async (req, res) => {
         const u = new URL(req.url, 'http://127.0.0.1');
         const p = u.pathname;
         const send = (status, type, content, headers = {}) => { res.writeHead(status, { 'Content-Type': type, ...headers }); res.end(content); };
         const json = (status, content, headers = {}) => send(status, 'application/json', JSON.stringify(content), headers);
 
         if (ASSETS[p]) return send(200, p.endsWith('.css') ? 'text/css' : 'application/javascript; charset=utf-8', ASSETS[p]);
-        if (p === '/gallery') return send(200, 'text/html; charset=utf-8', pageHtml(`http://127.0.0.1:${server.address().port}`, mock.sections, mock.missingWeb), { 'Content-Security-Policy': CSP });
+        if (p === '/gallery') {
+            const { html, csp } = pageHtml(mock.sections, mock.missingWeb, mock.pinEmail, storage.origin);
+            return send(200, 'text/html; charset=utf-8', html, { 'Content-Security-Policy': csp });
+        }
         if (p === '/g/favorites') return json(200, { guest: mock.guest ? { email: mock.guest } : null, ask: mock.needsEmail ? 'download' : 'action', marks: mock.marks, list: null });
         if (p === '/g/favorites/guest') {
-            const data = JSON.parse(await body(req));
-            mock.guest = data.email;
+            mock.guest = JSON.parse(await body(req)).email;
             mock.needsEmail = false;
             return json(200, { guest: { email: mock.guest }, ask: 'action', marks: mock.marks, list: null });
         }
@@ -166,6 +161,7 @@ function startServer() {
         }
         if (p === '/g/selection') {
             mock.log.push(`MANIFEST:${u.search}`);
+            if (mock.rateLimitManifestOnce) { mock.rateLimitManifestOnce = false; return json(429, {}, { 'Retry-After': '1' }); }
             if (mock.needsPin) return json(403, { error: 'download_pin_required', message: 'Reikia PIN.' });
             if (mock.needsEmail) return json(403, { error: 'download_email_required', message: 'Reikia pašto.' });
             if (u.searchParams.get('scope') === 'favorites' && !mock.guest) return json(403, { error: 'email_required', message: 'Reikia pašto.' });
@@ -175,40 +171,42 @@ function startServer() {
         if (dl) {
             const [, id, kind] = dl;
             mock.log.push(`${kind.toUpperCase()}:${id}`);
-            if (mock.rateLimitOnce === id) { mock.rateLimitOnce = null; return json(429, {}, { 'Retry-After': '0.1' }); }
-            if (mock.failOnceId === id) { mock.failOnceId = null; return json(500, { message: 'boom' }); }
-            if (mock.slowFileId === id) await new Promise((r) => setTimeout(r, mock.slowMs));
+            if (mock.rateLimitOnce === id) { mock.rateLimitOnce = null; return json(429, {}, { 'Retry-After': '1' }); }
+            if (mock.slowFileId === id) {
+                await new Promise((resolve) => {
+                    const t = setTimeout(resolve, mock.slowMs);
+                    res.on('close', () => { if (!res.writableEnded) { clearTimeout(t); mock.aborted.push(id); resolve(); } });
+                });
+                if (res.writableEnded || res.destroyed) return;
+            }
             const file = mock.files.find((f) => f.id === id);
             if (kind === 'web') {
-                res.writeHead(302, { Location: `/storage/${encodeURIComponent(id)}.jpg` });
+                res.writeHead(302, { Location: `${storage.origin}/p/${encodeURIComponent(id)}.jpg` });
                 return res.end();
             }
-            return json(200, { url: `http://127.0.0.1:${server.address().port}/storage/${encodeURIComponent(file.name)}`, name: file.name, type: file.name.endsWith('.heic') ? 'image/heic' : 'image/jpeg' });
-        }
-        if (p.startsWith('/storage/')) {
-            mock.log.push(`STORAGE:${p}`);
-            return send(200, 'image/jpeg', 'IMGDATA', { 'Access-Control-Allow-Origin': '*' });
+            if (mock.failStorageOnce && id === 'p2') {
+                mock.failStorageOnce = false;
+                return json(200, { url: `${storage.origin.replace(/\d+$/, '1')}/fail`, name: file.name, type: 'image/jpeg' });
+            }
+            return json(200, { url: `${storage.origin}/o/${encodeURIComponent(file.name)}`, name: file.name, type: file.name.endsWith('.heic') ? 'image/heic' : 'image/jpeg' });
         }
         return send(404, 'text/plain', 'not found');
     });
 
-    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, mock, baseUrl: `http://127.0.0.1:${server.address().port}` })));
+    return { app: app.server, storage: storage.server, mock, baseUrl: app.origin };
 }
 
 function assert(cond, msg, problems) { if (!cond) problems.push(msg); }
 
 async function openPhone(browser, baseUrl, opts = {}) {
     const page = await browser.newPage();
-    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await page.setViewport({ width: opts.width || 390, height: 844, isMobile: true, hasTouch: true });
     await page.evaluateOnNewDocument(({ shareOutcomes, rejectHeic }) => {
         window.__shares = [];
         window.__shareIdx = 0;
         const origMM = window.matchMedia.bind(window);
         window.matchMedia = (q) => q === '(pointer: coarse)' ? { matches: true, media: q, addListener() {}, removeListener() {} } : origMM(q);
-        navigator.canShare = ({ files }) => {
-            if (!files || files.length === 0) return false;
-            return files.every((f) => !(rejectHeic && f.name.endsWith('.heic')));
-        };
+        navigator.canShare = ({ files }) => !!(files && files.length > 0 && files.every((f) => !(rejectHeic && f.name.endsWith('.heic'))));
         navigator.share = ({ files }) => {
             window.__shares.push(files.map((f) => f.name));
             const outcome = shareOutcomes[window.__shareIdx++] || 'ok';
@@ -229,13 +227,12 @@ async function runGroup(name, fn) {
     return 0;
 }
 
-const { server, mock, baseUrl } = await startServer();
+const { app, storage, mock, baseUrl } = await startServers();
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
 let failed = 0;
 
 try {
-    // 1. Batches (25 files -> 1–20, 21–25)
-    failed += await runGroup('batches 1-20 and 21-25', async (problems) => {
+    failed += await runGroup('batches 1-20 and 21-25, focus on done', async (problems) => {
         const files = Array.from({ length: 25 }, (_, i) => ({ id: `p${i + 1}`, name: `IMG_${i + 1}.jpg`, bytes: 1024 }));
         mock.reset({ files, sections: { Ceremonija: { count: 25, originalBytes: 25600, webBytes: 5000, allWeb: true } } });
         const page = await openPhone(browser, baseUrl);
@@ -250,12 +247,32 @@ try {
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 21–25');
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
+        assert(await page.evaluate(() => document.activeElement?.id === 'selection-secondary'), 'done fokusas turi eiti ant Uždaryti', problems);
         const shares = await page.evaluate(() => window.__shares);
         assert(shares.length === 2 && shares[0].length === 20 && shares[1].length === 5, `netikėtos dalys: ${JSON.stringify(shares.map((s) => s.length))}`, problems);
         await page.close();
     });
 
-    // 2. Cancel share sheet (AbortError keeps batch ready without advancing or re-downloading)
+    failed += await runGroup('favorites button 320px/360px layout, single black button, hidden web toggle', async (problems) => {
+        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], missingWeb: ['p1'] });
+        for (const width of [320, 360]) {
+            const page = await openPhone(browser, baseUrl, { width });
+            await page.waitForSelector('#favorites-download:not([hidden])');
+            const info = await page.evaluate(() => {
+                const f = document.getElementById('favorites-filter').getBoundingClientRect();
+                const d = document.getElementById('favorites-download').getBoundingClientRect();
+                const black = [...document.querySelectorAll('.gallery__download, #favorites-download, #favorites-submit')].filter((el) => el.getClientRects().length > 0 && !el.classList.contains('button--outline'));
+                return { filterW: f.width, dlRight: d.right, vw: innerWidth, blackCount: black.length, overflow: document.documentElement.scrollWidth > innerWidth };
+            });
+            assert(info.filterW >= 100 && info.dlRight <= info.vw && !info.overflow && info.blackCount === 1, `${width}px: ${JSON.stringify(info)}`, problems);
+            await page.click('#favorites-download');
+            await page.waitForSelector('#selection-dialog[open]');
+            assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'web pasirinkimas turi būti paslėptas', problems);
+            assert((await page.$eval('#selection-meta', (el) => el.textContent)) === '1 nuotr.', 'turi rodyti pažymėtų skaičių', problems);
+            await page.close();
+        }
+    });
+
     failed += await runGroup('cancel share menu keeps batch ready', async (problems) => {
         const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
         mock.reset({ files, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
@@ -268,43 +285,51 @@ try {
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
-        const afterDl = mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length;
-        assert(beforeDl === 2 && afterDl === 2, `neturi siųstis iš naujo: ${beforeDl} -> ${afterDl}`, problems);
+        assert(beforeDl === 2 && mock.log.filter((l) => l.startsWith('DOWNLOAD:')).length === 2, 'neturi siųstis iš naujo', problems);
         await page.close();
     });
 
-    // 3. 429 Retry-After waits and continues
-    failed += await runGroup('429 Retry-After waits and continues', async (problems) => {
+    failed += await runGroup('429 Retry-After waits on manifest and file and shows message', async (problems) => {
         const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
-        mock.reset({ files, rateLimitOnce: 'p2', sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+        mock.reset({ files, rateLimitManifestOnce: true, rateLimitOnce: 'p2', sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
         const page = await openPhone(browser, baseUrl);
         await page.click('[data-selection-scope="section"]');
+        const t0 = Date.now();
         await page.click('#selection-primary');
+        await page.waitForFunction(() => document.getElementById('selection-notice').textContent.includes('Laukiama 1 s'));
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
+        assert(Date.now() - t0 >= 1900, 'turi laukti 2 kartus po 1 s', problems);
         assert(mock.log.filter((l) => l === 'DOWNLOAD:p2').length === 2, 'turi pakartoti p2 po 429', problems);
         await page.close();
     });
 
-    // 4. PIN required -> opens pin-dialog -> resumes selection
-    failed += await runGroup('PIN dialog resumes selection', async (problems) => {
-        const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }];
-        mock.reset({ files, needsPin: true, sections: { Ceremonija: { count: 1, originalBytes: 100, webBytes: 50, allWeb: true } } });
+    failed += await runGroup('PIN wrong, cancel, and email+PIN resume', async (problems) => {
+        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], needsPin: true, pinEmail: true, needsEmail: true });
         const page = await openPhone(browser, baseUrl);
         await page.click('[data-selection-scope="section"]');
         await page.click('#selection-primary');
         await page.waitForSelector('#pin-dialog[open]');
+        await page.click('#pin-secondary');
+        await page.waitForFunction(() => !document.getElementById('pin-dialog').open && !document.getElementById('selection-dialog').open);
+
+        await page.click('[data-selection-scope="section"]');
+        await page.click('#selection-primary');
+        await page.waitForSelector('#pin-dialog[open]');
+        await page.type('#pin-input', '0000');
+        await page.type('#pin-email-input', 'ona@example.test');
+        await page.click('#pin-primary');
+        await page.waitForFunction(() => document.getElementById('pin-error').textContent.includes('PIN'));
         await page.type('#pin-input', '1234');
         await page.click('#pin-primary');
         await page.waitForFunction(() => document.getElementById('selection-dialog').open && document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
         await page.close();
     });
 
-    // 5. Email required -> opens favorites-dialog -> resumes selection
-    failed += await runGroup('email dialog resumes selection', async (problems) => {
-        const files = [{ id: 'p1', name: 'a.jpg', bytes: 100 }];
-        mock.reset({ files, needsEmail: true, sections: { Ceremonija: { count: 1, originalBytes: 100, webBytes: 50, allWeb: true } } });
+    failed += await runGroup('email dialog resumes favorites download', async (problems) => {
+        mock.reset({ files: [{ id: 'p1', name: 'a.jpg', bytes: 100 }], marks: ['p1'], needsEmail: true });
         const page = await openPhone(browser, baseUrl);
-        await page.click('[data-selection-scope="section"]');
+        await page.waitForSelector('#favorites-download:not([hidden])');
+        await page.click('#favorites-download');
         await page.click('#selection-primary');
         await page.waitForSelector('#favorites-dialog[open]');
         await page.type('#favorites-email-input', 'ona@example.test');
@@ -313,7 +338,6 @@ try {
         await page.close();
     });
 
-    // 6. Byte limit (3 × 90 MB = batches 1–2 and 3)
     failed += await runGroup('byte limit splits before 20 files', async (problems) => {
         const MB90 = 90 * 1024 * 1024;
         const files = [{ id: 'p1', name: '1.jpg', bytes: MB90 }, { id: 'p2', name: '2.jpg', bytes: MB90 }, { id: 'p3', name: '3.jpg', bytes: MB90 }];
@@ -329,36 +353,40 @@ try {
         await page.close();
     });
 
-    // 7. Unsupported HEIC skipped without breaking batch + web size follows redirect
-    failed += await runGroup('HEIC skipped and web redirect works', async (problems) => {
-        const files = [{ id: 'p1', name: 'a.heic', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }];
-        mock.reset({ files, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+    failed += await runGroup('HEIC skipped before download, all-HEIC reports unsupported, cross-origin web CSP works', async (problems) => {
+        mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }, { id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
         const page = await openPhone(browser, baseUrl, { rejectHeic: true });
         await page.click('[data-selection-scope="section"]');
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1–2');
-        const notice = await page.$eval('#selection-notice', (el) => el.textContent);
-        assert(notice.includes('(1)'), `turi pranešti apie praleistą failą: ${notice}`, problems);
+        assert(!mock.log.includes('DOWNLOAD:p1'), 'HEIC neturi būti siunčiamas', problems);
+        assert((await page.$eval('#selection-notice', (el) => el.textContent)).includes('(1)'), 'turi pranešti apie praleistą failą', problems);
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-note').textContent === 'Viskas paruošta.');
-        assert(JSON.stringify(await page.evaluate(() => window.__shares)) === JSON.stringify([['b.jpg']]), 'turi dalytis tik b.jpg', problems);
         await page.close();
 
+        mock.reset({ files: [{ id: 'p1', name: 'a.heic', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 100, webBytes: 50, allWeb: true } } });
+        const pageAll = await openPhone(browser, baseUrl, { rejectHeic: true });
+        await pageAll.click('[data-selection-scope="section"]');
+        await pageAll.click('#selection-primary');
+        await pageAll.waitForFunction(() => document.getElementById('selection-meta').textContent === 'Nė vienas šios dalies failas čia nepalaikomas.');
+        assert(await pageAll.evaluate(() => document.getElementById('selection-note').textContent === ''), 'neturi sakyti Viskas paruošta', problems);
+        await pageAll.close();
+
         mock.reset({ files: [{ id: 'p2', name: 'b.jpg', bytes: 100 }], sections: { Ceremonija: { count: 1, originalBytes: 200, webBytes: 100, allWeb: true } } });
-        const page2 = await openPhone(browser, baseUrl);
-        await page2.click('[data-selection-scope="section"]');
-        await page2.click('#selection-size-web');
-        await page2.click('#selection-primary');
-        await page2.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
-        assert(mock.log.includes('WEB:p2') && mock.log.includes('STORAGE:/storage/p2.jpg'), 'web turi eiti per /web ir /storage', problems);
-        await page2.close();
+        const pageWeb = await openPhone(browser, baseUrl);
+        await pageWeb.click('[data-selection-scope="section"]');
+        await pageWeb.click('#selection-size-web');
+        await pageWeb.click('#selection-primary');
+        await pageWeb.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 1');
+        assert(mock.log.includes('WEB:p2') && mock.storageLog.includes('/p/p2.jpg'), 'cross-origin /web turi pereiti per storage origin', problems);
+        await pageWeb.close();
     });
 
-    // 8. Error retries current batch (not batch 1) and closing modal aborts requests
-    failed += await runGroup('retry current batch and abort on close', async (problems) => {
+    failed += await runGroup('storage error retries batch 2 without size toggle and close aborts p1', async (problems) => {
         const MB120 = 120 * 1024 * 1024;
         const files = [{ id: 'p1', name: '1.jpg', bytes: MB120 }, { id: 'p2', name: '2.jpg', bytes: MB120 }];
-        mock.reset({ files, failOnceId: 'p2', sections: { Ceremonija: { count: 2, originalBytes: 2 * MB120, webBytes: 200, allWeb: true } } });
+        mock.reset({ files, failStorageOnce: true, sections: { Ceremonija: { count: 2, originalBytes: 2 * MB120, webBytes: 200, allWeb: true } } });
         const page = await openPhone(browser, baseUrl);
         await page.click('[data-selection-scope="section"]');
         await page.click('#selection-primary');
@@ -367,24 +395,26 @@ try {
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Paruošti 2');
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Pakartoti 2');
+        assert(await page.evaluate(() => document.getElementById('selection-sizes').hidden), 'klaida 2 dalyje neturi rodyti dydžio pasirinkimo', problems);
         await page.click('#selection-primary');
         await page.waitForFunction(() => document.getElementById('selection-primary').textContent === 'Išsaugoti 2');
         assert(mock.log.filter((l) => l === 'DOWNLOAD:p1').length === 1, 'p1 neturi kartotis', problems);
         await page.close();
 
-        mock.reset({ files: [{ id: 'p1', name: '1.jpg', bytes: 100 }, { id: 'p2', name: '2.jpg', bytes: 100 }], slowFileId: 'p1', slowMs: 1500, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
+        mock.reset({ files: [{ id: 'p1', name: '1.jpg', bytes: 100 }, { id: 'p2', name: '2.jpg', bytes: 100 }], slowFileId: 'p1', slowMs: 2000, sections: { Ceremonija: { count: 2, originalBytes: 200, webBytes: 100, allWeb: true } } });
         const page2 = await openPhone(browser, baseUrl);
         await page2.click('[data-selection-scope="section"]');
         await page2.click('#selection-primary');
         await page2.waitForFunction(() => document.getElementById('selection-progress').hidden === false);
         await page2.click('#selection-secondary');
-        await new Promise((r) => setTimeout(r, 1700));
-        assert(!mock.log.includes('DOWNLOAD:p2'), 'uždarius langą p2 neturi būti prašoma', problems);
+        await new Promise((r) => setTimeout(r, 300));
+        assert(mock.aborted.includes('p1') && !mock.log.includes('DOWNLOAD:p2'), `p1 turi nutraukti ryšį: ${JSON.stringify(mock.aborted)}`, problems);
         await page2.close();
     });
 } finally {
     await browser.close();
-    server.close();
+    app.close();
+    storage.close();
 }
 
 process.exit(failed ? 1 : 0);

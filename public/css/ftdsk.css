@@ -2157,39 +2157,30 @@ html:has(.viewer) { overscroll-behavior: none; }
 @media (max-width: 743.98px) {
     .picks__submit { padding: 0 var(--space-3); }
 
-    .picks__row--limit {
+    /* Kai rodomas „Atsisiųsti“, siaurame telefone (ir 320 px be N) juosta perkelia mygtukus į antrą eilę. */
+    .picks__row--download {
         flex-wrap: wrap;
         padding: var(--space-2) 0;
         row-gap: var(--space-2);
     }
 
-    .picks__row--limit::after {
+    .picks__row--download::after {
         content: '';
         order: 2;
         width: 100%;
         height: 0;
     }
 
-    .picks__row--limit .favorites__counter { order: 1; }
-    .picks__row--limit #favorites-filter { order: 2; }
-    .picks__row--limit #favorites-download,
-    .picks__row--limit #favorites-submit { order: 3; }
-    .picks__row--limit #favorites-download { margin-left: auto; }
+    .picks__row--download .favorites__counter { order: 1; }
+    .picks__row--download #favorites-filter { order: 2; }
+    .picks__row--download #favorites-download,
+    .picks__row--download #favorites-submit { order: 3; }
+    .picks__row--download #favorites-download { margin-left: auto; }
 }
 
-.selection__sizes {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-}
+.selection__sizes { width: 100%; }
 
 .selection__size {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    padding: var(--space-2) 0 var(--space-3);
     border: 0;
     border-bottom: var(--line-strong) solid var(--color-line);
     background: none;
@@ -2213,19 +2204,6 @@ html:has(.viewer) { overscroll-behavior: none; }
 }
 
 .selection__progress > * { margin: 0; }
-
-.selection__track {
-    width: 100%;
-    height: var(--picks-progress);
-    background: var(--color-line);
-    overflow: hidden;
-}
-
-.selection__fill {
-    width: 0;
-    height: 100%;
-    background: var(--color-text);
-}
 
 .selection__actions { flex-wrap: wrap; }
 

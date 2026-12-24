@@ -53,9 +53,17 @@ class GallerySelectionUiTest extends TestCase
 
         $this->assertSame([$withoutWeb->id], $config['missingWeb']);
         $this->assertTrue($config['sections']['Ceremonija']['allWeb']);
+        $this->assertSame(1000, $config['sections']['Ceremonija']['originalBytes']);
         $this->assertSame(250, $config['sections']['Ceremonija']['webBytes']);
         $this->assertFalse($config['sections']['Portretai']['allWeb']);
         $this->assertSame(route('gallery.selection', ['photographer' => 'jonas', 'gallery' => $this->album->slug]), $config['urls']['manifest']);
+        $this->assertMatchesRegularExpression('/class="button gallery__download"/', $html);
+
+        $mixed = $this->ready('Ceremonija/c.jpg');
+        $html2 = (string) $this->get($this->urlOf($this->album))->assertOk()->getContent();
+        $config2 = $this->selectionConfig($html2);
+        $this->assertFalse($config2['sections']['Ceremonija']['allWeb']);
+        $this->assertContains($mixed->id, $config2['missingWeb']);
     }
 
     public function test_temporary_password_gallery_has_no_selection_buttons_or_dialog(): void
@@ -74,6 +82,16 @@ class GallerySelectionUiTest extends TestCase
         $this->assertStringNotContainsString('data-selection-open', $html);
         $this->assertStringNotContainsString('selection-dialog', $html);
         $this->assertStringNotContainsString('js/selection.js', $html);
+    }
+
+    public function test_locked_and_closed_galleries_render_no_selection_controls(): void
+    {
+        $this->ready('Ceremonija/a.jpg');
+        $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas')])->save();
+        $this->assertStringNotContainsString('selection-dialog', (string) $this->get($this->urlOf($this->album))->assertOk()->getContent());
+
+        $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
+        $this->assertStringNotContainsString('selection-dialog', (string) $this->get($this->urlOf($this->album))->assertForbidden()->getContent());
     }
 
     public function test_texts_follow_guest_locale(): void
