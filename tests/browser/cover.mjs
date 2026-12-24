@@ -117,6 +117,8 @@ export async function coverChecks(browser) {
 
     const open = async (url, width, height, state = null) => {
         if (state) saved = { ...EMPTY, ...state };
+        // Keičiant ankstesnio puslapio plotį <picture> atsisiųstų kitą nuotrauką ir sugadintų skaičiavimą.
+        await page.goto('about:blank');
         await page.setViewport({ width, height });
         requested.length = 0;
         await page.goto(base + url, { waitUntil: 'networkidle0' });

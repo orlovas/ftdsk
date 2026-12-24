@@ -223,6 +223,8 @@ return [
     // Viršelio kadras (App\Support\CoverFrame): kiek daugiausia galima priartinti.
     'cover' => [
         'max_zoom' => 2,
+        // Redaktorius (public/js/cover.js): kiek pikselių nuotrauką paslenka viena rodyklės klaviša.
+        'key_step_pixels' => 12,
     ],
 
     'albums' => [
