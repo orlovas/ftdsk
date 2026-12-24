@@ -152,6 +152,7 @@
     position: absolute;
     right: 0;
     bottom: 0;
+    z-index: 1; /* virš pažymėtos plytelės rėmelio */
     display: flex;
     align-items: center;
     gap: var(--space-1);
@@ -327,6 +328,36 @@ body:has(> .page--album) > .footer {
     justify-content: space-between;
     gap: var(--space-2);
     border-top: var(--line) solid var(--color-line);
+}
+
+/* Varnelis – balta ir juoda ant nuotraukos, abiejose temose. Su JS ir telefone, ir kompiuteryje. */
+[data-album-select] .album__frame input {
+    appearance: none;
+    top: var(--album-check-inset);
+    left: var(--album-check-inset);
+    width: var(--album-check);
+    height: var(--album-check);
+    margin: 0;
+    border: var(--line) solid var(--color-viewer);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--color-viewer) 30%, transparent);
+    box-shadow: 0 0 0 var(--line) var(--color-on-dark);
+}
+
+[data-album-select] .album__frame input:checked {
+    background: var(--color-viewer);
+}
+
+[data-album-select] .album__frame input:checked::after {
+    content: '';
+    position: absolute;
+    top: 10%;
+    left: 33%;
+    width: 22%;
+    height: 52%;
+    border: solid var(--color-on-dark);
+    border-width: 0 var(--line-strong) var(--line-strong) 0;
+    transform: rotate(45deg);
 }
 
 @media (max-width: 999.98px) {
@@ -530,6 +561,33 @@ body:has(> .page--album) > .footer {
         accent-color: var(--color-text);
     }
 
+    /*
+     * Pažymėjimas: atvirkščių spalvų juosta uždengia įrankių eilutę. Ta lieka vietoje (nematoma ir nefokusuojama),
+     * todėl tinklelis nepajuda, net kai ji dviejų eilių.
+     */
+    .album__bar {
+        position: relative;
+    }
+
+    .album__selection {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 2;
+        min-height: 100%;
+        background: var(--color-text);
+        color: var(--color-bg);
+    }
+
+    .album__selection:not([hidden]) ~ .album__tools {
+        visibility: hidden;
+    }
+
+    .album__clear {
+        margin-left: auto;
+    }
+
     [data-album-collapsed] .album__settings {
         width: var(--album-settings-collapsed);
         padding-inline: 0;
@@ -567,4 +625,25 @@ body:has(> .page--album) > .footer {
     .album__main .album__loose {
         padding-top: var(--space-3);
     }
+}
+
+/* Žymėjimas pele: data-album-mouse uždeda album-select.js (platus ekranas be lietimo). Kitur lieka įprasti varneliai. */
+/* Varnelis matomas užvedus, sufokusavus ir pažymėjus. */
+[data-album-mouse] .album__frame input {
+    opacity: 0;
+}
+
+[data-album-mouse] .album__tile:hover input,
+[data-album-mouse] .album__frame input:focus-visible,
+[data-album-mouse] .album__frame input:checked {
+    opacity: 1;
+}
+
+[data-album-mouse] .album__tile {
+    user-select: none;
+}
+
+/* Fokuso rėmelis – tik klaviatūrai: paspaudus pele jis atrodytų kaip antras pažymėjimas. */
+[data-album-mouse] .album__frame:focus-within:not(:has(:focus-visible)) {
+    outline: 0;
 }
