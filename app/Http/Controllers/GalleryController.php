@@ -24,7 +24,6 @@ use App\Support\PhotoOrder;
 use App\Support\PublicLink;
 use App\Support\RawDownloadScreen;
 use App\Support\Sections;
-use App\Zip\ArchiveNames;
 use App\Zip\ZipOffer;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
@@ -326,11 +325,16 @@ class GalleryController extends Controller
         $access = $guests->of($album, $request->session());
 
         if (! $access->canDownload()) {
-            return $this->refuse($request, $album, $access, $photographer);
+            return $this->noindex(response()->json(['message' => ''], 403, $headers));
         }
 
-        $variant = $this->zipVariant($request);
-        $isWeb = $variant === ZipVariant::Web;
+        $size = $request->query('size', ZipVariant::Original->value);
+
+        if (! is_string($size) || ! in_array($size, [ZipVariant::Original->value, ZipVariant::Web->value], true)) {
+            return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
+        }
+
+        $isWeb = $size === ZipVariant::Web->value;
         $showPage = GalleryLinks::route('gallery.show', ['photographer' => $photographer, 'gallery' => $album->slug]);
 
         if (($asked = $this->askFirst($request, $album, $photographer, $guests, $taken, $showPage, single: false, web: $isWeb)) !== null) {
@@ -339,6 +343,7 @@ class GalleryController extends Controller
 
         $scope = $request->query('scope');
         $section = $request->query('section');
+        $withPreviews = $isWeb ? ['previews' => fn ($query) => $query->where('variant', ZipVariant::Web->value)] : [];
 
         if ($scope === 'favorites') {
             $guest = $sessions->current($album, $request->session());
@@ -348,9 +353,9 @@ class GalleryController extends Controller
             }
 
             $ids = $marks->ids($guest);
-            $photos = $ids === [] ? collect() : $album->visiblePhotos()->whereKey($ids)->with('previews')->get();
+            $photos = $ids === [] ? collect() : $album->visiblePhotos()->whereKey($ids)->with($withPreviews)->get();
         } elseif ($scope === 'section' && is_string($section) && $section !== '') {
-            $photos = $album->visiblePhotos()->with('previews')->get()
+            $photos = $album->visiblePhotos()->with($withPreviews)->get()
                 ->filter(fn (Photo $photo): bool => Sections::of($photo->original_name) === $section);
         } else {
             return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
@@ -369,23 +374,26 @@ class GalleryController extends Controller
 
         foreach ($sorted as $item) {
             $photo = $item['photo'];
+            $name = $photo->downloadName();
 
             if ($isWeb) {
                 $preview = $photo->previews->firstWhere('variant', ZipVariant::Web->value);
 
                 if ($preview === null) {
-                    return $this->noindex(ApiError::json('not_found', 404, headers: $headers));
+                    return $this->noindex(response()->json(['message' => ''], 404, $headers));
                 }
 
+                $dot = strrpos($name, '.');
+                $stem = $dot === false || $dot === 0 || strlen($name) - $dot > 16 ? $name : substr($name, 0, $dot);
                 $files[] = [
                     'id' => $photo->id,
-                    'name' => (new ArchiveNames)->nameFor($photo->downloadName(), $webFormat),
+                    'name' => $stem.'.'.$webFormat,
                     'bytes' => $preview->bytes,
                 ];
             } else {
                 $files[] = [
                     'id' => $photo->id,
-                    'name' => $photo->downloadName(),
+                    'name' => $name,
                     'bytes' => (int) $photo->bytes,
                 ];
             }

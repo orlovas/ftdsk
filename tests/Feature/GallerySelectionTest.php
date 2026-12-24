@@ -94,7 +94,7 @@ class GallerySelectionTest extends TestCase
     public function test_web_size_returns_jpg_name_and_web_bytes_or_404_when_any_selected_photo_lacks_web(): void
     {
         $heic = $this->ready('Ceremonija/IMG_1.heic');
-        $jpg = $this->ready('Ceremonija/IMG_2.jpg');
+        $jpg = $this->ready('Ceremonija/IMG_1.JPG');
         $otherSection = $this->ready('Portretai/IMG_3.jpg');
         $this->withWebSize($heic, 345);
         $this->withWebSize($jpg, 234);
@@ -104,12 +104,12 @@ class GallerySelectionTest extends TestCase
             ->assertExactJson([
                 'files' => [
                     ['id' => $heic->id, 'name' => 'Ceremonija_IMG_1.jpg', 'bytes' => 345],
-                    ['id' => $jpg->id, 'name' => 'Ceremonija_IMG_2.jpg', 'bytes' => 234],
+                    ['id' => $jpg->id, 'name' => 'Ceremonija_IMG_1.jpg', 'bytes' => 234],
                 ],
             ]);
 
         $missing = $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Portretai', 'size' => 'web']));
-        $missing->assertNotFound();
+        $missing->assertNotFound()->assertJsonMissingPath('error');
         $this->assertPrivateNoindex($missing);
 
         $this->identify('ona@example.test');
@@ -123,10 +123,14 @@ class GallerySelectionTest extends TestCase
             ]);
 
         $this->mark($otherSection);
-        $this->getJson($this->selectionUrl(['scope' => 'favorites', 'size' => 'web']))->assertNotFound();
+        $favMissing = $this->getJson($this->selectionUrl(['scope' => 'favorites', 'size' => 'web']));
+        $favMissing->assertNotFound()->assertJsonMissingPath('error');
+        $this->assertPrivateNoindex($favMissing);
 
         $this->ready('Ceremonija/IMG_4.png');
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']))->assertNotFound();
+        $secMissing = $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']));
+        $secMissing->assertNotFound()->assertJsonMissingPath('error');
+        $this->assertPrivateNoindex($secMissing);
     }
 
     public function test_favorites_returns_only_current_guest_visible_marks_and_ignores_browser_ids(): void
@@ -197,9 +201,9 @@ class GallerySelectionTest extends TestCase
 
         $this->album->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('slaptas'), 'pin_web_free' => true])->save();
         $this->flushSession();
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden();
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']))->assertForbidden();
-        $this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden();
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden());
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']))->assertForbidden());
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden());
 
         $this->post($this->urlOf($this->album), ['password' => 'slaptas']);
         $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertOk();
@@ -213,16 +217,21 @@ class GallerySelectionTest extends TestCase
             'temp_password_expires_at' => now()->addDay(),
         ])->save();
         $this->flushSession();
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden());
+
         $this->post($this->urlOf($this->album), ['password' => 'laikinas']);
         $this->identify('ona@example.test');
         $this->mark($photo);
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden();
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']))->assertForbidden();
-        $this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden();
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden());
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'web']))->assertForbidden());
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden());
+
+        $this->album->forceFill(['temp_password_expires_at' => now()->subMinute()])->save();
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden());
 
         $this->album->forceFill(['access_mode' => AccessMode::Closed])->save();
-        $this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden();
-        $this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden();
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'section', 'section' => 'Ceremonija']))->assertForbidden());
+        $this->assertPrivateNoindex($this->getJson($this->selectionUrl(['scope' => 'favorites']))->assertForbidden());
     }
 
     public function test_pin_is_required_and_respects_both_toggles_and_precedes_email(): void
@@ -330,6 +339,8 @@ class GallerySelectionTest extends TestCase
             ['scope' => 'section'],
             ['scope' => 'section', 'section' => ''],
             ['scope' => 'section', 'section' => ['a']],
+            ['scope' => 'section', 'section' => 'Ceremonija', 'size' => 'webp'],
+            ['scope' => 'section', 'section' => 'Ceremonija', 'size' => ['web']],
         ] as $query) {
             $response = $this->getJson($this->selectionUrl($query));
             $response->assertStatus(422)->assertJsonPath('error', 'invalid_request');

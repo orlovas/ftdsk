@@ -84,15 +84,19 @@
 | `GET {g}/selection?scope=favorites\|section&section=<имя>&size=original\|web` | список выбранных фото для браузера (`throttle:signed-links`, без ссылок на файлы) | `{"files": [{"id", "name", "bytes"}]}` |
 
 `GET {g}/selection` отвечает только JSON (`Accept: application/json`; иначе `406`), с `Cache-Control: no-store, private`,
-`Vary: Accept` и `X-Robots-Tag: noindex`, работает и на основном адресе, и на поддомене. Порядок проверок как у `zip()`:
-`canDownload()`, PIN (`single: false`, `web` по `size`), email (`download_email_required` при `guest_email_ask = download`).
+`Vary: Accept` и `X-Robots-Tag: noindex` на ответах самого метода (`200`, `403`, `404` при отсутствии `web`-превью, `406`, `422`),
+работает и на основном адресе, и на поддомене. Отказы `451` (HTML), `404` несуществующей/неопубликованной галереи и
+частотный `429` идут из общих обработчиков (`publishedAlbum()`, `bootstrap/app.php`). Порядок проверок как у `zip()`:
+`canDownload()`, проверка `size` (`original` по умолчанию или `web`; иное значение — `422`, `invalid_request`), PIN
+(`single: false`, `web` по `size`), email (`download_email_required` при `guest_email_ask = download`).
 Для `scope=favorites` берутся только видимые отметки текущего гостя из сессии (если гостя нет — `403`, `email_required`;
 `guest`, `guest_id` и списки id из запроса не читаются). Для `scope=section` — видимые фото раздела (`Sections::of()`).
-Порядок — как в галерее. `name` — как у одиночного скачивания (для `size=web` через `ArchiveNames` с расширением web-варианта,
-`.jpg` для конвертированных форматов; `JPG`/`jpeg` сохраняются). Если у любого из выбранных фото нет превью `web`,
-`size=web` отвечает `404`. Неверный `scope` или пустой/отсутствующий `section` — `422`, `invalid_request`.
-Файлы браузер забирает сам по `{g}/{photo}/download` и `{g}/{photo}/web` (там проверки и журнал скачиваний; сам
-`selection` в `guest_downloads` не пишет).
+Порядок — как в галерее. `name` — как у одиночного скачивания (`Photo::downloadName()`); для `size=web` расширение
+заменяется на `.jpg` (`ftdsk.processing.variants.web.format`). Одинаковые имена (`a.heic` и `a.jpg` в `size=web`)
+манифест не переименовывает — суффикс ` (2)` добавляет клиент при сборке ZIP. Если у любого из выбранных фото нет
+превью `web`, `size=web` отвечает `404` без поля `error`. Неверный `scope` или пустой/отсутствующий `section` — `422`,
+`invalid_request`. Файлы браузер забирает сам по `{g}/{photo}/download` и `{g}/{photo}/web` (там проверки и журнал
+скачиваний; сам `selection` в `guest_downloads` не пишет).
 
 Состояние (`ask` — когда спрашивать email: `entry`, `action` или `download`; без адреса `guest` = `null`):
 
@@ -117,8 +121,10 @@
 | 403 | `email_required` | адрес ещё не назван (или фотограф удалил гостя): спросить и повторить |
 | 403 | `favorites_unavailable` | пароль ещё не введён, галерея закрыта, или временный пароль истёк либо его сменили |
 | 403 | `guests_full` | в галерее уже 500 гостей |
-| 403 | `download_email_required` | только при `guest_email_ask = download`: адрес не назван, а гость просит оригинал, web size, ZIP или RAW; назвать адрес и повторить (см. «Email перед скачиванием») |
-| 403 | `download_pin_required` | галерея с PIN на скачивание (D-446…D-449), гость его не ввёл: окно (`pin.js`), без JavaScript форма `…/{gallery}/pin`. Проверяется раньше email |
+| 403 | `download_email_required` | только при `guest_email_ask = download`: адрес не назван, а гость просит оригинал, web size, ZIP, RAW или `selection`; назвать адрес и повторить (см. «Email перед скачиванием») |
+| 403 | `download_pin_required` | галерея с PIN на скачивание (D-446…D-449), гость его не ввёл: окно (`pin.js`), без JavaScript форма `…/{gallery}/pin`. Проверяется раньше email. В `selection` действует с `single: false` и `web` по `size` |
+| 422 | `invalid_request` | `GET {g}/selection`: неверный `scope`, неверный `size` или пустой/отсутствующий `section` |
+| 406 | — | `GET {g}/selection`: запрос без `Accept: application/json` |
 | 422 | `pin_wrong` | `POST {g}/pin`: PIN неверный, пустой или не из цифр — ответ один, без подсказки |
 | 429 | `pin_too_many` | `POST {g}/pin`: 10 попыток за 15 минут на галерею и сеть, общий счёт с обычной страницей; `Retry-After` |
 | 409 | `limit_reached` | уже `N` отметок, или в отправляемом списке их больше (восстановили удалённое) |
@@ -186,7 +192,7 @@
 Страницы галереи и фото открыты и без адреса, сердечки работают как раньше.
 
 Закрыто этим правилом: `{g}/{photo}/download`, `{g}/{photo}/web`, `{g}/zip` (страница списка частей),
-`{g}/zip/{part}`, `{g}/raw`, `{g}/raw/files`, `{g}/raw/{raw}`.
+`{g}/zip/{part}`, `{g}/raw`, `{g}/raw/files`, `{g}/raw/{raw}`, `{g}/selection`.
 
 | Откуда запрос | Ответ |
 |---|---|
