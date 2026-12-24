@@ -19,6 +19,7 @@ import { galleryShareChecks } from './gallery-share.mjs';
 import { emailNoteChecks } from './email-note.mjs';
 import { photoMarksChecks } from './photo-marks.mjs';
 import { coverPhoneChecks } from './cover-phone.mjs';
+import { coverChecks } from './cover.mjs';
 import { albumChecks } from './album.mjs';
 import { menuChecks } from './menu.mjs';
 
@@ -128,6 +129,7 @@ failed += await galleryShareChecks(browser);
 failed += await emailNoteChecks(browser);
 failed += await photoMarksChecks(browser);
 failed += await coverPhoneChecks(browser);
+failed += await coverChecks(browser);
 failed += await albumChecks(browser);
 failed += await menuChecks(browser);
 
