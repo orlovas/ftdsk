@@ -500,10 +500,13 @@ final class PhotoTransitions
 
         $this->markDeleted($previous, $account);
 
-        Album::query()
-            ->whereKey($accepted->album_id)
-            ->whereIn('cover_photo_id', $previous->modelKeys())
-            ->update(['cover_photo_id' => $accepted->id]);
+        // Pasirinktas viršelis (ir atskiras telefonui) lieka naujai versijai; kadrai nesikeičia.
+        foreach (['cover_photo_id', 'cover_phone_photo_id'] as $column) {
+            Album::query()
+                ->whereKey($accepted->album_id)
+                ->whereIn($column, $previous->modelKeys())
+                ->update([$column => $accepted->id]);
+        }
 
         // Svečių širdelės lieka ant kadro, ne ant senos versijos (F6).
         $this->marks->transfer($previous->modelKeys(), $accepted->id);

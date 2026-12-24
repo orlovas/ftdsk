@@ -4,6 +4,10 @@
 {{-- viewport-fit: be jo env(safe-area-inset-bottom) visada 0 ir apatinė juosta atsidurtų po telefono brūkšniu. --}}
 @section('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
 
+@section('head')
+    @include('gallery.partials.link-preview')
+@endsection
+
 @section('content')
     @if ($cover === null)
         @php
@@ -25,17 +29,31 @@
     @else
         @php
             $count = trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]);
+            // Be $framing (šablonas atvaizduotas ne per GalleryController) telefonas rodo tą patį viršelį be kadro.
+            $phone = $framing['phone'] ?? $cover;
+            $view = $framing['phoneFrame']['mode'] ?? \App\Support\CoverFrame::defaultPhoneMode((int) $phone['width'], (int) $phone['height']);
+            $style = ($cover['color'] === null ? '' : 'background-color: '.$cover['color'])
+                .\App\Support\CoverFrame::css($framing['desktopFrame'] ?? null, 'cover')
+                .\App\Support\CoverFrame::css($framing['phoneFrame'] ?? null, 'cover-phone');
         @endphp
         {{-- Telefone stačiai viršelis užima pirmą ekraną: aukšta nuotrauka jį užpildo, kitos telpa visos ant juodo. Kitur užrašo nėra. --}}
-        <header class="cover {{ $cover['height'] > $cover['width'] ? 'cover--fill' : 'cover--whole' }}" data-cover-id="{{ $cover['id'] }}" @if ($cover['color'] !== null) style="background-color: {{ $cover['color'] }}" @endif>
+        <header class="cover cover--{{ $view }}" data-cover-id="{{ $cover['id'] }}" @if ($style !== '') style="{{ ltrim($style, '; ') }}" @endif>
+            {{-- Kita nuotrauka telefonui – per <picture>, kad telefonas nesiųstų abiejų. Sąlyga – kaip ftdsk.css. --}}
+            @if ($phone['id'] !== $cover['id'])
+            <picture>
+                <source media="screen and (max-width: 743.98px) and (orientation: portrait)" srcset="{{ $phone['view'] }}" width="{{ $phone['width'] }}" height="{{ $phone['height'] }}">
+            @endif
             <img class="cover__image" src="{{ $cover['view'] }}" width="{{ $cover['width'] }}" height="{{ $cover['height'] }}" alt="" fetchpriority="high">
+            @if ($phone['id'] !== $cover['id'])
+            </picture>
+            @endif
             <div class="cover__text">
                 {{-- Skaitytuvui pavadinimas yra žemiau, antraštėje (h1). --}}
                 <div aria-hidden="true">
                     <p class="cover__title display-font">{{ $album->title }}</p>
                     <p class="cover__facts">{{ $album->shot_on === null ? '' : $album->shot_on->format('Y-m-d').' · ' }}{{ $count }}</p>
                 </div>
-                @if ($cover['height'] <= $cover['width'])
+                @if ($view === 'whole')
                     <a class="link cover__down" href="#photos">{{ __('ftdsk.gallery.to_photos') }}</a>
                 @endif
             </div>

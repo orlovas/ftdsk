@@ -165,6 +165,12 @@
     --landing-final-lead-max: 40ch;
     --slideshow-fade: 500ms;
 
+    /* Viršelio kadro redaktorius: telefono peržiūros plotis. */
+    --cover-editor-phone: 300px;
+    --cover-editor-phone-narrow: 226px;
+    /* Telefono langas, kai naršyklės juostos matomos (svečio viršelis – 100svh). */
+    --cover-editor-phone-ratio: 390 / 664;
+
     /* Atrankos juosta galerijos apačioje. --picks-height tikslų aukštį (su pranešimu) įrašo favorites.js. */
     --picks-row: 68px;
     --picks-height: calc(var(--picks-row) + var(--line) + env(safe-area-inset-bottom, 0px));
@@ -980,12 +986,21 @@ a {
     overflow: hidden;
 }
 
+/* <picture> (kita nuotrauka telefonui) išdėstymo nekeičia. */
+.cover picture {
+    display: contents;
+}
+
+/* Kadrą (taškas ir mastelis) fotografas pasirenka kabinete; kintamuosius įrašo šablonas (CoverFrame::css). */
 .cover__image {
     display: block;
     width: 100%;
     height: auto;
     max-height: 90vh;
     object-fit: cover;
+    object-position: var(--cover-x, 50%) var(--cover-y, 50%);
+    transform: scale(var(--cover-zoom, 1));
+    transform-origin: var(--cover-x, 50%) var(--cover-y, 50%);
 }
 
 /* Užrašas ant viršelio – tik telefone stačiai (žemiau): kitur pavadinimas yra antraštėje po viršeliu. */
@@ -1004,6 +1019,12 @@ a {
         max-height: none;
         background-color: var(--color-viewer) !important;
         color: var(--color-on-dark);
+    }
+
+    .cover__image {
+        object-position: var(--cover-phone-x, 50%) var(--cover-phone-y, 50%);
+        transform: scale(var(--cover-phone-zoom, 1));
+        transform-origin: var(--cover-phone-x, 50%) var(--cover-phone-y, 50%);
     }
 
     .cover__text {
@@ -1045,6 +1066,8 @@ a {
     .cover--whole .cover__image {
         flex: 0 1 auto;
         min-height: 0;
+        object-position: 50% 50%;
+        transform: none;
         object-fit: contain;
     }
 
@@ -1356,6 +1379,234 @@ a {
     max-width: 100%;
     height: var(--cover-current);
     object-fit: cover;
+}
+
+/* Viršelio kadro redaktorius (app/_cover-editor, cover.js): du langai, kuriuose nuotrauka rodoma pagal tas pačias
+   taisykles kaip svečio „.cover“. Telefono lange užrašo dydžiai – nuo lango pločio, kaip 390 px ekrane. */
+.cover-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cover-editor__tabs {
+    display: none;
+}
+
+.cover-editor__stage {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4) var(--space-5);
+}
+
+.cover-editor__screen {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.cover-editor__screen--phone {
+    flex: none;
+    width: var(--cover-editor-phone);
+}
+
+.cover-editor__name {
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 600;
+}
+
+.cover-editor__frame {
+    position: relative;
+    overflow: hidden;
+    background: var(--color-viewer);
+    color: var(--color-on-dark);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.cover-editor__frame--phone {
+    aspect-ratio: var(--cover-editor-phone-ratio);
+    container-type: inline-size;
+}
+
+/* Kompiuteryje viršelis ne aukštesnis kaip 90vh: 1440 × 900 ekrane tai 16 : 9, platesnė nuotrauka – savo proporcijos. */
+.cover-editor__frame--desktop {
+    aspect-ratio: max(var(--ratio, 1), 16 / 9);
+}
+
+.cover-editor__frame:focus-visible,
+.cover-editor[data-on='phone'] .cover-editor__frame--phone,
+.cover-editor[data-on='desktop'] .cover-editor__frame--desktop {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--line-strong);
+}
+
+.cover-editor__frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--x, 50%) var(--y, 50%);
+    transform: scale(var(--zoom, 1));
+    transform-origin: var(--x, 50%) var(--y, 50%);
+    pointer-events: none;
+}
+
+.cover-editor__caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 24.6cqw 4.1cqw 8.2cqw;
+    overflow-wrap: anywhere;
+    background: linear-gradient(transparent, var(--landing-overlay-scrim) 24.6cqw);
+    pointer-events: none;
+}
+
+.cover-editor__title {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    font-size: 8.2cqw;
+    font-weight: 600;
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+}
+
+.cover-editor__facts {
+    margin: 2cqw 0 0;
+    font-size: 3.85cqw;
+}
+
+.cover-editor__down {
+    display: none;
+}
+
+/* „Visa nuotrauka“: kaip .cover--whole – nuotrauka per vidurį, užrašas po ja, apačioje nuoroda, kadro nėra.
+   Tarpai – vaikų paraštės: paties lango savybėse cqw reikštų naršyklės plotį. */
+.cover-editor__frame.is-whole {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: default;
+    touch-action: auto;
+}
+
+.cover-editor__frame.is-whole img {
+    flex: 0 1 auto;
+    min-height: 0;
+    height: auto;
+    margin-top: 17.4cqw;
+    object-fit: contain;
+    object-position: 50% 50%;
+    transform: none;
+}
+
+.cover-editor__frame.is-whole .cover-editor__caption {
+    position: static;
+    margin: 6.2cqw 0 17.4cqw;
+    padding: 0 4.1cqw;
+    background: none;
+    text-align: center;
+}
+
+.cover-editor__frame.is-whole .cover-editor__down {
+    display: block;
+    position: absolute;
+    bottom: 6.2cqw;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 3.85cqw;
+    text-decoration: underline;
+    white-space: nowrap;
+}
+
+.cover-editor__controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cover-editor__controls p {
+    margin: 0;
+}
+
+.cover-editor__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+}
+
+.cover-editor__mode {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.cover-editor__row label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-min);
+    cursor: pointer;
+}
+
+.cover-editor__mode input {
+    width: var(--space-4);
+    height: var(--space-4);
+    margin: 0;
+    accent-color: var(--color-text);
+}
+
+.cover-editor__zoom input {
+    width: var(--cover-editor-phone-narrow);
+    min-height: var(--touch-min);
+    accent-color: var(--color-text);
+}
+
+@media (max-width: 743.98px) {
+    .cover-editor__tabs {
+        display: flex;
+        border-block: var(--line) solid var(--color-line);
+    }
+
+    .cover-editor__tabs button {
+        flex: 1;
+        min-height: var(--touch-min);
+        padding: 0;
+        border: 0;
+        border-bottom: var(--line-strong) solid transparent;
+        background: none;
+        color: inherit;
+        font: inherit;
+    }
+
+    .cover-editor__tabs button[aria-pressed='true'] {
+        border-bottom-color: var(--color-text);
+        font-weight: 600;
+    }
+
+    .cover-editor__stage {
+        justify-content: center;
+    }
+
+    .cover-editor__name,
+    .cover-editor[data-on='phone'] .cover-editor__screen--desktop,
+    .cover-editor[data-on='desktop'] .cover-editor__screen--phone {
+        display: none;
+    }
+
+    .cover-editor__screen--phone {
+        width: var(--cover-editor-phone-narrow);
+    }
+
+    .cover-editor .cover-editor__frame:not(:focus-visible) {
+        outline: none;
+    }
 }
 
 /* Svečio puslapių poraštė (maketas Poraste): fotografo blokas – vardas Archivo (D-117, D-250), nuorodos, mygtukas – ir po

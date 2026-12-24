@@ -8,11 +8,14 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Services\AlbumScreen;
 use App\Storage\PreviewStore;
+use App\Support\CoverFrame;
 use App\Support\PhotoOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,6 +31,7 @@ class AlbumCoverController extends Controller
         $tiles = PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'thumb' => $previews->url($photo->variantKey('thumb')),
+            'view' => $previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'style' => $photo->tileStyle(),
@@ -40,6 +44,7 @@ class AlbumCoverController extends Controller
             'album' => $album,
             'tiles' => $tiles,
             'cover' => $cover,
+            'editor' => $cover === null ? null : $this->editor($album, $cover, $tiles),
             'state' => match (true) {
                 $album->cover_photo_id === null => 'default',
                 $album->cover_photo_id === ($cover['id'] ?? null) => 'chosen',
@@ -49,27 +54,56 @@ class AlbumCoverController extends Controller
     }
 
     /**
-     * „photo“ – nuotraukos ULID arba tuščia reikšmė („grąžinti pirmąją“).
+     * Redaktoriaus pradžia (public/js/cover.js) – tai, ką dabar mato svečias (CoverFrame::shown).
+     *
+     * @param  array<string, mixed>  $cover
+     * @param  Collection<int, covariant array<string, mixed>>  $tiles
+     * @return array<string, mixed>
+     */
+    private function editor(Album $album, array $cover, Collection $tiles): array
+    {
+        $shown = CoverFrame::shown($album, $cover, $tiles);
+
+        return [
+            'photo' => $cover['id'],
+            'phonePhoto' => $shown['phone']['id'] === $cover['id'] ? null : $shown['phone']['id'],
+            'phoneFrame' => $shown['phoneFrame'],
+            'desktopFrame' => $shown['desktopFrame'],
+            'photos' => $tiles->mapWithKeys(fn (array $tile) => [
+                $tile['id'] => Arr::only($tile, ['view', 'width', 'height'])
+                    + ['mode' => CoverFrame::defaultPhoneMode($tile['width'], $tile['height'])],
+            ])->all(),
+            'step' => (int) config('ftdsk.cover.key_step_pixels'),
+        ];
+    }
+
+    /**
+     * „photo“ – nuotraukos ULID arba tuščia reikšmė („grąžinti pirmąją“). Neprivalomi „phone_photo“, „phone_frame“ ir
+     * „desktop_frame“ – kadras (CoverFrame).
      */
     public function update(Request $request, Album $album, AlbumScreen $screen): RedirectResponse|JsonResponse
     {
         $invalid = __('ftdsk.cover.invalid');
-        $photo = $request->validate(
-            ['photo' => ['present', 'nullable', 'string', 'ulid']],
-            ['photo.*' => $invalid],
-        )['photo'];
+        $input = $request->validate(
+            ['photo' => ['present', 'nullable', 'string', 'ulid']] + CoverFrame::rules(),
+            array_fill_keys(['photo.*', 'phone_photo.*', 'desktop_frame.*', 'desktop_frame.*.*', 'phone_frame.*', 'phone_frame.*.*'], $invalid),
+        );
+        $photo = $input['photo'];
 
-        DB::transaction(function () use ($album, $photo, $invalid): void {
+        DB::transaction(function () use ($album, $photo, $input, $invalid): void {
             // Paskyros eilutė užrakinama, kaip PhotoTransitions: kitaip tuo pat metu priimtas failas tuo pačiu vardu
             // galėtų pakeisti nuotrauką tarp patikrinimo ir įrašymo, ir pasirinkimas liktų senojoje eilutėje.
             Account::query()->lockForUpdate()->findOrFail($album->account_id);
 
-            if ($photo !== null && ! $album->visiblePhotos()->whereKey($photo)->exists()) {
-                throw ValidationException::withMessages(['photo' => $invalid]);
+            foreach (['photo' => $photo, 'phone_photo' => $input['phone_photo'] ?? null] as $field => $id) {
+                if ($id !== null && ! $album->visiblePhotos()->whereKey($id)->exists()) {
+                    throw ValidationException::withMessages([$field => $invalid]);
+                }
             }
 
-            // Užklausa, ne $album->save(): modelis užkrautas prieš užraktą, ir „nepasikeitusi“ reikšmė nebūtų įrašyta.
-            Album::query()->whereKey($album->id)->update(['cover_photo_id' => $photo]);
+            // Perskaitoma iš naujo: $album užkrautas prieš užraktą, ir „nepasikeitusi“ reikšmė nebūtų įrašyta.
+            $locked = Album::query()->findOrFail($album->id);
+            $locked->forceFill(CoverFrame::columns($locked, $photo, $input))->save();
         });
 
         PrepareShareImages::dispatch($album->id);
