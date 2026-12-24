@@ -1,4 +1,5 @@
-     Laukus su kadrais scenarijus įrašo į [data-fields]. --}}
+{{-- Viršelio kadro redaktorius (etapas 6.3). Paslėptas, kol jo neparodo scenarijus: be jo lieka nuotraukų
+     pasirinkimas žemiau. Laukus su kadrais scenarijus įrašo į [data-fields]. --}}
 <section class="cover-editor" data-cover-editor="{{ json_encode($editor) }}" data-on="phone" hidden>
     <div class="cover-editor__tabs">
         @foreach (['phone', 'desktop'] as $screen)
