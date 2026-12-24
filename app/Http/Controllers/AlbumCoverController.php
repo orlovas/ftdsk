@@ -69,7 +69,11 @@ class AlbumCoverController extends Controller
             'phonePhoto' => $shown['phone']['id'] === $cover['id'] ? null : $shown['phone']['id'],
             'phoneFrame' => $shown['phoneFrame'],
             'desktopFrame' => $shown['desktopFrame'],
-            'photos' => $tiles->mapWithKeys(fn (array $tile) => [$tile['id'] => Arr::only($tile, ['view', 'width', 'height'])])->all(),
+            'photos' => $tiles->mapWithKeys(fn (array $tile) => [
+                $tile['id'] => Arr::only($tile, ['view', 'width', 'height'])
+                    + ['mode' => CoverFrame::defaultPhoneMode($tile['width'], $tile['height'])],
+            ])->all(),
+            'step' => (int) config('ftdsk.cover.key_step_pixels'),
         ];
     }
 

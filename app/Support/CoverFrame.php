@@ -18,6 +18,12 @@ final class CoverFrame
 
     private const DECIMALS = 4;
 
+    /** Telefono režimas be kadro: aukšta nuotrauka užpildo ekraną, kitos telpa visos. */
+    public static function defaultPhoneMode(int $width, int $height): string
+    {
+        return $height > $width ? self::PHONE_FILL : self::PHONE_WHOLE;
+    }
+
     /**
      * Laravel taisyklės neprivalomiems laukams „phone_photo“, „phone_frame“ ir „desktop_frame“; tuščia reikšmė – null.
      *

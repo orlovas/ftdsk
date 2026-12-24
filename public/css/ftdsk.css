@@ -167,6 +167,8 @@
     /* Viršelio kadro redaktorius: telefono peržiūros plotis. */
     --cover-editor-phone: 300px;
     --cover-editor-phone-narrow: 226px;
+    /* Telefono langas, kai naršyklės juostos matomos (svečio viršelis – 100svh). */
+    --cover-editor-phone-ratio: 390 / 664;
 
     /* Atrankos juosta galerijos apačioje. --picks-height tikslų aukštį (su pranešimu) įrašo favorites.js. */
     --picks-row: 68px;
@@ -1426,7 +1428,7 @@ a {
 }
 
 .cover-editor__frame--phone {
-    aspect-ratio: 390 / 844;
+    aspect-ratio: var(--cover-editor-phone-ratio);
     container-type: inline-size;
 }
 

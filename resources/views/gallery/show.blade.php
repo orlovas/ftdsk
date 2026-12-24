@@ -31,7 +31,7 @@
             $count = trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]);
             // Be $framing (šablonas atvaizduotas ne per GalleryController) telefonas rodo tą patį viršelį be kadro.
             $phone = $framing['phone'] ?? $cover;
-            $view = $framing['phoneFrame']['mode'] ?? ($phone['height'] > $phone['width'] ? \App\Support\CoverFrame::PHONE_FILL : \App\Support\CoverFrame::PHONE_WHOLE);
+            $view = $framing['phoneFrame']['mode'] ?? \App\Support\CoverFrame::defaultPhoneMode((int) $phone['width'], (int) $phone['height']);
             $style = ($cover['color'] === null ? '' : 'background-color: '.$cover['color'])
                 .\App\Support\CoverFrame::css($framing['desktopFrame'] ?? null, 'cover')
                 .\App\Support\CoverFrame::css($framing['phoneFrame'] ?? null, 'cover-phone');
