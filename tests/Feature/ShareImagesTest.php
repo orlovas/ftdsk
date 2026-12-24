@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
+use UnexpectedValueException;
 
 /**
  * Nuorodos paveikslai: kada ir iš ko jie daromi. Patys taškai – tests/Integration/ShareRendererTest (libvips).
@@ -122,15 +123,22 @@ class ShareImagesTest extends TestCase
     public function test_a_view_that_is_not_the_stored_one_makes_nothing(): void
     {
         $photo = $this->cover('a.jpg');
-        app(PreviewStore::class)->put($photo->previews()->where('variant', 'view')->sole()->key, 'view of a.j', 'image/jpeg');
+        $key = $photo->previews()->where('variant', 'view')->sole()->key;
 
-        try {
-            $this->prepare();
-            $this->fail('Turėjo būti atmesta.');
-        } catch (PreviewStoreUnavailable) {
-            $this->assertSame([], $this->rendered);
-            $this->assertSame([], $this->shareVariantsOf($photo));
+        // Trumpesnis – saugyklos sutrikimas, kitoks – sugadintas failas.
+        foreach (['view of a.j' => PreviewStoreUnavailable::class, 'VIEW of a.jpg' => UnexpectedValueException::class] as $contents => $expected) {
+            app(PreviewStore::class)->put($key, $contents, 'image/jpeg');
+
+            try {
+                $this->prepare();
+                $this->fail('Turėjo būti atmesta.');
+            } catch (PreviewStoreUnavailable|UnexpectedValueException $failure) {
+                $this->assertInstanceOf($expected, $failure);
+            }
         }
+
+        $this->assertSame([], $this->rendered);
+        $this->assertSame([], $this->shareVariantsOf($photo));
     }
 
     public function test_an_album_without_photos_needs_nothing(): void
@@ -157,6 +165,43 @@ class ShareImagesTest extends TestCase
 
         $this->prepare();
         $this->artisan('ftdsk:prepare-share-images')->expectsOutput('queued: 0');
+    }
+
+    public function test_the_command_skips_albums_guests_cannot_open(): void
+    {
+        Queue::fake();
+        $this->cover('a.jpg');
+
+        foreach (['published_at' => null, 'trashed_at' => now(), 'blocked_at' => now()] as $column => $value) {
+            $this->album->forceFill(['published_at' => now(), 'trashed_at' => null, 'blocked_at' => null, $column => $value])->save();
+
+            $this->artisan('ftdsk:prepare-share-images')->expectsOutput('queued: 0');
+        }
+
+        Queue::assertNotPushed(PrepareShareImages::class);
+    }
+
+    public function test_after_the_cover_is_deleted_the_next_one_gets_the_images(): void
+    {
+        $first = $this->cover('a.jpg');
+        $second = $this->cover('b.jpg');
+        $this->prepare();
+
+        $this->transitions->delete($this->album, [$first->id]);
+        $this->prepare();
+
+        $this->assertSame(['share', 'share-locked-lt'], $this->shareVariantsOf($second));
+    }
+
+    public function test_a_job_waiting_in_backfill_does_not_swallow_the_immediate_one(): void
+    {
+        Queue::fake();
+
+        PrepareShareImages::dispatch($this->album->id, 'backfill');
+        PrepareShareImages::dispatch($this->album->id, 'backfill');
+        PrepareShareImages::dispatch($this->album->id);
+
+        Queue::assertPushed(PrepareShareImages::class, 2);
     }
 
     public function test_the_job_prepares_a_published_album_and_ignores_a_blocked_one(): void

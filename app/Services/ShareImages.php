@@ -10,6 +10,7 @@ use App\Storage\PreviewStore;
 use App\Storage\PreviewStoreUnavailable;
 use App\Support\Locales;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use UnexpectedValueException;
 
 /**
  * Galerijos nuorodos paveikslai iš dabartinio viršelio (Album::coverAmong): „share“ – aiškus, „share-locked-{kalba}“ –
@@ -48,6 +49,7 @@ final class ShareImages
 
     /**
      * @throws PreviewStoreUnavailable
+     * @throws UnexpectedValueException
      */
     public function prepare(Album $album): void
     {
@@ -81,8 +83,12 @@ final class ShareImages
         $contents = $this->previews->read($preview->key);
 
         // Nutrūkęs skaitymas neturi tapti pusiau pilku paveikslu, kurį žinučių programėlė įsimintų.
+        if (strlen($contents) < $preview->bytes) {
+            throw new PreviewStoreUnavailable('Reading '.$preview->key.' ended after '.strlen($contents).' bytes.');
+        }
+
         if (strlen($contents) !== $preview->bytes || ! str_starts_with(hash('sha256', $contents), $preview->contentHash())) {
-            throw new PreviewStoreUnavailable('The view of photo '.$cover->id.' is not the one that was stored.');
+            throw new UnexpectedValueException('The view of photo '.$cover->id.' is not the one that was stored.');
         }
 
         return $contents;

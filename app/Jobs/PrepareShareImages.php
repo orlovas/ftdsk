@@ -14,7 +14,8 @@ use Illuminate\Queue\InteractsWithQueue;
  * Vienos galerijos nuorodos paveikslai. Po skelbimo ir viršelio pasirinkimo – eilėje „previews“, iš tvarkaraščio
  * (ftdsk:prepare-share-images) – „backfill“, kad įkėlimai nelauktų. Jungtis visada duomenų bazės: paveikslas
  * niekada nedaromas pačioje fotografo užklausoje, net kai numatytoji eilė – „sync“.
- * Unikali tik kol laukia: viršeliui pasikeitus darbo metu statoma nauja.
+ * Unikali tik kol laukia ir tik savo eilėje: viršeliui pasikeitus darbo metu statoma nauja, o ilgoje „backfill“
+ * eilėje laukianti neatmeta skubios. Antroji randa, kad nieko netrūksta.
  */
 final class PrepareShareImages implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
@@ -38,7 +39,7 @@ final class PrepareShareImages implements ShouldBeUniqueUntilProcessing, ShouldQ
 
     public function uniqueId(): string
     {
-        return $this->albumId;
+        return $this->albumId.':'.$this->queue;
     }
 
     public function handle(ShareImages $images): void

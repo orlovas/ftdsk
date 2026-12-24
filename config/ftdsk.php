@@ -217,7 +217,7 @@ return [
         // Eilės jungtis (duomenų bazės), kaip dažnai tikrinama, ko trūksta, ir po kiek laiko bandoma iš naujo.
         'connection' => 'database',
         'check_every_minutes' => 5,
-        'retry_after_seconds' => 3600,
+        'retry_after_seconds' => 6 * 3600,
     ],
 
     'albums' => [

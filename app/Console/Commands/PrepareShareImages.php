@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Paskelbtos galerijos, kurių dabartinis viršelis dar neturi nuorodos paveikslų: pakeistas ar ištrintas viršelis,
- * pakeista kalba, anksčiau sukurtos galerijos. Tą patį viršelį pakartotinai stato tik po retry_after_seconds, kad
- * neapdorojamas failas nepildytų nepavykusių užduočių kas paleidimą.
+ * pakeista kalba, anksčiau sukurtos galerijos. Tą patį viršelį pakartotinai stato tik po retry_after_seconds:
+ * sugadintas failas nesiliauja nepavykęs, bet tokių užduočių susidaro kelios per parą, ne kas paleidimą.
  */
 class PrepareShareImages extends Command
 {

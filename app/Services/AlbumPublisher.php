@@ -30,13 +30,13 @@ final class AlbumPublisher
             $published += DB::transaction(function () use ($accountId): int {
                 Account::query()->whereKey($accountId)->lockForUpdate()->first();
 
-                $ids = $this->candidates(null)->where('account_id', $accountId)->pluck('id');
-
                 // Viena užklausa: published_at jau yra sąlygoje, todėl pirmas paskelbimo laikas niekada nekeičiamas.
-                $count = $this->candidates(null)->where('account_id', $accountId)->update(['published_at' => Carbon::now()]);
+                $now = Carbon::now();
+                $count = $this->candidates(null)->where('account_id', $accountId)->update(['published_at' => $now]);
 
                 // Nuorodą fotografas siunčia iškart po paskelbimo: paveikslas statomas nelaukiant tvarkaraščio.
-                foreach ($ids as $id) {
+                // Paskyra užrakinta, todėl šiuo laiku paskelbtos yra būtent ką tik pakeistos.
+                foreach ($count === 0 ? [] : Album::query()->where('account_id', $accountId)->where('published_at', $now)->pluck('id') as $id) {
                     PrepareShareImages::dispatch((string) $id)->afterCommit();
                 }
 
