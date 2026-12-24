@@ -167,6 +167,7 @@
     /* Viršelio kadro redaktorius: telefono peržiūros plotis. */
     --cover-editor-phone: 300px;
     --cover-editor-phone-narrow: 226px;
+    --cover-editor-strip: 72px;
 
     /* Atrankos juosta galerijos apačioje. --picks-height tikslų aukštį (su pranešimu) įrašo favorites.js. */
     --picks-row: 68px;
@@ -1546,6 +1547,28 @@ a {
     width: var(--cover-editor-phone-narrow);
     min-height: var(--touch-min);
     accent-color: var(--color-text);
+}
+
+.cover-editor__strip {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+    padding: var(--space-1);
+}
+
+/* Pažymėjimas – kaip .pick pasirinkimo tinklelyje. */
+.cover-editor__strip .pick {
+    position: relative;
+    flex: none;
+    width: auto;
+    min-width: var(--touch-min);
+}
+
+.cover-editor__strip img {
+    display: block;
+    width: auto;
+    height: var(--cover-editor-strip);
+    margin: 0 auto;
 }
 
 @media (max-width: 743.98px) {
