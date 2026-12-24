@@ -378,7 +378,7 @@ class GuestLocaleTest extends TestCase
             ->assertJson(['message' => __('ftdsk.errors.too_many_requests.text', [], 'en')]);
     }
 
-    public function test_cabinet_login_invite_and_landing_ignore_guest_locale_cookie_and_header(): void
+    public function test_login_and_invite_follow_the_guest_while_the_cabinet_and_landing_ignore_the_cookie_and_header(): void
     {
         $invite = $this->issueInvite();
         $token = $invite['token'];
@@ -387,22 +387,22 @@ class GuestLocaleTest extends TestCase
         $asEnglishGuest = fn () => $this->withHeader('Accept-Language', 'en-US,en;q=0.9')
             ->withCookie(GuestLocale::cookieName(), 'en');
 
-        // Pakvietimas (tiek galiojantis, tiek neegzistuojantis) – lietuviškai.
+        // Pakvietimas (tiek galiojantis, tiek neegzistuojantis) – svečio kalba.
         $asEnglishGuest()->get(route('invite.show', ['token' => $token]))
             ->assertOk()
-            ->assertSee('<html lang="lt">', false)
-            ->assertSeeText(__('ftdsk.invite.title', [], 'lt'));
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.invite.title', [], 'en'));
 
         $asEnglishGuest()->get(route('invite.show', ['token' => str_repeat('x', 43)]))
             ->assertNotFound()
-            ->assertSee('<html lang="lt">', false)
-            ->assertSeeText(__('ftdsk.invite.unusable.title', [], 'lt'));
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.invite.unusable.title', [], 'en'));
 
-        // Prisijungimas – lietuviškai.
+        // Prisijungimas – svečio kalba.
         $asEnglishGuest()->get(route('login'))
             ->assertOk()
-            ->assertSee('<html lang="lt">', false)
-            ->assertSeeText(__('ftdsk.login.title', [], 'lt'));
+            ->assertSee('<html lang="en">', false)
+            ->assertSeeText(__('ftdsk.login.title', [], 'en'));
 
         // Kabinetas – lietuviškai.
         foreach ([route('app.albums'), route('app.profile'), route('app.devices')] as $cabinetUrl) {

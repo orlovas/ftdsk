@@ -62,7 +62,7 @@
 Администратор (нужен `ADMIN_ENABLED=true`): `docker compose exec app php artisan ftdsk:admin-create admin@example.com` (команда дважды спросит пароль и один раз покажет секрет TOTP; добавить его в приложение-аутентификатор), затем http://localhost:8000/admin/login.
 
 1. ftdsk+ с датой: `make invite ARGS="--plan=plus --until=$(date -d '+2 days' +%F 2>/dev/null || date -v+2d +%F) --slug=plusfoto"`
-   Приглашение ftdsk+ на своей странице спрашивает «El. paštas» (Q-125): впиши любой свой тестовый адрес, например `plus@example.com`.
+   Приглашение ftdsk+ на своей странице спрашивает «El. paštas» (в английском браузере «Email»; Q-125): впиши любой свой тестовый адрес, например `plus@example.com`.
    Ожидаем ссылку. Открыть её, указать email. Тариф и дату окончания смотреть в админке: `/admin/accounts/…` (в кабинете их до PR `cabinet-plan` нет).
 2. Условия в админке: `/admin` → Paskyros → `plusfoto`, блок «Paskyros sąlygos»: apimtis `20,5`, failas `2`, įrenginių `3`, свежий код. Ожидаем «Sąlygos išsaugotos.». На экране загрузки этого фотографа подсказка про предел файла 2 MB, в `/admin/log` строка `account_terms_changed` без текста заметки. Повторная отправка без изменений: «Nieko nepakeista.», без новой строки.
 3. Истечение: админка не принимает прошедшую дату, поэтому поставить её через tinker: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','plusfoto')->update(['plan_until'=>now()->subDay()->toDateString()]);"`, затем `docker compose exec app php artisan ftdsk:expire-plans`
@@ -72,7 +72,7 @@
 ## 4. Язык, реестр медиатипов, CSP
 
 1. Язык: `curl -s http://localhost:8000/login | grep -o '<html lang="[a-z]*"'`
-   Ожидаем `lt`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Подробно — в разделе «Английский».
+   Ожидаем `lt`; та же команда с `curl -s -H 'Accept-Language: en'` даёт `en`. С `LANDING_ENABLED=true`: `curl -s http://localhost:8000/en | grep -o '<html lang="[a-z]*"'` даёт `en`, цены вида «€19.90» (ftdsk+), «€0» (Free). Язык кабинета: `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('slug','jonas')->update(['locale'=>'en']);"`, обновить `/app`, затем вернуть `'locale'=>null`. Подробно — в разделе «Английский».
 2. Реестр типов: `docker compose exec app php artisan tinker --execute="echo implode(',', array_keys(config('ftdsk.media.types.image.extensions')));"`
    Ожидаем `jpg,jpeg,heic,png,tif,tiff`. Загрузить `.jpg` — проходит; `.mp4` — отклоняется как не тот тип. GIF, после PR `gif`: загрузка проходит, превью статичное, в просмотре анимация, в ZIP имя `.gif`.
 3. CSP включён (S2b). В локальном `.env` строка `CSP_ENFORCE` должна быть `true` или отсутствовать. `curl -sI http://localhost:8000/login | grep -ic '^content-security-policy:' ; curl -sI http://localhost:8000/login | grep -ic '^content-security-policy-report-only:'`
@@ -118,7 +118,7 @@ Reikia aplanko su 5–6 savo nuotraukomis: du poaplankiai `1 Ceremonija` ir `2 V
 5. Trynimas: ištrinti vieną nuotrauką (žymėjimas, „Suprantu“, „Ištrinti pažymėtas“). Galerijoje jos nebėra, meniu „Šiukšlinė“ ji yra; „Atkurti pažymėtas“ grąžina.
 6. Galerijos trynimas: „Ištrinti galeriją“ → galerijos adresas nebeatsidaro; „Šiukšlinė“ → „Atkurti“ → atsidaro.
 7. Telefone (po #141 ir #151): `/zip` rodo dydžio pasirinkimą; web dydžio ZIP atsisiunčia vardu `…-web.zip`.
-8. Pakvietimas (po `invite-terms-accepted`): `make invite`, atidaryti nuorodą, „Pradėti“; admin žurnale yra `terms_accepted` šiai paskyrai.
+8. Pakvietimas (po `invite-terms-accepted`): `make invite`, atidaryti nuorodą, „Pradėti“ (angliškoje naršyklėje – „Start“); admin žurnale yra `terms_accepted` šiai paskyrai.
 9. Ilgos formos (po `max-input-vars`): `docker compose exec app php -r 'echo ini_get("max_input_vars"), PHP_EOL;'` → `10000`.
 
 ## Šiukšlinė ir fizinis ištrynimas (po PR `trash-purge`)
@@ -288,6 +288,7 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 3. Включить PIN и email перед скачиванием. Новый гость (другой браузер) нажимает `EN` внизу галереи: английские сама галерея, просмотр, окна email и PIN, ZIP. Язык держится после обновления страницы. Ввести `jonas@example.com` и отправить список: письмо фотографу английское. PIN и email вернуть как было.
 4. Оплата (покупка включена цепочкой первого окна из раздела «Оплата в test-режиме Stripe», потом снова выключить). Новый аккаунт Free: `make invite ARGS="--slug=pirkejas4"`, открыть ссылку в обычном окне (не в приватном, где кабинет `v1foto`), вписать email `pirkejas4@example.com`, в «Profilis» выбрать «English» и сохранить. На `/app/billing` форма английская, цены «€19.90 per month» и «€199 per year». Купить как частное лицо картой `4242 4242 4242 4242`: на экране подписки кнопки «Cancel ftdsk+» и «Withdraw within 14 days». В этом же окне открыть `/salygos`: страница на английском, даже если браузер на литовском, в п. 5.5 и 12.1 кнопки названы так же. Счёт PDF остаётся литовским (так решено, B12).
 5. Вернуть: в приватном окне, в кабинете `v1foto`, «Profile» → «Language» → «Lithuanian» → «Save»: страница сразу литовская.
+6. Страницы до входа. Закрыть **все** приватные окна (они делят одну сессию), поставить в Chrome английский первым в списке языков (`chrome://settings/languages`), открыть одно новое приватное окно: `/login` и новое приглашение (`make invite`) английские. Нажать в приглашении «Start»: кабинет литовский, потому что язык в профиле ещё не выбран. Снова закрыть все приватные окна, поставить первым литовский, открыть новое: `/login` литовская. В том же окне нажать `EN` внизу галереи из п. 3 (адрес `http://localhost:8000/…`, не поддомен) и открыть `/login`: английская.
 
 ## Блокировка галереи по жалобе (DSA): ручная очистка превью и ZIP
 
