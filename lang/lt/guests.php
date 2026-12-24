@@ -68,5 +68,6 @@ return [
         'submit_lead' => 'Pažymėta :count iš :limit. Pateikus sąrašas bus užrakintas, kol fotografas leis keisti.', // RU: Отмечено :count из :limit. После отправки список будет закрыт, пока фотограф не разрешит изменения.
         'submit_confirm' => 'Taip, pateikti', // RU: Да, отправить
         'download_email_lead' => 'Įrašyk el. paštą, kad galėtum atsisiųsti failus.', // RU: Введи email, чтобы скачать файлы.
+        'download' => 'Atsisiųsti', // RU: Скачать
     ],
 ];

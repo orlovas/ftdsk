@@ -22,6 +22,7 @@ import { coverPhoneChecks } from './cover-phone.mjs';
 import { coverChecks } from './cover.mjs';
 import { albumChecks } from './album.mjs';
 import { menuChecks } from './menu.mjs';
+import { selectionChecks } from './selection.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -132,6 +133,7 @@ failed += await coverPhoneChecks(browser);
 failed += await coverChecks(browser);
 failed += await albumChecks(browser);
 failed += await menuChecks(browser);
+failed += await selectionChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);

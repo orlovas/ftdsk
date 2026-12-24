@@ -1187,6 +1187,13 @@ a {
     font-size: var(--text-small);
 }
 
+.gallery__section-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: none;
+}
+
 @media (max-width: 743.98px) {
     /* Nuotraukos telefone – nuo krašto iki krašto. */
     .gallery__main {
@@ -2396,6 +2403,8 @@ html:has(.viewer) { overscroll-behavior: none; }
     white-space: normal;
 }
 
+.picks__row--done .picks__submit { flex: none; margin-left: auto; }
+
 .picks__row .favorites__counter { font-size: var(--text-large); }
 
 /* Siaurame telefone su triženkliu sąrašu vietos vienai eilutei nėra: laužomas filtro tekstas, o ne išstumiamas „Pateikti“. */
@@ -2425,7 +2434,56 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 @media (max-width: 743.98px) {
     .picks__submit { padding: 0 var(--space-3); }
+
+    /* Kai rodomas „Atsisiųsti“, siaurame telefone (ir 320 px be N) juosta perkelia mygtukus į antrą eilę. */
+    .picks__row--download {
+        flex-wrap: wrap;
+        padding: var(--space-2) 0;
+        row-gap: var(--space-2);
+    }
+
+    .picks__row--download::after {
+        content: '';
+        order: 2;
+        width: 100%;
+        height: 0;
+    }
+
+    .picks__row--download .favorites__counter { order: 1; }
+    .picks__row--download #favorites-filter { order: 2; }
+    .picks__row--download #favorites-download,
+    .picks__row--download #favorites-submit { order: 3; }
+    .picks__row--download #favorites-download { margin-left: auto; }
 }
+
+.selection__sizes { width: 100%; }
+
+.selection__size {
+    border: 0;
+    border-bottom: var(--line-strong) solid var(--color-line);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.selection__size[aria-pressed='true'] { border-bottom-color: var(--color-text); }
+
+.selection__size[aria-pressed='true'] .zip__size-name {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.selection__progress {
+    width: 100%;
+    display: grid;
+    gap: var(--space-2);
+}
+
+.selection__progress > * { margin: 0; }
+
+.selection__actions { flex-wrap: wrap; }
 
 @media (min-width: 744px) {
     .has-picks .picks {

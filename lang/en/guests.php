@@ -67,5 +67,6 @@ return [
         'submit_lead' => 'Marked :count of :limit. Once submitted, the list is locked until the photographer allows changes.',
         'submit_confirm' => 'Yes, submit',
         'download_email_lead' => 'Enter your email to download files.',
+        'download' => 'Download',
     ],
 ];
