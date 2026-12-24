@@ -86,7 +86,8 @@ class AlbumCoverFrameTest extends TestCase
 
     public function test_the_whole_photo_mode_keeps_no_numbers_and_the_same_phone_photo_is_no_choice(): void
     {
-        $this->choose(['photo' => $this->first->id, 'phone_photo' => $this->first->id, 'phone_frame' => ['mode' => 'whole'] + self::FRAME])
+        // Forma be JS siunčia ir tuščius skaičių laukus.
+        $this->choose(['photo' => $this->first->id, 'phone_photo' => $this->first->id, 'phone_frame' => ['mode' => 'whole', 'x' => '', 'y' => '', 'zoom' => '']])
             ->assertSessionHasNoErrors();
 
         $this->assertSame([$this->first->id, null, ['mode' => 'whole'], null], $this->saved());
@@ -100,6 +101,8 @@ class AlbumCoverFrameTest extends TestCase
             ['desktop_frame' => ['x' => 0, 'y' => 0, 'zoom' => 2.01]],
             ['desktop_frame' => ['x' => 0, 'y' => 0]],
             ['desktop_frame' => 'center'],
+            ['desktop_frame' => []],
+            ['phone_frame' => []],
             ['phone_frame' => ['mode' => 'fill']],
             ['phone_frame' => ['mode' => 'stretch']],
             ['phone_frame' => ['x' => 0, 'y' => 0, 'zoom' => 1]],
@@ -131,6 +134,24 @@ class AlbumCoverFrameTest extends TestCase
 
         $this->choose(['photo' => '']);
         $this->assertSame([null, null, null, null], $this->saved());
+    }
+
+    public function test_choosing_the_phone_photo_as_the_cover_keeps_what_the_phone_shows(): void
+    {
+        $this->everything();
+
+        $this->choose(['photo' => $this->second->id]);
+
+        $this->assertEquals([$this->second->id, null, ['mode' => 'fill'] + self::FRAME, null], $this->saved());
+    }
+
+    public function test_returning_to_the_first_photo_keeps_a_separate_phone_choice(): void
+    {
+        $this->everything();
+
+        $this->choose(['photo' => '']);
+
+        $this->assertEquals([null, $this->second->id, ['mode' => 'fill'] + self::FRAME, null], $this->saved());
     }
 
     public function test_empty_fields_reset_the_phone_photo_and_the_frames_and_keep_the_cover(): void

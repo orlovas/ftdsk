@@ -26,25 +26,26 @@ final class CoverFrame
     {
         $share = ['numeric', 'between:0,1'];
         $zoom = ['numeric', 'between:1,'.(float) config('ftdsk.cover.max_zoom')];
-        $filled = 'required_if:phone_frame.mode,'.self::PHONE_FILL;
+        // „Visa nuotrauka“ skaičių neturi: atsiųsti (ir tušti) neįrašomi; „fill“ jų reikalauja.
+        $filled = ['exclude_if:phone_frame.mode,'.self::PHONE_WHOLE, 'required_if:phone_frame.mode,'.self::PHONE_FILL];
 
         return [
             'phone_photo' => ['nullable', 'string', 'ulid'],
-            'desktop_frame' => ['nullable', 'array:x,y,zoom'],
-            'desktop_frame.x' => ['required_with:desktop_frame', ...$share],
-            'desktop_frame.y' => ['required_with:desktop_frame', ...$share],
-            'desktop_frame.zoom' => ['required_with:desktop_frame', ...$zoom],
-            'phone_frame' => ['nullable', 'array:mode,x,y,zoom'],
-            'phone_frame.mode' => ['required_with:phone_frame', 'in:'.self::PHONE_WHOLE.','.self::PHONE_FILL],
-            'phone_frame.x' => [$filled, ...$share],
-            'phone_frame.y' => [$filled, ...$share],
-            'phone_frame.zoom' => [$filled, ...$zoom],
+            'desktop_frame' => ['nullable', 'array:x,y,zoom', 'required_array_keys:x,y,zoom'],
+            'desktop_frame.x' => $share,
+            'desktop_frame.y' => $share,
+            'desktop_frame.zoom' => $zoom,
+            'phone_frame' => ['nullable', 'array:mode,x,y,zoom', 'required_array_keys:mode'],
+            'phone_frame.mode' => ['in:'.self::PHONE_WHOLE.','.self::PHONE_FILL],
+            'phone_frame.x' => [...$filled, ...$share],
+            'phone_frame.y' => [...$filled, ...$share],
+            'phone_frame.zoom' => [...$filled, ...$zoom],
         ];
     }
 
     /**
-     * Ką įrašyti į albumą: pasirinkta nuotrauka $photo ir tai, ką forma dar atsiuntė. Neatsiųstas laukas lieka,
-     * nebent jo nuotrauka pasikeitė.
+     * Ką įrašyti į albumą: pasirinkta nuotrauka $photo ir tai, ką forma dar atsiuntė. Neatsiųstas kadras lieka,
+     * kol jo vietoje (kompiuteryje ar telefone) rodoma ta pati nuotrauka.
      *
      * @param  array<string, mixed>  $input  patikrinta pagal rules()
      * @return array<string, mixed>
@@ -54,17 +55,17 @@ final class CoverFrame
         $phonePhoto = array_key_exists('phone_photo', $input) ? $input['phone_photo'] : $album->cover_phone_photo_id;
         // Ta pati nuotrauka telefonui kaip ir kompiuteriui – ne atskiras pasirinkimas.
         $phonePhoto = $phonePhoto === $photo ? null : $phonePhoto;
-        $changed = $photo !== $album->cover_photo_id;
+        $sameOnPhone = ($phonePhoto ?? $photo) === ($album->cover_phone_photo_id ?? $album->cover_photo_id);
 
         $desktop = match (true) {
             array_key_exists('desktop_frame', $input) => self::rounded($input['desktop_frame']),
-            $changed => null,
+            $photo !== $album->cover_photo_id => null,
             default => $album->cover_desktop_frame,
         };
         $phone = match (true) {
             array_key_exists('phone_frame', $input) => self::phone($input['phone_frame']),
-            $phonePhoto !== $album->cover_phone_photo_id, $changed && $phonePhoto === null => null,
-            default => $album->cover_phone_frame,
+            $sameOnPhone => $album->cover_phone_frame,
+            default => null,
         };
 
         return [
