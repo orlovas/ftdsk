@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\AlbumScreen;
 use App\Storage\PreviewStore;
 use App\Support\PhotoOrder;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +50,7 @@ class AlbumCoverController extends Controller
     /**
      * „photo“ – nuotraukos ULID arba tuščia reikšmė („grąžinti pirmąją“).
      */
-    public function update(Request $request, Album $album): RedirectResponse
+    public function update(Request $request, Album $album, AlbumScreen $screen): RedirectResponse|JsonResponse
     {
         $invalid = __('ftdsk.cover.invalid');
         $photo = $request->validate(
@@ -69,6 +71,9 @@ class AlbumCoverController extends Controller
             Album::query()->whereKey($album->id)->update(['cover_photo_id' => $photo]);
         });
 
-        return redirect()->route('app.albums.cover', ['album' => $album->id])->with('cover_saved', true);
+        // Albumo ekranas (JSON) perkelia „Viršelis“ ženklą ir miniatiūrą nustatymuose.
+        return $request->wantsJson()
+            ? response()->json(['cover' => $screen->cover($album->refresh())])
+            : redirect()->route('app.albums.cover', ['album' => $album->id])->with('cover_saved', true);
     }
 }

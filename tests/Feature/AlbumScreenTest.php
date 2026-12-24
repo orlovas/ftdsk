@@ -372,10 +372,14 @@ class AlbumScreenTest extends TestCase
             'data-album-files', 'data-album-size', 'data-album-toggle',
             'data-album-notice data-idle', 'data-album-said',
             '<script src="'.asset('js/album-select.js'), 'data-album-grid', 'data-corner="38"', 'data-album-selection', 'data-album-count', 'data-album-clear',
-            'data-album-delete', 'data-album-action', 'data-album-number="total"', 'data-album-cover', 'data-restore-url=', 'data-undo="10"',
+            'data-album-delete', 'data-album-action', 'data-album-move="start"', 'data-album-move="end"', 'data-album-cover-set',
+            '<script src="'.asset('js/album-viewer.js'), 'data-album-viewer', 'data-view=', 'data-move-url=', 'data-order-url=', 'data-cover-url=', 'data-album-number="total"', 'data-album-cover', 'data-restore-url=', 'data-undo="10"',
         ] as $hook) {
             $this->assertStringContainsString($hook, $html, $hook);
         }
+        // Tvarkos pasirinkimas – tik visose nuotraukose: svečio atrankoje jo nėra.
+        $this->assertStringNotContainsString('data-album-mode', $html);
+        $this->screen()->assertSee('data-album-mode', false);
 
         // Be adreso nėra ko kopijuoti.
         $this->account->forceFill(['slug' => null])->save();

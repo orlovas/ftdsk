@@ -68,6 +68,7 @@ final class AlbumScreen
             'rawUrl' => RawLink::of($album, $album->account),
             'rawCount' => $album->rawFiles()->downloadable()->count(),
             'status' => $this->status($album, $share['state']),
+            'orderModes' => PhotoOrder::MODES,
             'blocked' => BlockedText::owner($album),
             'guestUrl' => $enters ? $share['url'] : null,
             // Kopijuoti adresą galima ir tada, kai svečias dar neįeis (kaip įkėlimo ekrane), bet ne užblokavus ir ne tuščiame albume.
@@ -102,7 +103,7 @@ final class AlbumScreen
     /**
      * Ekrano skaičiai po veiksmo be perkrovimo (trynimas, atkūrimas): skaičiuoja serveris, naršyklė tik įrašo.
      *
-     * @return array{total: int, sections: array<string, int>, guests: array<string, array{names: string, count: int, deleted: int}>, cover: array{name: string, thumb: string}|null}
+     * @return array{total: int, sections: array<string, int>, guests: array<string, array{names: string, count: int, deleted: int}>, cover: array{id: string, name: string, thumb: string}|null}
      */
     public function numbers(Album $album): array
     {
@@ -116,13 +117,13 @@ final class AlbumScreen
         ];
     }
 
-    /** @return array{name: string, thumb: string}|null */
-    private function cover(Album $album): ?array
+    /** @return array{id: string, name: string, thumb: string}|null */
+    public function cover(Album $album): ?array
     {
         $photo = Album::coversOf(new EloquentCollection([$album]))->get($album->id);
 
         return $photo === null ? null
-            : ['name' => basename($photo->original_name), 'thumb' => $this->previews->url($photo->variantKey('thumb'))];
+            : ['id' => $photo->id, 'name' => basename($photo->original_name), 'thumb' => $this->previews->url($photo->variantKey('thumb'))];
     }
 
     /** Galerijos būsena žodžiais, po jos – kiek nuotraukų dar ruošiama ir kiek neapdorota. */
@@ -147,7 +148,7 @@ final class AlbumScreen
     /**
      * Ta pati tvarka kaip galerijoje: pasirinktas rikiavimas, tada skyriai (D-367).
      *
-     * @return Collection<int, array{id: string, name: string, section: string, thumb: string, width: int, height: int, style: string, hearts: int}>
+     * @return Collection<int, array{id: string, name: string, section: string, thumb: string, view: string, width: int, height: int, style: string, hearts: int}>
      */
     private function tiles(Album $album): Collection
     {
@@ -160,6 +161,7 @@ final class AlbumScreen
             'name' => basename($photo->original_name),
             'section' => Sections::of($photo->original_name),
             'thumb' => $this->previews->url($photo->variantKey('thumb')),
+            'view' => $this->previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
             'height' => (int) $photo->height,
             'style' => $photo->tileStyle(),

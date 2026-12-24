@@ -388,6 +388,9 @@ return [
             'selected' => 'Selected: :count',
             'delete' => 'Delete',
             'clear' => 'Clear selection',
+            'order' => 'Order',
+            'cover_changed' => 'Cover changed.',
+            'viewer' => 'Photo viewer',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [
