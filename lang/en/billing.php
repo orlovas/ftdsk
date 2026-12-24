@@ -62,7 +62,7 @@ return [
         'renewal' => [
             'subject' => 'ftdsk+ will soon renew for a year',
             'lead' => 'Your ftdsk+ will renew for a year on :date.',
-            'how' => 'When it renews, the yearly price will be charged to your card. If you do not want to renew, cancel in your account, in the ftdsk+ section, "Cancel ftdsk+": until :date everything will work as usual.',
+            'how' => 'When it renews, :amount will be charged to your card. If you do not want to renew, cancel in your account, in the ftdsk+ section, "Cancel ftdsk+": until :date everything will work as usual.',
         ],
     ],
     'sub' => [

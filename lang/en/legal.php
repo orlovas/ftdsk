@@ -411,7 +411,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '12.3',
-                        'text' => 'When purchasing as a company or for individual activity, clauses 12.1 and 12.2 do not apply.',
+                        'text' => 'When buying as a company or a self-employed person, clauses 12.1 and 12.2 do not apply.',
                     ],
                     [
                         'type' => 'item',

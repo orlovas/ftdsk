@@ -6,6 +6,8 @@ use App\Enums\Plan;
 use App\Mail\BillingNotice;
 use App\Models\Account;
 use App\Services\Billing\Renewal;
+use App\Support\Euro;
+use App\Support\Locales;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Mail;
 /**
  * Laiškas apie mokėjimą (D-292, D-485): payment_failed – pirmas nesėkmingas pratęsimas, renewal – priminimas prieš metinį
  * pratęsimą. Kaip SendPlanNotice: eilėje – tik paskyros id ir rūšis, adresas ir data skaitomi užduotyje. Jei tuo metu
- * paskyra nebe Plus, tarifas pasibaigęs, adreso nėra ar (renewal) pratęsimas jau atšauktas – laiško nėra.
+ * paskyra nebe Plus, tarifas pasibaigęs, adreso nėra ar (renewal) metinis pratęsimas atšauktas arba keičiamas mėnesiniu – laiško nėra.
  */
 final class SendBillingNotice implements ShouldQueue
 {
@@ -42,7 +44,19 @@ final class SendBillingNotice implements ShouldQueue
             return;
         }
 
+        $amount = '';
+
+        if ($this->kind === 'renewal') {
+            $cents = $renewal->yearlyAmountCents($account);
+
+            if ($cents === null) {
+                return;
+            }
+
+            $amount = Euro::format($cents, $account->preferredLocale() ?? Locales::default());
+        }
+
         // UTC data (D-486): tarifas baigiasi UTC dienos pabaigoje, kaip ir kituose laiškuose.
-        Mail::to($account)->send(new BillingNotice($this->kind, $account->plan_until->copy()->utc()->format('Y-m-d')));
+        Mail::to($account)->send(new BillingNotice($this->kind, $account->plan_until->copy()->utc()->format('Y-m-d'), $amount));
     }
 }

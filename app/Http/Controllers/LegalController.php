@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\DeviceCookie;
+use App\Support\Locales;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Lang;
 
 /**
@@ -15,24 +18,24 @@ use Illuminate\Support\Facades\Lang;
  */
 final class LegalController extends Controller
 {
-    public function terms(): View
+    public function terms(Request $request): View
     {
-        return $this->document('tos');
+        return $this->document($request, 'tos');
     }
 
-    public function dpa(): View
+    public function dpa(Request $request): View
     {
-        return $this->document('dpa');
+        return $this->document($request, 'dpa');
     }
 
-    public function privacy(): View
+    public function privacy(Request $request): View
     {
-        return $this->document('privacy');
+        return $this->document($request, 'privacy');
     }
 
-    public function subprocessors(): View
+    public function subprocessors(Request $request): View
     {
-        return $this->document('subprocessors');
+        return $this->document($request, 'subprocessors');
     }
 
     /**
@@ -58,8 +61,16 @@ final class LegalController extends Controller
         return str_starts_with((string) config('ftdsk.billing.terms_version'), 'draft');
     }
 
-    private function document(string $document): View
+    private function document(Request $request, string $document): View
     {
+        $device = DeviceCookie::device($request);
+
+        // Prisijungęs fotografas sutinka su sąlygomis kabineto kalba, todėl ir skaito jas ta pačia, o ne naršyklės. Ankstesnę
+        // kalbą po atsakymo grąžina SetLocale, kurio viduje šis valdiklis veikia.
+        if ($device !== null) {
+            Locales::activate(Locales::ofAccount($device->account) ?? Locales::default());
+        }
+
         // Tekstai ir šablonas ateina kartu (PR legal-pages); trūkstant bet kurio – 404, ne 500.
         abort_unless(Lang::has('legal.'.$document) && view()->exists('legal.'.$document), 404);
 

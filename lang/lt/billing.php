@@ -104,8 +104,8 @@ return [
             'subject' => 'ftdsk+ netrukus pratęsiamas metams',
             // RU: «Твой ftdsk+ будет продлён на год :date.»
             'lead' => 'Tavo ftdsk+ bus pratęstas metams :date.',
-            // RU: «При продлении с карты спишется годовая цена. Если продлевать не хочешь, отмени в кабинете, раздел ftdsk+, «Atšaukti ftdsk+»: до :date всё работает как обычно.»
-            'how' => 'Pratęsiant nuo kortelės bus nuskaičiuota metinė kaina. Jei pratęsti nenori, atšauk kabinete, skiltyje ftdsk+, „Atšaukti ftdsk+“: iki :date viskas veiks kaip įprastai.',
+            // RU: «При продлении с карты спишется :amount. Если продлевать не хочешь, отмени в кабинете, раздел ftdsk+, «Atšaukti ftdsk+»: до :date всё работает как обычно.»
+            'how' => 'Pratęsiant nuo kortelės bus nuskaičiuota :amount. Jei pratęsti nenori, atšauk kabinete, skiltyje ftdsk+, „Atšaukti ftdsk+“: iki :date viskas veiks kaip įprastai.',
         ],
     ],
     // Prenumeratos kabinetas (billing-cabinet). Tekstai – juodraštis (Q-055).

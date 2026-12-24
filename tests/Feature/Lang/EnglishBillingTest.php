@@ -150,6 +150,61 @@ class EnglishBillingTest extends TestCase
         Mail::assertSent(BillingNotice::class, fn (BillingNotice $mail): bool => $mail->locale === 'en');
     }
 
+    public function test_a_signed_in_photographer_reads_the_terms_in_the_language_of_the_account(): void
+    {
+        $paths = ['/salygos', '/salygos/duomenu-tvarkymas', '/privatumas', '/subtvarkytojai'];
+
+        foreach ($paths as $path) {
+            $this->asDevice($this->device)->withHeader('Accept-Language', 'lt')->get($path)->assertOk()->assertSee('<html lang="en"', false);
+        }
+
+        // Kalba nenurodyta – kaip kabinete, numatytoji, nors naršyklė angliška.
+        $this->account->forceFill(['locale' => null])->save();
+        foreach ($paths as $path) {
+            $this->asDevice($this->device)->withHeader('Accept-Language', 'en')->get($path)->assertOk()->assertSee('<html lang="lt"', false);
+        }
+
+        // Atjungtas įrenginys – svečias.
+        $this->asDevice('no-such-token')->withHeader('Accept-Language', 'en')->get('/salygos')->assertOk()->assertSee('<html lang="en"', false);
+        $this->assertSame('lt', app()->getLocale());
+    }
+
+    public function test_the_yearly_reminder_names_the_amount_in_the_language_of_the_account(): void
+    {
+        $this->subscribe();
+        $this->account->forceFill(['subscription_interval' => 'year'])->save();
+
+        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, null, null, 15900);
+        $this->assertRenewalSays('€159 will be charged to your card');
+
+        $this->gateway->details['sub_1'] = new SubscriptionDetails;
+        $this->assertRenewalSays('€199 will be charged to your card');
+
+        $this->gateway->fails = true;
+        $this->assertRenewalSays('€199 will be charged to your card');
+        $this->gateway->fails = false;
+
+        $this->account->forceFill(['locale' => null])->save();
+        $this->assertRenewalSays("199\u{a0}€");
+
+        // Suplanuotas perėjimas prie mėnesio: metinio nuskaitymo nebus, tad ir priminimo apie jį.
+        $this->gateway->details['sub_1'] = new SubscriptionDetails(null, null, 'price_m', Carbon::parse('2027-05-12', 'UTC')->getTimestamp());
+        Mail::fake();
+        (new SendBillingNotice((string) $this->account->id, 'renewal'))->handle(app(Renewal::class));
+        Mail::assertNothingSent();
+    }
+
+    private function assertRenewalSays(string $text): void
+    {
+        Mail::fake();
+        (new SendBillingNotice((string) $this->account->id, 'renewal'))->handle(app(Renewal::class));
+        Mail::assertSent(BillingNotice::class, function (BillingNotice $mail) use ($text): bool {
+            $mail->assertSeeInText($text);
+
+            return true;
+        });
+    }
+
     public function test_the_english_terms_name_the_buttons_exactly_as_the_account_does(): void
     {
         foreach (['lt', 'en'] as $locale) {
