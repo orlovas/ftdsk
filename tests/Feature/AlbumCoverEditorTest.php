@@ -109,6 +109,22 @@ class AlbumCoverEditorTest extends TestCase
         $this->assertNull($album->cover_desktop_frame);
     }
 
+    public function test_a_choice_hidden_in_the_trash_survives_a_save_that_does_not_touch_it(): void
+    {
+        $frame = ['mode' => 'fill', 'x' => 0.2, 'y' => 0.25, 'zoom' => 1.5];
+        $this->screen(['cover_photo_id' => $this->wide->id, 'cover_phone_photo_id' => $this->tall->id, 'cover_phone_frame' => $frame]);
+        $this->transitions->delete($this->album, [$this->tall->id]);
+
+        // Redaktorius siunčia tik tai, kas jame keista: čia – kompiuterio kadrą.
+        $this->asDevice($this->ownerDevice)
+            ->post(route('app.albums.cover.update', ['album' => $this->album->id]), ['photo' => $this->wide->id, 'desktop_frame' => ['x' => 0.1, 'y' => 0.9, 'zoom' => 2]])
+            ->assertSessionHasNoErrors();
+
+        $album = Album::query()->findOrFail($this->album->id);
+        $this->assertSame($this->tall->id, $album->cover_phone_photo_id);
+        $this->assertEquals($frame, $album->cover_phone_frame);
+    }
+
     public function test_a_rejected_frame_is_explained_on_the_screen(): void
     {
         $this->asDevice($this->ownerDevice)->from(route('app.albums.cover', ['album' => $this->album->id]))

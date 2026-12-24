@@ -20,6 +20,7 @@
                             <p class="cover-editor__title display-font">{{ $album->title }}</p>
                             <p class="cover-editor__facts">{{ $album->shot_on === null ? '' : $album->shot_on->format('Y-m-d').' · ' }}{{ trans_choice('ftdsk.gallery.count', $tiles->count(), ['count' => \Illuminate\Support\Number::format($tiles->count())]) }}</p>
                         </div>
+                        <span class="cover-editor__down" aria-hidden="true">{{ __('ftdsk.gallery.to_photos') }}</span>
                     @endif
                 </div>
             </div>
