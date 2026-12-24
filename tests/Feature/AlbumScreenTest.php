@@ -161,6 +161,24 @@ class AlbumScreenTest extends TestCase
             ->assertSee('--album-row-phone: '.config('ftdsk.album_screen.row_phone').'px', false);
     }
 
+    public function test_the_screen_carries_what_the_phone_uses(): void
+    {
+        $this->ready('a.jpg');
+
+        $this->screen()->assertOk()
+            ->assertSee('viewport-fit=cover', false)
+            ->assertSee('data-album-send', false)
+            ->assertSee('data-album-mark', false)
+            ->assertSee('data-album-sheet-open', false)
+            ->assertSee('data-album-sheet ', false)
+            ->assertSee('data-album-copy="album-url"', false)
+            ->assertSee('data-album-copy="album-message"', false)
+            ->assertSee(__('ftdsk.albums.screen.copy_client_text'));
+
+        // Kitų puslapių žyma nepasikeitė.
+        $this->get(route('app.albums'))->assertOk()->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1">', false);
+    }
+
     public function test_guests_are_listed_with_their_counts_and_hearts_are_on_the_photos(): void
     {
         $this->freezeTime();

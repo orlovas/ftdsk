@@ -28,7 +28,7 @@ final class SubscriptionManager
 {
     public const array CANCELLABLE = ['trialing', 'active', 'past_due', 'unpaid'];
 
-    public function __construct(private readonly PaymentGateway $gateway, private readonly CheckoutPlanner $planner) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly CheckoutPlanner $planner, private readonly Renewal $renewal) {}
 
     /**
      * @throws SubscriptionActionNotAvailable
@@ -84,6 +84,8 @@ final class SubscriptionManager
             $locked->subscription_cancel_at = null;
             $locked->save();
         });
+
+        $this->renewal->remindIfLate($account->refresh());
     }
 
     /**
@@ -139,6 +141,7 @@ final class SubscriptionManager
     public function revertIntervalChange(Account $account): void
     {
         $this->gateway->revertIntervalChange($this->liveId($account));
+        $this->renewal->remindIfLate($account);
     }
 
     private function lock(Account $account): Account
