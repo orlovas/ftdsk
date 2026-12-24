@@ -376,6 +376,10 @@ return [
             'order' => 'Order',
             'cover_changed' => 'Cover changed.',
             'viewer' => 'Photo viewer',
+            'send' => 'Send to client',
+            'mark' => 'Select',
+            'done' => 'Done',
+            'copy_client_text' => 'Copy text for client',
         ],
         // F3: trash (D-358). Draft (Q-055); no plural forms.
         'trash' => [
