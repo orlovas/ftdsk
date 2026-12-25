@@ -276,7 +276,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '7.6',
-                        'text' => 'Deleted photos, RAW files and galleries are kept in the trash for 14 days, where you can restore them; after that they are permanently deleted, and disappear from all copies, including backups, no later than 60 days after deletion.',
+                        'text' => 'Deleted photos, RAW files and galleries are kept in the trash for 14 days, where you can restore them; after that they are permanently deleted, and disappear from all copies, including backups, no later than 60 days after deletion. If you restore RAW files from the trash after ftdsk+ ends, their deletion under clause 7.2 is postponed when needed until 14 days after the restoration, but by no more than 28 days in total. When less than 24 hours remain until the latest possible deletion date, RAW files can no longer be restored.',
                     ],
                     [
                         'type' => 'item',
@@ -499,13 +499,13 @@ return [
                         'headers' => ['Data', 'Purpose', 'Legal basis', 'How long we keep it'],
                         'rows' => [
                             ['Email, address ftd.sk/name and name.ftd.sk, profile (name, website, Instagram, booking link)', 'account, email sign-in, gallery delivery', 'performance of a contract (GDPR Art. 6(1)(b))', 'while the account exists; after deletion – up to 60 days in backups'],
-                            ['Connected devices (browser details), sign-in time', 'security, device list in account', 'legitimate interest (point (f))', 'while the device is connected'],
+                            ['Connected devices (browser details), sign-in and last-use time', 'security, device list in account, identifying inactive accounts, registration and invitation status', 'legitimate interest (point (f))', 'browser details – while the device is connected; sign-in and use time – while the account exists'],
                             ['Action log: important actions in the account and administration with IP address and browser details', 'security, investigation of disputes and violations', 'legitimate interest (point (f))', 'while the account exists'],
                             ['Album and file names, sizes', 'operation of the service and support', 'performance of a contract', 'while the album exists'],
                             ['Buyer data: full name or company name, company and VAT codes, address, country, consents, Stripe customer ID', 'ftdsk+ sales, invoices', 'performance of a contract; legal obligation (point (c))', 'while the account exists; in invoices – 10 years, including after account deletion'],
                             ['Payment card details', 'payment', 'performance of a contract', 'we do not receive them: they are processed only by Stripe'],
                             ['Content reports (name, email, content)', 'fulfilling Digital Services Act obligations', 'legal obligation (point (c))', '3 years from the decision'],
-                            ['Unconfirmed registration', 'completing registration', 'entering into a contract', '7 days'],
+                            ['Unconfirmed registration', 'completing registration', 'entering into a contract', '7 days; if you request a new link – up to 30 days'],
                             ['Request to change account email', 'email change', 'performance of a contract', '30 days'],
                             ['Emails to us', 'replying', 'legitimate interest', 'as long as needed to reply, no longer than 2 years'],
                             ['Website visitors\' IP addresses in server logs', 'security, blocking attacks', 'legitimate interest', '30 days'],

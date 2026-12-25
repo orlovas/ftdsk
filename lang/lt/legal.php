@@ -276,7 +276,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '7.6',
-                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo.',
+                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Jei pasibaigus ftdsk+ atkuriate RAW failus iš šiukšlinės, jų ištrynimas pagal 7.2 punktą prireikus atidedamas iki 14 dienų nuo atkūrimo, bet iš viso ne daugiau kaip 28 dienomis. Kai iki vėliausios galimos ištrynimo datos lieka mažiau nei 24 valandos, RAW failų atkurti nebegalima.',
                     ],
                     [
                         'type' => 'item',
@@ -505,10 +505,10 @@ return [
                                 'kol yra paskyra; po ištrynimo – iki 60 dienų atsarginėse kopijose',
                             ],
                             [
-                                'Prijungti įrenginiai (naršyklės duomenys), prisijungimo laikas',
-                                'saugumas, įrenginių sąrašas paskyroje',
+                                'Prijungti įrenginiai (naršyklės duomenys), prisijungimo ir paskutinio naudojimo laikas',
+                                'saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų, registracijos ir pakvietimo būsenos nustatymas',
                                 'teisėtas interesas (f p.)',
-                                'kol įrenginys prijungtas',
+                                'naršyklės duomenis – kol įrenginys prijungtas; prisijungimo ir naudojimo laiką – kol yra paskyra',
                             ],
                             [
                                 'Veiksmų žurnalas: svarbūs veiksmai paskyroje ir administravime su IP adresu ir naršyklės duomenimis',
@@ -535,7 +535,7 @@ return [
                                 'teisinė prievolė (c p.)',
                                 '3 metus nuo sprendimo',
                             ],
-                            ['Nepatvirtinta registracija', 'registracijos užbaigimas', 'sutarties sudarymas', '7 dienas'],
+                            ['Nepatvirtinta registracija', 'registracijos užbaigimas', 'sutarties sudarymas', '7 dienas; jei prašote naujos nuorodos – iki 30 dienų'],
                             ['Prašymas pakeisti paskyros el. paštą', 'el. pašto keitimas', 'sutarties vykdymas', '30 dienų'],
                             [
                                 'Laiškai mums',
