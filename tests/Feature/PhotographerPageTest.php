@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AccessMode;
 use App\Http\GuestLocale;
+use App\Support\Locales;
 use App\Support\Subdomains;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -117,7 +118,7 @@ class PhotographerPageTest extends TestCase
         $this->get('http://admin.localhost/')->assertNotFound();
     }
 
-    public function test_the_page_shows_no_albums_no_counts_no_dates_and_no_email(): void
+    public function test_the_page_shows_no_albums_no_dates_and_no_email(): void
     {
         $this->fill();
         $this->ready('a.jpg');
@@ -132,7 +133,9 @@ class PhotographerPageTest extends TestCase
         foreach ([$open, $locked, $closed] as $album) {
             $response->assertDontSee($album->title)->assertDontSee($album->slug)->assertDontSee($album->id);
         }
-        $response->assertDontSee('jonas@example.com')->assertDontSee(now()->format('Y-m-d'));
+        $response->assertDontSee('jonas@example.com');
+        // Data tokia, kokią rodo galerija (ir kompiuterinė forma, jei kas įrašytų atributu).
+        $response->assertDontSee(now()->locale('lt')->isoFormat(Locales::dateFormat('lt')))->assertDontSee(now()->format('Y-m-d'));
     }
 
     public function test_only_the_account_is_looked_up(): void
