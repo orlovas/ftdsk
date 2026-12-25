@@ -72,6 +72,8 @@
         el.status.hidden = !message;
         el.reload.hidden = !showReload;
         el.bar.hidden = !message && !showReload;
+        // Tinklelyje juosta su pranešimu kyla į apačią ir be žymų (ftdsk.css).
+        if (el.panel) document.documentElement.classList.toggle('has-picks-note', !el.bar.hidden);
     }
 
     function showDialogError(message) {
@@ -565,7 +567,8 @@
 
     // Juostos aukštis kinta (pranešimas, siauras ekranas, telefono brūkšnio zona): tiek vietos paliekama puslapio apačioje.
     if (el.panel && window.ResizeObserver) new window.ResizeObserver(function () {
-        if (document.documentElement.classList.contains('has-picks')) document.documentElement.style.setProperty('--picks-height', el.panel.offsetHeight + 'px');
+        var root = document.documentElement.classList;
+        if (root.contains('has-picks') || root.contains('has-picks-note')) document.documentElement.style.setProperty('--picks-height', el.panel.offsetHeight + 'px');
     }).observe(el.panel, { box: 'border-box' });
 
     var tracksState = config.page === 'grid' || config.page === 'photo';
