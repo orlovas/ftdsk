@@ -44,14 +44,12 @@ class SweepUploads extends Command
                         report($e);
                         $counts['unavailable']++;
 
-                        if ($this->storeIsSilent()) {
+                        if ($giveUpAt->isPast()) {
                             return false;
                         }
 
                         continue;
                     }
-
-                    $this->silent = 0;
 
                     if ($status === PhotoStatus::Processing || $status === PhotoStatus::Failed) {
                         $counts[$status->value]++;
@@ -68,7 +66,7 @@ class SweepUploads extends Command
             $counts['unavailable'],
         ));
 
-        $rawUnavailable = $this->sweepRaw($rawTransitions);
+        $rawUnavailable = $this->sweepRaw($rawTransitions, $giveUpAt);
 
         return $counts['unavailable'] + $rawUnavailable === 0 ? self::SUCCESS : self::FAILURE;
     }
@@ -78,24 +76,20 @@ class SweepUploads extends Command
      *
      * @return int kiek nepavyko patikrinti dėl saugyklos
      */
-    private function sweepRaw(RawTransitions $transitions): int
+    private function sweepRaw(RawTransitions $transitions, Carbon $giveUpAt): int
     {
         $unavailable = 0;
         $giveUpBefore = Carbon::now()->subHours((int) config('ftdsk.raw.abandon_after_hours'));
 
-        $uploading = RawFile::query()
+        RawFile::query()
             ->whereNull('uploaded_at')
             ->whereNull('deleted_at')
             ->where('upload_expires_at', '<=', Carbon::now())
-            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
-
-        // Nuotraukoms saugykla jau neatsakė: RAW jos nebeklausiama.
-        if ($this->silent < (int) config('ftdsk.upload.sweep_gives_up_after')) {
-            $uploading->chunkById(200, function ($files) use ($transitions, $giveUpBefore, &$unavailable): bool {
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'))
+            ->chunkById(200, function ($files) use ($transitions, $giveUpBefore, $giveUpAt, &$unavailable): bool {
                 foreach ($files as $raw) {
                     try {
                         $raw = $transitions->confirmUpload($raw);
-                        $this->silent = 0;
 
                         if ($raw->uploaded_at === null && $raw->upload_expires_at->lessThan($giveUpBefore)) {
                             $transitions->abandon($raw, $giveUpBefore);
@@ -104,7 +98,7 @@ class SweepUploads extends Command
                         report($e);
                         $unavailable++;
 
-                        if ($this->storeIsSilent()) {
+                        if ($giveUpAt->isPast()) {
                             return false;
                         }
                     }
@@ -112,7 +106,6 @@ class SweepUploads extends Command
 
                 return true;
             });
-        }
 
         // Valandą duodama eilei pačiai: tūkstančiai ką tik įkeltų failų tikrinami ne iš karto.
         foreach (RawFile::query()->whereNotNull('uploaded_at')->whereNull('deleted_at')->whereNull('sha256')
@@ -121,10 +114,5 @@ class SweepUploads extends Command
         }
 
         return $unavailable;
-    }
-
-    private function storeIsSilent(): bool
-    {
-        return ++$this->silent >= (int) config('ftdsk.upload.sweep_gives_up_after');
     }
 }
