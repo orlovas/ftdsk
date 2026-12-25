@@ -59,7 +59,7 @@ final class AlbumScreen
             'undoSeconds' => (int) config('ftdsk.album_screen.undo_seconds'),
             'rowMax' => (int) config('ftdsk.album_screen.row_max'),
             'noticeSeconds' => (int) config('ftdsk.album_screen.notice_seconds'),
-            'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
+            'date' => $this->date($album),
             'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
             'clientText' => $enters ? $share['message'] : null,
             'needsEmail' => $share['needs_email'],
@@ -101,6 +101,16 @@ final class AlbumScreen
     }
 
     /**
+     * Eilutė po pavadinimu nustatymų puslapiuose (layouts/album-form) – ta pati kaip ekrane.
+     *
+     * @return array{date: string|null, status: string}
+     */
+    public function head(Album $album): array
+    {
+        return ['date' => $this->date($album), 'status' => $this->status($album, $this->shares->of($album)['state'])];
+    }
+
+    /**
      * Ekrano skaičiai po veiksmo be perkrovimo (trynimas, atkūrimas): skaičiuoja serveris, naršyklė tik įrašo.
      *
      * @return array{total: int, sections: array<string, int>, guests: array<string, array{names: string, count: int, deleted: int}>, cover: array{id: string, name: string, thumb: string}|null}
@@ -124,6 +134,11 @@ final class AlbumScreen
 
         return $photo === null ? null
             : ['id' => $photo->id, 'name' => basename($photo->original_name), 'thumb' => $this->previews->url($photo->variantKey('thumb'))];
+    }
+
+    private function date(Album $album): ?string
+    {
+        return ($album->shot_on ?? $album->created_at)?->format('Y-m-d');
     }
 
     /** Galerijos būsena žodžiais, po jos – kiek nuotraukų dar ruošiama ir kiek neapdorota. */

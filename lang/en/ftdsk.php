@@ -402,6 +402,10 @@ return [
             'empty' => 'Ready photos will appear here.',
         ],
         // Album screen. Draft (Q-055).
+        'nav' => [
+            'access' => 'Access and PIN',
+            'trash' => 'Deleted photos',
+        ],
         'screen' => [
             'back' => '← Albums',
             'open_guest' => 'Open as a guest',

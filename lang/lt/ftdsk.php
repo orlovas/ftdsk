@@ -234,6 +234,10 @@ return [
             'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
         ],
         // Albumo ekranas. Juodraštis (Q-055).
+        'nav' => [
+            'access' => 'Prieiga ir PIN', // RU: Доступ и PIN
+            'trash' => 'Ištrintos nuotraukos', // RU: Удалённые фото
+        ],
         'screen' => [
             'back' => '← Albumai', // RU: ← Альбомы
             'open_guest' => 'Atidaryti kaip svečias', // RU: Открыть как гость
