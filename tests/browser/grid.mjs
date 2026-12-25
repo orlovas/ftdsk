@@ -24,6 +24,7 @@ import { albumChecks } from './album.mjs';
 import { menuChecks } from './menu.mjs';
 import { selectionChecks } from './selection.mjs';
 import { selectionZipChecks } from './selection-zip.mjs';
+import { formFieldChecks } from './form-fields.mjs';
 
 const css = fs.readFileSync(process.env.CSS || new URL('../../public/css/ftdsk.css', import.meta.url), 'utf8');
 
@@ -136,6 +137,7 @@ failed += await albumChecks(browser);
 failed += await menuChecks(browser);
 failed += await selectionChecks(browser);
 failed += await selectionZipChecks(browser);
+failed += await formFieldChecks(browser);
 
 await browser.close();
 process.exit(failed === 0 ? 0 : 1);

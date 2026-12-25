@@ -918,6 +918,11 @@ a {
     margin: 0;
 }
 
+/* Laukai čia – tiesiog puslapio stulpelio vaikai: .field flex-basis taptų aukščiu. */
+.form-contents > .field {
+    flex: none;
+}
+
 .page--narrow > .link,
 .page--upload > .link,
 .page--cover > .link {
