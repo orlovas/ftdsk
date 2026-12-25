@@ -18,7 +18,7 @@ class AlbumFormPagesTest extends TestCase
     use RefreshDatabase;
 
     /** Puslapiai, kurie jau perkelti į bendrą išdėstymą. */
-    private const array PAGES = ['cover', 'details', 'delete'];
+    private const array PAGES = ['access', 'guests', 'cover', 'details', 'delete'];
 
     private const array ALL = ['access', 'guests', 'cover', 'order', 'details', 'raw', 'trash', 'delete'];
 
@@ -63,6 +63,17 @@ class AlbumFormPagesTest extends TestCase
 
         $this->album->forceFill(['blocked_at' => now()])->save();
         $this->screen('details')->assertSeeText('2026-09-12 · '.__('ftdsk.blocked.label').'.')->assertDontSeeText($line);
+    }
+
+    /** Kitaip atmetus slaptažodį atrodytų, kad galerija jau uždaryta. */
+    public function test_after_a_refused_access_mode_the_saved_one_is_visible(): void
+    {
+        $saved = __('ftdsk.access.current', ['mode' => $this->album->refresh()->access_mode?->label()]);
+        $this->screen('access')->assertSee('<p class="visually-hidden">'.$saved, false);
+
+        $this->asDevice($this->ownerDevice)->from($this->address('access'))->followingRedirects()
+            ->post(route('app.albums.access.update', ['album' => $this->album->id]), ['mode' => 'password', 'password' => ''])
+            ->assertSee(__('ftdsk.access.password'))->assertSee('<p class="">'.$saved, false);
     }
 
     public function test_raw_is_offered_only_to_those_who_can_open_it(): void

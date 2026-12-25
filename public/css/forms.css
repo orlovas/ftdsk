@@ -61,6 +61,67 @@
     font-weight: 400;
 }
 
+/* Eilutės kaip albumo ekrano nustatymuose: plona linija ir viršuje, žemesnės nei kitur. */
+.page--form .rows {
+    border-top-color: var(--color-line);
+}
+
+.form__heading ~ .rows,
+.form__heading ~ form .rows,
+.form__heading + .stack > .choices .rows {
+    margin-top: calc(-1 * var(--space-3));
+    border-top: 0;
+}
+
+.page--form .rows__item {
+    min-height: calc(var(--touch-min) + 2 * var(--space-2));
+    padding: var(--space-2) 0;
+    gap: 0 var(--space-4);
+}
+
+/* Paaiškinimas – iškart po režimo pavadinimu, kurio eilutė lieka paspaudžiamo aukščio. */
+.page--form .choice__hint {
+    margin-top: calc(-1 * var(--space-2));
+}
+
+/* Į dvi eilutes lūžęs pavadinimas neužlipa ant paaiškinimo. */
+.page--form .choice__label {
+    padding-block: var(--space-2);
+}
+
+.form__actions {
+    gap: 0 var(--space-4);
+}
+
+/* Svečias: adresas kairėje, kiek pažymėjo – dešinėje, po jais veiksmai. */
+.form__guest {
+    align-items: flex-start;
+}
+
+.form__guest-email {
+    flex: 1 1 var(--form-guest);
+}
+
+.form__guest-more {
+    flex-basis: 100%;
+    align-items: flex-start;
+}
+
+.form__guest-more p {
+    margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.form__guest-more details[open] {
+    flex-basis: 100%;
+}
+
+@media (min-width: 744px) {
+    .form__guest-state {
+        text-align: right;
+    }
+}
+
 @media (min-width: 1000px) {
     .form__back {
         order: 1;

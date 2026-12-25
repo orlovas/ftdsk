@@ -4,7 +4,6 @@
 return [
     'link' => 'Svečiai ir atrankos',
     'title' => 'Svečiai',
-    'back' => 'Atgal į galeriją',
     'saved' => 'Išsaugota.',
     'none' => 'Svečių dar nėra: jie atsiras, kai pažymės nuotrauką širdele.',
     'unverified' => 'adresas nepatvirtintas',
