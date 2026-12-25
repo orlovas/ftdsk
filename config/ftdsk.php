@@ -672,6 +672,8 @@ return [
         // D-354, Q-103: po ftdsk+ pabaigos RAW saugomi tiek dienų; laiškai – likus tiek dienų.
         'erase_after_days' => 90,
         'erase_notice_days' => [30, 7],
+        // Iš šiukšlinės RAW grąžinami tik jei iki ištrynimo pagal datą liko bent tiek valandų: tiek duodama atsisiųsti.
+        'restore_min_hours' => 24,
         // Automatinis RAW trynimas po ftdsk+ (D-354) turi savo jungiklį: įjungiamas tik kai /salygos apie jį pasako (Q-122).
         // Reikia ir FTDSK_TRASH_PURGE=true.
         'expiry_purge_enabled' => (bool) env('FTDSK_RAW_EXPIRY_PURGE', false),

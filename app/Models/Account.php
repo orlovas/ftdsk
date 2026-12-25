@@ -129,12 +129,12 @@ class Account extends Model implements HasLocalePreference
     }
 
     /**
-     * RAW terminas praėjęs ar baigsis per parą, o trynimas įjungtas: atkurtas failas dingtų anksčiau, nei jį būtų galima
+     * RAW terminas praėjęs ar baigsis per raw.restore_min_hours, o trynimas įjungtas: atkurtas failas dingtų anksčiau, nei jį būtų galima
      * atsisiųsti.
      */
     public function rawErasureIsDue(): bool
     {
-        return $this->plan === Plan::Free && $this->raw_erase_after !== null && $this->raw_erase_after->isBefore(Carbon::now()->addDay())
+        return $this->plan === Plan::Free && $this->raw_erase_after !== null && $this->raw_erase_after->isBefore(Carbon::now()->addHours((int) config('ftdsk.raw.restore_min_hours')))
             && (bool) config('ftdsk.raw.expiry_purge_enabled') && (bool) config('ftdsk.trash.purge_enabled');
     }
 

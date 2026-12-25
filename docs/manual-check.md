@@ -167,7 +167,7 @@ ftdsk+ pabaiga (vietoje):
 Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Įjungti galima tik kai:
 - serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta.
 
-Ciklo „ištrinti ir atkurti“ nebėra (D-413): atkūrimas terminą atideda daugiausia 28 dienomis po pirminio (`accounts.raw_erase_limit`), paskui RAW nebeatkuriami.
+Ciklo „ištrinti ir atkurti“ nebėra (D-413): atkūrimas terminą atideda daugiausia 28 dienomis po pirminio (`accounts.raw_erase_limit`), o likus parai iki tos ribos RAW nebeatkuriami.
 
 Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
 `docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31),'raw_erase_limit'=>null]);"`

@@ -237,6 +237,17 @@ class RawEraseTest extends TestCase
         $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
     }
 
+    public function test_a_plus_account_restores_raw_even_with_a_stale_date(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        Account::query()->whereKey($account->id)->toBase()->update(['raw_erase_after' => now()->subDay(), 'raw_erase_limit' => now()->subDay()]);
+
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+    }
+
     public function test_a_gallery_restored_past_the_limit_comes_back_without_its_raw(): void
     {
         $account = $this->account();
@@ -264,7 +275,7 @@ class RawEraseTest extends TestCase
         for ($round = 0; $round < 4; $round++) {
             app(RawTransitions::class)->delete($albums[$round % 2], [$files[$round % 2]->id]);
             $this->travel(9)->days();
-            app(RawTransitions::class)->restore($albums[$round % 2], [$files[$round % 2]->id]);
+            $this->assertSame(1, app(RawTransitions::class)->restore($albums[$round % 2], [$files[$round % 2]->id]), 'round '.$round);
         }
 
         $this->assertEquals($limit, $account->refresh()->raw_erase_after);

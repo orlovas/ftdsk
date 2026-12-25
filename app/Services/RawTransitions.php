@@ -269,7 +269,7 @@ final class RawTransitions
 
     /**
      * Netelpant į limitą negrąžinamas nė vienas. Pasibaigus ftdsk+ (limitas 0) tai, kas jau buvo laikoma, grąžinama, kol
-     * nepraėjo (ar nebaigiasi per parą) ir atidėtas RAW terminas: tada failai lieka šiukšlinėje iki savo 14 dienų pabaigos.
+     * nepraėjo (ar tuoj nebaigiasi, Account::rawErasureIsDue) ir atidėtas RAW terminas: tada failai lieka šiukšlinėje iki savo 14 dienų pabaigos.
      *
      * @param  Builder<RawFile>  $query
      *
