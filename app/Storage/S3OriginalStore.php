@@ -26,12 +26,18 @@ final class S3OriginalStore implements OriginalStore
     /** Sąskaitos PDF – kelios dešimtys KB. */
     private const int INVOICE_TIMEOUT_SECONDS = 30;
 
+    /** Kiek laukiama, kol saugykla priims ryšį: be ribos pakibusi saugykla sustabdytų eilę ir tvarkaraštį. */
+    private const int CONNECT_TIMEOUT_SECONDS = 5;
+
+    /** HEAD ir DELETE turinio neperduoda: ilgiau laukti nėra ko. SDK dar kartoja, todėl iš viso – kelis kartus tiek. */
+    private const int REQUEST_TIMEOUT_SECONDS = 15;
+
     private ?S3Client $internal = null;
 
     private ?S3Client $public = null;
 
     /**
-     * @param  array{endpoint: string, public_endpoint: string|null, region: string, bucket: string, key: string, secret: string, path_style: bool, conditional_put?: bool}  $config
+     * @param  array{endpoint: string, public_endpoint: string|null, region: string, bucket: string, key: string, secret: string, path_style: bool, conditional_put?: bool, request_timeout?: int}  $config
      */
     public function __construct(private readonly array $config) {}
 
@@ -75,6 +81,7 @@ final class S3OriginalStore implements OriginalStore
             $result = $this->internalClient()->headObject([
                 'Bucket' => $this->config['bucket'],
                 'Key' => $key,
+                '@http' => $this->shortRequest(),
             ]);
         } catch (AwsException $e) {
             if ($e->getStatusCode() === 404) {
@@ -128,7 +135,7 @@ final class S3OriginalStore implements OriginalStore
     public function writeInvoice(InvoiceKey $key, string $file): void
     {
         // InvoicePdf tuo metu laiko užrakintą sąskaitos eilutę: pakibusi saugykla neturi sustabdyti Stripe vebhukų.
-        $this->put($key->value, $file, 'application/pdf', ['connect_timeout' => 5, 'timeout' => self::INVOICE_TIMEOUT_SECONDS]);
+        $this->put($key->value, $file, 'application/pdf', ['timeout' => self::INVOICE_TIMEOUT_SECONDS]);
     }
 
     /**
@@ -275,6 +282,7 @@ final class S3OriginalStore implements OriginalStore
             $this->internalClient()->deleteObject([
                 'Bucket' => $this->config['bucket'],
                 'Key' => $key,
+                '@http' => $this->shortRequest(),
             ]);
         } catch (AwsException $e) {
             // Dingusį raktą S3 trina be klaidos (204); 404 čia reiškia, kad nėra kibiro, ir „ištrinta“ būtų netiesa.
@@ -284,6 +292,14 @@ final class S3OriginalStore implements OriginalStore
 
             throw new OriginalStoreUnavailable('DELETE failed for '.$key.': '.$e->getMessage(), previous: $e);
         }
+    }
+
+    /**
+     * @return array{timeout: int}
+     */
+    private function shortRequest(): array
+    {
+        return ['timeout' => $this->config['request_timeout'] ?? self::REQUEST_TIMEOUT_SECONDS];
     }
 
     private function internalClient(): S3Client
@@ -312,6 +328,8 @@ final class S3OriginalStore implements OriginalStore
             'region' => $this->config['region'],
             'endpoint' => $endpoint,
             'use_path_style_endpoint' => $this->config['path_style'],
+            // Galioja visoms šio kliento užklausoms; „@http“ prie užklausos tik papildo.
+            'http' => ['connect_timeout' => self::CONNECT_TIMEOUT_SECONDS],
             // Kontrolinės sumos tik ten, kur protokolas jų reikalauja: kitaip SDK įrašo į pasirašytą
             // nuorodą tuščio turinio sumą, ir saugykla atmeta tikrą failą.
             'request_checksum_calculation' => 'when_required',
