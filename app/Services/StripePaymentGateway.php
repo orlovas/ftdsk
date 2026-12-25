@@ -18,6 +18,7 @@ use App\Support\SubscriptionDetails;
 use App\Support\SubscriptionSnapshot;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
 use Stripe\StripeClient;
@@ -40,7 +41,8 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function isLive(): bool
     {
-        return str_starts_with($this->secret, 'sk_live_');
+        // rk_ – ribotas Stripe raktas: pinigai juo tokie pat tikri.
+        return Str::startsWith($this->secret, ['sk_live_', 'rk_live_']);
     }
 
     public function ensureCustomer(string $accountId, ?string $email): string

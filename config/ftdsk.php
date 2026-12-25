@@ -1048,6 +1048,9 @@ return [
         ],
         // Pirmas nesėkmingas pratęsimo bandymas pratęsia plan_until tiek dienų, kartą už sąskaitą (D-485).
         'grace_days' => 15,
+        // Tiek valandų po apmokėto laikotarpio pabaigos pratęsiama prenumerata dar lieka ftdsk+ (Account::awaitsRenewal): Stripe
+        // sąskaitą nuskaičiuoja maždaug po valandos, likusios valandos – vėluojančiam vebhukui.
+        'renewal_grace_hours' => 6,
         // Vartotojas gali atsisakyti per tiek dienų nuo pirmo mokėjimo (D-463, ToS 12.1): įstatymo terminas, netrumpinti.
         'withdrawal_days' => 14,
         // Metiniam prenumeratoriui priminimas apie pratęsimą išeina likus tiek dienų iki plan_until (D-292); turi būti iš plan.notice_days.

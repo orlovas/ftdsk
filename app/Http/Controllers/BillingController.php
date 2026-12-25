@@ -49,7 +49,7 @@ class BillingController extends Controller implements HasMiddleware
         $start = PurchaseWindow::forAccount($account);
         $subscribed = CheckoutPlanner::hasLiveSubscription($account);
         $disputed = $account->payment_disputed_at !== null;
-        $termsBlocked = $planner->termsBlocked();
+        $termsBlocked = $planner->termsBlocked() || $planner->liveEventsIgnored();
         $incomplete = $subscribed && $account->subscription_status === 'incomplete';
         $locale = app()->getLocale();
 

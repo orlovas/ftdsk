@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Alerts\RawNoticeAlerts;
+use App\Alerts\RenewalAlerts;
 use App\Enums\ActorType;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
@@ -27,7 +28,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class PlanExpirer
 {
-    public function __construct(private readonly ActionLog $log, private readonly RawNoticeAlerts $alerts, private readonly Renewal $renewal) {}
+    public function __construct(
+        private readonly ActionLog $log,
+        private readonly RawNoticeAlerts $alerts,
+        private readonly Renewal $renewal,
+        private readonly RenewalAlerts $renewalAlerts,
+    ) {}
 
     /**
      * @return int kiek paskyrų perkelta į Free
@@ -35,38 +41,55 @@ final class PlanExpirer
     public function expire(): int
     {
         $expired = 0;
+        $unpaid = [];
 
-        Account::query()
-            ->where('plan', Plan::Plus)
-            ->whereNotNull('plan_until')
-            ->where('plan_until', '<=', Carbon::now())
-            ->orderBy('id')
-            ->pluck('id')
-            ->each(function (string $id) use (&$expired): void {
-                /** @var array{key: string, id: string}|null $notice */
-                $notice = DB::transaction(function () use ($id, &$expired): ?array {
-                    // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
-                    $account = Account::query()->lockForUpdate()->find($id);
+        try {
+            Account::query()
+                ->where('plan', Plan::Plus)
+                ->whereNotNull('plan_until')
+                ->where('plan_until', '<=', Carbon::now())
+                ->orderBy('id')
+                ->pluck('id')
+                ->each(function (string $id) use (&$expired, &$unpaid): void {
+                    $renewing = false;
+                    /** @var array{key: string, id: string}|null $notice */
+                    $notice = DB::transaction(function () use ($id, &$expired, &$renewing): ?array {
+                        // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
+                        $account = Account::query()->lockForUpdate()->find($id);
 
-                    if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()) {
-                        return null;
+                        // Mokantis, kurio pratęsimo Stripe dar nenuskaičiavo, lieka ftdsk+ (Account::awaitsRenewal).
+                        if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()
+                            || $account->awaitsRenewal()) {
+                            return null;
+                        }
+
+                        $account->plan = Plan::Free;
+                        $account->save();
+
+                        $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
+                        $expired++;
+
+                        $renewing = $account->renews();
+
+                        return $this->endNoticeFor($account);
+                    });
+
+                    if ($renewing) {
+                        $unpaid[] = $id;
                     }
 
-                    $account->plan = Plan::Free;
-                    $account->save();
-
-                    $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
-                    $expired++;
-
-                    return $this->endNoticeFor($account);
+                    // Raktas ir užduotis – iškart po transakcijos (ne DB::afterCommit, kad veiktų ir testuose su RefreshDatabase):
+                    // nepavykus perkėlimui, transakcija išmeta išimtį ir čia neateinama.
+                    if ($notice !== null && Cache::add($notice['key'], true, Carbon::now()->addDays(3))) {
+                        SendPlanNotice::dispatch($notice['id'], 0);
+                    }
                 });
-
-                // Raktas ir užduotis – iškart po transakcijos (ne DB::afterCommit, kad veiktų ir testuose su RefreshDatabase):
-                // nepavykus perkėlimui, transakcija išmeta išimtį ir čia neateinama.
-                if ($notice !== null && Cache::add($notice['key'], true, Carbon::now()->addDays(3))) {
-                    SendPlanNotice::dispatch($notice['id'], 0);
-                }
-            });
+        } finally {
+            // Ir sustojus pusiaukelėje: kitą naktį jau perkeltų paskyrų sąraše nebebus.
+            if ($unpaid !== []) {
+                $this->renewalAlerts->noPaymentEvent($unpaid);
+            }
+        }
 
         return $expired;
     }
@@ -130,7 +153,7 @@ final class PlanExpirer
      */
     private function endNoticeFor(Account $account): ?array
     {
-        // Pratęsiamas pats (vebhukas apie apmokėjimą vėluoja): „baigėsi“ jam netiesa, kaip ir notify().
+        // Pratęsiamas pats, bet vebhuko apie apmokėjimą nebuvo ir per renewal_grace_hours: „baigėsi“ jam netiesa, kaip ir notify().
         if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null || $this->renewal->renews($account)) {
             return null;
         }

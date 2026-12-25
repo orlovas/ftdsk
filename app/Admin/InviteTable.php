@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Models\Account;
 use App\Models\DeviceSession;
 use App\Models\Invite;
 use App\Support\DisplayTime;
@@ -66,6 +67,6 @@ final class InviteTable
         return Invite::query()
             ->select(['id', 'account_id', 'plan', 'max_devices', 'expires_at', 'created_at'])
             ->withCount(['deviceSessions as devices_in_use' => fn (Builder $devices) => (new DeviceSession)->scopeActive($devices)])
-            ->with(['account' => fn (BelongsTo $account) => $account->select(['id', 'slug', 'plan', 'plan_until', 'max_devices'])]);
+            ->with(['account' => fn (BelongsTo $account) => $account->select(['id', 'slug', 'plan', 'plan_until', 'max_devices', ...Account::RENEWAL_COLUMNS])]);
     }
 }

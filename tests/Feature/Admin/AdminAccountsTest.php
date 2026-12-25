@@ -140,6 +140,21 @@ class AdminAccountsTest extends TestCase
             ->assertSee(__('admin.account.devices'));
     }
 
+    public function test_the_account_page_sees_an_account_waiting_for_the_renewal_charge_as_plus(): void
+    {
+        $account = $this->account('laukia');
+        $account->forceFill([
+            'plan' => Plan::Plus, 'plan_until' => now()->subHour(), 'stripe_subscription_id' => 'sub_1', 'subscription_status' => 'active',
+        ])->save();
+
+        $this->createAdmin();
+        $this->loginAsAdmin();
+
+        $this->get('/admin/accounts/'.$account->id)
+            ->assertOk()
+            ->assertViewHas('effectiveLimits', fn (array $limits): bool => $limits['plan'] === 'plus');
+    }
+
     public function test_the_account_page_logs_one_view_per_hour(): void
     {
         $account = $this->account('jonas');

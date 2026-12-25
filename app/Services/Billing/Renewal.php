@@ -15,15 +15,11 @@ use Illuminate\Support\Carbon;
  */
 final class Renewal
 {
-    private const array RENEWING = ['trialing', 'active'];
-
     public function __construct(private readonly PaymentGateway $gateway) {}
 
     public function renews(Account $account): bool
     {
-        return $account->stripe_subscription_id !== null
-            && $account->subscription_cancel_at === null
-            && in_array($account->subscription_status, self::RENEWING, true);
+        return $account->renews();
     }
 
     public function yearly(Account $account): bool

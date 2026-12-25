@@ -32,7 +32,7 @@ final class AccountController
     public function __invoke(Request $request, ActionLog $log, AccountExports $exports, string $id): View
     {
         $account = Account::query()
-            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'referred_by', 'bytes_originals', 'payment_disputed_at'])
+            ->select(['id', 'slug', 'email', 'plan', 'plan_until', 'quota_bytes', 'max_file_bytes', 'max_devices', 'limits_note', 'referred_by', 'bytes_originals', 'payment_disputed_at', ...Account::RENEWAL_COLUMNS])
             ->findOrFail($id);
 
         // Peržiūra – iškart po taikinio užkrovimo, prieš kitus duomenis (brifo 12 taisyklė, D-205).
