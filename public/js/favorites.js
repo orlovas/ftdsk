@@ -565,7 +565,8 @@
 
     // Juostos aukštis kinta (pranešimas, siauras ekranas, telefono brūkšnio zona): tiek vietos paliekama puslapio apačioje.
     if (el.panel && window.ResizeObserver) new window.ResizeObserver(function () {
-        if (document.documentElement.classList.contains('has-picks')) document.documentElement.style.setProperty('--picks-height', el.panel.offsetHeight + 'px');
+        // Su pranešimu juosta apačioje stovi ir be žymų (ftdsk.css).
+        if (document.documentElement.classList.contains('has-picks') || !el.bar.hidden) document.documentElement.style.setProperty('--picks-height', el.panel.offsetHeight + 'px');
     }).observe(el.panel, { box: 'border-box' });
 
     var tracksState = config.page === 'grid' || config.page === 'photo';
