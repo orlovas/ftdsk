@@ -2436,22 +2436,24 @@ html:has(.viewer) { overscroll-behavior: none; }
     .picks__submit { padding: 0 var(--space-3); }
 }
 
-/* Su „Atsisiųsti“ juosta lieka vienos eilutės aukščio: kairėje skaičius ir filtras, dešinėje veiksmai. */
-.picks__row--download {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: 'counter download submit' 'filter download submit';
-    align-content: center;
-    column-gap: var(--space-3);
+/* Su „Atsisiųsti“ juosta lieka vienos eilutės aukščio. Telefone: kairėje skaičius ir filtras, dešinėje veiksmai. */
+@media (max-width: 743.98px) {
+    .picks__row--download {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas: 'counter download submit' 'filter download submit';
+        align-content: center;
+        column-gap: var(--space-2);
+    }
+
+    .picks__row--download .favorites__counter { grid-area: counter; line-height: 1.2; }
+
+    /* Zona lieka 44 px, bet užeina ant skaičiaus (jis neliečiamas), kad abi eilutės tilptų į juostos aukštį. */
+    .picks__row--download #favorites-filter { grid-area: filter; justify-self: start; text-align: left; margin-top: calc(-1 * var(--space-2)); font-size: var(--text-small); }
+    .picks__row--download #favorites-download { grid-area: download; }
+    .picks__row--download #favorites-submit { grid-area: submit; }
+    .picks__row--download:has(#favorites-submit[hidden]) #favorites-download { grid-column: 2 / -1; justify-self: end; }
 }
-
-.picks__row--download .favorites__counter { grid-area: counter; line-height: 1.2; }
-
-/* Zona lieka 44 px, bet užeina ant skaičiaus (jis neliečiamas), kad abi eilutės tilptų į juostos aukštį. */
-.picks__row--download #favorites-filter { grid-area: filter; justify-self: start; margin-top: calc(-1 * var(--space-2)); font-size: var(--text-small); }
-.picks__row--download #favorites-download { grid-area: download; }
-.picks__row--download #favorites-submit { grid-area: submit; }
-.picks__row--download:has(#favorites-submit[hidden]) #favorites-download { grid-column: 2 / -1; justify-self: end; }
 
 /* Kol yra „Pateikti“, atsisiuntimas – antraeilis: nuoroda, ne antras toks pat mygtukas. */
 .picks__row--download:has(#favorites-submit:not([hidden])) #favorites-download {
@@ -2463,15 +2465,10 @@ html:has(.viewer) { overscroll-behavior: none; }
     text-underline-offset: 4px;
 }
 
+/* Kompiuteryje filtras lieka juostos viduryje, kaip ir be „Atsisiųsti“; veiksmai greta vienas kito dešinėje. */
 @media (min-width: 744px) {
-    .picks__row--download {
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-        grid-template-areas: 'counter filter download submit';
-        align-items: center;
-    }
-
-    .picks__row--download #favorites-filter { margin-top: 0; font-size: inherit; }
-    .picks__row--download:has(#favorites-submit[hidden]) #favorites-download { grid-column: 3 / -1; }
+    .picks__row--download #favorites-filter { position: absolute; left: 50%; transform: translateX(-50%); }
+    .picks__row--download #favorites-download { margin-left: auto; }
 }
 
 .selection__sizes { width: 100%; grid-template-columns: minmax(0, 1fr); gap: 0; }
