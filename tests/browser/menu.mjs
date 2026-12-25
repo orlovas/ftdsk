@@ -27,7 +27,7 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <link rel="stylesheet" href="/css/ftdsk.css"></head><body>
 <header class="bar"><a class="bar__brand" href="/">ftdsk</a><nav class="bar__nav"><script src="/js/menu.js"></script>
 <button class="button button--outline bar__toggle" type="button" aria-expanded="false" aria-controls="bar-links" data-menu-toggle data-open="Meniu" data-close="Uždaryti">Meniu</button>
-<div class="bar__links" id="bar-links">${['Albumai', 'Šiukšlinė', 'Lightroom', 'Įrenginiai', 'Profilis'].map((name) => `<a class="link" href="/x">${name}</a>`).join('')}</div></nav></header>
+<div class="bar__links" id="bar-links">${['Albumai', 'Šiukšlinė', 'Lightroom', 'Įrenginiai', 'Tarifas', 'Profilis'].map((name) => `<a class="link" href="/x">${name}</a>`).join('')}</div></nav></header>
 <main class="page page--albums"><div class="split split--center albums__head"><h1 class="title">Albumai</h1><a class="button" href="/new">Naujas albumas</a></div>
 <div class="table-scroll"><table class="table table--albums"><thead><tr><th>Viršelis</th><th>Pavadinimas</th><th>Data</th><th>Nuotraukos</th><th>Būsena</th><th>Prieiga</th></tr></thead>
 <tbody>${row('Eglė ir Tomas')}${row('Šeimos sesija Vingio parke su seneliais ir visa gimine')}</tbody></table></div></main></body></html>`;
@@ -76,7 +76,7 @@ export async function menuChecks(browser) {
             const covered = await page.evaluate(() => document.elementFromPoint(200, 700).closest('.bar__links') !== null);
             is('uždengia puslapį', covered, true);
             is('po meniu slinkti nėra kur', await page.evaluate(() => document.documentElement.scrollHeight), 800);
-            // Po penkių nuorodų fokusas nepatenka į uždengtą puslapį.
+            // Po šešių nuorodų fokusas nepatenka į uždengtą puslapį.
             for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
             is('fokusas neina po meniu', await page.evaluate(() => !!document.activeElement.closest('.page, .footer')), false);
             await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));

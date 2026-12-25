@@ -36,6 +36,8 @@
         <button class="button" type="submit">{{ __('ftdsk.profile.save') }}</button>
     </form>
 
+    <p><a class="link" href="{{ route('app.slug') }}">{{ __('ftdsk.profile.address') }}</a></p>
+
     @if ($hasInvoices)
         <p><a class="link" href="{{ route('app.billing.invoices') }}">{{ __('invoice.list.title') }}</a></p>
     @endif
