@@ -918,6 +918,11 @@ a {
     margin: 0;
 }
 
+/* Laukai čia – tiesiog puslapio stulpelio vaikai: .field flex-basis taptų aukščiu. */
+.form-contents > .field {
+    flex: none;
+}
+
 .page--narrow > .link,
 .page--upload > .link,
 .page--cover > .link {
@@ -1042,7 +1047,8 @@ a {
         -webkit-line-clamp: 5;
     }
 
-    .has-picks .cover { --cover-bottom: var(--picks-height); }
+    .has-picks .cover,
+    .has-picks-note .cover { --cover-bottom: var(--picks-height); }
 
     .cover--fill .cover__image {
         height: 100%;
@@ -2372,11 +2378,15 @@ html:has(.viewer) { overscroll-behavior: none; }
 
 .grid__item .heart:disabled:not([aria-pressed='true']) { display: none; }
 
-.has-picks { scroll-padding-bottom: var(--picks-height); }
+.has-picks,
+.has-picks-note { scroll-padding-bottom: var(--picks-height); }
 
-.has-picks .gallery { padding-bottom: var(--picks-height); }
+.has-picks .gallery,
+.has-picks-note .gallery { padding-bottom: var(--picks-height); }
 
-.has-picks .picks {
+/* Be žymų juosta stovi virš nuotraukų. Su pranešimu ji kyla į apačią ir tada: nuslinkus žemyn jo kitaip nematyti. */
+.has-picks .picks,
+.has-picks-note .picks {
     position: fixed;
     inset: auto 0 0;
     /* Virš nuotraukų ir širdelių, bet po skaidrių peržiūra; langai ir taip viršuje. */
@@ -2431,6 +2441,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 .picks .favorites__submitted:focus { outline: none; }
 
 .has-picks .picks .favorites__bar { margin: 0; padding-top: var(--space-2); }
+html:not(.has-picks) .picks .favorites__bar { margin: 0; padding-block: var(--space-3); }
 
 @media (max-width: 743.98px) {
     .picks__submit { padding: 0 var(--space-3); }
@@ -2486,7 +2497,8 @@ html:has(.viewer) { overscroll-behavior: none; }
 .selection__actions { flex-wrap: wrap; }
 
 @media (min-width: 744px) {
-    .has-picks .picks {
+    .has-picks .picks,
+    .has-picks-note .picks {
         padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
     }
 }

@@ -360,6 +360,63 @@ export async function favoritesChecks(browser) {
     let failed = 0;
 
     try {
+        failed += await runGroup(browser, 'juosta su pranešimu be žymų neuždengia viršelio', async (page, problems) => {
+            mock.reset({ ask: 'action' });
+            mock.nextStateError = { status: 500, body: {} };
+            await page.setViewport({ width: 390, height: 700 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForFunction(() => !document.getElementById('favorites-status').hidden);
+            await new Promise((r) => setTimeout(r, 200));
+            const got = await page.evaluate(() => {
+                const cover = document.createElement('div');
+                cover.className = 'cover';
+                document.querySelector('.gallery__main').prepend(cover);
+                return {
+                    bar: document.getElementById('favorites-panel').offsetHeight,
+                    cover: parseFloat(getComputedStyle(cover).getPropertyValue('--cover-bottom')),
+                    scroll: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+                };
+            });
+            assert(got.cover >= got.bar && got.scroll >= got.bar, `juostai nepalikta vietos: ${JSON.stringify(got)}`, problems);
+        });
+
+        failed += await runGroup(browser, 'pirmos širdelės klaida matoma ir nuslinkus žemyn', async (page, problems) => {
+            for (const width of [390, 1440]) {
+                mock.reset({ ask: 'action', guest: 'ona@example.test' });
+                await page.setViewport({ width, height: 700 });
+                await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+                await page.waitForSelector('[data-heart="p1"]:not([hidden])');
+                // Ilga galerija: juostos vieta virš nuotraukų lieka toli už ekrano.
+                await page.evaluate(() => {
+                    for (const grid of document.querySelectorAll('.grid')) {
+                        const space = document.createElement('div');
+                        space.style.height = '2000px';
+                        grid.before(space);
+                    }
+                    document.querySelector('[data-heart="p2"]').scrollIntoView({ block: 'center' });
+                });
+                mock.nextMarkError = { status: 500, body: {} };
+                await page.click('[data-heart="p2"]');
+                await page.waitForFunction(() => !document.getElementById('favorites-status').hidden);
+                await flush(page);
+                const shown = await page.$eval('#favorites-status', (el) => {
+                    const r = el.getBoundingClientRect();
+                    return { top: Math.round(r.top), onTop: el.contains(document.elementFromPoint(r.left + 1, r.top + r.height / 2)) };
+                });
+                assert(shown.onTop, `${width} px: klaidos nematyti: ${JSON.stringify(shown)}`, problems);
+                // Aukštas pranešimas (su „Atnaujinti“) neturi uždengti puslapio galo: tiek vietos paliekama apačioje.
+                mock.nextMarkError = { status: 419, body: {} };
+                await page.click('[data-heart="p1"]');
+                await page.waitForFunction(() => !document.getElementById('favorites-reload').hidden);
+                await new Promise((r) => setTimeout(r, 600));
+                const space = await page.evaluate(() => ({
+                    bar: document.getElementById('favorites-panel').offsetHeight,
+                    left: parseFloat(getComputedStyle(document.querySelector('.gallery')).paddingBottom),
+                }));
+                assert(space.left >= space.bar, `${width} px: juostai nepalikta vietos: ${JSON.stringify(space)}`, problems);
+            }
+        });
+
         failed += await runGroup(browser, 'action režimas, Esc fokusas, Enter pakartojimas, invalid_email ir 390 px tikslas', async (page, problems) => {
             mock.reset({ ask: 'action' });
             await page.setViewport({ width: 390, height: 844 });
