@@ -252,7 +252,7 @@
         label: function (ctx, texts, fmt) {
             if (!ctx || !ctx.zip) return texts.zip_prepare;
             if (canStream()) return texts.zip_save;
-            if (ctx.zip.parts.length > 1) return fmt(texts.zip_part, { number: ctx.zip.partIndex + 1, count: ctx.zip.parts.length });
+            if (ctx.zip.parts.length > 1) return fmt(texts.prepare, { range: fmt(texts.zip_part, { number: ctx.zip.partIndex + 1, count: ctx.zip.parts.length }) });
             return texts.zip_prepare;
         },
         retryLabel: function (ctx, texts, fmt) {
@@ -289,7 +289,7 @@
                 api.show('next', {
                     meta: api.fmt(api.texts.zip_part_saved, { number: idx + 1, count: count }),
                     note: api.fmt(api.texts.zip_part_note, { count: count }),
-                    primary: api.fmt(api.texts.zip_part, { number: idx + 2, count: count }),
+                    primary: api.fmt(api.texts.prepare, { range: api.fmt(api.texts.zip_part, { number: idx + 2, count: count }) }),
                     notice: '',
                 });
             } else {
