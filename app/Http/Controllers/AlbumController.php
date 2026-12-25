@@ -33,6 +33,8 @@ class AlbumController extends Controller
         return view('app.albums', [
             'account' => $account,
             'albums' => $albums,
+            // Tuščias sąrašas, bet ne naujokas: visa tai, ką dar galima atkurti, guli šiukšlinėje.
+            'allTrashed' => $albums->isEmpty() && Album::query()->inTrash()->where('account_id', $account->id)->exists(),
             // Albumo id => viršelio miniatiūros adresas arba null (D-123). Albumai – tik šios paskyros.
             'covers' => Album::coversOf($albums)->map(
                 fn (?Photo $photo) => $photo === null ? null : $previews->url($photo->variantKey('thumb')),

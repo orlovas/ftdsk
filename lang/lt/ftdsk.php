@@ -213,6 +213,10 @@ return [
         'title' => 'Albumai',
         'empty' => 'Pirmasis albumas', // RU: Первый альбом
         'empty_lead' => 'Įkelk nuotraukas ir nusiųsk klientui nuorodą.', // RU: Загрузи фото и отправь клиенту ссылку.
+        // Visi albumai šiukšlinėje. Juodraštis (Q-055).
+        'none' => 'Albumų nėra', // RU: Альбомов нет
+        'none_lead' => 'Tavo albumai šiukšlinėje, juos dar galima atkurti.', // RU: Твои альбомы в корзине, их ещё можно восстановить.
+        'none_trash' => 'Atidaryti šiukšlinę', // RU: Открыть корзину
         'new' => 'Naujas albumas',
         'untitled' => 'Albumas :date',
         'usage' => 'Užimta :used iš :limit.',

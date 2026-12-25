@@ -20,8 +20,11 @@
 
     @if ($albums->isEmpty())
         @include('partials.art.albums')
-        <h1 class="title display-font">{{ __('ftdsk.albums.empty') }}</h1>
-        <p>{{ __('ftdsk.albums.empty_lead') }}</p>
+        <h1 class="title display-font">{{ __($allTrashed ? 'ftdsk.albums.none' : 'ftdsk.albums.empty') }}</h1>
+        <p>{{ __($allTrashed ? 'ftdsk.albums.none_lead' : 'ftdsk.albums.empty_lead') }}</p>
+        @if ($allTrashed)
+            <p><a class="link" href="{{ route('app.trash') }}">{{ __('ftdsk.albums.none_trash') }}</a></p>
+        @endif
         <a class="button button--start" href="{{ route('app.albums.create') }}">{{ __('ftdsk.albums.new') }}</a>
     @else
         <div class="table-scroll">
