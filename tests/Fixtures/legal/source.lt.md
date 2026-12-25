@@ -61,7 +61,7 @@ d) praėjus 90 dienų, galime ištrinti nuotraukas, kurios viršija nemokamo pla
 7.3. Jei į nemokamą paskyrą neprisijungiate 24 mėnesius, galime ją ištrinti kartu su nuotraukomis, prieš tai įspėję el. paštu. Svečių apsilankymai aktyvumu nelaikomi.
 7.4. Visus albumus (originalus ZIP dalimis ir duomenis JSON formatu) galite atsisiųsti paskyroje vienu mygtuku, ne dažniau kaip kartą per 30 dienų; 4.4, 7.7 punktuose ir 8 skyriuje nurodytais atvejais – be šio apribojimo. Paskyrą ištrinti galite parašę mums iš paskyros el. pašto; prašymą įvykdome per mėnesį.
 7.5. Paskyrą perduoti kitam asmeniui (pavyzdžiui, parduodant verslą) galima abiem šalims raštu paprašius.
-7.6. Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Pasibaigus ftdsk+, RAW failų iš šiukšlinės nebegalima atkurti, kai iki jų ištrynimo pagal 7.2 punktą lieka mažiau nei 24 valandos; atkūrus anksčiau, ištrynimas prireikus atidedamas, bet iš viso ne daugiau kaip 28 dienomis.
+7.6. Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Jei pasibaigus ftdsk+ atkuriate RAW failus iš šiukšlinės, jų ištrynimas pagal 7.2 punktą prireikus atidedamas iki 14 dienų nuo atkūrimo, bet iš viso ne daugiau kaip 28 dienomis. Kai iki vėliausios galimos ištrynimo datos lieka mažiau nei 24 valandos, RAW failų atkurti nebegalima.
 7.7. Sutartį galime nutraukti, jei šiurkščiai pažeidžiate 9 skyrių arba, 4.4 punkte nustatyta tvarka, 4.3 punktą. Apie tai pranešame el. paštu ir nurodome priežastis; 90 dienų galite atsisiųsti visus albumus.
 
 #### 8. Paslaugos uždarymas
@@ -125,7 +125,7 @@ Duomenų valdytojas – :company, įmonės kodas :code, buveinė :address, Lietu
 | Duomenys | Tikslas | Teisinis pagrindas | Kiek saugome |
 |---|---|---|---|
 | El. paštas, adresas ftd.sk/vardas ir vardas.ftd.sk, profilis (vardas, svetainė, Instagram, rezervacijos nuoroda) | paskyra, prisijungimas el. paštu, galerijos pristatymas | sutarties vykdymas (BDAR 6 str. 1 d. b p.) | kol yra paskyra; po ištrynimo – iki 60 dienų atsarginėse kopijose |
-| Prijungti įrenginiai (naršyklės duomenys), prisijungimo laikas | saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų nustatymas | teisėtas interesas (f p.) | naršyklės duomenis – kol įrenginys prijungtas; prisijungimo laiką – kol yra paskyra |
+| Prijungti įrenginiai (naršyklės duomenys), prisijungimo ir paskutinio naudojimo laikas | saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų, registracijos ir pakvietimo būsenos nustatymas | teisėtas interesas (f p.) | naršyklės duomenis – kol įrenginys prijungtas; prisijungimo ir naudojimo laiką – kol yra paskyra |
 | Veiksmų žurnalas: svarbūs veiksmai paskyroje ir administravime su IP adresu ir naršyklės duomenimis | saugumas, ginčų ir pažeidimų tyrimas | teisėtas interesas (f p.) | kol yra paskyra |
 | Albumų ir failų pavadinimai, dydžiai | paslaugos veikimas ir pagalba | sutarties vykdymas | kol yra albumas |
 | Pirkėjo duomenys: vardas ir pavardė arba įmonės pavadinimas, įmonės ir PVM kodai, adresas, šalis, sutikimai, Stripe kliento numeris | ftdsk+ pardavimas, sąskaitos | sutarties vykdymas; teisinė prievolė (c p.) | kol yra paskyra; sąskaitose – 10 metų, taip pat ir ištrynus paskyrą |

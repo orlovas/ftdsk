@@ -276,7 +276,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '7.6',
-                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Pasibaigus ftdsk+, RAW failų iš šiukšlinės nebegalima atkurti, kai iki jų ištrynimo pagal 7.2 punktą lieka mažiau nei 24 valandos; atkūrus anksčiau, ištrynimas prireikus atidedamas, bet iš viso ne daugiau kaip 28 dienomis.',
+                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Jei pasibaigus ftdsk+ atkuriate RAW failus iš šiukšlinės, jų ištrynimas pagal 7.2 punktą prireikus atidedamas iki 14 dienų nuo atkūrimo, bet iš viso ne daugiau kaip 28 dienomis. Kai iki vėliausios galimos ištrynimo datos lieka mažiau nei 24 valandos, RAW failų atkurti nebegalima.',
                     ],
                     [
                         'type' => 'item',
@@ -505,10 +505,10 @@ return [
                                 'kol yra paskyra; po ištrynimo – iki 60 dienų atsarginėse kopijose',
                             ],
                             [
-                                'Prijungti įrenginiai (naršyklės duomenys), prisijungimo laikas',
-                                'saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų nustatymas',
+                                'Prijungti įrenginiai (naršyklės duomenys), prisijungimo ir paskutinio naudojimo laikas',
+                                'saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų, registracijos ir pakvietimo būsenos nustatymas',
                                 'teisėtas interesas (f p.)',
-                                'naršyklės duomenis – kol įrenginys prijungtas; prisijungimo laiką – kol yra paskyra',
+                                'naršyklės duomenis – kol įrenginys prijungtas; prisijungimo ir naudojimo laiką – kol yra paskyra',
                             ],
                             [
                                 'Veiksmų žurnalas: svarbūs veiksmai paskyroje ir administravime su IP adresu ir naršyklės duomenimis',

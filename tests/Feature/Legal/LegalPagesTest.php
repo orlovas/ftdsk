@@ -11,7 +11,7 @@ use Tests\TestCase;
  */
 class LegalPagesTest extends TestCase
 {
-    private const SOURCE_SHA256 = 'a50803e98098a80d76c2e7de90e9c50f092e9158ab258d25b0a2393ea136578d';
+    private const SOURCE_SHA256 = '8122260c80a0c488acaed8b1aa240411ae094b6d5ea2c67dca8340e44e8fa401';
 
     /** @var array<string, string> */
     private const ROUTES = [
