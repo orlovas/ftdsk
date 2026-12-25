@@ -165,11 +165,12 @@ ftdsk+ pabaiga (vietoje):
 13. Grąžinti ftdsk+ administravime (pasirinkti planą ftdsk+, ne tik datą): data dingsta.
 
 Trynimas pagal datą išjungtas, kol `.env` nėra `FTDSK_RAW_EXPIRY_PURGE=true` (ir `FTDSK_TRASH_PURGE=true`). Įjungti galima tik kai:
-- serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta;
-- išspręstas `postponeRawErasure` termino atidėjimo per šiukšlinę / atkūrimą ciklas (D-413: kitaip ištrynus ir atkūrus RAW terminas prasitęsia dar 14 dienų be viršutinės ribos).
+- serveryje jau išleista `/salygos` versija su sakiniu apie RAW trynimą po 90 dienų (Q-122), o priėmusiems senąjį tekstą apie tai parašyta.
+
+Ciklo „ištrinti ir atkurti“ nebėra (D-413): atkūrimas terminą atideda daugiausia 28 dienomis po pirminio (`accounts.raw_erase_limit`), paskui RAW nebeatkuriami.
 
 Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungtas, būtų įvykdyti tą pačią naktį be naujo laiško. Atidėti juos 31 dienai:
-`docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31)]);"`
+`docker compose exec app php artisan tinker --execute="App\Models\Account::query()->where('raw_erase_after','<=',now()->addDays(31))->update(['raw_erase_after'=>now()->addDays(31),'raw_erase_limit'=>null]);"`
 
 ## Sąlyginis įkėlimas (po PR `s1b`)
 

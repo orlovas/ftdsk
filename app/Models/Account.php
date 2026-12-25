@@ -31,6 +31,7 @@ use Illuminate\Support\Str;
  * @property string|null $booking_url
  * @property int|null $raw_quota_bytes Sutarta RAW riba; null – kaip tarifo (Limits)
  * @property Carbon|null $raw_erase_after Kada ištrinami RAW pasibaigus ftdsk+ (D-354); null – netrinami
+ * @property Carbon|null $raw_erase_limit Vėliau šios datos RAW atkūrimas termino nebeatideda (D-413); null – dar neatidėta
  * @property string|null $stripe_customer_id Stripe klientas; sukuriamas per pirmą Checkout
  * @property string|null $stripe_subscription_id Dabartinė Stripe prenumerata; null – jos nėra arba uždaryta
  * @property string|null $subscription_interval month arba year (BillingInterval)
@@ -67,6 +68,7 @@ class Account extends Model implements HasLocalePreference
             'email_verified_at' => 'datetime',
             'raw_quota_bytes' => 'integer',
             'raw_erase_after' => 'datetime',
+            'raw_erase_limit' => 'datetime',
             'subscription_cancel_at' => 'datetime',
             'price_locked_until' => 'date',
             'payment_disputed_at' => 'datetime',
@@ -84,13 +86,14 @@ class Account extends Model implements HasLocalePreference
                 $account->raw_erase_after = $account->plan === Plan::Free
                     ? Carbon::now()->addDays((int) config('ftdsk.raw.erase_after_days'))
                     : null;
+                $account->raw_erase_limit = null;
             }
         });
     }
 
     /**
      * Atideda RAW terminą, jei iki jo liko mažiau nei $days dienų (ar jis jau praėjo): fotografas turi gauti laiškus ir
-     * spėti atsisiųsti. Ankstyvesniu terminas netampa.
+     * spėti atsisiųsti. Ankstyvesniu terminas netampa. Tik operatoriaus veiksmui: ribos nėra, o atkūrimų riba skaičiuojama iš naujo.
      */
     public function postponeRawErasure(int $days): void
     {
@@ -98,8 +101,40 @@ class Account extends Model implements HasLocalePreference
 
         if ($this->raw_erase_after !== null && $this->raw_erase_after->isBefore($earliest)) {
             $this->raw_erase_after = $earliest;
+            $this->raw_erase_limit = null;
             $this->save();
         }
+    }
+
+    /**
+     * Atkuriant RAW iš šiukšlinės: terminas atidedamas tiek, kiek failas dar būtų išbuvęs šiukšlinėje, bet niekada ne toliau
+     * raw_erase_limit (D-413). Riba – dvi šiukšlinės trukmės po pirminio termino: tiek užtenka failui, ištrintam paskutinę
+     * dieną ir atkurtam paskutinę šiukšlinės dieną; trinant ir atkuriant iš naujo ji nejuda.
+     */
+    public function postponeRawErasureForRestored(): void
+    {
+        if ($this->raw_erase_after === null) {
+            return;
+        }
+
+        $days = (int) config('ftdsk.trash.days');
+        $limit = $this->raw_erase_limit ?? $this->raw_erase_after->copy()->addDays(2 * $days);
+        $earliest = Carbon::now()->addDays($days)->min($limit);
+
+        if ($this->raw_erase_after->isBefore($earliest)) {
+            $this->raw_erase_limit = $limit;
+            $this->raw_erase_after = $earliest;
+            $this->save();
+        }
+    }
+
+    /**
+     * RAW terminas praėjęs ir trynimas įjungtas: atkurtas failas būtų ištrintas tą pačią naktį.
+     */
+    public function rawErasureIsDue(): bool
+    {
+        return $this->plan === Plan::Free && $this->raw_erase_after !== null && $this->raw_erase_after->isPast()
+            && (bool) config('ftdsk.raw.expiry_purge_enabled') && (bool) config('ftdsk.trash.purge_enabled');
     }
 
     /**

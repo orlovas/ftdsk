@@ -144,6 +144,115 @@ class RawEraseTest extends TestCase
         $this->assertSame(now()->addDays(14)->format('Y-m-d'), $account->refresh()->raw_erase_after?->format('Y-m-d'));
     }
 
+    public function test_deleting_and_restoring_again_and_again_moves_the_date_by_28_days_at_most(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $cycled = $this->ready($album);
+        $kept = $this->ready($album);
+        $this->leave($account);
+        $this->assertNull($account->refresh()->raw_erase_limit);
+        $limit = Carbon::now()->addDays(90 + 28);
+        $this->travel(80)->days();
+
+        for ($round = 0; $round < 4; $round++) {
+            app(RawTransitions::class)->delete($album, [$cycled->id]);
+            $this->travel(9)->days();
+            $this->assertSame(1, app(RawTransitions::class)->restore($album, [$cycled->id]), 'round '.$round);
+            $this->assertTrue($account->refresh()->raw_erase_after?->lessThanOrEqualTo($limit));
+        }
+
+        $this->assertEquals($limit, $account->raw_erase_after);
+        $this->assertEquals($limit, $account->raw_erase_limit);
+
+        // Diena prieš ribą dar laikomi, po jos – ištrinami, nors failas ką tik buvo atkurtas.
+        $this->travelTo($limit->copy()->subDay());
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertArrayHasKey($kept->original_key, $this->originals->objects);
+
+        $this->travelTo($limit->copy()->addMinute());
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertSame([], $this->originals->objects);
+    }
+
+    public function test_a_file_deleted_and_restored_on_the_last_possible_days_still_gets_its_14_days(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $this->travel(13)->days();
+
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+
+        $this->assertEquals(now()->addDays(14), $account->refresh()->raw_erase_after);
+    }
+
+    public function test_past_the_limit_nothing_is_restored_only_to_be_erased_the_same_night(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $this->travel(5)->days();
+        app(RawTransitions::class)->restore($album, [$raw->id]);
+        $this->travel(13)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $this->travel(12)->days();
+        $deletedAt = $raw->refresh()->deleted_at;
+
+        $this->assertSame(0, app(RawTransitions::class)->restore($album, [$raw->id]));
+        $this->assertEquals($deletedAt, $raw->refresh()->deleted_at);
+
+        // Kol pagal datą niekas netrinama, nėra ir priežasties atsisakyti.
+        config(['ftdsk.raw.expiry_purge_enabled' => false]);
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+    }
+
+    public function test_a_restore_long_before_the_date_changes_nothing_and_a_new_plan_forgets_the_limit(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $date = $account->refresh()->raw_erase_after;
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        app(RawTransitions::class)->restore($album, [$raw->id]);
+        $this->assertEquals($date, $account->refresh()->raw_erase_after);
+        $this->assertNull($account->raw_erase_limit);
+
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        app(RawTransitions::class)->restore($album, [$raw->id]);
+        $this->assertNotNull($account->refresh()->raw_erase_limit);
+
+        $account->plan = Plan::Plus;
+        $account->save();
+        $this->assertNull($account->refresh()->raw_erase_limit);
+    }
+
+    public function test_an_unblocked_gallery_moves_the_limit_too(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        $this->travel(89)->days();
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        app(RawTransitions::class)->restore($album, [$raw->id]);
+        $album->forceFill(['blocked_at' => now()])->save();
+        $this->travel(60)->days();
+
+        app(AlbumBlocker::class)->unblock(Request::create('/'), $this->createAdmin(), $album);
+
+        $this->assertEquals(now()->addDays(31), $account->refresh()->raw_erase_after);
+        $this->assertNull($account->raw_erase_limit);
+    }
+
     public function test_an_unblocked_gallery_gets_a_month_before_its_raw_goes(): void
     {
         $account = $this->account();
