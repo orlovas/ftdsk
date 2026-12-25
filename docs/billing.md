@@ -181,7 +181,7 @@
   отменена, живость новой спрашивается у Stripe.
 - Продление и `plan_until`: Stripe держит счёт продления черновиком около часа и только потом списывает, поэтому `plan_until`
   успевает пройти до `invoice.paid`. Пока подписка жива и не отменена (`Account::renews()`), аккаунт остаётся ftdsk+ ещё
-  `ftdsk.billing.renewal_grace_hours` (6 ч, предложено в PR #341, число решает Sergej). Это видят и лимиты
+  `ftdsk.billing.renewal_grace_hours` (6 ч, согласовал Sergej 25.12.2026). Это видят и лимиты
   (`Account::effectivePlan()`), и `ftdsk:expire-plans`. `past_due`, отмена и закрытая подписка отсрочки не дают. Если событие не
   пришло и за это время, ночная команда переводит аккаунт во Free и пишет оператору в Telegram: проверить вебхуки в Stripe.
 - Живой ключ при `STRIPE_ALLOW_LIVE_EVENTS=false`: покупка закрыта (`CheckoutPlanner::liveEventsIgnored()`), иначе Stripe списал бы
