@@ -9,6 +9,7 @@ return [
     'nav' => [
         'albums' => 'Albumai',
         'devices' => 'Įrenginiai',
+        'billing' => 'Tarifas', // RU: Тариф
         'profile' => 'Profilis',
         'trash' => 'Šiukšlinė', // RU: Корзина
         // Telefone: mygtukas, už kurio – kabineto meniu. Juodraštis (Q-055).
@@ -439,6 +440,8 @@ return [
         'instagram_hint' => 'Tik paskyros vardas, be @ ir be nuorodos.',
         'booking' => 'Nuoroda fotosesijai užsakyti',
         'booking_hint' => 'Svetainės puslapis arba forma. Svečiai ją atidaro mygtuku „Užsisakyti fotosesiją“.',
+        // Nuoroda į adreso keitimą. Juodraštis (Q-055).
+        'address' => 'Galerijų adresas', // RU: Адрес галерей
         // Paskyros kalba. Juodraštis (Q-055). „Language“ ir „English“ – kad pasirinkimą rastų ir lietuviškai neskaitantis.
         'locale' => 'Kalba / Language', // RU: Язык / Language
         'locale_hint' => 'Tavo kabinetui, ftdsk laiškams ir galerijos nuorodos peržiūrai žinutėse. Galerijos kalbą svečiai pasirenka patys.', // RU: Для твоего кабинета, писем ftdsk и превью ссылки на галерею в мессенджерах. Язык галереи гости выбирают сами.
