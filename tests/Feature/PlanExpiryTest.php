@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Admin\InviteTable;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
 use App\Exceptions\QuotaExceeded;
@@ -20,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -170,6 +172,74 @@ class PlanExpiryTest extends TestCase
         $this->assertSame(777, Limits::for($account)->quotaBytes());
     }
 
+    // ------------------------------------------------------------ pratęsimas, kurio Stripe dar nenuskaičiavo
+
+    #[TestWith(['active'])]
+    #[TestWith(['trialing'])]
+    public function test_a_paying_account_keeps_plus_while_stripe_has_not_charged_the_renewal_yet(string $status): void
+    {
+        $account = $this->renewing('pratesiama', Carbon::now()->subHour(), $status);
+
+        $this->assertTrue($account->awaitsRenewal());
+        $this->assertSame(Plan::Plus, $account->effectivePlan());
+        $this->assertNull(Limits::for($account)->quotaBytes(), 'Įkėlimas neturi atsitrenkti į 15 GB.');
+        $this->assertSame(config('ftdsk.device.max_per_account_plus'), Limits::for($account)->maxDevices(), 'Prisijungimas neturi atjungti kitų įrenginių.');
+        $this->assertGreaterThan(0, Limits::for($account)->rawQuotaBytes());
+
+        $this->assertSame(0, app(PlanExpirer::class)->expire());
+        $this->assertSame(Plan::Plus, $account->refresh()->plan);
+        $this->assertNull($account->raw_erase_after);
+        $this->assertSame(0, ActionLogEntry::query()->where('action', LoggedAction::PlanExpired->value)->count());
+    }
+
+    public function test_the_wait_for_the_renewal_charge_ends_after_the_grace_hours(): void
+    {
+        config(['ftdsk.billing.renewal_grace_hours' => 72]);
+        $inside = $this->renewing('dar-laukia', Carbon::now()->subHours(72)->addSecond());
+        $over = $this->renewing('nebelaukia', Carbon::now()->subHours(72));
+
+        $this->assertSame(Plan::Plus, $inside->effectivePlan());
+        $this->assertSame(Plan::Free, $over->effectivePlan());
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+        $this->assertSame(Plan::Plus, $inside->refresh()->plan);
+        $this->assertSame(Plan::Free, $over->refresh()->plan);
+    }
+
+    /**
+     * @param  array<string, mixed>  $change
+     */
+    #[TestWith([['stripe_subscription_id' => null]])]
+    #[TestWith([['subscription_cancel_at' => '2027-06-15 11:00:00']])]
+    #[TestWith([['subscription_status' => 'past_due']])]
+    #[TestWith([['subscription_status' => null]])]
+    public function test_only_a_live_uncancelled_subscription_waits_for_the_renewal(array $change): void
+    {
+        $account = $this->renewing('nepratesiama', Carbon::now()->subHour());
+        $account->forceFill($change)->save();
+
+        $this->assertFalse($account->refresh()->awaitsRenewal());
+        $this->assertSame(Plan::Free, $account->effectivePlan());
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+    }
+
+    public function test_nothing_is_awaited_before_the_end_or_without_one(): void
+    {
+        $this->assertFalse($this->renewing('dar-galioja', Carbon::now()->addHour())->awaitsRenewal());
+        $this->assertFalse($this->renewing('be-pabaigos', null)->awaitsRenewal());
+    }
+
+    public function test_the_admin_invite_list_sees_a_waiting_account_as_plus(): void
+    {
+        $account = $this->renewing('sarase', Carbon::now()->subHour());
+        $invite = app(InviteIssuer::class)->issue(Plan::Plus)['invite'];
+        $invite->account()->associate($account);
+        $invite->save();
+
+        $row = InviteTable::query()->findOrFail($invite->id);
+
+        $this->assertSame(Plan::Plus, $row->account?->effectivePlan());
+    }
+
     // ------------------------------------------------------------ laiškai
 
     public function test_notices_are_queued_for_thirty_and_seven_days_before_the_end_and_only_once(): void
@@ -316,6 +386,14 @@ class PlanExpiryTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('40 3 * * *', $event->expression);
+    }
+
+    private function renewing(string $slug, ?Carbon $until, string $status = 'active'): Account
+    {
+        $account = $this->plus($slug, $until);
+        $account->forceFill(['stripe_subscription_id' => 'sub_'.$slug, 'subscription_status' => $status, 'subscription_cancel_at' => null])->save();
+
+        return $account;
     }
 
     private function plus(string $slug, ?Carbon $until): Account

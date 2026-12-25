@@ -198,6 +198,23 @@ class BillingCheckoutTest extends TestCase
         $this->assertSame([], $this->gateway->requests);
     }
 
+    public function test_a_live_key_without_live_events_hides_the_form_and_blocks_checkout(): void
+    {
+        $this->gateway->live = true;
+        config(['ftdsk.billing.terms_version' => '2027-03-01', 'ftdsk.billing.allow_live_events' => false]);
+
+        $this->asDevice($this->device)->get(route('app.billing'))
+            ->assertOk()
+            ->assertDontSee('name="buyer_type"', false)
+            ->assertSee(__('billing.unavailable_now'));
+
+        $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person())
+            ->assertRedirect(route('app.billing'))
+            ->assertSessionHasErrors('purchase');
+
+        $this->assertSame([], $this->gateway->requests);
+    }
+
     public function test_a_year_and_an_invited_account_pick_their_own_price(): void
     {
         $this->asDevice($this->device)->post(route('app.billing.checkout'), $this->person(['interval' => 'year']))->assertRedirect(FakePaymentGateway::URL);

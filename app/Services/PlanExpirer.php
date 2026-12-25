@@ -48,7 +48,9 @@ final class PlanExpirer
                     // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
                     $account = Account::query()->lockForUpdate()->find($id);
 
-                    if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()) {
+                    // Mokantis, kurio pratęsimo Stripe dar nenuskaičiavo, lieka ftdsk+ (Account::awaitsRenewal).
+                    if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()
+                        || $account->awaitsRenewal()) {
                         return null;
                     }
 

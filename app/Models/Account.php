@@ -44,6 +44,9 @@ class Account extends Model implements HasLocalePreference
 {
     use HasUlids;
 
+    /** Stulpeliai, iš kurių sprendžia renews(): be jų effectivePlan() susiaurintoje užklausoje mokantį palaikytų Free. */
+    public const array RENEWAL_COLUMNS = ['stripe_subscription_id', 'subscription_status', 'subscription_cancel_at'];
+
     protected $fillable = [
         'plan',
         'display_name',
@@ -116,11 +119,34 @@ class Account extends Model implements HasLocalePreference
      */
     public function effectivePlan(): Plan
     {
-        if ($this->plan === Plan::Plus && $this->plan_until !== null && $this->plan_until->isPast()) {
+        if ($this->plan === Plan::Plus && $this->plan_until !== null && $this->plan_until->isPast() && ! $this->awaitsRenewal()) {
             return Plan::Free;
         }
 
         return $this->plan;
+    }
+
+    /**
+     * Prenumerata pratęsiama pati: gyva ir kliento neatšaukta.
+     */
+    public function renews(): bool
+    {
+        return $this->stripe_subscription_id !== null
+            && $this->subscription_cancel_at === null
+            && in_array($this->subscription_status, ['trialing', 'active'], true);
+    }
+
+    /**
+     * Apmokėtas laikotarpis ką tik baigėsi, o pratęsimas dar neapmokėtas: Stripe jo sąskaitą apie valandą laiko juodraščiu ir
+     * tik tada nuskaičiuoja. Tuo metu mokantis klientas lieka ftdsk+ (ToS 5.4), bet ne ilgiau nei renewal_grace_hours: toliau
+     * planą sprendžia invoice.paid, invoice.payment_failed arba prenumeratos pabaiga.
+     */
+    public function awaitsRenewal(): bool
+    {
+        return $this->renews()
+            && $this->plan_until !== null
+            && $this->plan_until->isPast()
+            && $this->plan_until->copy()->addHours((int) config('ftdsk.billing.renewal_grace_hours'))->isFuture();
     }
 
     /**

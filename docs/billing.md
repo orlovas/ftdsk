@@ -179,6 +179,12 @@
   сегодняшним днём: ручной возврат план не закрывает. До первого списания — только шаг 3.
 - Запоздавшее `customer.subscription.updated` не привязывает конченую подписку: если у аккаунта подписки нет, а последняя
   отменена, живость новой спрашивается у Stripe.
+- Продление и `plan_until`: Stripe держит счёт продления черновиком около часа и только потом списывает, поэтому `plan_until`
+  успевает пройти до `invoice.paid`. Пока подписка жива и не отменена (`Account::renews()`), аккаунт остаётся ftdsk+ ещё
+  `ftdsk.billing.renewal_grace_hours` (72 ч: столько Stripe повторяет недоставленный вебхук). Это видят и лимиты
+  (`Account::effectivePlan()`), и `ftdsk:expire-plans`. `past_due`, отмена и закрытая подписка отсрочки не дают.
+- Живой ключ при `STRIPE_ALLOW_LIVE_EVENTS=false`: покупка закрыта (`CheckoutPlanner::liveEventsIgnored()`), иначе Stripe списал бы
+  деньги, а вебхук пропустил бы событие.
 - PDF (`InvoicePdf`, D-459, D-500, D-505): каждые 5 минут `ftdsk:invoice-pdfs` берёт документы с `pdf_path = null`, строит PDF
   (dompdf, DejaVu Sans, всегда по-литовски), кладёт в OVH `i/<id>.pdf` через `OriginalStore::writeInvoice()` и один раз пишет
   `pdf_path` и `pdf_sha256`. Минус у кредитного документа — только при показе (`Invoice::signedCents()`), в базе сумма положительная. Реквизиты — `LANDING_COMPANY_NAME`, `_CODE`, `_ADDRESS`,

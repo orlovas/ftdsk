@@ -169,6 +169,31 @@ class CheckoutPlannerTest extends TestCase
         $this->assertSame('subscription', $params['mode']);
     }
 
+    public function test_a_live_key_without_live_events_sells_nothing(): void
+    {
+        $gateway = new FakePaymentGateway;
+        $gateway->live = true;
+        $this->app->instance(PaymentGateway::class, $gateway);
+        config(['ftdsk.billing.terms_version' => '2027-03-01', 'ftdsk.billing.allow_live_events' => false]);
+        Log::spy();
+
+        $this->assertTrue(app(CheckoutPlanner::class)->liveEventsIgnored());
+
+        try {
+            $this->plan($this->account(Plan::Free, null));
+            $this->fail('Stripe would charge the client and the webhook would be skipped.');
+        } catch (PurchaseNotAvailable) {
+            Log::shouldHaveReceived('error')->with('Billing purchase refused: the Stripe key is live, but STRIPE_ALLOW_LIVE_EVENTS is false.')->once();
+        }
+
+        config(['ftdsk.billing.allow_live_events' => true]);
+        $this->assertFalse(app(CheckoutPlanner::class)->liveEventsIgnored());
+
+        $gateway->live = false;
+        config(['ftdsk.billing.allow_live_events' => false]);
+        $this->assertFalse(app(CheckoutPlanner::class)->liveEventsIgnored(), 'Test režimo pirkimas veikia ir be gyvų įvykių.');
+    }
+
     public function test_the_yearly_interval_uses_the_yearly_price(): void
     {
         $params = $this->plan($this->account(Plan::Free, null), BillingInterval::Year)->toStripeParameters();

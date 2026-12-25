@@ -42,6 +42,14 @@ final class CheckoutPlanner
         return $live && ($version === '' || str_starts_with($version, 'draft'));
     }
 
+    /**
+     * Gyvas raktas, o gyvi vebhukai nevykdomi: Stripe pinigus nuskaičiuotų, bet ftdsk+ neįsijungtų ir sąskaitos nebūtų.
+     */
+    public function liveEventsIgnored(): bool
+    {
+        return $this->gateway->isLive() && ! (bool) config('ftdsk.billing.allow_live_events');
+    }
+
     public function plan(Account $account, BillingInterval $interval, string $successUrl, string $cancelUrl): CheckoutSessionRequest
     {
         if (self::hasLiveSubscription($account)) {
@@ -60,6 +68,12 @@ final class CheckoutPlanner
             ]);
 
             throw new PurchaseNotAvailable('Draft terms_version cannot be used in live mode.');
+        }
+
+        if ($this->liveEventsIgnored()) {
+            Log::error('Billing purchase refused: the Stripe key is live, but STRIPE_ALLOW_LIVE_EVENTS is false.');
+
+            throw new PurchaseNotAvailable('Live payments would not be processed.');
         }
 
         $start = PurchaseWindow::forAccount($account);
