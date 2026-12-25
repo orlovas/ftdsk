@@ -37,7 +37,17 @@ class ForgetPersonalDataTest extends TestCase
         $this->assertNull($revoked->refresh()->user_agent);
         $this->assertNull($idle->refresh()->user_agent);
         $this->assertNotNull($revoked->last_seen_at);
-        $this->assertFalse($account->awaitsVerification(), 'Eilutė lieka: registracija jau buvo atidaryta.');
+    }
+
+    public function test_the_row_stays_so_an_opened_registration_does_not_become_unconfirmed(): void
+    {
+        $account = $this->account('jonas', 'jonas@example.com');
+        $this->assertTrue($account->awaitsVerification());
+        $this->device($account)->revoke();
+
+        $this->artisan('ftdsk:forget-device-browsers')->expectsOutput('forgotten: 1')->assertSuccessful();
+
+        $this->assertFalse($account->refresh()->awaitsVerification());
     }
 
     public function test_failed_jobs_older_than_thirty_days_are_deleted(): void

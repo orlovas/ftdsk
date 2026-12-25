@@ -142,7 +142,7 @@ Schedule::command(ForgetDeviceBrowsers::class)
     ->dailyAt((string) config('ftdsk.device.forget_at'))
     ->withoutOverlapping(10);
 
-// Nepavykusios užduotys: dalies jų duomenyse yra el. paštas (SendLoginLink, SendEmailChangedNotice).
+// Nepavykusios užduotys: dalies jų duomenyse yra el. paštas (SendLoginLink, SendEmailChangeLink, SendEmailChangedNotice).
 Schedule::command('queue:prune-failed', ['--hours='.(int) config('ftdsk.failed_jobs.keep_days') * 24])
     ->dailyAt((string) config('ftdsk.failed_jobs.prune_at'))
     ->withoutOverlapping(10);
