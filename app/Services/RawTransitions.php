@@ -177,7 +177,7 @@ final class RawTransitions
 
     /**
      * @param  list<string>  $ids
-     * @return int kiek grąžinta; pasenę, ištrinti fiziškai ar niekada neįkelti praleidžiami
+     * @return int kiek grąžinta; pasenę, ištrinti fiziškai ar niekada neįkelti praleidžiami; praėjus RAW terminui – 0
      *
      * @throws QuotaExceeded
      */
@@ -268,7 +268,8 @@ final class RawTransitions
     }
 
     /**
-     * Netelpant į limitą negrąžinamas nė vienas. Pasibaigus ftdsk+ (limitas 0) tai, kas jau buvo laikoma, grąžinama.
+     * Netelpant į limitą negrąžinamas nė vienas. Pasibaigus ftdsk+ (limitas 0) tai, kas jau buvo laikoma, grąžinama, kol
+     * nepraėjo (ar tuoj nebaigiasi, Account::rawErasureIsDue) ir atidėtas RAW terminas: tada failai lieka šiukšlinėje iki savo 14 dienų pabaigos.
      *
      * @param  Builder<RawFile>  $query
      *
@@ -287,16 +288,21 @@ final class RawTransitions
                 $limit,
             );
 
+            // Pasibaigus ftdsk+ terminas galėjo praeiti, kol failas buvo šiukšlinėje: atkurtas lieka tiek, kiek truktų
+            // šiukšlinėje, bet ne ilgiau nei Account::raw_erase_limit (D-413).
+            if ($files->isNotEmpty()) {
+                $account->postponeRawErasureForRestored();
+
+                if ($account->rawErasureIsDue()) {
+                    return 0;
+                }
+            }
+
             $this->freeNames($album, $files);
 
             foreach ($files as $raw) {
                 $raw->deleted_at = null;
                 $raw->save();
-            }
-
-            // Pasibaigus ftdsk+ terminas galėjo praeiti, kol failas buvo šiukšlinėje: atkurtas lieka tiek, kiek truktų šiukšlinėje.
-            if ($files->isNotEmpty()) {
-                $account->postponeRawErasure((int) config('ftdsk.trash.days'));
             }
 
             return $files->count();
