@@ -59,6 +59,12 @@ class StripePaymentGatewayTest extends TestCase
         $this->assertFalse((new StripePaymentGateway(''))->isLive());
     }
 
+    public function test_a_restricted_live_key_is_live_too(): void
+    {
+        $this->assertTrue((new StripePaymentGateway('rk_live_example'))->isLive());
+        $this->assertFalse((new StripePaymentGateway('rk_test_example'))->isLive());
+    }
+
     #[DataProvider('foreignAddresses')]
     public function test_any_other_address_is_refused(mixed $url): void
     {

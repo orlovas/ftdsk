@@ -15,6 +15,7 @@ use App\Services\Billing\Renewal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * ftdsk+ galiojimo pabaiga (D-327, LIM2): paskyra perkeliama į Free ir išsiunčiami laiškai prieš pabaigą.
@@ -59,6 +60,11 @@ final class PlanExpirer
 
                     $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
                     $expired++;
+
+                    // Prenumerata gyva, o žinios apie mokėjimą nėra: beveik visada tai neveikiantys vebhukai, pinigai gal nuskaityti.
+                    if ($account->renews()) {
+                        Log::error('A renewing account was moved to Free: no payment event from Stripe.', ['account' => $account->id]);
+                    }
 
                     return $this->endNoticeFor($account);
                 });
@@ -132,7 +138,7 @@ final class PlanExpirer
      */
     private function endNoticeFor(Account $account): ?array
     {
-        // Pratęsiamas pats (vebhukas apie apmokėjimą vėluoja): „baigėsi“ jam netiesa, kaip ir notify().
+        // Pratęsiamas pats, bet vebhuko apie apmokėjimą nebuvo ir per renewal_grace_hours: „baigėsi“ jam netiesa, kaip ir notify().
         if (! config('ftdsk.plan.notice_on_end') || $account->email === null || $account->plan_until === null || $this->renewal->renews($account)) {
             return null;
         }

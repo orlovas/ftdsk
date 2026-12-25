@@ -115,7 +115,7 @@ class Account extends Model implements HasLocalePreference
 
     /**
      * Tarifas, pagal kurį paskyra gali dabar: pasibaigus ftdsk+ galiojimui – Free, net jei komanda ftdsk:expire-plans
-     * dar nepaleista (D-327). Ribas pagal jį sako Limits.
+     * dar nepaleista (D-327); išimtis – mokantis, kurio pratęsimas dar nenuskaičiuotas (awaitsRenewal()). Ribas pagal jį sako Limits.
      */
     public function effectivePlan(): Plan
     {

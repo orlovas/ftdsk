@@ -19,6 +19,7 @@ use App\Support\Locales;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -194,15 +195,37 @@ class PlanExpiryTest extends TestCase
 
     public function test_the_wait_for_the_renewal_charge_ends_after_the_grace_hours(): void
     {
-        config(['ftdsk.billing.renewal_grace_hours' => 72]);
-        $inside = $this->renewing('dar-laukia', Carbon::now()->subHours(72)->addSecond());
-        $over = $this->renewing('nebelaukia', Carbon::now()->subHours(72));
+        $this->assertSame(6, config('ftdsk.billing.renewal_grace_hours'));
+        $inside = $this->renewing('dar-laukia', Carbon::now()->subHours(6)->addSecond());
+        $over = $this->renewing('nebelaukia', Carbon::now()->subHours(6));
 
         $this->assertSame(Plan::Plus, $inside->effectivePlan());
         $this->assertSame(Plan::Free, $over->effectivePlan());
         $this->assertSame(1, app(PlanExpirer::class)->expire());
         $this->assertSame(Plan::Plus, $inside->refresh()->plan);
         $this->assertSame(Plan::Free, $over->refresh()->plan);
+    }
+
+    public function test_a_renewing_account_moved_to_free_after_the_wait_gets_no_end_notice_but_is_reported(): void
+    {
+        Log::spy();
+        $account = $this->renewing('be-vebhuko', Carbon::now()->subHours(7));
+
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+
+        $this->assertSame(Plan::Free, $account->refresh()->plan);
+        Queue::assertNothingPushed();
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $context === ['account' => $account->id]);
+    }
+
+    public function test_an_ordinary_end_is_not_reported_as_a_missing_payment(): void
+    {
+        Log::spy();
+        $this->plus('baigesi', Carbon::now()->subHours(7));
+
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+
+        Log::shouldNotHaveReceived('error');
     }
 
     /**
