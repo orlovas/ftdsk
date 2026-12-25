@@ -29,9 +29,11 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Šlavėjas (D-027). Vietoje jį kas minutę žadina compose paslauga „scheduler“.
+// Mutekso galiojimas 60 min., ne numatytoji para: nutraukus komandą (išleidimas, perkrovimas 04:00) užraktas liktų, o be šlavėjo
+// galerija su nutrūkusiu įkėlimu nebūtų paskelbta. Valanda – su atsarga: komanda kiekvienam failui klausia saugyklos.
 Schedule::command(SweepUploads::class)
     ->cron('*/'.(int) config('ftdsk.upload.sweep_every_minutes').' * * * *')
-    ->withoutOverlapping();
+    ->withoutOverlapping(60);
 
 // Užstrigusios „processing“ nuotraukos (dingusi užduotis, nepaleisti darbuotojai) pastatomos iš naujo.
 // Mutekso galiojimas 10 min.: jei komandą nutrauktų SIGKILL, užraktas nelaikytų jos užblokuotos parą.
