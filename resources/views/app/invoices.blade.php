@@ -1,28 +1,27 @@
-@extends('layouts.app')
+@extends('layouts.account-form')
 
 @section('title', __('invoice.list.title'))
-@section('page-class', 'page--narrow')
-
-@section('nav')
-    @include('app._nav')
-@endsection
+{{-- Išjungus pirkimą tarifo puslapis atsako 404, o sąskaitos lieka (ToS 5.7). --}}
+@if (config('ftdsk.billing.enabled'))
+    @section('back')
+        <a class="link form__back" href="{{ route('app.billing') }}">{{ __('invoice.list.back') }}</a>
+    @endsection
+@endif
 
 {{-- ToS 5.7: visi paskyros dokumentai. Be PDF – ką tik išduotas: failą netrukus sukurs ftdsk:invoice-pdfs. --}}
-@section('content')
-    <h1 class="title">{{ __('invoice.list.title') }}</h1>
+@section('form')
     @if ($invoices === [])
-        <p class="muted">{{ __('invoice.list.empty') }}</p>
+        <div class="form__notes">
+            <p class="muted">{{ __('invoice.list.empty') }}</p>
+        </div>
+    @else
+        <section class="form__group" aria-labelledby="invoices-all">
+            <h2 class="form__label" id="invoices-all">{{ __('invoice.list.all') }}</h2>
+            <ul class="rows form__content">
+                @foreach ($invoices as $invoice)
+                    @include('app._invoice-row')
+                @endforeach
+            </ul>
+        </section>
     @endif
-    <ul class="rows">
-        @foreach ($invoices as $invoice)
-            <li class="rows__item">
-                <span class="rows__main"><strong>{{ $invoice['number'] }}</strong><span class="muted small">{{ $invoice['about'] }}</span></span>
-                @if ($invoice['url'] === null)
-                    <span class="muted small">{{ __('invoice.list.preparing') }}</span>
-                @else
-                    <a class="link" href="{{ $invoice['url'] }}">{{ __('invoice.list.download') }}</a>
-                @endif
-            </li>
-        @endforeach
-    </ul>
 @endsection

@@ -1,14 +1,10 @@
-@extends('layouts.app')
+@extends('layouts.account-form')
 
-@section('title', __('billing.title'))
-@section('page-class', 'page--narrow')
+@section('title', __('ftdsk.nav.billing'))
 
-@section('nav')
-    @include('app._nav')
-@endsection
-
-@section('content')
-    <h1 class="title">{{ __('billing.title') }}</h1>
-    <p>{{ __('billing.return.waiting') }}</p>
-    <a class="link" href="{{ route('app.albums') }}">{{ __('billing.return.back') }}</a>
+@section('form')
+    <div class="form__notes">
+        <p>{{ __('billing.return.waiting') }}</p>
+        <p><a class="link" href="{{ route('app.albums') }}">{{ __('billing.return.back') }}</a></p>
+    </div>
 @endsection

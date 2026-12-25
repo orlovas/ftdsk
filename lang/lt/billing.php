@@ -55,6 +55,8 @@ return [
     'submit' => 'Pereiti prie mokėjimo',
     // RU: «Тариф»
     'plan' => 'Planas',
+    // RU: «Оплата»
+    'pay' => 'Mokėjimas',
     // RU: «условия»
     'terms_link' => '(sąlygos)',
     // RU: «политика приватности»
@@ -119,9 +121,9 @@ return [
             'year' => 'Metinė prenumerata',
         ],
         // RU: «ftdsk+ действует до :date.»
-        'until' => 'ftdsk+ galioja iki :date.',
+        'until' => 'ftdsk+ galioja iki :date',
         // RU: «Следующее списание: :amount, :date.»
-        'next' => 'Kitas nuskaitymas: :amount, :date.',
+        'next' => 'Kitas nuskaitymas: :amount, :date',
         // RU: «Подписка отменена. ftdsk+ работает до :date, больше списаний не будет.»
         'cancelled' => 'Prenumerata atšaukta. ftdsk+ veiks iki :date, daugiau nuskaitymų nebus.',
         // RU: «Подписка отменена, ничего не списано и не будет списано.»
@@ -130,10 +132,13 @@ return [
         'trial' => 'Pirmo nuskaitymo dar nebuvo.',
         // RU: «Карта: :card»
         'card' => 'Kortelė: :card',
+        'card_unknown' => 'Kortelė', // RU: Карта
         // RU: «С :date подписка станет :plan: :amount.»
         'pending' => 'Nuo :date prenumerata taps „:plan“: :amount.',
         // RU: «Мы отправили карту в платёжную систему; она появится здесь через минуту.»
         'card_sent' => 'Kortelė perduota mokėjimų sistemai; po minutės ji atsiras čia.',
+        // RU: «Отмена»
+        'end' => 'Atšaukimas',
         // RU: «Отменить ftdsk+»
         'cancel' => 'Atšaukti ftdsk+',
         // RU: «Отказаться в течение 14 дней»

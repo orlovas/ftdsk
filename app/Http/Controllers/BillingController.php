@@ -14,6 +14,7 @@ use App\Services\BillingProfileSaver;
 use App\Services\CheckoutPlanner;
 use App\Services\PaymentGateway;
 use App\Support\Euro;
+use App\Support\InvoiceRow;
 use App\Support\Locales;
 use App\Support\PurchaseStart;
 use App\Support\PurchaseWindow;
@@ -63,6 +64,8 @@ class BillingController extends Controller implements HasMiddleware
             ];
         }
 
+        $invoice = $account->invoices()->orderByDesc('issued_at')->orderByDesc('id')->first();
+
         return view('app.billing', [
             'rows' => $rows,
             'form' => $start->available && ! $subscribed && ! $disputed && ! $termsBlocked,
@@ -77,7 +80,7 @@ class BillingController extends Controller implements HasMiddleware
             ]),
             'profile' => BillingProfile::query()->find($account->id),
             'countries' => $this->countries($locale),
-            'hasInvoices' => $account->invoices()->exists(),
+            'lastInvoice' => $invoice === null ? null : InvoiceRow::of($invoice, $locale),
         ]);
     }
 
