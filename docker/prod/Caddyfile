@@ -1,8 +1,10 @@
-# Serverio Caddy: HTTPS (Let's Encrypt) adresui SITE_DOMAIN ir pakaitiniam *.SITE_DOMAIN (fotografų subdomenai, G4/G5),
-# www → be www, PHP užklausos – php-fpm paslaugai „app“. SITE_DOMAIN ir ACME_EMAIL ateina iš serverio .env
-# (compose.prod.yaml). CI ir vietoje SITE_DOMAIN=localhost: tada sertifikatus išduoda vidinis Caddy CA.
+# Serverio Caddy: HTTPS (Let's Encrypt) pagrindiniam domenui SITE_DOMAIN, galerijų domenui FTDSK_ROOT_DOMAIN ir pakaitiniam
+# *.FTDSK_ROOT_DOMAIN (fotografų subdomenai, G4/G5), www → be www (kiekvienas domenas į savo), PHP užklausos – php-fpm
+# paslaugai „app“. Kas atsakoma galerijų domene, sprendžia programa (CanonicalHost). Abu domenai ir ACME_EMAIL ateina iš
+# serverio .env (compose.prod.yaml); domenai privalo skirtis (du blokai vienu adresu Caddy netinka). CI:
+# SITE_DOMAIN=localhost, FTDSK_ROOT_DOMAIN=ftd.localhost – sertifikatus tada išduoda vidinis Caddy CA.
 #
-# Pakaitinio simbolio blokas (*.SITE_DOMAIN) priklauso nuo TLS_MODE, režimai – docker/prod/tls/*.caddy:
+# Pakaitinio simbolio blokas (*.FTDSK_ROOT_DOMAIN) priklauso nuo TLS_MODE, režimai – docker/prod/tls/*.caddy:
 #   off (numatyta) – bloko nėra, serveris veikia kaip iki G5: pagrindinis adresas ir www gauna savo Let's Encrypt sertifikatus;
 #   cloudflare – Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN (www tada dengiamas pakaitiniu sertifikatu);
 #   internal – vidinis CA (CI ir vietinis paleidimas; naršyklė jam nepatikės).
@@ -23,7 +25,7 @@
 	}
 }
 
-# Bendras turinys pagrindiniam adresui ir visiems subdomenams: kas subdomene leidžiama, sprendžia programa (Subdomains::guard).
+# Bendras turinys abiem domenams ir visiems subdomenams: kas subdomene leidžiama, sprendžia programa (Subdomains::guard).
 (app_site) {
 	root * /srv/public
 	encode zstd gzip
@@ -70,6 +72,14 @@ www.{$SITE_DOMAIN} {
 }
 
 {$SITE_DOMAIN} {
+	import app_site
+}
+
+www.{$FTDSK_ROOT_DOMAIN} {
+	redir https://{$FTDSK_ROOT_DOMAIN}{uri} permanent
+}
+
+{$FTDSK_ROOT_DOMAIN} {
 	import app_site
 }
 

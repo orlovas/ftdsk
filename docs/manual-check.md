@@ -100,12 +100,12 @@
 1. Проверка загрузки в настоящий OVH (S1). Ждём `403`, затем `200`; объект остаётся под `o/_probe/`, удалить в панели OVH:
    `cd /srv/ftdsk && T=$(basename "$(readlink -f current)") && URL=$(FTDSK_TAG=$T docker compose --project-directory /srv/ftdsk -f releases/$T/compose.prod.yaml run --rm -T --no-deps app php -r 'require "vendor/autoload.php"; $a = require "bootstrap/app.php"; $a->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo $a->make(App\Storage\OriginalStore::class)->uploadUrl("o/_probe/len-".time(), 1000, now()->addMinutes(5));' | tail -n1) && head -c 2000 /dev/zero > /tmp/p2000 && head -c 1000 /dev/zero > /tmp/p1000 && echo "2000 байт, ждём 403:" && curl -s -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @/tmp/p2000 "$URL" && echo "1000 байт, ждём 200:" && curl -s -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @/tmp/p1000 "$URL"`
    Две `200` значат, что OVH не проверяет размер загрузки: записать.
-2. Wildcard-сертификат, после PR `wildcard-tls` и шагов из его описания (токен Cloudflare, запись `*`, `TLS_MODE=cloudflare`):
-   `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://test-slug.ftd.sk/`
-   Ожидаем `404 verify=0`: ответило приложение, сертификат настоящий. Затем `curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://www.ftd.sk/` даёт `301 verify=0`: `www` сохранил свой сертификат.
-3. Поддомены в ссылках: только после п. 2 поставить в `.env` сервера `FTDSK_SUBDOMAIN_LINKS=true` и `FTDSK_ROOT_DOMAIN=ftd.sk`, затем `ssh deploy@SERVER 'sh /srv/ftdsk/current/deploy.sh --restart'`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`). Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. После этого все фотографы входят заново (один раз): куки переименованы.
-4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftd.sk/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
-5. CSP: включён по умолчанию (S2b). Если в `/srv/ftdsk/.env` осталась строка `CSP_ENFORCE=false`, заменить и перезапустить: `ssh deploy@SERVER "sed -i 's/^CSP_ENFORCE=.*/CSP_ENFORCE=true/' /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`. Проверка: `curl -sI https://www.ftd.sk/login | grep -i '^content-security-policy'` (без `-report-only`). Затем на настоящих OVH и Bunny с открытой консолью: загрузить 3 фото, открыть галерею, на телефоне «сохранить фото» — отказов CSP нет. Если есть — `CSP_ENFORCE=false`, перезапуск, записать строку из консоли.
+2. Два домена: `ftdsk.com` — лендинг, вход, кабинет, оплата, письма; `ftd.sk` — галереи (`<адрес>.ftd.sk`). **До первого деплоя**: A-записи в Cloudflare без проксирования (`ftdsk.com`, `www.ftdsk.com`, `ftd.sk`, `www.ftd.sk`, `*.ftd.sk`), токен Cloudflare в `/srv/ftdsk/caddy.env` и `.env` по `.env.production.example` (`FTDSK_ROOT_DOMAIN`, `FTDSK_SUBDOMAIN_LINKS=true`, `TLS_MODE=cloudflare`). Без токена Caddy не запустится, без `FTDSK_ROOT_DOMAIN` деплой остановится.
+3. Сертификаты и переадресации после деплоя:
+   `for u in https://ftdsk.com/up https://www.ftdsk.com/login https://ftd.sk/login https://www.ftd.sk/login https://ftdsk.com/jonas/test https://test-slug.ftd.sk/; do curl -sS -o /dev/null -w "$u %{http_code} verify=%{ssl_verify_result} %{redirect_url}\n" "$u"; done`
+   Ожидаем `verify=0` везде и по порядку: `200`; `301 https://ftdsk.com/login`; `301 https://ftdsk.com/login`; `301 https://ftd.sk/login`; `302 https://jonas.ftd.sk/test`; `404`. Новая ссылка «поделиться» в кабинете — вида `https://<адрес>.ftd.sk/<галерея>`. Сервер без `SESSION_DOMAIN` и без `SESSION_SECURE_COOKIE=false` (иначе приложение не запустится: защита от тихой поломки кук `__Host-`).
+4. Лендинг: `LANDING_ENABLED=true` в `.env` сервера включает Sergej (D-351) после п. 1–3 и регистрации на проде; затем `deploy.sh --restart`. Проверка: `curl -s -o /dev/null -w '%{http_code}\n' https://ftdsk.com/` даёт `200`; кнопка «Pradėti nemokamai» ведёт на `/registracija` (другой адрес — только если задан `LANDING_SIGNUP_URL`).
+5. CSP: включён по умолчанию (S2b). Если в `/srv/ftdsk/.env` осталась строка `CSP_ENFORCE=false`, заменить и перезапустить: `ssh deploy@SERVER "sed -i 's/^CSP_ENFORCE=.*/CSP_ENFORCE=true/' /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`. Проверка: `curl -sI https://ftdsk.com/login | grep -i '^content-security-policy'` (без `-report-only`). Затем на настоящих OVH и Bunny с открытой консолью: загрузить 3 фото, открыть галерею, на телефоне «сохранить фото» — отказов CSP нет. Если есть — `CSP_ENFORCE=false`, перезапуск, записать строку из консоли.
 
 ## Banga 1: galerijos pagrindai (po PR #143–#151)
 
@@ -177,7 +177,7 @@ Prieš įjungiant pirmą kartą: terminai, praėję kol jungiklis buvo išjungta
 Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINALS_CONDITIONAL_PUT=false`.
 
 1. Patikrinti CORS (vietoj SERVER – adresas): atsakyme `access-control-allow-headers` turi būti `if-none-match` arba `*`.
-   `ssh deploy@SERVER 'E=$(grep ^ORIGINALS_ENDPOINT= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && B=$(grep ^ORIGINALS_BUCKET= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && curl -s -i -X OPTIONS "$E/$B/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: if-none-match" | head -12'`
+   `ssh deploy@SERVER 'E=$(grep ^ORIGINALS_ENDPOINT= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && B=$(grep ^ORIGINALS_BUCKET= /srv/ftdsk/.env | cut -d= -f2- | tr -d "\047\042") && curl -s -i -X OPTIONS "$E/$B/x" -H "Origin: https://ftdsk.com" -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: if-none-match" | head -12'`
 2. Įjungti:
    `ssh deploy@SERVER "sed -i '/^ORIGINALS_CONDITIONAL_PUT=/d' /srv/ftdsk/.env && printf '\nORIGINALS_CONDITIONAL_PUT=true\n' >> /srv/ftdsk/.env && sh /srv/ftdsk/current/deploy.sh --restart"`
 3. Įkelti nuotrauką ir RAW. Naršyklės „Network“: PUT į saugyklą turi antraštę `If-None-Match: *` ir atsakymą 200.
@@ -190,14 +190,14 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 
 ## Скачивание избранного и раздела: CORS `GET` (OVH и Bunny)
 
-Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для домена `https://ftd.sk` (и поддоменов `https://*.ftd.sk`, если включены поддомены). Панели Bunny и OVH настраивает Sergej.
+Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для `https://ftdsk.com` и `https://*.ftd.sk` (гости смотрят галереи на поддоменах). Панели Bunny и OVH настраивает Sergej.
 
-1. **OVH Object Storage** — проверить CORS `GET` и для корня, и для поддомена (в ответе должен быть соответствующий `access-control-allow-origin` и `GET` в `access-control-allow-methods`):
-   `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://ftd.sk" -H "Access-Control-Request-Method: GET" | head -12`
+1. **OVH Object Storage** — проверить CORS `GET` и для `ftdsk.com`, и для поддомена (в ответе должен быть соответствующий `access-control-allow-origin` и `GET` в `access-control-allow-methods`):
+   `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://ftdsk.com" -H "Access-Control-Request-Method: GET" | head -12`
    `curl -s -i -X OPTIONS "https://<OVH_ENDPOINT>/<BUCKET>/x" -H "Origin: https://<SLUG>.ftd.sk" -H "Access-Control-Request-Method: GET" | head -12`
-2. **Bunny Pull Zone** — сначала сделать обычный `GET` **без** `Origin` (прогреть кэш), затем `GET` с `Origin` корня и поддомена (проверить `access-control-allow-origin` и `vary: Origin`, чтобы кэш без заголовка не ломал `fetch()`):
+2. **Bunny Pull Zone** — сначала сделать обычный `GET` **без** `Origin` (прогреть кэш), затем `GET` с `Origin` основного домена и поддомена (проверить `access-control-allow-origin` и `vary: Origin`, чтобы кэш без заголовка не ломал `fetch()`):
    `curl -s -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg"`
-   `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
+   `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://ftdsk.com" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
    `curl -s -D - -o /dev/null "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/web-<HASH>.jpg" -H "Origin: https://<SLUG>.ftd.sk" | grep -i -E "^HTTP/|access-control-allow-origin|vary"`
 3. **Проверка на iPhone (Safari) и Android (Chrome)**: открыть галерею с ≥ 25 фото (и с суммарным весом > 200 МБ), отметить или выбрать раздел → нажать «Atsisiųsti» → «Paruošti 1–20» (в Chrome на Android «Paruošti 1–10»: он принимает не больше 10 файлов и 50 МБ за раз) → дождаться прогресса → отменить системное меню (убедиться, что пачка остаётся готовой) → «Išsaugoti 1–20» → сохранить в Фото → следующая пачка. Проверить `original`, `web`, PIN, email, пропуск HEIC на Android и отсутствие CSP-ошибок в консоли.
 

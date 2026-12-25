@@ -14,6 +14,7 @@ flock -n 9 || { echo "Kitas išleidimas dar vyksta."; exit 1; }
 test -f .env || { echo "Nėra /srv/ftdsk/.env (pavyzdys .env.production.example)."; exit 1; }
 setting() { sed -n "s/^$1=//p" "${2:-.env}" | tr -d '\r"'; }
 domain=$(setting SITE_DOMAIN)
+root=$(setting FTDSK_ROOT_DOMAIN)
 # CI išleidimą tikrina su SITE_DOMAIN=localhost: sertifikatą tada išduoda vidinis Caddy CA, kuriuo curl nepasitiki.
 insecure=
 [ "$domain" != localhost ] || insecure=-k
@@ -109,16 +110,19 @@ answers() {
     return 1
 }
 
-# Visi trys adresų tipai (D-378): pagrindinis, www (nukreipimas) ir bet kuris fotografo subdomenas.
+# Visi adresų tipai (D-378): pagrindinis, abu www (nukreipimas), galerijų domenas ir bet kuris fotografo subdomenas.
 apex() { answers "$domain" /up 200; }
 
 # Subdomeno „/“ programa atsako 404 (Subdomains::guard), todėl tikrinamas sertifikatas ir kelias iki PHP, o ne
 # konkreti galerija. Antraštę Permissions-Policy deda tik programa (SecurityHeaders): 404 iš paties Caddy netinka.
 names() {
     answers "www.$domain" /up 301 || return 1
+    answers "www.$root" /up 301 || return 1
+    # Galerijų domenas pats nieko nerodo: programa (CanonicalHost) prisijungimą nukreipia į pagrindinį.
+    answers "$root" /login 301 Permissions-Policy || return 1
     case $(setting TLS_MODE) in
         '' | off) echo "Subdomenas netikrinamas (TLS_MODE=off)." ;;
-        *) answers "deploy-check.$domain" / 404 Permissions-Policy ;;
+        *) answers "deploy-check.$root" / 404 Permissions-Policy ;;
     esac
 }
 
@@ -135,17 +139,17 @@ bring_up() {
         && compose "$1" up -d --wait --wait-timeout 300 --remove-orphans
 }
 
-# www ar subdomeno klaida (sertifikatas, DNS žetonas) išleidimo neatmeta (Q-110): kitaip ji sustabdytų ir skubų taisymą.
+# Galerijų domeno, www ar subdomeno klaida (sertifikatas, DNS žetonas) išleidimo neatmeta (Q-110): kitaip ji sustabdytų ir skubų taisymą.
 # Įspėjimą matys GitHub Actions, programos žurnalas ir perspėjimų kanalas.
 check_names() {
     names && return 0
-    echo "::warning::Veikia $1, bet www arba subdomenas neatsako. Patikrink TLS_MODE, caddy.env ir DNS."
+    echo "::warning::Veikia $1, bet www, galerijų domenas arba subdomenas neatsako. Patikrink TLS_MODE, caddy.env ir DNS."
     compose "$1" run --rm -T --no-deps app php artisan ftdsk:warn-names \
         || echo "::warning::Perspėjimas apie tai neišsiųstas (žr. išvestį aukščiau)."
 }
 
 # Paleidžia ir tikrina, ar svetainė atsako per HTTPS taip, kaip ją mato internetas: pagrindinis adresas privalo,
-# www ir subdomenas – tik įspėja.
+# visa kita – tik įspėja.
 start() { bring_up "$1" && apex && check_names "$1"; }
 
 # Užšifruota .env kopija antroje saugykloje (D-051), kai ENV_BACKUP_ENABLED=true: po išleidimo ir po --restart (.env
