@@ -360,6 +360,26 @@ export async function favoritesChecks(browser) {
     let failed = 0;
 
     try {
+        failed += await runGroup(browser, 'juosta su pranešimu be žymų neuždengia viršelio', async (page, problems) => {
+            mock.reset({ ask: 'action' });
+            mock.nextStateError = { status: 500, body: {} };
+            await page.setViewport({ width: 390, height: 700 });
+            await page.goto(`${baseUrl}/gallery`, { waitUntil: 'load' });
+            await page.waitForFunction(() => !document.getElementById('favorites-status').hidden);
+            await new Promise((r) => setTimeout(r, 200));
+            const got = await page.evaluate(() => {
+                const cover = document.createElement('div');
+                cover.className = 'cover';
+                document.querySelector('.gallery__main').prepend(cover);
+                return {
+                    bar: document.getElementById('favorites-panel').offsetHeight,
+                    cover: parseFloat(getComputedStyle(cover).getPropertyValue('--cover-bottom')),
+                    scroll: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+                };
+            });
+            assert(got.cover >= got.bar && got.scroll >= got.bar, `juostai nepalikta vietos: ${JSON.stringify(got)}`, problems);
+        });
+
         failed += await runGroup(browser, 'pirmos širdelės klaida matoma ir nuslinkus žemyn', async (page, problems) => {
             for (const width of [390, 1440]) {
                 mock.reset({ ask: 'action', guest: 'ona@example.test' });
