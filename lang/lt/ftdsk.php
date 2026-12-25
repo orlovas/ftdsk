@@ -750,6 +750,7 @@ return [
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
         'guests' => [
+            'title' => 'Svečiams', // RU: Гостям
             'label' => 'Leisti galerijos svečiams atsisiųsti RAW',
             'hint' => 'Veikia tik galerijose su nuolatiniu slaptažodžiu.',
             'save' => 'Išsaugoti',
@@ -789,8 +790,8 @@ return [
             ],
         ],
         'link' => 'RAW failai',
+        'files' => 'Įkelti failai', // RU: Загруженные файлы
         'title' => 'RAW failai',
-        'lead' => 'Originalūs kameros failai.',
         'usage' => 'Užimta :used iš :limit',
         'erase_after' => 'ftdsk+ baigėsi. :date ištrinsime šiuos RAW failus – atsisiųsk juos iki tol.',
         'empty' => 'RAW failų šioje galerijoje nėra.',

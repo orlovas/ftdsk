@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\Plan;
+use App\Services\RawTransitions;
 use App\Support\DisplayTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
@@ -18,10 +20,7 @@ class AlbumFormPagesTest extends TestCase
     use GalleryFixtures;
     use RefreshDatabase;
 
-    /** Puslapiai, kurie jau perkelti į bendrą išdėstymą. */
-    private const array PAGES = ['access', 'guests', 'cover', 'order', 'details', 'trash', 'delete'];
-
-    private const array ALL = ['access', 'guests', 'cover', 'order', 'details', 'raw', 'trash', 'delete'];
+    private const array PAGES = ['access', 'guests', 'cover', 'order', 'details', 'raw', 'trash', 'delete'];
 
     protected function setUp(): void
     {
@@ -43,7 +42,7 @@ class AlbumFormPagesTest extends TestCase
         foreach (self::PAGES as $page) {
             $response = $this->screen($page)->assertOk()
                 ->assertSee('<h1 class="album__title display-font">'.$this->album->title.'</h1>', false)
-                ->assertSeeInOrder(array_map(fn (string $other) => 'class="album__section" href="'.$this->address($other).'"', self::ALL), false);
+                ->assertSeeInOrder(array_map(fn (string $other) => 'class="album__section" href="'.$this->address($other).'"', self::PAGES), false);
 
             preg_match_all('/href="([^"]+)"\s+aria-current="page"/', $this->nav((string) $response->getContent()), $current);
             $this->assertSame([$this->address($page)], $current[1]);
@@ -117,6 +116,30 @@ class AlbumFormPagesTest extends TestCase
         $this->album->forceFill(['sort_mode' => 'manual'])->save();
         $this->assertStringContainsString('value="manual" checked', $page());
         $this->assertStringContainsString('<details open>', $page());
+    }
+
+    public function test_no_page_has_two_black_buttons(): void
+    {
+        $this->ready('a.jpg');
+        $black = fn (string $page): int => (int) preg_match_all('/class="button(?! button--)[ "]/', (string) $this->screen($page)->assertOk()->getContent());
+
+        foreach (self::PAGES as $page) {
+            $this->assertLessThanOrEqual(1, $black($page), $page);
+        }
+    }
+
+    #[TestWith([0, 0])]
+    #[TestWith([1, 1])]
+    #[TestWith([50_000, 50])]
+    #[TestWith([150_000, 100])]
+    public function test_the_raw_meter_shows_how_full_it_is(int $used, int $percent): void
+    {
+        config(['ftdsk.raw.quota_bytes' => 100_000]);
+        if ($used > 0) {
+            $this->app->make(RawTransitions::class)->startUpload($this->album, 'a.cr3', $used, now()->addHour());
+        }
+
+        $this->screen('raw')->assertOk()->assertSee('style="width: '.$percent.'%"', false);
     }
 
     public function test_raw_is_offered_only_to_those_who_can_open_it(): void
