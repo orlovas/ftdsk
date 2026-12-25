@@ -16,3 +16,4 @@
         @endif
     @endforeach
 </nav>
+<script src="{{ asset('js/form-nav.js') }}?v={{ filemtime(public_path('js/form-nav.js')) }}"></script>
