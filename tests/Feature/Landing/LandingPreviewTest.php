@@ -2,20 +2,23 @@
 
 namespace Tests\Feature\Landing;
 
+use App\Zip\ZipReconciler;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * Pradinio puslapio iliustracijos rodo tikrą galeriją: užrašai imami iš tų pačių vertimų,
- * todėl pakeitus juos produkte pasikeičia ir čia.
+ * Pradinio puslapio iliustracijos lyginamos su tikrais puslapiais, kuriuos atvaizduoja programa: pasikeitus galerijai,
+ * testas krenta, kol pradinis puslapis neatnaujintas.
  */
 class LandingPreviewTest extends TestCase
 {
+    use GalleryFixtures;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -34,15 +37,12 @@ class LandingPreviewTest extends TestCase
     #[DataProvider('locales')]
     public function test_the_sample_gallery_and_the_phone_have_the_buttons_of_the_real_gallery(string $path, string $locale): void
     {
-        $this->changeTexts($locale, ['gallery.zip.download' => 'Siustis-X', 'gallery.slideshow.start' => 'Ziureti-X', 'gallery.share.start' => 'Dalintis-X']);
-        $page = $this->page($this->get($path));
+        $landing = $this->page($this->get($path));
+        $real = $this->buttons($this->page($this->realGallery($locale)), 'gallery__main');
+        $this->assertCount(3, $real);
 
         foreach (['landing-gallery-bar', 'landing-phone'] as $block) {
-            $this->assertSame(
-                ['Siustis-X', 'Ziureti-X', 'Dalintis-X'],
-                $this->texts($page, "//*[contains(concat(' ', @class, ' '), ' {$block} ')]//*[contains(concat(' ', @class, ' '), ' button ')]"),
-                $block,
-            );
+            $this->assertSame($real, $this->buttons($landing, $block), $block);
         }
     }
 
@@ -74,12 +74,34 @@ class LandingPreviewTest extends TestCase
         $this->get('/en')->assertOk()->assertSeeText('31 March 2028.')->assertDontSeeText('2028..');
     }
 
-    /** @param array<string, string> $lines */
-    private function changeTexts(string $locale, array $lines): void
+    /** Paskelbta galerija su nuotraukomis dviejuose skyriuose ir paruoštu ZIP: yra visi jos mygtukai. */
+    private function realGallery(string $locale): TestResponse
     {
-        // Pirma įkeliama visa grupė: kitaip ją įkeliant pakeitimai būtų perrašyti.
-        __('ftdsk.brand', [], $locale);
-        app('translator')->addLines(array_combine(array_map(fn (string $key): string => 'ftdsk.'.$key, array_keys($lines)), $lines), $locale);
+        $this->setUpGallery();
+
+        try {
+            $this->processed($this->accepted('Ceremonija/a.jpg', 'a'), 1500, 1000);
+            $this->processed($this->accepted('Vakarėlis/b.jpg', 'b'), 1500, 1000);
+            $this->travel((int) config('ftdsk.publication.quiet_minutes') + 1)->minutes();
+            app(ZipReconciler::class)->reconcile($this->album->refresh());
+            $this->asNewBrowser();
+
+            return $this->withHeader('Accept-Language', $locale)->get($this->urlOf($this->album));
+        } finally {
+            $this->tearDownGallery();
+        }
+    }
+
+    /** @return list<array{string, string}> mygtukų užrašai ir klasės ta tvarka, kuria jie yra puslapyje */
+    private function buttons(DOMXPath $page, string $block): array
+    {
+        $buttons = [];
+        foreach ($page->query("//*[contains(concat(' ', @class, ' '), ' {$block} ')]//*[@class='gallery__buttons']/*") ?: [] as $node) {
+            $this->assertInstanceOf(DOMElement::class, $node);
+            $buttons[] = [trim($node->textContent), $node->getAttribute('class')];
+        }
+
+        return $buttons;
     }
 
     private function page(TestResponse $response): DOMXPath
@@ -102,16 +124,5 @@ class LandingPreviewTest extends TestCase
         $this->assertInstanceOf(DOMElement::class, $node);
 
         return $node;
-    }
-
-    /** @return list<string> */
-    private function texts(DOMXPath $page, string $query): array
-    {
-        $texts = [];
-        foreach ($page->query($query) ?: [] as $node) {
-            $texts[] = trim($node->textContent);
-        }
-
-        return $texts;
     }
 }
