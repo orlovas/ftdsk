@@ -6,6 +6,7 @@ use App\Console\Commands\CheckSecondCopy;
 use App\Console\Commands\CreateInvoicePdfs;
 use App\Console\Commands\DumpDatabase;
 use App\Console\Commands\ExpirePlans;
+use App\Console\Commands\ForgetDeviceBrowsers;
 use App\Console\Commands\PrepareExports;
 use App\Console\Commands\PrepareShareImages;
 use App\Console\Commands\ProcessPending;
@@ -136,4 +137,14 @@ Schedule::command(PurgeTrash::class)
 // Seni el. pašto keitimo prašymai (D-306).
 Schedule::command(PruneEmailChanges::class)
     ->dailyAt((string) config('ftdsk.email_change.prune_at'))
+    ->withoutOverlapping(10);
+
+// Atjungtų įrenginių naršyklės duomenys (/privatumas: „kol įrenginys prijungtas“).
+Schedule::command(ForgetDeviceBrowsers::class)
+    ->dailyAt((string) config('ftdsk.device.forget_at'))
+    ->withoutOverlapping(10);
+
+// Nepavykusios užduotys: dalies jų duomenyse yra el. paštas (SendLoginLink, SendEmailChangeLink, SendEmailChangedNotice).
+Schedule::command('queue:prune-failed', ['--hours='.(int) config('ftdsk.failed_jobs.keep_days') * 24])
+    ->dailyAt((string) config('ftdsk.failed_jobs.prune_at'))
     ->withoutOverlapping(10);
