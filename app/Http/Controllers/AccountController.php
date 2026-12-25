@@ -58,7 +58,7 @@ class AccountController extends Controller
             'account' => $account,
             'locale' => Locales::ofAccount($account) ?? Locales::default(),
             'hasInvoices' => $account->invoices()->exists(),
-            'referralUrl' => $account->slug === null ? null : Referral::link($account->slug),
+            'referralUrl' => Referral::code($account->slug) === null ? null : Referral::link((string) $account->slug),
         ]);
     }
 

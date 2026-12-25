@@ -43,7 +43,10 @@ final class CanonicalHost
         $query = (string) $request->server->get('QUERY_STRING');
         $query = $query === '' ? '' : '?'.$query;
 
-        if ($short && $first === 'r' && $rest !== '' && ! str_contains($rest, '/')) {
+        // Kaip maršrutizatorius: galinis „/“ nesiskaito, o %2F – tas pats „/“.
+        $code = rtrim(rawurldecode($rest), '/');
+
+        if ($short && $first === 'r' && $code !== '' && ! str_contains($code, '/')) {
             return $next($request);
         }
 

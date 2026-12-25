@@ -17,9 +17,6 @@ final class Referral
     /** Nuoroda, kurią fotografas perduoda kolegoms: trumpajame domene (kai domenas vienas – jame). */
     public static function link(string $slug): string
     {
-        $app = parse_url((string) config('app.url'));
-        $port = isset($app['port']) ? ':'.$app['port'] : '';
-
-        return ($app['scheme'] ?? 'https').'://'.Subdomains::root().$port.'/r/'.$slug;
+        return Subdomains::rootUrl('r/'.$slug);
     }
 }

@@ -160,6 +160,16 @@ class ReferralLinkTest extends TestCase
             ->assertSee('js/referral.js', false);
     }
 
+    public function test_the_profile_offers_no_link_for_an_address_the_policy_now_refuses(): void
+    {
+        $device = $this->signIn();
+        $account = $this->accountOf($device);
+        $account->slug = 'admin';
+        $account->save();
+
+        $this->asDevice($device)->get(route('app.profile'))->assertOk()->assertDontSee('/r/admin')->assertDontSee('referral-copy', false);
+    }
+
     private function referrer(): void
     {
         $account = $this->accountOf($this->signIn());

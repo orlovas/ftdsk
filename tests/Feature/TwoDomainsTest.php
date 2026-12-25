@@ -8,6 +8,7 @@ use App\Reports\ReportTarget;
 use App\Services\PaymentGateway;
 use App\Support\GalleryLinks;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -262,6 +263,20 @@ class TwoDomainsTest extends TestCase
             $this->get('https://ftd.sk/r/jonas')->assertStatus(302)->assertHeader('Location', self::MAIN.'/?ref=jonas');
             $this->get(self::MAIN.'/r/jonas')->assertStatus(302)->assertHeader('Location', self::MAIN.'/?ref=jonas');
         }
+    }
+
+    public function test_a_trailing_slash_or_an_encoded_one_does_not_change_who_answers_the_referral_link(): void
+    {
+        config(['ftdsk.landing.enabled' => true]);
+        // Per Kernel, ne per get(): pastarasis galinį „/“ nukerpa.
+        $answer = fn (string $url) => app(HttpKernel::class)->handle(Request::create($url));
+
+        $slash = $answer('https://ftd.sk/r/jonas/');
+        $this->assertSame([302, self::MAIN.'/?ref=jonas'], [$slash->getStatusCode(), $slash->headers->get('Location')]);
+
+        $encoded = $answer('https://ftd.sk/r/jonas%2Fzip');
+        $this->assertSame(301, $encoded->getStatusCode());
+        $this->assertSame([], $encoded->headers->getCookies());
     }
 
     public function test_the_referral_link_does_not_take_addresses_from_a_gallery_called_r(): void
