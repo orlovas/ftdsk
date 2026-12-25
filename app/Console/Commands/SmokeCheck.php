@@ -7,7 +7,10 @@ use App\Enums\Plan;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\InviteIssuer;
+use App\Support\GalleryLinks;
 use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -135,17 +138,18 @@ class SmokeCheck extends Command
             && $model->photos()->whereNull('deleted_at')->where('status', PhotoStatus::Ready)->count() === 3);
 
         $this->expect($this->post('/app/albums/'.$album.'/access', ['_token' => $csrf, 'mode' => 'open'])->successful(), 'gallery opened');
-        $gallery = '/'.$slug.'/'.$model->slug;
+        // Tas pats adresas, kurį gauna klientas: su dviem domenais – subdomenas.
+        $gallery = $this->onBase(GalleryLinks::shared($slug, $model->slug));
         $page = $this->get($gallery)->body();
         $this->expect(preg_match('/<img[^>]+src="([^"]+)"/', $page, $preview) === 1, 'gallery shows previews');
         $src = html_entity_decode($preview[1] ?? '');
-        // Bunny – pilnas adresas; vietoje (PREVIEWS_DRIVER=folder) – kelias šioje svetainėje.
-        $image = Http::timeout((int) config('ftdsk.smoke.timeout_seconds'))->get(str_starts_with($src, '/') ? $this->base.$src : $src);
+        // Bunny – pilnas adresas; vietoje (PREVIEWS_DRIVER=folder) – kelias galerijos serveryje.
+        $image = Http::timeout((int) config('ftdsk.smoke.timeout_seconds'))->get((string) UriResolver::resolve(new Uri($gallery), new Uri($src)));
         $this->expect($image->successful() && str_starts_with((string) $image->header('Content-Type'), 'image/'), 'preview loads');
         $this->line('OK gallery and previews');
 
         $photo = $model->photos()->whereNull('deleted_at')->orderBy('uploaded_seq')->firstOrFail();
-        $original = $this->http()->get($this->base.$gallery.'/'.$photo->id.'/download');
+        $original = $this->http()->get($gallery.'/'.$photo->id.'/download');
         $this->expect($original->successful() && hash('sha256', $original->body()) === hash('sha256', $files[$photo->original_name]), 'downloaded original has the uploaded SHA-256');
         $this->line('OK download: '.$photo->original_name.', same SHA-256');
 
@@ -159,9 +163,18 @@ class SmokeCheck extends Command
         $this->line('OK account '.$slug);
     }
 
+    /** shared() adresas prasideda APP_URL; --url (vietoje http://localhost:8000) jį pakeičia. Subdomeno adresas lieka. */
+    private function onBase(string $url): string
+    {
+        $app = rtrim((string) config('app.url'), '/');
+
+        return str_starts_with($url, $app.'/') ? $this->base.substr($url, strlen($app)) : $url;
+    }
+
+    /** $path – kelias svetainėje arba visas adresas (galerija subdomene). */
     private function get(string $path): Response
     {
-        $response = $this->http()->get($this->base.$path);
+        $response = $this->http()->get(str_starts_with($path, '/') ? $this->base.$path : $path);
         // Pakvietimo žetonas yra adrese: į išvestį (ir į CI žurnalą) jis nepatenka.
         $this->expect($response->successful(), 'GET '.preg_replace('#^/invite/.+#', '/invite/…', $path).' → '.$response->status());
 

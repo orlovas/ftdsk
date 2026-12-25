@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\CurrentDevice;
 use App\Rules\PhotographerSlug;
 use App\Services\SlugChanger;
+use App\Support\GalleryLinks;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,8 @@ class SlugController extends Controller
         return view('app.slug', [
             'account' => $account,
             'locked' => SlugChanger::isLocked($account),
-            'host' => parse_url((string) config('app.url'), PHP_URL_HOST),
+            'example' => GalleryLinks::writtenExample(__('ftdsk.slug.placeholder')),
+            'current' => $account->slug === null ? '' : GalleryLinks::written($account->slug),
         ]);
     }
 

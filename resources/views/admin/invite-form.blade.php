@@ -27,7 +27,7 @@
 
         <label class="label" for="invite-slug">{{ __('admin.issue.slug') }}</label>
         <input class="field" id="invite-slug" name="slug" type="text" value="{{ old('slug') }}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="invite-slug-hint">
-        <p class="muted small" id="invite-slug-hint">{{ __('admin.issue.slug_hint') }}</p>
+        <p class="muted small" id="invite-slug-hint">{{ __('admin.issue.slug_hint', ['address' => App\Support\GalleryLinks::writtenExample(__('admin.issue.slug_placeholder'))]) }}</p>
         @error('slug')
             <p class="error" role="alert">{{ $message }}</p>
         @enderror

@@ -27,7 +27,7 @@
             <input class="field stack__field" id="register-slug" name="slug" type="text" value="{{ old('slug') }}" required
                    autocomplete="off" autocapitalize="none" spellcheck="false"
                    aria-describedby="register-slug-hint{{ $errors->has('slug') ? ' register-slug-error' : '' }}"@error('slug') aria-invalid="true"@enderror>
-            <p class="muted" id="register-slug-hint">{{ __('register.slug_hint', ['host' => parse_url((string) config('app.url'), PHP_URL_HOST)]) }}</p>
+            <p class="muted" id="register-slug-hint">{{ __('register.slug_hint', ['address' => App\Support\GalleryLinks::writtenExample(__('ftdsk.slug.placeholder'))]) }}</p>
             @error('slug')
                 <p class="error" id="register-slug-error" role="alert">{{ $message }}</p>
             @enderror
