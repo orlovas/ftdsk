@@ -29,7 +29,7 @@ final class S3OriginalStore implements OriginalStore
     /** Kiek laukiama, kol saugykla priims ryšį: be ribos pakibusi saugykla sustabdytų eilę ir tvarkaraštį. */
     private const int CONNECT_TIMEOUT_SECONDS = 5;
 
-    /** HEAD ir DELETE turinio neperduoda: ilgiau laukti nėra ko. SDK dar kartoja, todėl iš viso – kelis kartus tiek. */
+    /** Užklausos be turinio (HEAD, DELETE, ZIP dalių pradžia ir atšaukimas): ilgiau laukti nėra ko. SDK dar kartoja, todėl iš viso – kelis kartus tiek. */
     private const int REQUEST_TIMEOUT_SECONDS = 15;
 
     private ?S3Client $internal = null;
@@ -173,7 +173,7 @@ final class S3OriginalStore implements OriginalStore
         $uploadId = null;
 
         try {
-            $uploadId = (string) $client->createMultipartUpload($object + ['ContentType' => 'application/zip'])['UploadId'];
+            $uploadId = (string) $client->createMultipartUpload($object + ['ContentType' => 'application/zip', '@http' => $this->shortRequest()])['UploadId'];
             $parts = [];
 
             foreach ($chunkFiles as $path) {
@@ -238,7 +238,7 @@ final class S3OriginalStore implements OriginalStore
     private function abortOwnUpload(array $object, string $uploadId): void
     {
         try {
-            $this->internalClient()->abortMultipartUpload($object + ['UploadId' => $uploadId]);
+            $this->internalClient()->abortMultipartUpload($object + ['UploadId' => $uploadId, '@http' => $this->shortRequest()]);
         } catch (AwsException $e) {
             // Pirminė klaida svarbesnė ir bus mesta toliau; likę gabalai matyti tik saugykloje, todėl įrašoma.
             Log::warning('Aborting a multipart upload failed.', ['key' => $object['Key'], 'upload' => $uploadId, 'error' => $e->getMessage()]);
@@ -328,7 +328,7 @@ final class S3OriginalStore implements OriginalStore
             'region' => $this->config['region'],
             'endpoint' => $endpoint,
             'use_path_style_endpoint' => $this->config['path_style'],
-            // Galioja visoms šio kliento užklausoms; „@http“ prie užklausos tik papildo.
+            // „@http“ prie užklausos tik papildo. read() negalioja: srautą skaito kita Guzzle tvarkyklė, jos riba – 60 s tylos.
             'http' => ['connect_timeout' => self::CONNECT_TIMEOUT_SECONDS],
             // Kontrolinės sumos tik ten, kur protokolas jų reikalauja: kitaip SDK įrašo į pasirašytą
             // nuorodą tuščio turinio sumą, ir saugykla atmeta tikrą failą.
