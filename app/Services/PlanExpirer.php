@@ -43,46 +43,52 @@ final class PlanExpirer
         $expired = 0;
         $unpaid = [];
 
-        Account::query()
-            ->where('plan', Plan::Plus)
-            ->whereNotNull('plan_until')
-            ->where('plan_until', '<=', Carbon::now())
-            ->orderBy('id')
-            ->pluck('id')
-            ->each(function (string $id) use (&$expired, &$unpaid): void {
-                /** @var array{key: string, id: string}|null $notice */
-                $notice = DB::transaction(function () use ($id, &$expired, &$unpaid): ?array {
-                    // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
-                    $account = Account::query()->lockForUpdate()->find($id);
+        try {
+            Account::query()
+                ->where('plan', Plan::Plus)
+                ->whereNotNull('plan_until')
+                ->where('plan_until', '<=', Carbon::now())
+                ->orderBy('id')
+                ->pluck('id')
+                ->each(function (string $id) use (&$expired, &$unpaid): void {
+                    $renewing = false;
+                    /** @var array{key: string, id: string}|null $notice */
+                    $notice = DB::transaction(function () use ($id, &$expired, &$renewing): ?array {
+                        // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
+                        $account = Account::query()->lockForUpdate()->find($id);
 
-                    // Mokantis, kurio pratęsimo Stripe dar nenuskaičiavo, lieka ftdsk+ (Account::awaitsRenewal).
-                    if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()
-                        || $account->awaitsRenewal()) {
-                        return null;
+                        // Mokantis, kurio pratęsimo Stripe dar nenuskaičiavo, lieka ftdsk+ (Account::awaitsRenewal).
+                        if ($account === null || $account->plan !== Plan::Plus || $account->plan_until === null || $account->plan_until->isFuture()
+                            || $account->awaitsRenewal()) {
+                            return null;
+                        }
+
+                        $account->plan = Plan::Free;
+                        $account->save();
+
+                        $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
+                        $expired++;
+
+                        $renewing = $account->renews();
+
+                        return $this->endNoticeFor($account);
+                    });
+
+                    if ($renewing) {
+                        $unpaid[] = $id;
                     }
 
-                    $account->plan = Plan::Free;
-                    $account->save();
-
-                    $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
-                    $expired++;
-
-                    if ($account->renews()) {
-                        $unpaid[] = $account->id;
+                    // Raktas ir užduotis – iškart po transakcijos (ne DB::afterCommit, kad veiktų ir testuose su RefreshDatabase):
+                    // nepavykus perkėlimui, transakcija išmeta išimtį ir čia neateinama.
+                    if ($notice !== null && Cache::add($notice['key'], true, Carbon::now()->addDays(3))) {
+                        SendPlanNotice::dispatch($notice['id'], 0);
                     }
-
-                    return $this->endNoticeFor($account);
                 });
-
-                // Raktas ir užduotis – iškart po transakcijos (ne DB::afterCommit, kad veiktų ir testuose su RefreshDatabase):
-                // nepavykus perkėlimui, transakcija išmeta išimtį ir čia neateinama.
-                if ($notice !== null && Cache::add($notice['key'], true, Carbon::now()->addDays(3))) {
-                    SendPlanNotice::dispatch($notice['id'], 0);
-                }
-            });
-
-        if ($unpaid !== []) {
-            $this->renewalAlerts->noPaymentEvent($unpaid);
+        } finally {
+            // Ir sustojus pusiaukelėje: kitą naktį jau perkeltų paskyrų sąraše nebebus.
+            if ($unpaid !== []) {
+                $this->renewalAlerts->noPaymentEvent($unpaid);
+            }
         }
 
         return $expired;

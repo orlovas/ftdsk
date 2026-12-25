@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
@@ -230,6 +231,28 @@ class PlanExpiryTest extends TestCase
         $this->assertSame(1, app(PlanExpirer::class)->expire());
 
         $this->assertSame([], $this->alerts()->messages);
+    }
+
+    public function test_the_operator_is_told_even_when_a_later_account_breaks_the_run(): void
+    {
+        $moved = $this->renewing('perkelta', Carbon::now()->subHours(7));
+        $broken = $this->renewing('sugedusi', Carbon::now()->subHours(7));
+        Account::updating(function (Account $account) use ($broken): void {
+            if ($account->id === $broken->id) {
+                throw new RuntimeException('Neišsaugota.');
+            }
+        });
+
+        try {
+            app(PlanExpirer::class)->expire();
+            $this->fail('Klaida neturi būti nutylėta.');
+        } catch (RuntimeException) {
+            $this->assertSame(Plan::Plus, $broken->refresh()->plan);
+        }
+
+        $this->assertCount(1, $this->alerts()->messages);
+        $this->assertStringContainsString($moved->id, $this->alerts()->messages[0]);
+        $this->assertStringNotContainsString($broken->id, $this->alerts()->messages[0]);
     }
 
     public function test_an_undelivered_alert_does_not_undo_the_move(): void
