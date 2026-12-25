@@ -11,6 +11,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -251,5 +252,30 @@ class TwoDomainsTest extends TestCase
     {
         $this->assertSame('ftdsk.com/seb', GalleryLinks::written('seb'));
         $this->assertSame('jonas.ftd.sk', GalleryLinks::written('jonas'));
+    }
+
+    public function test_the_referral_link_is_answered_on_the_short_domain_at_once(): void
+    {
+        foreach ([true, false] as $links) {
+            config(['ftdsk.subdomains.links' => $links, 'ftdsk.landing.enabled' => true]);
+
+            $this->get('https://ftd.sk/r/jonas')->assertStatus(302)->assertHeader('Location', self::MAIN.'/?ref=jonas');
+            $this->get(self::MAIN.'/r/jonas')->assertStatus(302)->assertHeader('Location', self::MAIN.'/?ref=jonas');
+        }
+    }
+
+    public function test_the_referral_link_does_not_take_addresses_from_a_gallery_called_r(): void
+    {
+        $route = fn (string $url): ?string => app('router')->getRoutes()->match(Request::create($url))->getName();
+
+        $this->assertSame('gallery.sub.show', $route('https://jonas.ftd.sk/r'));
+        $this->assertSame('gallery.sub.zip', $route('https://jonas.ftd.sk/r/zip'));
+        $this->assertSame('gallery.sub.photo', $route('https://jonas.ftd.sk/r/'.str_repeat('0', 26)));
+        $this->get('https://jonas.ftd.sk/r/jonas')->assertNotFound();
+    }
+
+    public function test_the_profile_link_uses_the_short_domain(): void
+    {
+        $this->asDevice($this->ownerDevice)->get(self::MAIN.'/app/profile')->assertOk()->assertSee('https://ftd.sk/r/jonas');
     }
 }
