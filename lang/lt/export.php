@@ -6,6 +6,9 @@ return [
     'title' => 'Visų albumų eksportas', // RU: Выгрузка всех альбомов
     'back' => '← Į albumus', // RU: ← К альбомам
     'lead' => 'Visų galerijų originalai ZIP dalimis ir duomenys (albumai, skyriai, failų vardai, svečių atrankos) JSON formatu. RAW failai į eksportą neįeina: juos atsisiųsk iš albumo. Šiukšlinėje esančios galerijos taip pat neįeina: pirma jas atkurk.', // RU: Оригиналы всех галерей частями ZIP и данные (альбомы, разделы, имена файлов, отборы гостей) в JSON. RAW не входят: скачай их из альбома. Галереи из корзины тоже: сначала восстанови.
+    'files' => 'Failai', // RU: Файлы
+    'new' => 'Naujas eksportas', // RU: Новая выгрузка
+    'missing' => 'Ko eksporte nėra', // RU: Чего в выгрузке нет
     'submit' => 'Atsisiųsti visus albumus', // RU: Скачать все альбомы
     'pending' => 'Ruošiame. Kai viskas bus paruošta, parašysime el. paštu – puslapį gali uždaryti.', // RU: Готовим. Когда всё будет готово, напишем на email — страницу можно закрыть.
     'ready' => 'Paruošta. Nuorodos galioja iki :until.', // RU: Готово. Ссылки действуют до …
