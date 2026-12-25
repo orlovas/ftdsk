@@ -237,8 +237,10 @@ class LandingTest extends TestCase
             $this->assertSame(12, $nonEmptyAlts, "Expected 12 non-empty alts on {$path}");
             $this->assertSame(5, $emptyAlts, "Expected 5 empty phone alts on {$path}");
 
-            // Viršelio mygtukas veda į #pavyzdys, visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
-            $this->assertStringContainsString('href="#pavyzdys" class="landing-btn landing-btn--inverted">', $html);
+            // Be LANDING_DEMO_URL nėra nė vieno pavyzdžio mygtuko; visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
+            $this->assertStringNotContainsString('class="landing-btn landing-btn--inverted"', $html);
+            $this->assertStringNotContainsString('>'.__('landing.hero.cta_secondary', [], $locale).'</a>', $html);
+            $this->assertStringNotContainsString('>'.__('landing.cover.cta', [], $locale).'</a>', $html);
             foreach (__('landing.access.modes', [], $locale) as $mode) {
                 $this->assertStringContainsString($mode['title'], $html);
                 $this->assertStringContainsString($mode['text'], $html);

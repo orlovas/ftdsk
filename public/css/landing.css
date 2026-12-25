@@ -280,93 +280,64 @@
     color: var(--color-body);
 }
 
+/* Iliustracijose – galerijos mygtukai kaip paveikslėliai: žymeklis nesikeičia. */
+.landing .button {
+    cursor: default;
+}
+
+/* Tikros galerijos antraštė (.gallery__head), tik mažesnis pavadinimas: virš jo jau yra skyriaus antraštė. */
 .landing-gallery-bar {
-    margin-top: var(--landing-hero-bottom);
+    margin: var(--landing-hero-bottom) 0 0;
+    padding: var(--landing-pad-m) 0;
     border-top: var(--line) solid var(--color-text);
-    padding: var(--space-3) 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+    row-gap: var(--space-3);
 }
 
-.landing-gallery-bar__meta {
-    display: flex;
-    gap: var(--landing-gap-sm);
-    align-items: baseline;
-    flex-wrap: wrap;
-}
-
-.landing-gallery-bar__meta strong {
-    font-size: var(--text-large);
-}
-
-.landing-gallery-bar__meta span {
-    font-size: var(--text-body);
-    color: var(--color-muted);
-}
-
-.landing-gallery-bar__chips {
-    display: flex;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-}
-
-.landing-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--touch-min);
-    padding: 0 var(--space-3);
-    border: var(--line) solid var(--color-line);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font-size: var(--text-body);
-}
-
-.landing-chip--solid {
-    padding: 0 var(--landing-btn-md-pad);
-    border-color: var(--color-text);
-    background: var(--color-text);
-    color: var(--color-bg);
-    font-weight: 600;
-}
-
-.landing-jr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--landing-gap-xs);
-}
-
-.landing-jr::after {
-    content: '';
-    flex-grow: 2;
-}
-
-.landing-jr__item {
+.landing-gallery-bar .gallery__name {
+    flex-basis: auto;
     margin: 0;
-    position: relative;
-    flex-grow: var(--a);
-    flex-basis: calc(var(--a) * var(--landing-jr-row));
 }
 
-.landing-jr__item img {
-    display: block;
-    width: 100%;
-    height: auto;
+.landing-gallery-bar .gallery__title {
+    font-size: var(--text-title);
 }
 
+/* Eilės aukštis parinktas taip, kad kadrai užimtų pilnas eiles: kompiuteryje 5 ir 4, telefone keturis kartus po 2. */
+.landing-grid {
+    --grid-row: var(--landing-grid-row);
+}
+
+.landing-grid::after {
+    content: none;
+}
+
+/* Svečio širdelė tinklelyje – kaip .grid__item .heart, bet ne mygtukas. */
 .landing-heart {
     position: absolute;
-    right: var(--space-2);
-    bottom: var(--space-2);
-    width: var(--touch-min);
-    height: var(--touch-min);
+    right: 0;
+    bottom: 0;
+    width: var(--heart-box);
+    height: var(--heart-box);
     background: var(--color-on-dark);
     color: var(--color-viewer);
     display: grid;
     place-items: center;
+}
+
+.landing-heart--off {
+    background: var(--landing-overlay-scrim);
+    color: var(--color-on-dark);
+}
+
+.landing-heart .heart__icon {
+    width: var(--heart-box-icon);
+    height: var(--heart-box-icon);
+}
+
+.landing-heart:not(.landing-heart--off) .heart__icon,
+.landing-dark__heart .heart__icon {
+    fill: var(--color-heart);
+    stroke: var(--color-heart);
 }
 
 /* Juodas prieigos režimų blokas (L3) */
@@ -405,15 +376,13 @@
 
 .landing-dark__icons {
     display: flex;
-    gap: var(--space-1);
+    align-items: center;
+    gap: var(--space-3);
     color: var(--color-on-dark);
 }
 
-.landing-dark__icon {
-    width: var(--touch-min);
-    height: var(--touch-min);
+.landing-dark__heart {
     display: grid;
-    place-items: center;
 }
 
 .landing-dark__title {
@@ -501,8 +470,23 @@
     padding-top: var(--landing-phone-gap);
 }
 
-.landing-phone__row--bottom {
-    padding-bottom: var(--landing-btn-md-pad);
+/* Telefonas siauresnis už tikrą ekraną: mygtukai išdėstyti kaip telefone, tik mažesni. */
+.landing-phone__actions {
+    padding: var(--landing-stack-gap) var(--landing-stack-gap) var(--space-2);
+}
+
+.landing-phone__actions .gallery__buttons {
+    flex-flow: row wrap;
+}
+
+.landing-phone__actions .button {
+    height: var(--landing-phone-btn);
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+}
+
+.landing-phone__actions .gallery__download {
+    flex: 1 1 100%;
 }
 
 .landing-phone__thumb {
@@ -791,8 +775,13 @@
         padding-inline: var(--landing-pad-m);
     }
 
-    .landing-jr__item {
-        flex-basis: calc(var(--a) * var(--landing-jr-row-m));
+    .landing-grid {
+        --grid-row: var(--landing-grid-row-m);
+    }
+
+    /* Devintas kadras liktų vienas eilėje. */
+    .landing-grid > :last-child {
+        display: none;
     }
 
     .landing-hide-m {

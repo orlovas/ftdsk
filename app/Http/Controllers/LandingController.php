@@ -90,6 +90,11 @@ final class LandingController extends Controller
         ['name' => 'cliff', 'ratio' => '1.5', 'favorite' => false],
     ];
 
+    /** Pavyzdinio albumo fotosesijos data ir nuotraukų skaičius. */
+    private const SAMPLE_SHOT_ON = '2026-06-14';
+
+    private const SAMPLE_TOTAL = 312;
+
     public function show(Request $request, string $locale): View
     {
         if (! config('ftdsk.landing.enabled')) {
@@ -148,6 +153,8 @@ final class LandingController extends Controller
             ],
             'coverImage' => $cover,
             'samplePhotos' => $samplePhotos,
+            'sampleShotOn' => self::SAMPLE_SHOT_ON,
+            'sampleTotal' => self::SAMPLE_TOTAL,
             'darkPhoto' => $darkPhoto,
             'phoneCover' => $this->image('family', 640, '300px'),
             'phoneThumbs' => $phoneThumbs,
@@ -162,7 +169,8 @@ final class LandingController extends Controller
             'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
             'signupUrl' => $signupUrl,
-            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
+            // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
+            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
             'plusUrl' => $this->plusUrl($request),
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),

@@ -46,10 +46,6 @@ return [
         'title' => 'Klientai patys atsirenka ir atsisiunčia.', // RU: Клиенты сами отбирают и скачивают.
         'lead' => 'Jaunavedžiai širdele pažymi patikusias nuotraukas, o jūs matote jų atranką ir žinote, ką retušuoti. Visą galeriją jie atsisiunčia ZIP failais, įvedę jūsų duotą PIN kodą.', // RU: Молодожёны отмечают понравившиеся фото сердечком, а вы видите их выбор и знаете, что ретушировать. Всю галерею они скачивают ZIP-файлами, введя ваш PIN-код.
         'album' => 'Rūta ir Mantas', // RU: Рута и Мантас
-        'count' => '312 nuotraukų', // RU: 312 фотографий
-        'favorites' => 'Mėgstamos 24', // RU: Избранные 24
-        'slideshow' => 'Skaidrės', // RU: Слайдшоу
-        'download_all' => 'Atsisiųsti viską', // RU: Скачать всё
         'photos' => [
             'g_lift' => 'Nuotaka iškelta ant rankų šokių rate, nespalvota', // RU: Невеста на руках в кругу танцующих, чёрно-белое фото
             'g_table' => 'Draugai juokiasi prie stalo', // RU: Друзья смеются за столом
@@ -65,7 +61,6 @@ return [
 
     'access' => [
         'title' => 'Kas mato galeriją, sprendžiate jūs.', // RU: Кто видит галерею, решаете вы.
-        'counter' => '14 iš 312', // RU: 14 из 312
         'modes' => [
             ['title' => 'Vieša', 'text' => 'Atidaro kiekvienas, turintis nuorodą. Patogu vestuvių svečiams.'], // RU: Публичная — открывает любой, у кого есть ссылка. Удобно для гостей свадьбы.
             ['title' => 'Su slaptažodžiu', 'text' => 'Tik tie, kuriems davėte slaptažodį.'], // RU: С паролем — только те, кому вы дали пароль.
@@ -148,7 +143,8 @@ return [
             'migrate_title' => 'Dabar naudojate Pixieset ar Pic-Time?', // RU: Сейчас пользуетесь Pixieset или Pic-Time?
             'migrate_text' => 'Įskaitysime iki :months mėnesių, kuriuos ten jau apmokėjote, ir padėsime perkelti galerijas.', // RU: Зачтём до :months месяцев, которые вы там уже оплатили, и поможем перенести галереи.
             'invite_title' => 'Gavote kvietimą?', // RU: Получили приглашение?
-            'invite_text' => 'ftdsk+ jums nemokamas iki :date.', // RU: ftdsk+ для вас бесплатен до :date.
+            // Be taško: lietuviška data pati baigiasi „d.“.
+            'invite_text' => 'ftdsk+ jums nemokamas iki :date', // RU: ftdsk+ для вас бесплатен до :date
             'lithuania_only' => 'Kol kas ftdsk+ parduodame tik pirkėjams Lietuvoje. Nemokamas planas – visiems.', // RU: Пока ftdsk+ продаём только покупателям в Литве. Бесплатный план — всем.
         ],
     ],
