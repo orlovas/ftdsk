@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Admin\InviteTable;
+use App\Alerts\AlertChannel;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
 use App\Exceptions\QuotaExceeded;
@@ -19,10 +20,10 @@ use App\Support\Locales;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
 /**
@@ -206,26 +207,39 @@ class PlanExpiryTest extends TestCase
         $this->assertSame(Plan::Free, $over->refresh()->plan);
     }
 
-    public function test_a_renewing_account_moved_to_free_after_the_wait_gets_no_end_notice_but_is_reported(): void
+    public function test_renewing_accounts_moved_to_free_after_the_wait_get_no_end_notice_but_the_operator_is_told(): void
     {
-        Log::spy();
+        $first = $this->renewing('be-vebhuko', Carbon::now()->subHours(7));
+        $second = $this->renewing('irgi-be-vebhuko', Carbon::now()->subHours(8));
+        $this->plus('baigesi-iprastai', Carbon::now()->subHours(7))->forceFill(['email' => null])->save();
+
+        $this->assertSame(3, app(PlanExpirer::class)->expire());
+        $this->assertSame(0, app(PlanExpirer::class)->expire());
+
+        $this->assertSame(Plan::Free, $first->refresh()->plan);
+        Queue::assertNothingPushed();
+        $messages = $this->alerts()->messages;
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString($first->id.', '.$second->id.'. Check the webhooks.', $messages[0]);
+    }
+
+    public function test_an_ordinary_end_is_not_reported_as_a_missing_payment(): void
+    {
+        $this->plus('baigesi', Carbon::now()->subHours(7));
+
+        $this->assertSame(1, app(PlanExpirer::class)->expire());
+
+        $this->assertSame([], $this->alerts()->messages);
+    }
+
+    public function test_an_undelivered_alert_does_not_undo_the_move(): void
+    {
+        $this->alerts()->down = true;
         $account = $this->renewing('be-vebhuko', Carbon::now()->subHours(7));
 
         $this->assertSame(1, app(PlanExpirer::class)->expire());
 
         $this->assertSame(Plan::Free, $account->refresh()->plan);
-        Queue::assertNothingPushed();
-        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $context === ['account' => $account->id]);
-    }
-
-    public function test_an_ordinary_end_is_not_reported_as_a_missing_payment(): void
-    {
-        Log::spy();
-        $this->plus('baigesi', Carbon::now()->subHours(7));
-
-        $this->assertSame(1, app(PlanExpirer::class)->expire());
-
-        Log::shouldNotHaveReceived('error');
     }
 
     /**
@@ -409,6 +423,14 @@ class PlanExpiryTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('40 3 * * *', $event->expression);
+    }
+
+    private function alerts(): FakeAlertChannel
+    {
+        $channel = $this->app->make(AlertChannel::class);
+        $this->assertInstanceOf(FakeAlertChannel::class, $channel);
+
+        return $channel;
     }
 
     private function renewing(string $slug, ?Carbon $until, string $status = 'active'): Account

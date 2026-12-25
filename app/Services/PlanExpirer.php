@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Alerts\RawNoticeAlerts;
+use App\Alerts\RenewalAlerts;
 use App\Enums\ActorType;
 use App\Enums\LoggedAction;
 use App\Enums\Plan;
@@ -15,7 +16,6 @@ use App\Services\Billing\Renewal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * ftdsk+ galiojimo pabaiga (D-327, LIM2): paskyra perkeliama į Free ir išsiunčiami laiškai prieš pabaigą.
@@ -28,7 +28,12 @@ use Illuminate\Support\Facades\Log;
  */
 final class PlanExpirer
 {
-    public function __construct(private readonly ActionLog $log, private readonly RawNoticeAlerts $alerts, private readonly Renewal $renewal) {}
+    public function __construct(
+        private readonly ActionLog $log,
+        private readonly RawNoticeAlerts $alerts,
+        private readonly Renewal $renewal,
+        private readonly RenewalAlerts $renewalAlerts,
+    ) {}
 
     /**
      * @return int kiek paskyrų perkelta į Free
@@ -36,6 +41,7 @@ final class PlanExpirer
     public function expire(): int
     {
         $expired = 0;
+        $unpaid = [];
 
         Account::query()
             ->where('plan', Plan::Plus)
@@ -43,9 +49,9 @@ final class PlanExpirer
             ->where('plan_until', '<=', Carbon::now())
             ->orderBy('id')
             ->pluck('id')
-            ->each(function (string $id) use (&$expired): void {
+            ->each(function (string $id) use (&$expired, &$unpaid): void {
                 /** @var array{key: string, id: string}|null $notice */
-                $notice = DB::transaction(function () use ($id, &$expired): ?array {
+                $notice = DB::transaction(function () use ($id, &$expired, &$unpaid): ?array {
                     // Tikrinama iš naujo po užrakto: tarifas galėjo būti pratęstas, kol ėjome per sąrašą.
                     $account = Account::query()->lockForUpdate()->find($id);
 
@@ -61,9 +67,8 @@ final class PlanExpirer
                     $this->log->record(ActorType::Cli, null, LoggedAction::PlanExpired, $account, [], null);
                     $expired++;
 
-                    // Prenumerata gyva, o žinios apie mokėjimą nėra: beveik visada tai neveikiantys vebhukai, pinigai gal nuskaityti.
                     if ($account->renews()) {
-                        Log::error('A renewing account was moved to Free: no payment event from Stripe.', ['account' => $account->id]);
+                        $unpaid[] = $account->id;
                     }
 
                     return $this->endNoticeFor($account);
@@ -75,6 +80,10 @@ final class PlanExpirer
                     SendPlanNotice::dispatch($notice['id'], 0);
                 }
             });
+
+        if ($unpaid !== []) {
+            $this->renewalAlerts->noPaymentEvent($unpaid);
+        }
 
         return $expired;
     }
