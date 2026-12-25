@@ -12,6 +12,7 @@ use App\Models\Account;
 use App\Models\Album;
 use App\Models\RawFile;
 use App\Services\AlbumBlocker;
+use App\Services\AlbumTrash;
 use App\Services\PlanExpirer;
 use App\Services\RawTransitions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Feature\Admin\CreatesAdmins;
 use Tests\Support\FakeAlertChannel;
@@ -211,6 +213,72 @@ class RawEraseTest extends TestCase
         // Kol pagal datą niekas netrinama, nėra ir priežasties atsisakyti.
         config(['ftdsk.raw.expiry_purge_enabled' => false]);
         $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+    }
+
+    public function test_a_file_comes_back_only_if_a_day_is_left_to_download_it(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+        $erase = fn (Carbon $at) => Account::query()->whereKey($account->id)->toBase()->update(['raw_erase_after' => $at, 'raw_erase_limit' => $at]);
+
+        $erase(now()->addHours(23));
+        $this->assertSame(0, app(RawTransitions::class)->restore($album, [$raw->id]));
+
+        // Bet kuris iš dviejų jungiklių išjungtas – pagal datą niekas nedingsta.
+        config(['ftdsk.trash.purge_enabled' => false]);
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+        config(['ftdsk.trash.purge_enabled' => true]);
+        app(RawTransitions::class)->delete($album, [$raw->id]);
+
+        $erase(now()->addHours(25));
+        $this->assertSame(1, app(RawTransitions::class)->restore($album, [$raw->id]));
+    }
+
+    public function test_a_gallery_restored_past_the_limit_comes_back_without_its_raw(): void
+    {
+        $account = $this->account();
+        $album = $this->album($account);
+        $raw = $this->ready($album);
+        $this->leave($account);
+        app(AlbumTrash::class)->trash($album);
+        Account::query()->whereKey($account->id)->toBase()->update(['raw_erase_after' => now()->subDay(), 'raw_erase_limit' => now()->subDay()]);
+
+        $this->assertTrue(app(AlbumTrash::class)->restore($album->refresh()));
+
+        $this->assertNull($album->refresh()->trashed_at);
+        $this->assertNotNull($raw->refresh()->deleted_at);
+    }
+
+    public function test_two_galleries_share_one_limit(): void
+    {
+        $account = $this->account();
+        $albums = [$this->album($account), $this->album($account)];
+        $files = array_map(fn (Album $album) => $this->ready($album), $albums);
+        $this->leave($account);
+        $limit = Carbon::now()->addDays(90 + 28);
+        $this->travel(80)->days();
+
+        for ($round = 0; $round < 4; $round++) {
+            app(RawTransitions::class)->delete($albums[$round % 2], [$files[$round % 2]->id]);
+            $this->travel(9)->days();
+            app(RawTransitions::class)->restore($albums[$round % 2], [$files[$round % 2]->id]);
+        }
+
+        $this->assertEquals($limit, $account->refresh()->raw_erase_after);
+    }
+
+    public function test_the_limit_column_can_be_rolled_back_and_added_again(): void
+    {
+        $migration = require database_path('migrations/2026_12_25_000000_add_raw_erase_limit_to_accounts.php');
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('accounts', 'raw_erase_limit'));
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('accounts', 'raw_erase_limit'));
     }
 
     public function test_a_restore_long_before_the_date_changes_nothing_and_a_new_plan_forgets_the_limit(): void
