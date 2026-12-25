@@ -25,22 +25,22 @@ final class GalleryLinks
     }
 
     /**
-     * Fotografo adresas, kaip jis rašomas tekste (be schemos): „vardas.ftd.sk“ arba „ftdsk.com/vardas“. Tekstuose apie
-     * dar nepasirinktą adresą vietoj vardo perduodamas žodis („adresas“).
+     * Fotografo adresas, kaip jis rašomas tekste (be schemos): „vardas.ftd.sk“ arba „ftdsk.com/vardas“.
      */
     public static function written(string $photographer): string
     {
-        return self::onSubdomain($photographer)
-            ? $photographer.'.'.Subdomains::root()
-            : Subdomains::mainHost().'/'.$photographer;
+        return self::form($photographer, self::onSubdomain($photographer));
     }
 
-    /** Kaip written(), kai vardo dar nėra: $placeholder – žodis iš vertimų, jo SlugPolicy netikrina. */
+    /** Kaip written(), kai vardo dar nėra: $placeholder – žodis iš vertimų („adresas“), jo SlugPolicy netikrina. */
     public static function writtenExample(string $placeholder): string
     {
-        return Subdomains::linksEnabled()
-            ? $placeholder.'.'.Subdomains::root()
-            : Subdomains::mainHost().'/'.$placeholder;
+        return self::form($placeholder, Subdomains::linksEnabled());
+    }
+
+    private static function form(string $name, bool $subdomain): string
+    {
+        return $subdomain ? $name.'.'.Subdomains::root() : Subdomains::mainHost().'/'.$name;
     }
 
     /** Vienintelė vieta, kuri sprendžia, ar fotografo adresas – subdomenas. */

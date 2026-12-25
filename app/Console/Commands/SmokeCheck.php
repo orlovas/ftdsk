@@ -9,6 +9,8 @@ use App\Models\Photo;
 use App\Services\InviteIssuer;
 use App\Support\GalleryLinks;
 use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -142,8 +144,7 @@ class SmokeCheck extends Command
         $this->expect(preg_match('/<img[^>]+src="([^"]+)"/', $page, $preview) === 1, 'gallery shows previews');
         $src = html_entity_decode($preview[1] ?? '');
         // Bunny – pilnas adresas; vietoje (PREVIEWS_DRIVER=folder) – kelias galerijos serveryje.
-        $origin = substr($gallery, 0, (int) strpos($gallery, '/', (int) strpos($gallery, '//') + 2));
-        $image = Http::timeout((int) config('ftdsk.smoke.timeout_seconds'))->get(str_starts_with($src, '/') ? $origin.$src : $src);
+        $image = Http::timeout((int) config('ftdsk.smoke.timeout_seconds'))->get((string) UriResolver::resolve(new Uri($gallery), new Uri($src)));
         $this->expect($image->successful() && str_starts_with((string) $image->header('Content-Type'), 'image/'), 'preview loads');
         $this->line('OK gallery and previews');
 

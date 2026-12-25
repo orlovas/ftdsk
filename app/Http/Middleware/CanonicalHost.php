@@ -41,12 +41,15 @@ final class CanonicalHost
         $query = (string) $request->server->get('QUERY_STRING');
         $query = $query === '' ? '' : '?'.$query;
 
-        if ($reads && Subdomains::linksEnabled() && Subdomains::eligible($first)) {
+        $name = Subdomains::eligible($first);
+
+        if ($reads && $name && Subdomains::linksEnabled()) {
             return redirect()->away(Subdomains::url($first, $rest).$query, 302);
         }
 
+        // Vardai – visada 302: 301 naršyklė atsimena, o nuorodos į subdomenus gali būti įjungtos vėliau.
         return $short
-            ? redirect()->away(rtrim((string) config('app.url'), '/').$request->getPathInfo().$query, 301)
+            ? redirect()->away(rtrim((string) config('app.url'), '/').$request->getPathInfo().$query, $name ? 302 : 301)
             : $next($request);
     }
 }
