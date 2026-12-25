@@ -22,8 +22,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
-use RuntimeException;
 use Tests\Support\FakeAlertChannel;
 use Tests\TestCase;
 
@@ -239,14 +239,14 @@ class PlanExpiryTest extends TestCase
         $broken = $this->renewing('sugedusi', Carbon::now()->subHours(7));
         Account::updating(function (Account $account) use ($broken): void {
             if ($account->id === $broken->id) {
-                throw new RuntimeException('Neišsaugota.');
+                throw new LogicException('Neišsaugota.');
             }
         });
 
         try {
             app(PlanExpirer::class)->expire();
             $this->fail('Klaida neturi būti nutylėta.');
-        } catch (RuntimeException) {
+        } catch (LogicException) {
             $this->assertSame(Plan::Plus, $broken->refresh()->plan);
         }
 
