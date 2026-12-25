@@ -109,6 +109,14 @@ class TwoDomainsTest extends TestCase
         }
     }
 
+    public function test_a_cors_preflight_on_the_short_domain_is_a_404_and_on_the_main_one_is_answered(): void
+    {
+        $headers = ['Origin' => 'https://evil.test', 'Access-Control-Request-Method' => 'POST'];
+
+        $this->withHeaders($headers)->options('https://ftd.sk/api/v1/albums')->assertNotFound()->assertHeader('Permissions-Policy');
+        $this->withHeaders($headers)->options(self::MAIN.'/api/v1/albums')->assertNoContent();
+    }
+
     public function test_a_method_override_header_does_not_turn_a_post_into_a_redirect(): void
     {
         $this->post('https://ftd.sk/login', [], ['X-HTTP-Method-Override' => 'GET'])->assertNotFound();
