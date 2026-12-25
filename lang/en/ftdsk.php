@@ -471,7 +471,6 @@ return [
         ],
         // D-367: photo order in the gallery.
         'order' => [
-            'link' => 'Photo order',
             'title' => 'Photo order',
             'lead' => 'This is how guests will see the photos. Photos without a capture time are sorted by name and shown at the end.',
             'mode' => [
@@ -564,6 +563,7 @@ return [
 
     'upload' => [
         'title' => 'New album',
+        'album_link' => 'Album photos and settings',
         'drop' => 'Drop a folder of photos here',
         'drop_more' => 'Want to add or replace photos? Drop the folder again – only new and changed files will be uploaded.',
         'hint' => 'JPG, HEIC, PNG, TIFF and GIF files up to :mb MB are accepted.',

@@ -304,7 +304,6 @@ return [
         ],
         // D-367: nuotraukų tvarka galerijoje.
         'order' => [
-            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
             'title' => 'Nuotraukų tvarka', // RU: Порядок фото
             'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
             'mode' => [
@@ -453,6 +452,7 @@ return [
 
     'upload' => [
         'title' => 'Naujas albumas',
+        'album_link' => 'Albumo nuotraukos ir nustatymai', // RU: Фото и настройки альбома
         'drop' => 'Nutempk čia aplanką su nuotraukomis',
         'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
         'hint' => 'Tinka JPG, HEIC, PNG, TIFF ir GIF failai iki :mb MB.',
