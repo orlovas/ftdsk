@@ -1,4 +1,4 @@
-# Pakaitinio simbolio sertifikatą išduoda vidinis Caddy CA (CI ir vietinis paleidimas). Serveryje nenaudoti: www prarastų Let's Encrypt sertifikatą.
+# Pakaitinio simbolio sertifikatą išduoda vidinis Caddy CA (CI ir vietinis paleidimas). Serveryje nenaudoti: www.FTDSK_ROOT_DOMAIN prarastų Let's Encrypt sertifikatą.
 *.{$FTDSK_ROOT_DOMAIN} {
 	tls internal
 	import app_site

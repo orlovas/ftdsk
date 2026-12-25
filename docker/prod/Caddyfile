@@ -6,7 +6,7 @@
 #
 # Pakaitinio simbolio blokas (*.FTDSK_ROOT_DOMAIN) priklauso nuo TLS_MODE, režimai – docker/prod/tls/*.caddy:
 #   off (numatyta) – bloko nėra, serveris veikia kaip iki G5: pagrindinis adresas ir www gauna savo Let's Encrypt sertifikatus;
-#   cloudflare – Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN (www tada dengiamas pakaitiniu sertifikatu);
+#   cloudflare – Let's Encrypt per DNS-01, reikia CLOUDFLARE_API_TOKEN (www.FTDSK_ROOT_DOMAIN tada dengiamas pakaitiniu sertifikatu);
 #   internal – vidinis CA (CI ir vietinis paleidimas; naršyklė jam nepatikės).
 # Bloko negalima palikti „internal“ serveryje: Caddy nustoja valdyti www sertifikatą, jei jį dengia pakaitinis.
 {

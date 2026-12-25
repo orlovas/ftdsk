@@ -121,7 +121,11 @@ names() {
     # Galerijų domenas pats nieko nerodo: programa (CanonicalHost) prisijungimą nukreipia į pagrindinį.
     answers "$root" /login 301 Permissions-Policy || return 1
     case $(setting TLS_MODE) in
-        '' | off) echo "Subdomenas netikrinamas (TLS_MODE=off)." ;;
+        '' | off)
+            [ "$(setting FTDSK_SUBDOMAIN_LINKS)" != true ] \
+                || echo "::warning::FTDSK_SUBDOMAIN_LINKS=true, bet TLS_MODE=off: galerijų adresai veda į subdomenus be sertifikato."
+            echo "Subdomenas netikrinamas (TLS_MODE=off)."
+            ;;
         *) answers "deploy-check.$root" / 404 Permissions-Policy ;;
     esac
 }
