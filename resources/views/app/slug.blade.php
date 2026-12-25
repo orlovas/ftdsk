@@ -9,14 +9,14 @@
 
 @section('content')
     <h1 class="title">{{ __('ftdsk.slug.change_title') }}</h1>
-    <p class="muted">{{ __('ftdsk.slug.change_lead', ['host' => $host]) }}</p>
+    <p class="muted">{{ __('ftdsk.slug.change_lead', ['address' => $example]) }}</p>
 
     @if (session('slug_saved'))
         <p role="status">{{ __('ftdsk.slug.change_saved') }}</p>
     @endif
 
     @if ($locked)
-        <p><strong>{{ $host }}/{{ $account->slug }}</strong></p>
+        <p><strong>{{ $current }}</strong></p>
         <p class="muted">{{ __('ftdsk.slug.change_locked') }}</p>
     @else
         <form class="stack" method="post" action="{{ route('app.slug.update') }}">

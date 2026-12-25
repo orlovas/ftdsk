@@ -193,7 +193,7 @@ return [
         'mail' => [
             'subject' => 'We received your report',
             'received' => 'We received your report about the content at :url (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
-            // Q-098: the address is not on ftd.sk – the letter has no link.
+            // Q-098: the address is not on our domains – the letter has no link.
             'received_external' => 'We received your report about the content you indicated (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
             'signature' => '– ftdsk, MB Jodian',
         ],
@@ -656,8 +656,9 @@ return [
         'reserved' => 'This word is reserved by the system.',
         'taken' => 'This address part is already taken.',
         'missing' => 'No --slug given: without an address part, this account can\'t publish galleries.',
+        'placeholder' => 'address',
         'change_title' => 'Address',
-        'change_lead' => 'Your galleries are available at :host/address/… You can change the address until you publish your first gallery.',
+        'change_lead' => 'Your galleries are available at :address/… You can change the address until you publish your first gallery.',
         'change_label' => 'Address part',
         'change_hint' => ':min to :max characters: lowercase letters without diacritics, digits and hyphens between them. Once your first gallery is published, you can\'t change the address. The old address is released immediately.',
         'change_warning' => 'After you change the address, links you shared earlier will stop working.',

@@ -8,7 +8,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
- * Fotografo adreso dalis ftd.sk/{fotografas}/{galerija} (B-02, 0.5). Po pirmos paskelbtos galerijos jos keisti negalima,
+ * Fotografo adreso dalis: {fotografas}.ftd.sk arba ftdsk.com/{fotografas}/{galerija} (B-02, 0.5). Po pirmos paskelbtos galerijos jos keisti negalima,
  * todėl taisyklės griežtos. Kas tinka, sprendžia SlugPolicy (ilgis – config „account“, rezervuoti vardai ir šablonai – „names“).
  */
 final class PhotographerSlug implements ValidationRule

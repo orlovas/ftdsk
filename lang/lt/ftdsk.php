@@ -78,7 +78,7 @@ return [
         'mail' => [
             'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
             'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
-            // Q-098: adresas ne ftd.sk – laiške be nuorodos.
+            // Q-098: adresas ne mūsų domeno – laiške be nuorodos.
             'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
             'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
         ],
@@ -395,7 +395,7 @@ return [
         ],
     ],
 
-    // Fotografo adreso dalis (ftd.sk/{slug}/…): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
+    // Fotografo adreso dalis ({slug}.ftd.sk arba ftdsk.com/{slug}): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
         'format' => 'Adreso dalyje gali būti tik mažosios lotyniškos raidės, skaitmenys ir brūkšneliai tarp jų.',
@@ -404,8 +404,9 @@ return [
         'missing' => 'Nenurodytas --slug: be adreso dalies ši paskyra negalės skelbti galerijų.',
 
         // Fotografo adreso keitimas kabinete (D-346).
+        'placeholder' => 'adresas', // RU: адрес
         'change_title' => 'Adresas', // RU: Адрес
-        'change_lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
+        'change_lead' => 'Tavo galerijos pasiekiamos adresu :address/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :address/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
         'change_label' => 'Adreso dalis', // RU: Часть адреса
         'change_hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
         'change_warning' => 'Pakeitus adresą, anksčiau išduotos nuorodos nustos veikti.', // RU: После смены адреса выданные раньше ссылки перестанут работать.

@@ -2,6 +2,7 @@
 
 use App\Http\Api\ApiError;
 use App\Http\Middleware\AuthenticateApiToken;
+use App\Http\Middleware\CanonicalHost;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Saugos antraštės visiems atsakymams, įskaitant administravimą ir klaidų puslapius.
         $middleware->append(SecurityHeaders::class);
+        // Po SecurityHeaders, kad antraštės būtų ir peradresavimuose tarp dviejų domenų.
+        $middleware->append(CanonicalHost::class);
 
         // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš CSRF tikrinimą ir
         // throttle:signed-links, kad 419 ir 429 atsakymai galerijoje išeitų pasirinkta kalba.
