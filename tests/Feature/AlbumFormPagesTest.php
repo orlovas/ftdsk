@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Plan;
+use App\Support\DisplayTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +19,7 @@ class AlbumFormPagesTest extends TestCase
     use RefreshDatabase;
 
     /** Puslapiai, kurie jau perkelti į bendrą išdėstymą. */
-    private const array PAGES = ['access', 'guests', 'cover', 'details', 'delete'];
+    private const array PAGES = ['access', 'guests', 'cover', 'order', 'details', 'trash', 'delete'];
 
     private const array ALL = ['access', 'guests', 'cover', 'order', 'details', 'raw', 'trash', 'delete'];
 
@@ -74,6 +75,48 @@ class AlbumFormPagesTest extends TestCase
         $this->asDevice($this->ownerDevice)->from($this->address('access'))->followingRedirects()
             ->post(route('app.albums.access.update', ['album' => $this->album->id]), ['mode' => 'password', 'password' => ''])
             ->assertSee(__('ftdsk.access.password'))->assertSee('<p class="">'.$saved, false);
+    }
+
+    public function test_deleted_photos_keep_their_shape_and_are_named(): void
+    {
+        $photo = $this->ready('Ceremonija/IMG_7.jpg', 4000, 6000);
+        $this->transitions->delete($this->album, [$photo->id]);
+
+        // Be proporcijos .grid__item susispaustų iki juostelės.
+        $this->screen('trash')->assertOk()
+            ->assertSeeInOrder(['style="--ratio: 0.6667', 'grid__ratio', 'value="'.$photo->id.'"', '>IMG_7.jpg</span>'], false);
+    }
+
+    public function test_deleted_photos_with_the_same_file_name_differ_and_show_the_whole_term(): void
+    {
+        $photos = [$this->ready('Ceremonija/IMG_7.jpg'), $this->ready('Vakaras/IMG_7.jpg')];
+        $this->transitions->delete($this->album, array_column($photos, 'id'));
+        // Ištrinta dar apdorojama: matmenų nėra.
+        $photos[0]->refresh()->forceFill(['height' => null, 'width' => null])->save();
+        $until = __('ftdsk.albums.trash.until_short', ['date' => DisplayTime::trashUntil($photos[1]->refresh()->deleted_at)]);
+
+        $this->screen('trash')->assertOk()
+            ->assertSee('>Ceremonija</span>', false)->assertSee('>Vakaras</span>', false)
+            ->assertSee('>'.$until.'</span>', false)
+            ->assertSee('style="--ratio: 1"', false);
+    }
+
+    public function test_the_order_page_marks_the_mode_and_opens_the_photos_only_when_they_are_needed(): void
+    {
+        $this->ready('a.jpg');
+        $page = fn (): string => (string) preg_replace('/\s+/', ' ', (string) $this->screen('order')->assertOk()->getContent());
+
+        $this->album->forceFill(['sort_mode' => 'name'])->save();
+        $this->assertStringContainsString('value="name" checked', $page());
+        $this->assertStringNotContainsString('<details open>', $page());
+
+        $this->asDevice($this->ownerDevice)->from($this->address('order'))->followingRedirects()
+            ->post(route('app.albums.order.photos', ['album' => $this->album->id]), ['to' => 'start'])
+            ->assertSee('<details open>', false);
+
+        $this->album->forceFill(['sort_mode' => 'manual'])->save();
+        $this->assertStringContainsString('value="manual" checked', $page());
+        $this->assertStringContainsString('<details open>', $page());
     }
 
     public function test_raw_is_offered_only_to_those_who_can_open_it(): void

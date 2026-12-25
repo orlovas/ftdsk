@@ -90,6 +90,9 @@
     --form-content-wide: 960px;
     --form-date: 200px;
     --form-guest: 240px;
+    --form-lead: 560px;
+    --form-tile: clamp(96px, 28vw, 132px);
+    --form-tile-min: 6.75rem;
     --cover-thumb-width: 96px;
     --cover-thumb-height: 64px;
     --album-names-height: 30vh;
