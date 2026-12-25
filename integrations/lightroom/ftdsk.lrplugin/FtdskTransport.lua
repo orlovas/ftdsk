@@ -2,14 +2,14 @@
 local LrDialogs, LrErrors, LrFileUtils, LrHttp, LrLogger, LrPasswords, LrPrefs, LrTasks =
     import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrHttp'), import('LrLogger'), import('LrPasswords'), import('LrPrefs'), import('LrTasks')
 local FtdskApi, FtdskSha256, FtdskStrings = require('FtdskApi'), require('FtdskSha256'), require('FtdskStrings')
-local M, SALT = { PLUGIN_VERSION = '0.1.2' }, 'sk.ftd.lightroom.token.v1'
+local M, SALT = { PLUGIN_VERSION = '0.1.3' }, 'sk.ftd.lightroom.token.v1'
 local logger = LrLogger('ftdsk')
 logger:enable('logfile')
 
 local function safeUrl(url) return tostring(url or ''):gsub('%?.*$', '') end
 function M.resolveUrl(serverUrl)
     local norm = FtdskApi.normalizeBaseUrl(serverUrl)
-    return norm ~= '' and tostring(serverUrl):match('^%s*(.-)%s*$') or 'https://ftd.sk'
+    return norm ~= '' and tostring(serverUrl):match('^%s*(.-)%s*$') or 'https://ftdsk.com'
 end
 local function tokenKey(serverUrl) return FtdskApi.normalizeBaseUrl(M.resolveUrl(serverUrl)) end
 function M.storeToken(serverUrl, token)
