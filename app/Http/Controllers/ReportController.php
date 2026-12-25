@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use function Illuminate\Support\defer;
 
 /**
- * Viešas pranešimas apie neteisėtą turinį ftd.sk/pranesti (DSA 16 str., D-273). Laukai – 10-LEGAL-PACKAGE 6.2.
+ * Viešas pranešimas apie neteisėtą turinį ftdsk.com/pranesti (DSA 16 str., D-273). Laukai – 10-LEGAL-PACKAGE 6.2.
  *
  * Šlamštas be išorinių paslaugų: užklausų riba vienam tinklui (throttle:reports, AppServiceProvider), paslėptas laukas ir
  * mažiausias pildymo laikas (reports.min_fill_seconds). Šlamštu palaikytas pateikimas gauna tą patį atsakymą kaip tikras,

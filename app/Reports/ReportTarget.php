@@ -85,7 +85,7 @@ final class ReportTarget
     }
 
     /**
-     * Ar sutvarkytas adresas veda į ftdsk (APP_URL domeną). Svetimas adresas į laišką pranešėjui nerašomas: kitaip forma
+     * Ar sutvarkytas adresas veda į ftdsk (pagrindinį ar galerijų domeną). Svetimas adresas į laišką pranešėjui nerašomas: kitaip forma
      * leistų siųsti ftdsk vardu laiškus su bet kokia nuoroda bet kokiam adresui (Sergej 2026-12-08, Q-098).
      */
     public static function pointsHere(string $normalized): bool
@@ -111,10 +111,10 @@ final class ReportTarget
 
     private static function isOurs(string $host): bool
     {
-        $ours = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
-
-        if ($ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true)) {
-            return true;
+        foreach ([Subdomains::mainHost(), Subdomains::root()] as $ours) {
+            if ($ours !== '' && in_array(strtolower($host), [$ours, 'www.'.$ours], true)) {
+                return true;
+            }
         }
 
         $label = Subdomains::label($host);
