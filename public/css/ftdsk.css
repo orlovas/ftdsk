@@ -919,7 +919,6 @@ a {
 }
 
 .page--narrow > .link,
-.page--upload > .link,
 .page--cover > .link {
     align-self: flex-start;
 }

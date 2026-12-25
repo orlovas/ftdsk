@@ -14,14 +14,13 @@
         <p class="error prewrap" role="status">{{ $blocked }}</p>
     @endif
     @if ($links !== null)
-        {{-- Visa kita – albumo ekrane. Prieiga (su PIN) ir čia: kol nuotraukų nėra ar jos keliamos, „albumas“ veda į šį puslapį.
-             Naujame skirtuke, kaip #share-email: išėjus iš šio puslapio įkėlimas nutrūktų. --}}
+        {{-- Visa kita – albumo ekrane. Prieiga (su PIN) ir čia: kol nuotraukų nėra ar jos keliamos, „albumas“ veda į šį puslapį. --}}
         <div class="actions">
             <a class="link" href="{{ $links['album'] }}">{{ __('ftdsk.upload.album_link') }}</a>
-            <a class="link" href="{{ $links['access'] }}" target="_blank" rel="noopener">{{ $links['accessLabel'] }}</a>
-            <a class="link" href="{{ $links['guests'] }}" target="_blank" rel="noopener">{{ __('guests.link') }}</a>
+            <a class="link" href="{{ $links['access'] }}">{{ $links['accessLabel'] }}</a>
+            <a class="link" href="{{ $links['guests'] }}">{{ __('guests.link') }}</a>
             @if ($links['raw'] !== null)
-                <a class="link" href="{{ $links['raw'] }}" target="_blank" rel="noopener">{{ __('ftdsk.raw.link') }}</a>
+                <a class="link" href="{{ $links['raw'] }}">{{ __('ftdsk.raw.link') }}</a>
             @endif
         </div>
     @endif
