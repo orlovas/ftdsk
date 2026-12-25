@@ -2,20 +2,25 @@
 
 namespace Tests\Feature\Landing;
 
+use App\Enums\GuestEmailAsk;
+use App\Zip\ZipReconciler;
+use Carbon\CarbonImmutable;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * Pradinio puslapio iliustracijos rodo tikrą galeriją ir tikrą albumo ekraną: užrašai imami iš tų pačių vertimų,
- * todėl pakeitus juos produkte pasikeičia ir čia.
+ * Pradinio puslapio iliustracijos lyginamos su tikrais puslapiais, kuriuos atvaizduoja programa: pasikeitus galerijai
+ * arba albumo ekranui, testas krenta, kol pradinis puslapis neatnaujintas.
  */
 class LandingPreviewTest extends TestCase
 {
+    use GalleryFixtures;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -34,44 +39,52 @@ class LandingPreviewTest extends TestCase
     #[DataProvider('locales')]
     public function test_the_sample_gallery_and_the_phone_have_the_buttons_of_the_real_gallery(string $path, string $locale): void
     {
-        $this->changeTexts($locale, ['gallery.zip.download' => 'Siustis-X', 'gallery.slideshow.start' => 'Ziureti-X', 'gallery.share.start' => 'Dalintis-X']);
-        $page = $this->page($this->get($path));
+        $landing = $this->page($this->get($path));
+        $real = $this->buttons($this->page($this->realGallery($locale)), 'gallery__main');
+        $this->assertCount(3, $real);
 
         foreach (['landing-gallery-bar', 'landing-phone'] as $block) {
-            $this->assertSame(
-                ['Siustis-X', 'Ziureti-X', 'Dalintis-X'],
-                $this->texts($page, "//*[contains(concat(' ', @class, ' '), ' {$block} ')]//*[contains(concat(' ', @class, ' '), ' button ')]"),
-                $block,
-            );
+            $this->assertSame($real, $this->buttons($landing, $block), $block);
         }
     }
 
     #[DataProvider('locales')]
-    public function test_the_album_screen_follows_the_sample_gallery_and_the_texts_of_the_real_screen(string $path, string $locale): void
+    public function test_the_album_screen_shows_only_what_the_real_screen_says(string $path, string $locale): void
     {
-        $this->changeTexts($locale, ['albums.screen.settings' => 'Nustatymai-X', 'share.copy_link' => 'Kopija-X']);
-        $page = $this->page($this->get($path));
-        $album = $this->one($page, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]");
-
+        $landing = $this->page($this->get($path));
+        $album = $this->one($landing, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]");
         $this->assertSame('img', $album->getAttribute('role'));
         $this->assertSame(__('landing.album.label', [], $locale), $album->getAttribute('aria-label'));
 
-        $text = $album->textContent;
-        foreach (['Nustatymai-X', 'Kopija-X', __('landing.sample.album', [], $locale), __('ftdsk.access.mode.open', [], $locale), __('guests.submitted', ['when' => ''], $locale)] as $expected) {
-            $this->assertStringContainsString(trim($expected), $text);
-        }
+        // Skaičiai, datos ir failų vardai – pavyzdžio duomenys; visa kita turi būti ir tikrame ekrane.
+        $shown = array_filter($this->texts($landing, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]//text()"), fn (string $text): bool => preg_match('/^([\d\s·:-]*|RM_\d+\.jpg)$/u', $text) !== 1);
+        $this->assertGreaterThan(30, count($shown));
+        $this->assertSame([], array_values(array_diff($shown, $this->texts($this->page($this->realAlbumScreen($locale)), '//main//text()'))));
+    }
 
-        // Skyrių suma lygi visų nuotraukų skaičiui, o jis – tas pats kaip pavyzdinėje galerijoje.
-        [$all, $ceremony, $party] = array_map(intval(...), $this->texts($page, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]//*[@class='album__section']/span[2]"));
+    #[DataProvider('locales')]
+    public function test_the_sections_add_up_to_the_whole_album(string $path, string $locale): void
+    {
+        $page = $this->page($this->get($path));
+
+        [$all, $ceremony, $party] = array_map(intval(...), $this->texts($page, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]//*[@class='album__section']/span[2]//text()"));
         $this->assertGreaterThan(0, $ceremony);
         $this->assertSame($all, $ceremony + $party);
-        $facts = $this->one($page, "//*[contains(concat(' ', @class, ' '), ' landing-gallery-bar ')]//*[contains(@class, 'gallery__facts')]")->textContent;
-        $this->assertStringContainsString(' '.$all.' ', $facts);
         $this->assertStringContainsString('/ '.$all, $this->one($page, "//*[contains(@class, 'landing-dark__meta')]")->textContent);
     }
 
     #[DataProvider('locales')]
-    public function test_the_album_screen_is_a_picture_without_controls(string $path, string $locale): void
+    public function test_the_gallery_and_the_single_photo_count_the_same_photos(string $path, string $locale): void
+    {
+        $page = $this->page($this->get($path));
+
+        $facts = $this->one($page, "//*[contains(concat(' ', @class, ' '), ' landing-gallery-bar ')]//*[contains(@class, 'gallery__facts')]")->textContent;
+        $this->assertSame(1, preg_match('/· (\d+) /u', $facts, $total));
+        $this->assertStringContainsString('/ '.$total[1], $this->one($page, "//*[contains(@class, 'landing-dark__meta')]")->textContent);
+    }
+
+    #[DataProvider('locales')]
+    public function test_the_illustrations_have_no_controls(string $path, string $locale): void
     {
         $page = $this->page($this->get($path));
 
@@ -88,12 +101,54 @@ class LandingPreviewTest extends TestCase
         $this->get('/en')->assertOk()->assertSeeText('31 March 2028.')->assertDontSeeText('2028..');
     }
 
-    /** @param array<string, string> $lines */
-    private function changeTexts(string $locale, array $lines): void
+    /** Paskelbta galerija su nuotraukomis dviejuose skyriuose ir paruoštu ZIP: yra visi jos mygtukai. */
+    private function realGallery(string $locale): TestResponse
     {
-        // Pirma įkeliama visa grupė: kitaip ją įkeliant pakeitimai būtų perrašyti.
-        __('ftdsk.brand', [], $locale);
-        app('translator')->addLines(array_combine(array_map(fn (string $key): string => 'ftdsk.'.$key, array_keys($lines)), $lines), $locale);
+        $this->setUpGallery();
+
+        try {
+            $this->processed($this->accepted('Ceremonija/a.jpg', 'a'), 1500, 1000);
+            $this->processed($this->accepted('Vakarėlis/b.jpg', 'b'), 1500, 1000);
+            $this->travel((int) config('ftdsk.publication.quiet_minutes') + 1)->minutes();
+            app(ZipReconciler::class)->reconcile($this->album->refresh());
+            $this->asNewBrowser();
+
+            return $this->withHeader('Accept-Language', $locale)->get($this->urlOf($this->album));
+        } finally {
+            $this->tearDownGallery();
+        }
+    }
+
+    /** Tikras albumo ekranas su tais pačiais pavadinimais, skyriais ir svečiais kaip pradiniame puslapyje. */
+    private function realAlbumScreen(string $locale): TestResponse
+    {
+        $this->setUpGallery();
+
+        try {
+            $this->account->forceFill(['locale' => $locale])->save();
+            foreach (['ceremony', 'party'] as $section) {
+                $this->processed($this->accepted(__('landing.album.'.$section, [], $locale).'/a.jpg', $section), 1500, 1000);
+            }
+            $this->album->forceFill(['title' => __('landing.sample.album', [], $locale), 'guest_email_ask' => GuestEmailAsk::Action, 'download_pin_encrypted' => '0427'])->save();
+            $this->album->guests()->create(['email' => 'mama@example.com']);
+            $this->album->guests()->create(['email' => 'ruta@example.com'])->forceFill(['submitted_at' => CarbonImmutable::parse('2026-06-20 19:05', (string) config('ftdsk.display_timezone'))->utc()])->save();
+
+            return $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id]));
+        } finally {
+            $this->tearDownGallery();
+        }
+    }
+
+    /** @return list<array{string, string}> mygtukų užrašai ir klasės ta tvarka, kuria jie yra puslapyje */
+    private function buttons(DOMXPath $page, string $block): array
+    {
+        $buttons = [];
+        foreach ($page->query("//*[contains(concat(' ', @class, ' '), ' {$block} ')]//*[@class='gallery__buttons']/*") ?: [] as $node) {
+            $this->assertInstanceOf(DOMElement::class, $node);
+            $buttons[] = [trim($node->textContent), $node->getAttribute('class')];
+        }
+
+        return $buttons;
     }
 
     private function page(TestResponse $response): DOMXPath
@@ -118,14 +173,14 @@ class LandingPreviewTest extends TestCase
         return $node;
     }
 
-    /** @return list<string> */
+    /** @return list<string> netušti tekstai, tarpai suvienodinti */
     private function texts(DOMXPath $page, string $query): array
     {
         $texts = [];
         foreach ($page->query($query) ?: [] as $node) {
-            $texts[] = trim($node->textContent);
+            $texts[] = trim((string) preg_replace('/\s+/u', ' ', $node->textContent));
         }
 
-        return $texts;
+        return array_values(array_filter($texts, fn (string $text): bool => $text !== ''));
     }
 }

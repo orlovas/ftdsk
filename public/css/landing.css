@@ -805,6 +805,13 @@
     }
 }
 
+/* Siauresniame lange vidurinei kolonai lieka mažai vietos: mažesnės nuotraukos, kaip slankiklyje „Dydis“. */
+@media (min-width: 1000px) and (max-width: 1199.98px) {
+    .landing-album {
+        --album-row-chosen: var(--album-row-phone);
+    }
+}
+
 @media (max-width: 999.98px) {
     .landing-album {
         max-height: var(--landing-album-h-m);

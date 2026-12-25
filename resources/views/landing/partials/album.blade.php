@@ -84,7 +84,7 @@
                 </div>
                 <div class="album__row">
                     <dt class="muted small">{{ __('pin.title') }}</dt>
-                    <dd>{{ '0427' }}</dd>
+                    <dd>0427</dd>
                     <dd><span class="link small">{{ __('ftdsk.albums.screen.change') }}</span></dd>
                 </div>
                 <div class="album__row">
