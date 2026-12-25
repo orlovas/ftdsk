@@ -12,8 +12,8 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Albumo skyriai įskiepiui. Atskiros lentelės nėra: skyrius – pirmas original_name aplankas (Sections), o tuščias
- * skyrius gyvena tik albums.section_order. Pervadinimas keičia nuotraukų vardus; ZIP dalys pasistato iš naujo pačios,
+ * Albumo skyriai. Atskiros lentelės nėra: skyrius – pirmas original_name aplankas arba tas, į kurį nuotrauka perkelta
+ * (Photo::sectionName), o tuščias skyrius gyvena tik albums.section_order. Pervadinimas keičia nuotraukų vardus; ZIP dalys pasistato iš naujo pačios,
  * nes vardai įeina į jų sudėties maišą.
  */
 final class AlbumSections
@@ -35,8 +35,9 @@ final class AlbumSections
     {
         $order = $album->section_order ?? [];
         $items = $album->photos()->whereNull('deleted_at')->whereNotIn('status', [PhotoStatus::Failed, PhotoStatus::Rejected])
-            ->pluck('original_name')
-            ->map(fn (string $name) => Sections::of($name))
+            ->get(['id', 'original_name', 'section'])
+            ->toBase()
+            ->map(fn (Photo $photo) => $photo->sectionName())
             ->concat($order)
             ->reject(fn (string $name) => $name === '')
             ->uniqueStrict()
@@ -92,15 +93,31 @@ final class AlbumSections
 
             // Ir šiukšlinėje esančios: atkurtos grįžta į pervadintą skyrių.
             $photos = $album->photos()->whereNull('purged_at')->get()
-                ->filter(fn (Photo $photo) => Sections::of($photo->original_name) === $from);
-            $renamed = $photos->map(fn (Photo $photo) => $to.substr($photo->original_name, strlen($from)));
+                ->filter(fn (Photo $photo) => $photo->sectionName() === $from);
+            // Perkeltos į šį skyrių savo aplanko vardo nekeičia, joms perrašomas tik skyrius.
+            [$own, $moved] = $photos->partition(fn (Photo $photo) => $photo->section === null);
+            $renamed = $own->map(fn (Photo $photo) => $to.substr($photo->original_name, strlen($from)));
 
             if ($renamed->contains(fn (string $name) => mb_strlen($name) > DeclaredFile::NAME_LENGTH)) {
                 return self::TOO_LONG;
             }
 
-            foreach ($photos as $key => $photo) {
-                $photo->original_name = (string) $renamed->get($key);
+            // Aplankas nauju vardu gali būti užimtas nuotraukos, perkeltos į kitą skyrių. Dvi gyvos tuo pačiu vardu ZIP
+            // faile perrašytų viena kitą, o įkėlus dar kartą būtų pakeistos abi: tokiai keičiamas tik skyrius.
+            $taken = $album->photos()->whereNull('deleted_at')->whereKeyNot($own->modelKeys())->pluck('original_name')->flip();
+
+            foreach ($own as $key => $photo) {
+                if ($taken->has((string) $renamed->get($key))) {
+                    $photo->moveToSection($to);
+                } else {
+                    $photo->original_name = (string) $renamed->get($key);
+                }
+
+                $photo->save();
+            }
+
+            foreach ($moved as $photo) {
+                $photo->moveToSection($to);
                 $photo->save();
             }
 

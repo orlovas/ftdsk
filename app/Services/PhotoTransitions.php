@@ -493,8 +493,12 @@ final class PhotoTransitions
         // Rankinė vieta pereina naujai versijai (D-367): pakeistas failas lieka ten pat.
         $position = $previous->first(fn (Photo $photo) => $photo->position !== null)?->position;
 
-        if ($position !== null) {
+        // Ir skyrius, į kurį sena versija buvo perkelta.
+        $section = $previous->first(fn (Photo $photo) => $photo->section !== null)?->section;
+
+        if ($position !== null || $section !== null) {
             $accepted->position = $position;
+            $accepted->section = $section;
             $accepted->save();
         }
 
