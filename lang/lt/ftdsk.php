@@ -432,9 +432,11 @@ return [
     // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121).
     'profile' => [
         'title' => 'Profilis',
-        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje. Visi laukeliai neprivalomi.',
+        // Juodraštis (Q-055): „lead“, „display_name_hint“, „page“.
+        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje ir tavo fotografo puslapyje. Visi laukeliai neprivalomi.', // RU: Эти данные гости видят в конце каждой твоей галереи и на твоей странице фотографа. Все поля необязательны.
+        'page' => 'Tavo puslapis:', // RU: Твоя страница:
         'display_name' => 'Vardas arba studijos pavadinimas',
-        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis.',
+        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis, o fotografo puslapio nėra.', // RU: Если пусто, показывается часть адреса галереи, а страницы фотографа нет.
         'website' => 'Svetainė',
         'website_hint' => 'Pavyzdžiui, https://tavosvetaine.lt',
         'instagram' => 'Instagram',

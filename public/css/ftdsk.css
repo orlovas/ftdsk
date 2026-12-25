@@ -1656,8 +1656,10 @@ a {
     overflow-wrap: anywhere;
 }
 
-/* Siauro puslapio (slaptažodis, PIN, uždaryta, užblokuota) poraštė – toje pačioje kolonoje kaip jo turinys. */
-.page--narrow + .gallery__footer {
+/* Siauro puslapio (slaptažodis, PIN, uždaryta, užblokuota) poraštė – toje pačioje kolonoje kaip jo turinys; fotografo
+   puslapis visas yra tokia kolona. */
+.page--narrow + .gallery__footer,
+.gallery__footer--alone {
     max-width: var(--page-narrow);
     margin-inline: auto;
 }

@@ -130,9 +130,10 @@ return [
 
     'profile' => [
         'title' => 'Profile',
-        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'lead' => 'Guests see these details at the end of each of your galleries and on your photographer page. All fields are optional.',
+        'page' => 'Your page:',
         'display_name' => 'Name or studio name',
-        'display_name_hint' => 'If empty, the address part of your gallery is shown.',
+        'display_name_hint' => 'If empty, the address part of your gallery is shown and there is no photographer page.',
         'website' => 'Website',
         'website_hint' => 'For example, https://yourwebsite.com',
         'instagram' => 'Instagram',
