@@ -32,7 +32,7 @@ final class CheckoutPlanner
     }
 
     /**
-     * Gyvas raktas (`sk_live_…`) arba `allow_live_events` neleidžia pirkti su juodraštiniu `terms_version` (D-498).
+     * Gyvas raktas (`sk_live_…`, `rk_live_…`) arba `allow_live_events` neleidžia pirkti su juodraštiniu `terms_version` (D-498).
      */
     public function termsBlocked(): bool
     {

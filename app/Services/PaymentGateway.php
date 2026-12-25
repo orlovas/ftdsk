@@ -21,7 +21,7 @@ use Carbon\CarbonInterface;
 interface PaymentGateway
 {
     /**
-     * Ar adapteris naudoja gyvą Stripe raktą (`sk_live_ ar rk_live_…`), kad būtų galima blokuoti juodraštines sąlygas (D-498).
+     * Ar adapteris naudoja gyvą Stripe raktą (`sk_live_…` arba `rk_live_…`), kad būtų galima blokuoti juodraštines sąlygas (D-498).
      */
     public function isLive(): bool;
 
