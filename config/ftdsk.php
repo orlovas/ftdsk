@@ -70,6 +70,8 @@ return [
 
         // Tiek dienų nenaudotas įrenginys ir Lightroom tokenas nebegalioja (ExpiresWhenIdle); absoliučios ribos nėra.
         'idle_days' => 180,
+        // Kada kasnakt ištrinami atjungtų įrenginių naršyklės duomenys.
+        'forget_at' => '03:25',
 
         'max_per_account' => $maxDevices,
         // ftdsk+: sąlygose „neribojamas“ (D-299, 24-LEGAL-PROD.md 3.2); techninė riba nuo klaidos ar nutekėjusios paskyros (Sergej, 2026-12-21).
@@ -124,6 +126,12 @@ return [
         'prune_at' => '03:20',
         // Perspėjimas operatoriui, jei per paskutines 24 val. registracijų daugiau nei tiek (D-347); ne dažniau kaip kartą per parą.
         'alert_threshold' => (int) env('REGISTER_ALERT_THRESHOLD', 20),
+    ],
+
+    // Nepavykusios eilės užduotys (failed_jobs) saugomos tiek dienų: tiek laiko jas dar galima pakartoti (queue:retry).
+    'failed_jobs' => [
+        'keep_days' => 30,
+        'prune_at' => '03:35',
     ],
 
     // Formų apsaugos nuo robotų (HumanCheck) pradžios žymės galiojimo laikas sekundėmis.
