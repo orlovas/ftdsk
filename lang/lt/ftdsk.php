@@ -429,7 +429,7 @@ return [
         'taken' => 'Šis el. paštas jau naudojamas.',
     ],
 
-    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121).
+    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121) ir fotografo puslapyje.
     'profile' => [
         'title' => 'Profilis',
         // Juodraštis (Q-055): „lead“, „display_name_hint“, „page“.

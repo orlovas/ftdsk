@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\AccessMode;
 use App\Http\GuestLocale;
-use App\Support\Locales;
 use App\Support\Subdomains;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -127,6 +126,9 @@ class PhotographerPageTest extends TestCase
         $locked->forceFill(['access_mode' => AccessMode::Password, 'password_hash' => Hash::make('labas123')])->save();
         $closed = $this->publishedAlbum('Uždaras gimtadienis');
         $closed->forceFill(['access_mode' => AccessMode::Closed])->save();
+        foreach ([$open, $locked, $closed] as $album) {
+            $album->forceFill(['shot_on' => '2031-07-19'])->save();
+        }
 
         $response = $this->asNewBrowser()->get(self::SUB)->assertOk();
 
@@ -134,8 +136,8 @@ class PhotographerPageTest extends TestCase
             $response->assertDontSee($album->title)->assertDontSee($album->slug)->assertDontSee($album->id);
         }
         $response->assertDontSee('jonas@example.com');
-        // Data tokia, kokią rodo galerija (ir kompiuterinė forma, jei kas įrašytų atributu).
-        $response->assertDontSee(now()->locale('lt')->isoFormat(Locales::dateFormat('lt')))->assertDontSee(now()->format('Y-m-d'));
+        // Galerija fotosesijos datą rodo kaip Y-m-d.
+        $response->assertDontSee('2031');
     }
 
     public function test_only_the_account_is_looked_up(): void
@@ -174,6 +176,8 @@ class PhotographerPageTest extends TestCase
         $this->post($switcher, ['locale' => 'en', 'return' => $return])
             ->assertRedirect(rtrim($url, '/'))
             ->assertCookie(GuestLocale::cookieName(), 'en');
+
+        $this->withCookie(GuestLocale::cookieName(), 'en')->get($url)->assertSee('<html lang="en"', false);
     }
 
     public function test_the_profile_links_to_the_page_once_the_name_is_filled_in(): void
