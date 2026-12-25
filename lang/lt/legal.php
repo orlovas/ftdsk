@@ -276,7 +276,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '7.6',
-                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo.',
+                        'text' => 'Ištrintos nuotraukos, RAW failai ir galerijos 14 dienų laikomi šiukšlinėje, kur juos galite atkurti; po to ištrinami visam laikui, o iš visų kopijų, taip pat atsarginių, dingsta ne vėliau kaip per 60 dienų nuo ištrynimo. Pasibaigus ftdsk+, RAW failų iš šiukšlinės nebegalima atkurti, kai iki jų ištrynimo pagal 7.2 punktą lieka mažiau nei 24 valandos; atkūrus anksčiau, ištrynimas prireikus atidedamas, bet iš viso ne daugiau kaip 28 dienomis.',
                     ],
                     [
                         'type' => 'item',
@@ -506,9 +506,9 @@ return [
                             ],
                             [
                                 'Prijungti įrenginiai (naršyklės duomenys), prisijungimo laikas',
-                                'saugumas, įrenginių sąrašas paskyroje',
+                                'saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų nustatymas',
                                 'teisėtas interesas (f p.)',
-                                'kol įrenginys prijungtas',
+                                'naršyklės duomenis – kol įrenginys prijungtas; prisijungimo laiką – kol yra paskyra',
                             ],
                             [
                                 'Veiksmų žurnalas: svarbūs veiksmai paskyroje ir administravime su IP adresu ir naršyklės duomenimis',
@@ -535,7 +535,7 @@ return [
                                 'teisinė prievolė (c p.)',
                                 '3 metus nuo sprendimo',
                             ],
-                            ['Nepatvirtinta registracija', 'registracijos užbaigimas', 'sutarties sudarymas', '7 dienas'],
+                            ['Nepatvirtinta registracija', 'registracijos užbaigimas', 'sutarties sudarymas', '7 dienas; jei prašote naujos nuorodos – iki 30 dienų'],
                             ['Prašymas pakeisti paskyros el. paštą', 'el. pašto keitimas', 'sutarties vykdymas', '30 dienų'],
                             [
                                 'Laiškai mums',
