@@ -261,6 +261,8 @@ return [
             'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
             'order' => 'Tvarka', // RU: Порядок
+            'section_invalid' => 'Skyriaus pavadinimas – ne ilgesnis nei :max ženklų, be „/“ ir „\\“.', // RU: Название раздела не длиннее :max символов, без «/» и «\».
+            'moved' => 'Perkelta nuotraukų: :count', // RU: Перемещено фото: :count
             'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
             'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
             'send' => 'Nusiųsti klientui', // RU: Отправить клиенту
