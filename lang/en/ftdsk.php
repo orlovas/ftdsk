@@ -9,6 +9,7 @@ return [
     'nav' => [
         'albums' => 'Albums',
         'devices' => 'Devices',
+        'billing' => 'Plan',
         'profile' => 'Profile',
         'trash' => 'Trash',
         'menu' => 'Menu',
@@ -138,6 +139,7 @@ return [
         'instagram_hint' => 'Account name only, without @ and without a link.',
         'booking' => 'Link for booking a shoot',
         'booking_hint' => 'A page or form on your website. Guests open it with the "Book a shoot" button.',
+        'address' => 'Gallery address',
         'locale' => 'Language',
         'locale_hint' => 'For your account pages, ftdsk emails and the preview of your gallery link in messages. Guests choose the gallery language themselves.',
         'locale_names' => [
