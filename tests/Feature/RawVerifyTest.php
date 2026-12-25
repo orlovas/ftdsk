@@ -11,6 +11,7 @@ use App\Services\RawTransitions;
 use App\Storage\OriginalStore;
 use App\Uploads\RawSignature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -165,6 +166,22 @@ class RawVerifyTest extends TestCase
         $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
 
         $this->assertNotNull($raw->refresh()->uploaded_at);
+    }
+
+    public function test_a_silent_store_does_not_hold_the_sweeper_past_its_time(): void
+    {
+        $this->started('a.cr3', 500);
+        $this->started('b.cr3', 500);
+        $this->originals->down = true;
+        $this->travel(2)->hours();
+        Exceptions::fake();
+
+        $this->artisan('ftdsk:sweep-uploads')->assertFailed();
+        Exceptions::assertReportedCount(2);
+
+        config(['ftdsk.upload.sweep_gives_up_minutes' => -1]);
+        $this->artisan('ftdsk:sweep-uploads')->assertFailed();
+        Exceptions::assertReportedCount(3);
     }
 
     public function test_an_upload_is_given_up_only_after_the_grace_period(): void

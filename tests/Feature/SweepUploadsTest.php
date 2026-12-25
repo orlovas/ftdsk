@@ -104,6 +104,28 @@ class SweepUploadsTest extends TestCase
         $this->assertSame(PhotoStatus::Processing, $photo->refresh()->status);
     }
 
+    public function test_a_silent_store_does_not_hold_the_sweeper_past_its_time(): void
+    {
+        $photos = [$this->startUpload('a.jpg', 1000), $this->startUpload('b.jpg', 1000), $this->startUpload('c.jpg', 1000)];
+        $this->originals->down = true;
+        $this->travel(2)->hours();
+
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('processing: 0, failed: 0, unavailable: 3')->assertFailed();
+
+        config(['ftdsk.upload.sweep_gives_up_minutes' => -1]);
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('processing: 0, failed: 0, unavailable: 1')->assertFailed();
+
+        // Be klaidų laikas nestabdo: likusieji sutvarkomi visi.
+        $this->originals->down = false;
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('processing: 0, failed: 3, unavailable: 0')->assertSuccessful();
+        $this->assertSame(PhotoStatus::Failed, $photos[2]->refresh()->status);
+    }
+
+    public function test_the_sweeper_gives_up_before_its_next_run(): void
+    {
+        $this->assertLessThan((int) config('ftdsk.upload.sweep_every_minutes'), (int) config('ftdsk.upload.sweep_gives_up_minutes'));
+    }
+
     public function test_the_sweeper_is_scheduled_every_fifteen_minutes(): void
     {
         $events = collect(app(Schedule::class)->events())

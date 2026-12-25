@@ -286,6 +286,8 @@ return [
 
         // Kaip dažnai šlavėjas tikrina nuotraukas, kurių nuoroda baigė galioti, o patvirtinimo nebuvo.
         'sweep_every_minutes' => 15,
+        // Saugyklai neatsakant, šlavėjas po tiek minučių baigia (likusieji – kitam kartui). Mažiau nei sweep_every_minutes.
+        'sweep_gives_up_minutes' => 10,
 
         // Naršyklė: kiek failų keliama vienu metu ir po kiek sekundžių kartojama nepavykus.
         'parallel' => 5,
