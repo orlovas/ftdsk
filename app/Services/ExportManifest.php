@@ -82,7 +82,7 @@ final class ExportManifest
         $photos = PhotoOrder::sort($album->photos()->whereNull('deleted_at')->whereNotNull('uploaded_seq')->get(), $album->sort_mode)
             ->map(fn (Photo $photo): array => [
                 'id' => $photo->id,
-                'section' => Sections::of($photo->original_name),
+                'section' => $photo->sectionName(),
                 'name' => $photo->original_name,
                 'bytes' => $photo->bytes,
                 'sha256' => $photo->sha256,

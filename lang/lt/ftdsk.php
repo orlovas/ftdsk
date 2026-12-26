@@ -265,6 +265,13 @@ return [
             'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
             'order' => 'Tvarka', // RU: Порядок
+            'to_section' => 'Į skyrių…', // RU: В раздел…
+            'to_section_title' => 'Perkelti į skyrių', // RU: Переместить в раздел
+            'new_section' => 'Naujas skyrius', // RU: Новый раздел
+            'move' => 'Perkelti', // RU: Переместить
+            'section_invalid' => 'Skyriaus pavadinimas – ne ilgesnis nei :max ženklų, be „/“ ir „\\“.', // RU: Название раздела не длиннее :max символов, без «/» и «\».
+            'moved' => 'Perkelta nuotraukų: :count', // RU: Перемещено фото: :count
+            'already_there' => 'Šios nuotraukos jau tame skyriuje.', // RU: Эти фото уже в этом разделе.
             'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
             'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
             'send' => 'Nusiųsti klientui', // RU: Отправить клиенту

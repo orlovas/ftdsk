@@ -392,6 +392,7 @@ class AlbumScreenTest extends TestCase
             '<script src="'.asset('js/album-select.js'), 'data-album-grid', 'data-corner="38"', 'data-album-selection', 'data-album-count', 'data-album-clear',
             'data-album-delete', 'data-album-action', 'data-album-move="start"', 'data-album-move="end"', 'data-album-cover-set',
             '<script src="'.asset('js/album-viewer.js'), 'data-album-viewer', 'data-view=', 'data-move-url=', 'data-order-url=', 'data-cover-url=', 'data-album-number="total"', 'data-album-cover', 'data-restore-url=', 'data-undo="10"',
+            'data-album-section-open', 'data-album-section-dialog', 'data-album-section-close', 'data-album-section-new', 'data-section-url=', 'data-section-undo-url=', 'data-moved=', 'data-already=',
         ] as $hook) {
             $this->assertStringContainsString($hook, $html, $hook);
         }
