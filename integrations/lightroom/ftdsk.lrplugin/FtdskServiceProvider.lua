@@ -28,7 +28,7 @@ local provider = {
     allowColorSpaces = { 'sRGB' },
     canExportVideo = false,
     exportPresetFields = {
-        { key = 'serverUrl', default = 'https://ftd.sk' }, { key = 'language', default = 'en' },
+        { key = 'serverUrl', default = 'https://ftdsk.com' }, { key = 'language', default = 'en' },
         { key = 'LR_format', default = 'JPEG' }, { key = 'LR_jpeg_quality', default = 0.92 },
         { key = 'LR_export_colorSpace', default = 'sRGB' }, { key = 'LR_size_doConstrain', default = false },
         { key = 'LR_removeLocationMetadata', default = true },

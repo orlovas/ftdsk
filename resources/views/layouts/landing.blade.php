@@ -24,6 +24,8 @@
     @endif
     <script src="{{ asset('js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
+    {{-- Albumo ekrano iliustracija piešiama tikro ekrano stiliais. --}}
+    <link rel="stylesheet" href="{{ asset('css/album.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 </head>
 <body class="landing">
