@@ -4,11 +4,14 @@ Nuotraukų galerijos fotografams. Privati saugykla.
 
 Sprendimai ir planas: Google Drive, aplankas `ftdsk`.
 
+Serveryje du domenai: `ftdsk.com` – pradinis puslapis, prisijungimas, kabinetas, mokėjimai ir laiškai; `ftd.sk` – galerijos
+(`<vardas>.ftd.sk`). Vietoje abu – `localhost`.
+
 ## Vietinė aplinka
 
 ```
 make up       # paleidžia programą http://localhost:8000
-make invite ARGS="--slug=jonas"   # pakvietimas su fotografo adresu ftd.sk/jonas/…; nuorodą išspausdina
+make invite ARGS="--slug=jonas"   # pakvietimas su fotografo adresu jonas; nuorodą išspausdina
 make test
 make lint
 ```

@@ -48,7 +48,7 @@ class AccountController extends Controller
         return redirect()->route('app.albums');
     }
 
-    /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121), ir paskyros kalba. */
+    /** Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121) ir fotografo puslapyje, bei paskyros kalba. */
     public function profile(Request $request): View
     {
         $account = CurrentDevice::of($request)->account;
