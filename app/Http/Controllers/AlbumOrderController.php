@@ -132,7 +132,7 @@ class AlbumOrderController extends Controller
             : $album->visiblePhotos();
         $photos = $query->with($with === null ? [] : [$with])->get();
         $items = PhotoOrder::sort($photos, $album->sort_mode)
-            ->map(fn (Photo $photo) => ['photo' => $photo, 'section' => Sections::of($photo->original_name)]);
+            ->map(fn (Photo $photo) => ['photo' => $photo, 'section' => $photo->sectionName()]);
 
         return Sections::sort($items, $album->section_order ?? []);
     }
