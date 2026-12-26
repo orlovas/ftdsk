@@ -527,6 +527,29 @@ class UploadTest extends TestCase
         $this->assertSame(__('ftdsk.status.uploading'), $config['texts']['uploading']);
     }
 
+    public function test_the_upload_screen_leaves_settings_to_the_album_screen_but_keeps_access_at_hand(): void
+    {
+        $album = $this->createAlbum('Vestuvės');
+        $link = fn (string $page): string => 'href="'.route('app.albums.'.$page, ['album' => $album->id]).'"';
+        // Įkėlimas vyksta: „← Į albumą“ iš visų puslapių veda čia, o ne į albumo ekraną.
+        $this->openOne($album, 'a.jpg', self::MB);
+
+        $upload = $this->asDevice($this->device)->get(route('app.albums.show', ['album' => $album->id]))->assertOk()
+            ->assertSee($link('photos'), false)
+            ->assertSee(__('ftdsk.upload.album_link'))
+            ->assertSee($link('access'), false)
+            ->assertSee(__('ftdsk.access.link', ['mode' => AccessMode::Open->label()]));
+
+        // Ką įkėlimo ekranas nustojo rodyti, albumo ekranas rodo ir be nė vienos paruoštos nuotraukos.
+        $screen = $this->asDevice($this->device)->get(route('app.albums.photos', ['album' => $album->id]))->assertOk()
+            ->assertSee(route('app.albums.access', ['album' => $album->id]).'#pin', false);
+
+        foreach (['details', 'cover', 'delete', 'order'] as $page) {
+            $upload->assertDontSee($link($page), false);
+            $screen->assertSee($link($page), false);
+        }
+    }
+
     public function test_the_new_album_screen_opens_without_an_album(): void
     {
         $config = $this->asDevice($this->device)
