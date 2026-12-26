@@ -45,10 +45,6 @@ return [
         'title' => 'Clients select and download on their own.',
         'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as ZIP files using the PIN you share.',
         'album' => 'Rūta and Mantas',
-        'count' => '312 photos',
-        'favorites' => 'Favorites 24',
-        'slideshow' => 'Slideshow',
-        'download_all' => 'Download all',
         'photos' => [
             'g_lift' => 'Bride lifted up in the middle of the dance circle, black and white',
             'g_table' => 'Friends laughing at the dinner table',
@@ -64,7 +60,6 @@ return [
 
     'access' => [
         'title' => 'You decide who sees each gallery.',
-        'counter' => '14 of 312',
         'modes' => [
             ['title' => 'Public', 'text' => 'Anyone with the link can open it. Convenient for wedding guests.'],
             ['title' => 'Password protected', 'text' => 'Only those who have the password you shared.'],

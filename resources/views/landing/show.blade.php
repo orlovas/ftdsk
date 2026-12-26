@@ -22,7 +22,9 @@
                 <div class="landing-hero__actions">
                     <div class="landing-hero__buttons">
                         <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary">{{ __('landing.cta.start_free') }}</a>
-                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--secondary">{{ __('landing.hero.cta_secondary') }}</a>
+                        @if ($demoUrl !== null)
+                            <a href="{{ $demoUrl }}" class="landing-btn landing-btn--secondary">{{ __('landing.hero.cta_secondary') }}</a>
+                        @endif
                     </div>
                     <span class="landing-hero__note">{{ __('landing.hero.note', ['free' => $freeQuota]) }}</span>
                 </div>
@@ -47,7 +49,9 @@
                         <span class="display-font landing-cover__title">{{ __('landing.cover.album') }}</span>
                         <span class="landing-cover__date">{{ __('landing.cover.meta') }}</span>
                     </div>
-                    <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
+                    @if ($demoUrl !== null)
+                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
+                    @endif
                 </div>
             </div>
             <figcaption class="landing-cover__caption">
@@ -62,31 +66,22 @@
                 <p class="landing-sample__lead">{{ __('landing.sample.lead') }}</p>
             </div>
 
-            <div class="landing-gallery-bar" aria-hidden="true">
-                <div class="landing-gallery-bar__meta">
-                    <strong>{{ __('landing.sample.album') }}</strong>
-                    <span>{{ __('landing.sample.count') }}</span>
+            <div class="landing-gallery-bar gallery__head" aria-hidden="true">
+                <div class="gallery__name">
+                    <p class="gallery__title display-font">{{ __('landing.sample.album') }}</p>
+                    <p class="gallery__facts muted">{{ $sampleShotOn }} · {{ trans_choice('ftdsk.gallery.count', $sampleTotal, ['count' => $sampleTotal]) }}</p>
                 </div>
-                <div class="landing-gallery-bar__chips">
-                    <span class="landing-chip">
-                        @include('landing.partials.icon', ['name' => 'heart', 'size' => 16, 'filled' => true])
-                        {{ __('landing.sample.favorites') }}
-                    </span>
-                    <span class="landing-chip">
-                        @include('landing.partials.icon', ['name' => 'play'])
-                        {{ __('landing.sample.slideshow') }}
-                    </span>
-                    <span class="landing-chip landing-chip--solid">
-                        @include('landing.partials.icon', ['name' => 'download', 'size' => 16])
-                        {{ __('landing.sample.download_all') }}
-                    </span>
+                <div class="gallery__actions">
+                    @include('landing.partials.gallery-buttons')
                 </div>
             </div>
 
-            <div class="landing-jr">
+            <ul class="grid landing-grid">
                 @foreach ($samplePhotos as $photo)
-                    <figure class="landing-jr__item" style="--a: {{ $photo['ratio'] }}">
+                    <li class="grid__item" style="--ratio: {{ $photo['ratio'] }}">
+                        <i class="grid__ratio"></i>
                         <img
+                            class="grid__image"
                             src="{{ $photo['src'] }}"
                             srcset="{{ $photo['srcset'] }}"
                             sizes="{{ $photo['sizes'] }}"
@@ -95,14 +90,12 @@
                             alt="{{ __('landing.sample.photos.'.$photo['key']) }}"
                             loading="lazy"
                         >
-                        @if ($photo['favorite'])
-                            <span class="landing-heart" aria-hidden="true">
-                                @include('landing.partials.icon', ['name' => 'heart', 'size' => 18, 'filled' => true])
-                            </span>
-                        @endif
-                    </figure>
+                        <span @class(['landing-heart', 'landing-heart--off' => ! $photo['favorite']]) aria-hidden="true">
+                            @include('partials.heart-icon')
+                        </span>
+                    </li>
                 @endforeach
-            </div>
+            </ul>
         </section>
 
         <section class="landing-dark">
@@ -119,14 +112,10 @@
                         loading="lazy"
                     >
                     <div class="landing-dark__meta" aria-hidden="true">
-                        <span>{{ __('landing.access.counter') }}</span>
+                        <span>{{ __('ftdsk.gallery.position', ['number' => 14, 'count' => $sampleTotal]) }}</span>
                         <span class="landing-dark__icons">
-                            <span class="landing-dark__icon">
-                                @include('landing.partials.icon', ['name' => 'heart', 'size' => 20, 'filled' => false])
-                            </span>
-                            <span class="landing-dark__icon">
-                                @include('landing.partials.icon', ['name' => 'download', 'size' => 20])
-                            </span>
+                            <span class="landing-dark__heart">@include('partials.heart-icon')</span>
+                            <span class="link">{{ __('ftdsk.gallery.download_menu') }}</span>
                         </span>
                     </div>
                 </figure>
@@ -162,8 +151,11 @@
                             <div class="landing-phone__meta">{{ __('landing.features.phone_meta') }}</div>
                         </div>
                     </div>
-                    @foreach ($phoneThumbs as $rowIndex => $row)
-                        <div class="landing-phone__row {{ $rowIndex === 1 ? 'landing-phone__row--bottom' : '' }}" aria-hidden="true">
+                    <div class="landing-phone__actions" aria-hidden="true">
+                        @include('landing.partials.gallery-buttons')
+                    </div>
+                    @foreach ($phoneThumbs as $row)
+                        <div class="landing-phone__row" aria-hidden="true">
                             @foreach ($row as $thumb)
                                 <img
                                     class="landing-phone__thumb {{ $thumb['portrait'] ? 'landing-phone__thumb--top' : '' }}"
