@@ -16,7 +16,7 @@ class SectionController extends Controller
 
     public function store(Request $request, Album $album): JsonResponse
     {
-        $data = $request->validate(['name' => $this->nameRules()]);
+        $data = $request->validate(['name' => ['required', ...AlbumSections::nameRules()]]);
         $added = $this->sections->add($album, $data['name']);
 
         return $this->listed($album, $added ? 201 : 200);
@@ -24,7 +24,7 @@ class SectionController extends Controller
 
     public function rename(Request $request, Album $album): JsonResponse
     {
-        $data = $request->validate(['from' => ['required', 'string'], 'to' => $this->nameRules()]);
+        $data = $request->validate(['from' => ['required', 'string'], 'to' => ['required', ...AlbumSections::nameRules()]]);
         $result = $this->sections->rename($album, $data['from'], $data['to']);
 
         if ($result !== AlbumSections::RENAMED) {
@@ -52,15 +52,5 @@ class SectionController extends Controller
     private function listed(Album $album, int $status = 200): JsonResponse
     {
         return response()->json(['sections' => $this->sections->names($album->refresh())], $status);
-    }
-
-    /**
-     * Skyrius – aplankas vardo pradžioje, todėl be skyriklių, valdymo ženklų ir „.“ / „..“.
-     *
-     * @return list<mixed>
-     */
-    private function nameRules(): array
-    {
-        return ['required', 'string', 'max:'.AlbumSections::NAME_LENGTH, 'not_regex:#[/\\\\\x00-\x1F\x7F]|^\.\.?$#'];
     }
 }
