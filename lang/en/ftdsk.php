@@ -733,6 +733,7 @@ return [
 
     'raw' => [
         'guests' => [
+            'title' => 'For guests',
             'label' => 'Allow gallery guests to download RAW files',
             'hint' => 'Works only in galleries with a permanent password.',
             'save' => 'Save',
@@ -772,8 +773,8 @@ return [
             ],
         ],
         'link' => 'RAW files',
+        'files' => 'Uploaded files',
         'title' => 'RAW files',
-        'lead' => 'Original camera files.',
         'usage' => ':used of :limit used',
         'erase_after' => 'ftdsk+ has ended. These RAW files will be erased on :date – download them before then.',
         'empty' => 'This gallery has no RAW files.',

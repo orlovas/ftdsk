@@ -193,6 +193,38 @@
     border-bottom: 0;
 }
 
+/* RAW: ilgas kelias laužomas, dydis ir būsena lieka dešinėje arba po juo. */
+.form__raw {
+    flex: 1 1 var(--form-guest);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.form__raw > span {
+    min-width: 0;
+}
+
+.form__address {
+    overflow-wrap: anywhere;
+}
+
+.form__raw-download > * {
+    margin: 0;
+}
+
+.form__raw-download .split:not(:empty) {
+    margin-top: var(--space-2);
+}
+
+.page--form .drop .button {
+    cursor: pointer;
+}
+
+.page--form .drop .button:focus-within {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--space-1);
+}
+
 /* Šiukšlinės plytelės: po kadru vardas ir terminas. Plotis – kadro, todėl ilgas vardas plytelės nepraplečia. */
 .form__tiles {
     --grid-row: var(--form-tile);
