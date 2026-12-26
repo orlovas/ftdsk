@@ -49,8 +49,15 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
     <button class="link link--button" type="button" data-album-action hidden></button><textarea class="field stack__field stack__field--text" rows="4" readonly aria-label="Tekstas" hidden></textarea></div>
 </main></body></html>`;
 
+const SECTION_DIALOG = `<dialog class="album__sheet album__move" data-album-section-dialog aria-label="Perkelti į skyrių">
+    <button class="link link--button album__sheet-close" type="button" data-album-section-close>Uždaryti</button>
+    <ul class="album__targets"><li><button class="album__target" type="button" data-album-section-to="Ceremonija">Ceremonija</button></li><li><button class="album__target" type="button" data-album-section-to="">Be skyriaus</button></li></ul>
+    <form class="album__new" data-album-section-new><label for="album-new-section">Naujas skyrius</label><div class="album__new-row"><input class="field" id="album-new-section" type="text" maxlength="100" required><button class="button" type="submit">Perkelti</button></div></form>
+</dialog>`;
+
 // Žymėjimo ekranas: n plytelių, pirma pusė be skyriaus, antra – skyriuje „Ceremonija“.
-function selectPage(n, undo) {
+// sections – su perkėlimu į skyrių: mygtukas juostoje ir langas.
+function selectPage(n, undo, sections = false) {
     const item = (i) => `<li class="grid__item" style="--ratio: 1.5"><label class="album__tile" data-view="/view/p${i}.jpg"><span class="pick album__frame"><i class="grid__ratio"></i><img class="grid__image" alt=""><input type="checkbox" name="photos[]" value="p${i}"><span class="album__cover-mark" hidden>Viršelis</span></span><span class="album__file">IMG_${i}.jpg</span></label></li>`;
     const all = Array.from({ length: n }, (_, i) => item(i));
     const half = Math.ceil(n / 2);
@@ -58,13 +65,13 @@ function selectPage(n, undo) {
     return `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/css/ftdsk.css"><link rel="stylesheet" href="/css/album.css"><script src="/js/album.js"></script><script src="/js/album-select.js" defer></script><script src="/js/album-viewer.js" defer></script></head>
 <body><main class="page page--album"><div class="album__body">
-<nav class="album__sections"><a class="album__section" href="#">Visos <span data-album-number="total">${n}</span></a><a class="album__section" href="#">ona@example.test <span data-album-number="guest:g1">2</span></a><a class="album__section" href="#">Ceremonija <span data-album-number="section:Ceremonija">${n - half}</span></a></nav>
+<nav class="album__sections"><a class="album__section" href="#">Visos <span data-album-number="total">${n}</span></a><a class="album__section" href="#">ona@example.test <span data-album-number="guest:g1">2</span></a><a class="album__section" href="#" data-album-drop="Ceremonija">Ceremonija <span data-album-number="section:Ceremonija">${n - half}</span></a></nav>
 <div class="album__main">
 <div class="album__bar"><div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
-    <div class="album__picked"><button class="link link--button" type="button" data-album-move="start">Į pradžią</button><button class="link link--button" type="button" data-album-move="end">Į pabaigą</button><button class="link link--button" type="button" data-album-cover-set>Viršelis</button><button class="link link--button" type="button" data-album-delete>Ištrinti</button></div><button class="link link--button album__clear" type="button" data-album-clear><span class="album__wide">Nuimti žymėjimą</span><span class="album__narrow">Baigti</span></button></div>
+    <div class="album__picked"><button class="link link--button" type="button" data-album-move="start">Į pradžią</button><button class="link link--button" type="button" data-album-move="end">Į pabaigą</button>${sections ? '<button class="link link--button album__to-section" type="button" data-album-section-open>Į skyrių…</button>' : ''}<button class="link link--button" type="button" data-album-cover-set>Viršelis</button><button class="link link--button" type="button" data-album-delete>Ištrinti</button></div><button class="link link--button album__clear" type="button" data-album-clear><span class="album__wide">Nuimti žymėjimą</span><span class="album__narrow">Baigti</span></button></div>
 <div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls"><label class="album__control">Tvarka <select class="field album__order-mode" data-album-mode><option value="name" selected>pagal pavadinimą</option><option value="time">pagal laiką</option><option value="manual">rankinė</option></select></label>${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
 <textarea id="album-file-names" hidden>a.jpg</textarea><dl><dd class="album__cover" data-album-cover><img src="/sena.jpg" alt=""><span class="small">sena.jpg</span></dd></dl>
-<div class="album__scroll"><form method="post" action="/delete" data-album-grid data-guest="g1" data-corner="38" data-move-url="/move" data-order-url="/order" data-cover-url="/cover" data-cover-changed="Viršelis pakeistas." data-restore-url="/restore" data-undo="${undo}" data-failed="Nepavyko išsaugoti." data-deleted="Ištrinta nuotraukų: :count" data-restore="Atkurti" style="--album-row: 132px; --album-row-phone: 92px">
+<div class="album__scroll"><form method="post" action="/delete" data-album-grid data-guest="g1" data-corner="38" data-move-url="/move" data-order-url="/order" data-section-url="/section" data-section-undo-url="/section/undo" data-moved="Perkelta nuotraukų: :count" data-already="Jau ten." data-cover-url="/cover" data-cover-changed="Viršelis pakeistas." data-restore-url="/restore" data-undo="${undo}" data-failed="Nepavyko išsaugoti." data-deleted="Ištrinta nuotraukų: :count" data-restore="Atkurti" style="--album-row: 132px; --album-row-phone: 92px">
     <input type="hidden" name="_token" value="zetonas">
     <div class="album__narrow album__mark" data-album-js><button class="link link--button" type="button" data-album-mark>Žymėti</button></div>
     <ul class="grid album__loose">${all.slice(0, half).join('')}</ul><h3 class="album__group">Ceremonija <span>${n - half}</span></h3><ul class="grid">${all.slice(half).join('')}</ul>
@@ -75,6 +82,7 @@ function selectPage(n, undo) {
     <img class="album__viewer-image" alt="" data-album-viewer-image>
     <div class="album__viewer-bar"><button class="link link--button" type="button" data-album-viewer-prev>Ankstesnė</button><button class="link link--button" type="button" data-album-viewer-next>Kita</button></div>
 </dialog>
+${sections ? SECTION_DIALOG : ''}
 <div class="album__notice" role="status" data-album-notice data-idle data-seconds="1" data-manual="Nukopijuok pats."><span data-album-said></span>
     <button class="link link--button" type="button" data-album-action hidden></button><textarea class="field stack__field" rows="4" readonly aria-label="Tekstas" hidden></textarea></div>
 </main></body></html>`;
@@ -91,6 +99,8 @@ function fakeAlbum(n) {
         await api.wait;
         if (api.fail) return api.fail;
         if (pathname === '/move') return [200, { mode: 'manual' }];
+        if (pathname === '/section') return [200, { moved: body.photos.length - api.short, undo: 'zyme' }];
+        if (pathname === '/section/undo') return [200, {}];
         if (pathname === '/order') return [200, { mode: body.mode }];
         if (pathname === '/cover') return [200, { cover: { id: body.photo, name: `IMG_${body.photo.slice(1)}.jpg`, thumb: `/thumb/${body.photo}.jpg` } }];
         const ids = body.photos;
@@ -137,7 +147,7 @@ export async function albumChecks(browser) {
 
             return;
         }
-        const body = pathname === '/' ? HTML : pathname === '/select' ? selectPage(Number(searchParams.get('n') || 12), searchParams.get('undo') || 10)
+        const body = pathname === '/' ? HTML : pathname === '/select' ? selectPage(Number(searchParams.get('n') || 12), searchParams.get('undo') || 10, searchParams.has('sections'))
             : pathname === '/probe.js' ? PROBE_JS : FILES[pathname];
         response.writeHead(body === undefined ? 404 : 200, {
             'Content-Type': pathname.endsWith('.css') ? 'text/css' : pathname.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8',
@@ -482,6 +492,88 @@ export async function albumChecks(browser) {
             is(problems, 'pabaiga', await shown(page), 'p0 p2 p4 p5 p1 p3 p6 p7 p9 p10 p11 p8');
             is(problems, 'užklausos', sent(), '/move {"photos":["p1","p3","p8"],"to":"start"}; /move {"photos":["p1","p3","p8"],"to":"end"}');
             is(problems, 'žymėjimas', await picked(page), 'p1 p3 p8');
+        });
+
+        const reloads = (page, act) => Promise.all([page.waitForNavigation({ timeout: 4000 }), act()]);
+
+        await run('į skyrių: iš lango, ekraną perkrauna, „Atkurti“ grąžina', { path: 'select?sections' }, async (page, problems) => {
+            await tap(page, 1);
+            await tap(page, 3, { key: 'Control' });
+            await page.click('[data-album-section-open]');
+            await reloads(page, () => page.click('[data-album-section-to="Ceremonija"]'));
+            is(problems, 'pranešimas', await said(page), 'Perkelta nuotraukų: 2');
+            is(problems, 'žymėjimas', await picked(page), '');
+            await reloads(page, () => page.click('[data-album-action]'));
+            is(problems, 'po „Atkurti“', await said(page), null);
+            is(problems, 'užklausos', sent(), '/section {"photos":["p1","p3"],"section":"Ceremonija"}; /section/undo {"undo":"zyme"}');
+        });
+
+        await run('naujas skyrius: Enter lauke; netinkamo vardo tekstas matomas; niekur neperkėlus neperkrauna', { path: 'select?sections' }, async (page, problems) => {
+            const add = async (name) => {
+                await page.click('[data-album-section-open]');
+                await page.$eval('#album-new-section', (el) => { el.value = ''; });
+                await page.type('#album-new-section', name);
+                await page.keyboard.press('Enter');
+            };
+            await tap(page, 2);
+            await add('   ');
+            is(problems, 'tuščias', `${album.log.length} ${await page.$eval('[data-album-section-dialog]', (el) => el.open)}`, '0 true');
+            await page.click('[data-album-section-close]');
+            album.fail = [422, { message: 'x', errors: { section: ['Netinkamas vardas.'] } }];
+            await add('a/b');
+            await page.waitForFunction(() => document.querySelector('[data-album-said]').textContent === 'Netinkamas vardas.', { timeout: 3000 });
+            is(problems, 'žymėjimas lieka', await picked(page), 'p2');
+            album.fail = null;
+            album.short = 1;
+            await add('Ceremonija');
+            await page.waitForFunction(() => !document.querySelector('[data-album-section-open]').disabled, { timeout: 3000 });
+            is(problems, 'jau ten', await said(page), 'Jau ten.');
+            is(problems, 'be „Atkurti“', await page.$eval('[data-album-action]', (el) => el.hidden), true);
+            album.short = 0;
+            await reloads(page, () => add(' Šokiai '));
+            is(problems, 'vardas', album.log.at(-1).body.section, 'Šokiai');
+        });
+
+        const drag = async (page, i) => {
+            const from = await frame(page, i);
+            const to = await page.$eval('[data-album-drop]', (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+            await page.mouse.move(from.x + from.w / 2, from.y + from.h / 2);
+            await page.mouse.down();
+            await page.mouse.move(from.x + from.w / 2 - 20, from.y + from.h / 2, { steps: 3 });
+            await page.mouse.move(to.x, to.y, { steps: 5 });
+            await page.mouse.move(to.x + 3, to.y, { steps: 3 }); // „dragover“ ateina tik judant virš tikslo
+            await page.mouse.up();
+        };
+
+        await run('kitame lange ištrinta nuotrauka: pasenęs ekranas perkraunamas', { path: 'select?sections' }, async (page) => {
+            album.fail = [422, { errors: { photos: ['x'] } }];
+            await tap(page, 1);
+            await page.click('[data-album-section-open]');
+            await reloads(page, () => page.click('[data-album-section-to="Ceremonija"]'));
+        });
+
+        await run('pele ant skyriaus: tempiant pažymėtą keliauja visa grupė', { path: 'select?sections' }, async (page, problems) => {
+            await tap(page, 0);
+            await tap(page, 2, { key: 'Control' });
+            await reloads(page, () => drag(page, 2));
+            is(problems, 'grupė', sent(), '/section {"photos":["p0","p2"],"section":"Ceremonija"}');
+        });
+
+        await run('pele ant skyriaus: tempiant nepažymėtą keliauja tik ji', { path: 'select?sections' }, async (page, problems) => {
+            await tap(page, 0);
+            await reloads(page, () => drag(page, 4));
+            is(problems, 'viena', sent(), '/section {"photos":["p4"],"section":"Ceremonija"}');
+        });
+
+        await run('telefone „Į skyrių…“ veikia ir penki veiksmai telpa', { path: 'select?sections', width: 360, touch: true }, async (page, problems) => {
+            await page.click('[data-album-mark]');
+            is(problems, 'be nuotraukų', await page.$eval('[data-album-section-open]', (el) => el.disabled), true);
+            await page.tap('input[value="p1"]');
+            is(problems, 'plotis', await page.evaluate(() => document.documentElement.scrollWidth <= 360 && [...document.querySelectorAll('.album__picked button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= 360 && r.height >= 44; })), true);
+            await page.click('[data-album-section-open]');
+            is(problems, 'langas apačioje', await page.$eval('[data-album-section-dialog]', (el) => Math.round(innerHeight - el.getBoundingClientRect().bottom)), 0);
+            await reloads(page, () => page.click('[data-album-section-to=""]'));
+            is(problems, 'pranešimas', await said(page), 'Perkelta nuotraukų: 1');
         });
 
         await run('kita tvarka išsaugoma ir ekranas perkraunamas; po klaidos grįžta buvusi', { path: 'select' }, async (page, problems) => {
