@@ -429,6 +429,8 @@ return [
             'delete' => 'Delete',
             'clear' => 'Clear selection',
             'order' => 'Order',
+            'section_invalid' => 'A section name can have up to :max characters, without “/” and “\\”.',
+            'moved' => 'Photos moved: :count',
             'cover_changed' => 'Cover changed.',
             'viewer' => 'Photo viewer',
             'send' => 'Send to client',

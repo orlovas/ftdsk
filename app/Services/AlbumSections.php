@@ -6,9 +6,12 @@ use App\Enums\PhotoStatus;
 use App\Models\Account;
 use App\Models\Album;
 use App\Models\Photo;
+use App\Support\PhotoOrder;
 use App\Support\Sections;
 use App\Uploads\DeclaredFile;
 use Closure;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +22,9 @@ use Illuminate\Support\Facades\DB;
 final class AlbumSections
 {
     public const NAME_LENGTH = 100;
+
+    /** Skyriumi gali būti bet koks įkeltas aplankas: ilgis – kaip photos.section. */
+    public const FOLDER_LENGTH = 512;
 
     public const RENAMED = 'renamed';
 
@@ -63,6 +69,112 @@ final class AlbumSections
 
             return true;
         });
+    }
+
+    /**
+     * Nuotraukos perkeliamos į skyrių; naujas skyrius atsiranda paskutinis. Rankinėje tvarkoje jos stoja skyriaus gale ta
+     * pačia tarpusavio tvarka. Jau esančių tame skyriuje neperkelia.
+     *
+     * @param  list<string>  $ids
+     * @param  string  $to  tuščias – be skyriaus
+     * @return array<string, mixed>|null ką reikia žinoti moveBack(), „sections“ – perkeltos; null – kurios nors nuotraukos
+     *                                   albume nėra, nieko nepakeista
+     */
+    public function move(Album $album, array $ids, string $to): ?array
+    {
+        return $this->locked($album, function () use ($album, $ids, $to): ?array {
+            $live = $album->photos()->whereNull('deleted_at')->get();
+            $photos = $live->only($ids);
+
+            if ($photos->count() !== count(array_unique($ids))) {
+                return null;
+            }
+
+            $names = $this->names($album);
+            // Aplanko varde tarpai gale galimi, o užklausoje jie apkarpyti.
+            $known = in_array($to, ['', ...$names], true) ? $to
+                : Arr::first($names, fn (string $name) => mb_strtolower(trim($name)) === mb_strtolower(trim($to)));
+            $to = $known ?? $to;
+            $photos = $photos->filter(fn (Photo $photo) => $photo->sectionName() !== $to);
+            $before = ['to' => $to, 'sections' => $photos->pluck('section', 'id')->all(), 'places' => [], 'order' => null];
+
+            if ($known === null) {
+                $before['order'] = ['was' => $album->section_order];
+                $this->write($album, [...$names, $to]);
+                $before['order']['now'] = $album->section_order;
+            }
+
+            if ($album->sort_mode === PhotoOrder::MANUAL && $photos->isNotEmpty()) {
+                $before['places'] = $this->toTheEnd($live, $photos, $to);
+            }
+
+            foreach ($photos as $photo) {
+                $photo->moveToSection($to);
+                $photo->save();
+            }
+
+            return $before;
+        });
+    }
+
+    /**
+     * Vietos skyriaus gale: pirma tos, kurios jame dar be vietos (įkeltos vėliau, D-370), po jų – perkeliamos.
+     *
+     * @param  Collection<int, Photo>  $live
+     * @param  Collection<int, Photo>  $moved
+     * @return array<string, array{int|null, int}> nuotrauka => vieta prieš ir po
+     */
+    private function toTheEnd(Collection $live, Collection $moved, string $to): array
+    {
+        $next = (int) $live->max('position');
+        $places = [];
+        $late = $live->filter(fn (Photo $photo) => $photo->position === null && $photo->sectionName() === $to);
+
+        foreach (PhotoOrder::sort($late->toBase(), PhotoOrder::MANUAL)->concat(PhotoOrder::sort($moved->toBase(), PhotoOrder::MANUAL)) as $photo) {
+            $places[$photo->id] = [$photo->position, ++$next];
+            // Neliečiant updated_at – kaip ManualOrder.
+            Photo::query()->whereKey($photo->id)->toBase()->update(['position' => $next]);
+        }
+
+        return $places;
+    }
+
+    /**
+     * „Atkurti“ po perkėlimo. Kas nuo tada pakeista (perkelta toliau, ištrinta, perrikiuota), lieka kaip yra.
+     *
+     * @param  array<string, mixed>  $before  move() atsakymas
+     */
+    public function moveBack(Album $album, array $before): void
+    {
+        $this->locked($album, function () use ($album, $before): void {
+            foreach ($album->photos()->whereNull('deleted_at')->whereKey(array_keys($before['sections']))->get() as $photo) {
+                if ($photo->sectionName() === $before['to']) {
+                    $photo->section = $before['sections'][$photo->id];
+                    $photo->save();
+                }
+            }
+
+            foreach ($before['places'] as $id => [$was, $now]) {
+                $album->photos()->whereKey($id)->where('position', $now)->toBase()->update(['position' => $was]);
+            }
+
+            $created = $before['order'] !== null && $album->section_order === $before['order']['now'];
+
+            if ($created && $album->photos()->whereNull('deleted_at')->get()->doesntContain(fn (Photo $photo) => $photo->sectionName() === $before['to'])) {
+                $album->section_order = $before['order']['was'];
+                $album->save();
+            }
+        });
+    }
+
+    /**
+     * Skyrius – aplankas vardo pradžioje, todėl be skyriklių, valdymo ženklų ir „.“ / „..“.
+     *
+     * @return list<string>
+     */
+    public static function nameRules(): array
+    {
+        return ['string', 'max:'.self::NAME_LENGTH, 'not_regex:#[/\\\\\x00-\x1F\x7F]|^\.\.?$#'];
     }
 
     /**
