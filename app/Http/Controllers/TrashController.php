@@ -88,6 +88,8 @@ class TrashController extends Controller
                     'thumb' => $photo->previews->firstWhere('variant', 'thumb') === null
                         ? null : $previews->url($photo->variantKey('thumb')),
                     'until' => DisplayTime::trashUntil($photo->deleted_at),
+                    // Be proporcijos plytelė susispaustų iki juostelės. Dar neapdorotos matmenys nežinomi.
+                    'style' => (int) $photo->height > 0 ? $photo->tileStyle() : '--ratio: 1',
                 ]),
         ]);
     }
