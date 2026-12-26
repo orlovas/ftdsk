@@ -23,7 +23,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class AlbumScreen
 {
-    public function __construct(private readonly GalleryShare $shares, private readonly PreviewStore $previews) {}
+    public function __construct(
+        private readonly GalleryShare $shares,
+        private readonly PreviewStore $previews,
+        private readonly AlbumSections $sections,
+    ) {}
 
     /**
      * @param  string|null  $requested  skyrius iš adreso: null – visos nuotraukos, '' – be aplanko; nėra tokio – 404
@@ -81,6 +85,8 @@ final class AlbumScreen
                 'count' => $sections->get($name),
                 'current' => $name === $current,
             ])->all(),
+            // Kur galima perkelti pažymėtas; „Be skyriaus“ – tik kai yra iš ko išimti.
+            'targets' => $this->targets($album, $current),
             'current' => $current,
             'guest' => $guest,
             'picks' => $guest === null ? null : ($marked[$guest->id] ?? ['names' => '', 'count' => 0, 'deleted' => 0]),
@@ -117,14 +123,25 @@ final class AlbumScreen
      */
     public function numbers(Album $album): array
     {
-        $names = $album->visiblePhotos()->pluck('original_name');
+        $photos = $album->visiblePhotos()->get(['id', 'original_name', 'section']);
 
         return [
-            'total' => $names->count(),
-            'sections' => $names->countBy(fn (string $name) => Sections::of($name))->all(),
+            'total' => $photos->count(),
+            'sections' => $photos->countBy(fn (Photo $photo) => $photo->sectionName())->all(),
             'guests' => MarkedPhotos::byGuest($album),
             'cover' => $this->cover($album),
         ];
+    }
+
+    /**
+     * @param  string|null  $current  rodomas skyrius: į jį perkelti nėra ko
+     * @return list<string>
+     */
+    private function targets(Album $album, ?string $current): array
+    {
+        $names = $this->sections->names($album);
+
+        return $names === [] ? [] : array_values(array_filter([...$names, ''], fn (string $name) => $name !== $current));
     }
 
     /** @return array{id: string, name: string, thumb: string}|null */
@@ -174,7 +191,7 @@ final class AlbumScreen
         return Sections::sort($photos->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'name' => basename($photo->original_name),
-            'section' => Sections::of($photo->original_name),
+            'section' => $photo->sectionName(),
             'thumb' => $this->previews->url($photo->variantKey('thumb')),
             'view' => $this->previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
