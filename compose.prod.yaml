@@ -1,4 +1,4 @@
-# Serveris (ftd.sk): tik produkcija, /srv/ftdsk. Atvaizdus ftdsk-app ir ftdsk-web atveža išleidimas (FTDSK_TAG – git
+# Serveris (ftdsk.com ir ftd.sk): tik produkcija, /srv/ftdsk. Atvaizdus ftdsk-app ir ftdsk-web atveža išleidimas (FTDSK_TAG – git
 # commit), kintamieji – iš .env šalia šio failo (pavyzdys .env.production.example). Paleidžiama:
 #   docker compose -f compose.prod.yaml up -d
 # Saugumo taisyklė: Docker prievadus atidaro aplenkdamas ufw, todėl į išorę prievadus skelbia tik „caddy“ (80, 443).
@@ -26,8 +26,10 @@ services:
         image: ftdsk-web:${FTDSK_TAG:?FTDSK_TAG}
         environment:
             SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN}
+            # Galerijų domenas; tą patį kintamąjį programa skaito iš .env (config/ftdsk.php, „subdomains“).
+            FTDSK_ROOT_DOMAIN: ${FTDSK_ROOT_DOMAIN:?FTDSK_ROOT_DOMAIN}
             ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL}
-            # Pakaitinio simbolio sertifikatas (*.SITE_DOMAIN): off (numatyta, kaip iki G5) arba cloudflare (G5).
+            # Pakaitinio simbolio sertifikatas (*.FTDSK_ROOT_DOMAIN): off (numatyta, kaip iki G5) arba cloudflare (G5).
             TLS_MODE: ${TLS_MODE:-off}
         # Cloudflare raktas (Zone.DNS:Edit) – tik Caddy: atskirame faile, kad nepatektų į PHP konteinerius (jie skaito .env).
         env_file:

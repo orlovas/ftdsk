@@ -130,9 +130,10 @@ return [
 
     'profile' => [
         'title' => 'Profile',
-        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'lead' => 'Guests see these details at the end of each of your galleries and on your photographer page. All fields are optional.',
+        'page' => 'Your page:',
         'display_name' => 'Name or studio name',
-        'display_name_hint' => 'If empty, the address part of your gallery is shown.',
+        'display_name_hint' => 'If empty, the address part of your gallery is shown and there is no photographer page.',
         'website' => 'Website',
         'website_hint' => 'For example, https://yourwebsite.com',
         'instagram' => 'Instagram',
@@ -484,7 +485,6 @@ return [
         ],
         // D-367: photo order in the gallery.
         'order' => [
-            'link' => 'Photo order',
             'title' => 'Photo order',
             'lead' => 'This is how guests will see the photos. Photos without a capture time are sorted by name and shown at the end.',
             'mode' => [
@@ -577,6 +577,7 @@ return [
 
     'upload' => [
         'title' => 'New album',
+        'album_link' => 'Album photos and settings',
         'drop' => 'Drop a folder of photos here',
         'drop_more' => 'Want to add or replace photos? Drop the folder again – only new and changed files will be uploaded.',
         'hint' => 'JPG, HEIC, PNG, TIFF and GIF files up to :mb MB are accepted.',

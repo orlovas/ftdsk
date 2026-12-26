@@ -37,6 +37,9 @@
     </form>
 
     <p><a class="link" href="{{ route('app.slug') }}">{{ __('ftdsk.profile.address') }}</a></p>
+    @if ($account->display_name !== null && $account->slug !== null)
+        <p>{{ __('ftdsk.profile.page') }} <a class="link" href="{{ App\Support\GalleryLinks::page($account->slug) }}">{{ App\Support\GalleryLinks::written($account->slug) }}</a></p>
+    @endif
     @if ($referralUrl)
         <section class="stack" aria-labelledby="referral-title">
             <h2 id="referral-title">{{ __('ftdsk.referral.title') }}</h2>

@@ -246,9 +246,8 @@
                 @if ($clientText !== null)
                     <li class="album__narrow" data-album-js><button class="link link--button" type="button" data-album-copy="album-message" data-done="{{ __('ftdsk.albums.screen.text_copied') }}">{{ __('ftdsk.albums.screen.copy_client_text') }}</button></li>
                 @endif
-                @if ($sections !== [])
-                    <li class="album__narrow"><a class="link" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.sections') }}</a></li>
-                @endif
+                {{-- Telefone tvarkos sąrašo nėra; kompiuteryje jis yra tik su JS, o „Skyrių tvarka“ kairėje – tik kai yra skyrių. --}}
+                <li @class(['album__narrow' => $sections !== []])><a class="link" href="{{ route('app.albums.order', ['album' => $album->id]) }}">{{ __('ftdsk.albums.order.title') }}</a></li>
                 <li class="album__narrow"><a class="link" href="{{ route('app.albums.guests', ['album' => $album->id]) }}">{{ __('guests.request.title') }}</a></li>
                 <li><a class="link" href="{{ route('app.albums.details', ['album' => $album->id]) }}">{{ __('ftdsk.albums.details.title') }}</a></li>
                 <li><a class="link" href="{{ route('app.albums.delete', ['album' => $album->id]) }}">{{ __('ftdsk.albums.trash.delete_album') }}</a></li>

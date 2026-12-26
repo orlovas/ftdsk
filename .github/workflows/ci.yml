@@ -183,6 +183,8 @@ jobs:
             echo "APP_DEBUG=false"
             echo "APP_KEY=base64:$(openssl rand -base64 32)"
             echo "APP_URL=https://localhost"
+            echo "FTDSK_ROOT_DOMAIN=ftd.localhost"
+            echo "FTDSK_SUBDOMAIN_LINKS=true"
             echo "LOG_CHANNEL=stderr"
             echo "DB_CONNECTION=pgsql"
             echo "DB_HOST=postgres"
@@ -196,11 +198,19 @@ jobs:
           docker compose -f compose.prod.yaml run --rm app php artisan migrate --force
           docker compose -f compose.prod.yaml up -d --wait --wait-timeout 300
 
-      - name: HTTPS, www redirect, health
+      - name: HTTPS, www redirect, health, the gallery domain
         run: |
           set -o pipefail
           curl -kfsS https://localhost/up -o /dev/null -w 'https://localhost/up %{http_code}\n'
           curl -ksS -o /dev/null -w 'www %{http_code} -> %{redirect_url}\n' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login
+          # Galerijų domenas: antrašte Permissions-Policy įsitikinama, kad atsakė programa, o ne Caddy.
+          at() { curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+          test "$(at www.ftd.localhost /login)" = "301 https://ftd.localhost/login"
+          test "$(at ftd.localhost /login)" = "301 https://localhost/login"
+          test "$(at ftd.localhost '/jonas/galerija?size=web')" = "302 https://jonas.ftd.localhost/galerija?size=web"
+          test "$(at localhost /jonas/galerija)" = "302 https://jonas.ftd.localhost/galerija"
+          curl -kfsS --resolve ftd.localhost:443:127.0.0.1 https://ftd.localhost/up -o /dev/null -w 'https://ftd.localhost/up %{http_code}\n'
+          curl -ksSI --resolve ftd.localhost:443:127.0.0.1 https://ftd.localhost/login | grep -i '^permissions-policy:'
           headers=$(curl -ksSI https://localhost/login)
           for name in strict-transport-security x-content-type-options x-frame-options referrer-policy; do
             echo "$headers" | grep -i "^$name:" || { echo "missing header: $name"; exit 1; }
@@ -212,17 +222,17 @@ jobs:
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
 
-      # G5: fotografų subdomenai. Pakaitinio simbolio sertifikatas *.localhost (vidinis CA, curl -k), subdomeną aptarnauja
+      # G5: fotografų subdomenai. Pakaitinio simbolio sertifikatas *.ftd.localhost (vidinis CA, curl -k), subdomeną aptarnauja
       # programa (nėra tokio fotografo – 404, ne 5xx ir ne Caddy klaida), statika veikia, www kaip anksčiau.
-      - name: Wildcard subdomains (*.localhost)
+      - name: Wildcard subdomains (*.ftd.localhost)
         run: |
           set -o pipefail
-          san=$(echo | openssl s_client -connect 127.0.0.1:443 -servername test-slug.localhost 2>/dev/null | openssl x509 -noout -ext subjectAltName)
+          san=$(echo | openssl s_client -connect 127.0.0.1:443 -servername test-slug.ftd.localhost 2>/dev/null | openssl x509 -noout -ext subjectAltName)
           echo "$san"
-          echo "$san" | grep -q 'DNS:\*\.localhost'
-          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/test-gallery)" = 404
-          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/login)" = 404
-          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.localhost:443:127.0.0.1 https://test-slug.localhost/css/ftdsk.css)" = 200
+          echo "$san" | grep -q 'DNS:\*\.ftd\.localhost'
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.ftd.localhost:443:127.0.0.1 https://test-slug.ftd.localhost/test-gallery)" = 404
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.ftd.localhost:443:127.0.0.1 https://test-slug.ftd.localhost/login)" = 404
+          test "$(curl -ksS -o /dev/null -w '%{http_code}' --resolve test-slug.ftd.localhost:443:127.0.0.1 https://test-slug.ftd.localhost/css/ftdsk.css)" = 200
           test "$(curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/login)" = "301 https://localhost/login"
 
       # Režimai: modulis yra atvaizde, Caddyfile su juo praeina patikrą (tinklo nereikia, raktas netikras formato), o
@@ -230,14 +240,17 @@ jobs:
       - name: Caddyfile validates in every TLS mode; the default has no wildcard block; the Cloudflare DNS module is built in
         run: |
           docker run --rm ftdsk-web:ci caddy list-modules | grep -x 'dns.providers.cloudflare'
+          domains='-e SITE_DOMAIN=ftdsk.com -e FTDSK_ROOT_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com'
+          token=ci0000000000000000000000000000000000000000
           for mode in off internal cloudflare; do
-            docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            docker run --rm $domains -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=$token ftdsk-web:ci caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
-          default=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
-          echo "$default" | grep -q 'www.ftd.sk'
-          if echo "$default" | grep -qF '*.ftd.sk'; then echo "the default mode must not define *.ftd.sk"; exit 1; fi
-          cloudflare=$(docker run --rm -e SITE_DOMAIN=ftd.sk -e ACME_EMAIL=ci@example.com -e TLS_MODE=cloudflare -e CLOUDFLARE_API_TOKEN=ci0000000000000000000000000000000000000000 ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          default=$(docker run --rm $domains ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+          for host in ftdsk.com www.ftdsk.com ftd.sk www.ftd.sk; do echo "$default" | grep -qF "\"$host\""; done
+          if echo "$default" | grep -qF '*.ftd'; then echo "the default mode must not define a wildcard"; exit 1; fi
+          cloudflare=$(docker run --rm $domains -e TLS_MODE=cloudflare -e CLOUDFLARE_API_TOKEN=$token ftdsk-web:ci caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
           echo "$cloudflare" | grep -qF '*.ftd.sk'
+          if echo "$cloudflare" | grep -qF '*.ftdsk.com'; then echo "the wildcard belongs to the gallery domain only"; exit 1; fi
           if echo "$cloudflare" | grep -q 'ci0000000000'; then echo "the token must not end up in the adapted config"; exit 1; fi
 
       - name: Only Caddy publishes ports; memory and CPU limits; restart policy; workers
@@ -268,7 +281,7 @@ jobs:
       - name: Logs
         if: ${{ !cancelled() }}
         run: |
-          export FTDSK_TAG=ci SITE_DOMAIN=localhost ACME_EMAIL=ci@example.com DB_USERNAME=ftdsk DB_PASSWORD=x DB_DATABASE=ftdsk
+          export FTDSK_TAG=ci SITE_DOMAIN=localhost FTDSK_ROOT_DOMAIN=ftd.localhost ACME_EMAIL=ci@example.com DB_USERNAME=ftdsk DB_PASSWORD=x DB_DATABASE=ftdsk
           docker compose -f compose.prod.yaml ps
           docker compose -f compose.prod.yaml logs --tail=80
 
@@ -311,6 +324,8 @@ jobs:
             echo "APP_ENV=production"
             echo "APP_KEY=base64:$(openssl rand -base64 32)"
             echo "APP_URL=https://localhost"
+            echo "FTDSK_ROOT_DOMAIN=ftd.localhost"
+            echo "FTDSK_SUBDOMAIN_LINKS=true"
             echo "LOG_CHANNEL=stderr"
             echo "DB_CONNECTION=pgsql"
             echo "DB_HOST=postgres"
@@ -353,16 +368,19 @@ jobs:
         run: |
           sh /srv/ftdsk/current/deploy.sh --restart > off.log
           grep -F 'Subdomenas netikrinamas' off.log
+          grep -F '::warning::FTDSK_SUBDOMAIN_LINKS=true, bet TLS_MODE=off' off.log
           echo "TLS_MODE=internal" >> /srv/ftdsk/.env
           sh /srv/ftdsk/current/deploy.sh --restart > on.log
           if grep -F 'Subdomenas netikrinamas' on.log; then exit 1; fi
+          # Sveikas išleidimas: atsako visi adresai, įskaitant galerijų domeną.
+          if grep -F '::warning::Veikia' on.log; then cat on.log; exit 1; fi
           mkdir -p /srv/ftdsk/releases/d && cp compose.prod.yaml docker/prod/deploy.sh /srv/ftdsk/releases/d/
           docker tag ftdsk-app:a ftdsk-app:d
           printf 'FROM ftdsk-web:a\nRUN : > /etc/caddy/tls/internal.caddy\n' | docker build -t ftdsk-web:d -
           sh /srv/ftdsk/releases/d/deploy.sh d > broken.log 2>&1 || { cat broken.log; exit 1; }
           cat broken.log
-          grep -F 'https://deploy-check.localhost/: atsakymas' broken.log
-          grep -F '::warning::Veikia d, bet www arba subdomenas neatsako' broken.log
+          grep -F 'https://deploy-check.ftd.localhost/: atsakymas' broken.log
+          grep -F '::warning::Veikia d, bet www, galerijų domenas arba subdomenas neatsako' broken.log
           if grep -F 'Perspėjimas apie tai neišsiųstas' broken.log; then exit 1; fi
           test "$(basename "$(readlink /srv/ftdsk/current)")" = d
           docker inspect "$(docker compose -p ftdsk ps -q caddy)" --format '{{.Config.Image}}' | grep -x 'ftdsk-web:d'
@@ -373,7 +391,7 @@ jobs:
           sh /srv/ftdsk/releases/e/deploy.sh e > www.log 2>&1 || { cat www.log; exit 1; }
           cat www.log
           grep -F 'https://www.localhost/up: atsakymas 404' www.log
-          grep -F '::warning::Veikia e, bet www arba subdomenas neatsako' www.log
+          grep -F '::warning::Veikia e, bet www, galerijų domenas arba subdomenas neatsako' www.log
           if grep -F 'Perspėjimas apie tai neišsiųstas' www.log; then exit 1; fi
           test "$(basename "$(readlink /srv/ftdsk/current)")" = e
 

@@ -309,7 +309,6 @@ return [
         ],
         // D-367: nuotraukų tvarka galerijoje.
         'order' => [
-            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
             'title' => 'Nuotraukų tvarka', // RU: Порядок фото
             'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
             'mode' => [
@@ -429,12 +428,14 @@ return [
         'taken' => 'Šis el. paštas jau naudojamas.',
     ],
 
-    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121).
+    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121) ir fotografo puslapyje.
     'profile' => [
         'title' => 'Profilis',
-        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje. Visi laukeliai neprivalomi.',
+        // Juodraštis (Q-055): „lead“, „display_name_hint“, „page“.
+        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje ir tavo fotografo puslapyje. Visi laukeliai neprivalomi.', // RU: Эти данные гости видят в конце каждой твоей галереи и на твоей странице фотографа. Все поля необязательны.
+        'page' => 'Tavo puslapis:', // RU: Твоя страница:
         'display_name' => 'Vardas arba studijos pavadinimas',
-        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis.',
+        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis, o fotografo puslapio nėra.', // RU: Если пусто, показывается часть адреса галереи, а страницы фотографа нет.
         'website' => 'Svetainė',
         'website_hint' => 'Pavyzdžiui, https://tavosvetaine.lt',
         'instagram' => 'Instagram',
@@ -470,6 +471,7 @@ return [
 
     'upload' => [
         'title' => 'Naujas albumas',
+        'album_link' => 'Albumo nuotraukos ir nustatymai', // RU: Фото и настройки альбома
         'drop' => 'Nutempk čia aplanką su nuotraukomis',
         'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
         'hint' => 'Tinka JPG, HEIC, PNG, TIFF ir GIF failai iki :mb MB.',
