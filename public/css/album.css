@@ -566,8 +566,8 @@ body:has(> .page--album) > .footer {
         bottom: 0;
         left: 0;
         display: grid;
-        /* Stulpeliai pagal žodžius: ir 320 px eilutė nelūžta, o netilpus lūžta, ne išlenda. */
-        grid-template-columns: repeat(4, auto);
+        /* Stulpeliai pagal žodžius: siauriausiuose ekranuose užrašas lūžta į dvi eilutes, bet neišlenda. */
+        grid-template-columns: repeat(5, auto);
         column-gap: var(--space-2);
         padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right, 0px)) max(var(--space-2), env(safe-area-inset-bottom, 0px)) max(var(--space-2), env(safe-area-inset-left, 0px));
         background: var(--color-text);
@@ -677,7 +677,68 @@ body:has(> .page--album) > .footer {
     display: inline-flex;
 }
 
+/* Langas „Perkelti į skyrių“: telefone iš apačios, kompiuteryje – viduryje. */
+html:not([data-album-dialogs]) .album__to-section {
+    display: none;
+}
+
+.album__move .album__settings-head {
+    padding: 0 var(--space-3);
+}
+
+.album__targets {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.album__target {
+    display: block;
+    width: 100%;
+    min-height: var(--touch-min);
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-bottom: var(--line) solid var(--color-line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.album__target:hover,
+.album__section[data-over] {
+    background: var(--color-line);
+}
+
+.album__section[data-over] {
+    outline: var(--line) solid var(--color-text);
+    outline-offset: calc(-1 * var(--line));
+}
+
+.album__new {
+    padding: var(--space-3);
+}
+
+.album__new-row {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+.album__new-row .field {
+    flex: 1;
+    min-width: 0;
+}
+
 @media (min-width: 1000px) {
+    .album__move {
+        width: var(--album-move);
+        margin: auto;
+        border: var(--line) solid var(--color-text);
+    }
+
     /* Visas langas: slenka tik tinklelis (ir kolona, jei netelpa). */
     body:has(> .page--album) {
         display: flex;
