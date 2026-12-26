@@ -59,6 +59,15 @@ return [
         ],
     ],
 
+    // Kabineto albumo ekranas; mygtukų ir nustatymų užrašai – iš tikro ekrano vertimų (ftdsk, guests, pin).
+    'album' => [
+        'title' => 'Albumas viename ekrane.', // RU: Альбом на одном экране.
+        'lead' => 'Skyriai, svečių atrankos, prieiga ir PIN kodas – šalia nuotraukų.', // RU: Разделы, выбор гостей, доступ и PIN-код – рядом с фотографиями.
+        'label' => 'Albumo ekranas fotografo kabinete', // RU: Экран альбома в кабинете фотографа
+        'ceremony' => 'Ceremonija', // RU: Церемония
+        'party' => 'Vakarėlis', // RU: Вечеринка
+    ],
+
     'access' => [
         'title' => 'Kas mato galeriją, sprendžiate jūs.', // RU: Кто видит галерею, решаете вы.
         'modes' => [

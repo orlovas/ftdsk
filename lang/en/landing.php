@@ -58,6 +58,15 @@ return [
         ],
     ],
 
+    // The album screen of the account; button and setting labels come from the real screen (ftdsk, guests, pin).
+    'album' => [
+        'title' => 'Your album on one screen.',
+        'lead' => 'Sections, guest selections, access and the PIN sit next to the photos.',
+        'label' => 'Album screen in the photographer’s account',
+        'ceremony' => 'Ceremony',
+        'party' => 'Party',
+    ],
+
     'access' => [
         'title' => 'You decide who sees each gallery.',
         'modes' => [

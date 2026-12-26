@@ -280,8 +280,9 @@
     color: var(--color-body);
 }
 
-/* Iliustracijose – galerijos mygtukai kaip paveikslėliai: žymeklis nesikeičia. */
-.landing .button {
+/* Iliustracijose – galerijos ir kabineto mygtukai kaip paveikslėliai: žymeklis nesikeičia. */
+.landing .button,
+.landing .album__tile {
     cursor: default;
 }
 
@@ -338,6 +339,48 @@
 .landing-dark__heart .heart__icon {
     fill: var(--color-heart);
     stroke: var(--color-heart);
+}
+
+/* Albumo ekranas (landing/partials/album): vaizdas – iš album.css, čia tik rėmelis ir tai, ką tikrame duoda langas. */
+.landing-album {
+    margin-top: var(--landing-hero-bottom);
+    border: var(--line) solid var(--color-text);
+    overflow: hidden;
+}
+
+.landing-album p {
+    margin-block: 0;
+}
+
+.landing-album .album__name p + p {
+    margin-top: var(--space-1);
+}
+
+.landing-album .album__head {
+    padding-top: var(--space-3);
+}
+
+.landing-album .album__heading,
+.landing-album .album__settings-title,
+.landing-album .album__group {
+    font-weight: 700;
+}
+
+.landing-album .album__settings-title {
+    display: flex;
+    align-items: center;
+    min-height: var(--touch-min);
+}
+
+.landing-album .album__frame {
+    display: block;
+}
+
+.landing-album__field {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-small);
 }
 
 /* Juodas prieigos režimų blokas (L3) */
@@ -748,6 +791,44 @@
 /* Sava eilutė apačioje: kitos poraštės kolonos nejuda. */
 .landing-footer .theme {
     flex-basis: 100%;
+}
+
+/* Riba kaip album.css: tikrame ekrane tame pačiame plotyje stulpeliai virsta telefono išdėstymu. */
+@media (min-width: 1000px) {
+    .landing-album .album__body {
+        height: var(--landing-album-h);
+    }
+
+    .landing-album .album__scroll,
+    .landing-album .album__settings {
+        overflow: hidden;
+    }
+}
+
+/* Siauresniame lange vidurinei kolonai lieka mažai vietos: mažesnės nuotraukos, kaip slankiklyje „Dydis“. */
+@media (min-width: 1000px) and (max-width: 1199.98px) {
+    .landing-album {
+        --album-row-chosen: var(--album-row-phone);
+    }
+}
+
+@media (max-width: 999.98px) {
+    .landing-album {
+        max-height: var(--landing-album-h-m);
+    }
+
+    .landing-album .album__settings {
+        display: none;
+    }
+
+    .landing-album .album__sections {
+        overflow: hidden;
+    }
+
+    /* Kaip tikrame, kai veikia album.js: „Žymėti“ – pirmo skyriaus eilutėje. */
+    .landing-album .album__mark + .album__group {
+        margin-top: calc(-1 * var(--touch-min));
+    }
 }
 
 @media (max-width: 860px) {

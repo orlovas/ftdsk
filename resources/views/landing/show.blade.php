@@ -98,6 +98,14 @@
             </ul>
         </section>
 
+        <section class="landing-wrap landing-section">
+            <div class="landing-two landing-two--end">
+                <h2 class="display-font landing-h2">{{ __('landing.album.title') }}</h2>
+                <p class="landing-sample__lead">{{ __('landing.album.lead') }}</p>
+            </div>
+            @include('landing.partials.album')
+        </section>
+
         <section class="landing-dark">
             <div class="landing-wrap landing-two landing-two--center">
                 <figure class="landing-dark__figure">

@@ -147,6 +147,8 @@
     --landing-btn-md-pad: 18px;
     --landing-grid-row: min(196px, calc((100vw - 2 * var(--landing-pad)) / 6.6));
     --landing-grid-row-m: calc((100vw - 2 * var(--landing-pad-m)) / 3.2);
+    --landing-album-h: 654px;
+    --landing-album-h-m: 700px;
     --landing-dark-pad-y: 104px;
     --landing-dark-photo-max: 720px;
     --landing-phone-w: 300px;
