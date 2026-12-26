@@ -5,6 +5,7 @@
  * Siauriau nei 1000 px juosta atsiranda režime „Žymėti“.
  * Trinama be klausimo, bet 10 sekundžių galima atkurti. Skaičius (skyrių, svečių) ir viršelį po veiksmo atsiunčia
  * serveris; skyrių antraštėse tinklelyje – kiek plytelių po jomis.
+ * Į kitą skyrių – mygtuku ir langu arba pele užtempus ant skyriaus kairėje; po to ekraną nupiešia serveris.
  */
 (function () {
     'use strict';
@@ -119,6 +120,11 @@
         });
         function adapt() {
             document.documentElement.toggleAttribute('data-album-mouse', mouse());
+            // Tempiama plytelė, o ne paveikslėlis: dar neatsiųsto paveikslėlio naršyklė nepaima.
+            form.querySelectorAll('.album__tile').forEach(function (tile) {
+                tile.draggable = mouse();
+                tile.querySelector('.grid__image').draggable = false;
+            });
             // Pažymėjimas lieka: siaurame ekrane jis matomas režime „Žymėti“, plačiame – be režimo.
             turn(!wide.matches && (selecting || chosen().length > 0));
         }
@@ -235,7 +241,14 @@
 
                 return response.json().catch(function () { return {}; }).then(function (body) {
                     if (!response.ok) {
-                        // 409 – vienintelis atsakymas, kurio tekstą verta parodyti (nėra vietos).
+                        if (response.status === 422 && body.errors && body.errors.section) throw new Error(body.errors.section[0]);
+                        // Kurios nors nuotraukos albume nebėra (ištrinta kitame lange): ekranas pasenęs.
+                        if (response.status === 422 && body.errors && body.errors.photos) {
+                            redraw();
+
+                            return new Promise(function () {});
+                        }
+                        // Be netinkamo skyriaus vardo, tik 409 atsakymo tekstą verta parodyti (nėra vietos).
                         throw new Error(response.status === 409 && body.message ? body.message : form.dataset.failed);
                     }
 
@@ -332,6 +345,129 @@
                 window.ftdskAlbumNotice(form.dataset.coverChanged);
             }, failed(from));
         }
+
+        // Perkėlus į skyrių puslapis perkraunamas, o „Atkurti“ pasiūlymas jo laukia skirtuko atmintyje.
+        var MOVED = 'ftdsk-album-moved';
+
+        function place(name) {
+            var picked = chosen();
+            if (busy || picked.length === 0) return;
+
+            var from = document.activeElement;
+            busy = true;
+            show();
+
+            send(form.dataset.sectionUrl, { photos: picked.map(function (box) { return box.value; }), section: name }).then(function (body) {
+                if (body.moved === 0) {
+                    busy = false;
+                    show();
+                    refocus(from);
+
+                    return window.ftdskAlbumNotice(form.dataset.already);
+                }
+                try {
+                    window.sessionStorage.setItem(MOVED, JSON.stringify({
+                        path: window.location.pathname,
+                        text: form.dataset.moved.replace(':count', body.moved),
+                        undo: body.undo,
+                        until: Date.now() + Number(form.dataset.undo) * 1000,
+                    }));
+                } catch (error) {
+                    // Saugykla neprieinama: perkelta, tik be „Atkurti“.
+                }
+                var emptied = !form.dataset.guest && picked.length === boxes().length;
+                picked.forEach(function (box) { box.checked = false; });
+                if (emptied) redraw();
+                else window.location.reload();
+            }, failed(from));
+        }
+
+        function offerBack(text, undo, seconds) {
+            window.ftdskAlbumNotice(text, {
+                seconds: seconds,
+                action: form.dataset.restore,
+                run: function () {
+                    if (busy) return false;
+                    busy = true;
+                    show();
+                    send(form.dataset.sectionUndoUrl, { undo: undo }).then(function () { window.location.reload(); }, function (error) {
+                        busy = false;
+                        show();
+                        offerBack(reason(error), undo, Number(form.dataset.undo));
+                    });
+                },
+            });
+        }
+
+        (function () {
+            var moved = null;
+            try {
+                moved = JSON.parse(window.sessionStorage.getItem(MOVED));
+                window.sessionStorage.removeItem(MOVED);
+            } catch (error) {
+                return;
+            }
+            var left = moved ? (moved.until - Date.now()) / 1000 : 0;
+            if (left > 0 && moved.path === window.location.pathname) offerBack(moved.text, moved.undo, left);
+        })();
+
+        // Langas su skyriais ir naujo skyriaus lauku.
+        var sections = document.querySelector('[data-album-section-dialog]');
+        if (sections) {
+            bar.querySelector('[data-album-section-open]').addEventListener('click', function () { sections.showModal(); });
+            sections.addEventListener('click', function (event) {
+                var to = event.target.closest('[data-album-section-to]');
+                // Paspaudus šalia lango taikinys – pats <dialog>.
+                if (to || event.target === sections || event.target.closest('[data-album-section-close]')) sections.close();
+                if (to) place(to.dataset.albumSectionTo);
+            });
+            sections.querySelector('form').addEventListener('submit', function (event) {
+                event.preventDefault();
+                var name = event.target.querySelector('input').value.trim();
+                if (name === '') return;
+                sections.close();
+                place(name);
+            });
+        }
+
+        // Pele: tempiama pažymėtų grupė arba viena nepažymėta.
+        var dragging = false;
+        function over(link) {
+            document.querySelectorAll('[data-album-drop]').forEach(function (other) { other.toggleAttribute('data-over', other === link); });
+        }
+        form.addEventListener('dragstart', function (event) {
+            var tile = event.target.closest && event.target.closest('.album__tile');
+            if (!tile || !mouse() || busy) return;
+            var box = tile.querySelector('input');
+            dragging = true;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', tile.querySelector('.album__file').textContent);
+            // Pakeitus puslapį pačiame „dragstart“, Chrome tempimą nutraukia.
+            window.setTimeout(function () {
+                if (!box.checked) only(box);
+                anchor = box;
+                show();
+            });
+        });
+        document.addEventListener('dragend', function () {
+            dragging = false;
+            over(null);
+        });
+        document.querySelectorAll('[data-album-drop]').forEach(function (link) {
+            link.addEventListener('dragover', function (event) {
+                if (!dragging) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                over(link);
+            });
+            link.addEventListener('dragleave', function () { over(null); });
+            link.addEventListener('drop', function (event) {
+                if (!dragging) return;
+                event.preventDefault();
+                over(null);
+                place(link.dataset.albumDrop);
+            });
+        });
 
         bar.querySelectorAll('[data-album-move]').forEach(function (button) {
             button.addEventListener('click', function () { move(button.dataset.albumMove); });

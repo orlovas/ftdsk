@@ -90,7 +90,7 @@
 `canDownload()`, проверка `size` (`original` по умолчанию или `web`; иное значение — `422`, `invalid_request`), PIN
 (`single: false`, `web` по `size`), email (`download_email_required` при `guest_email_ask = download`).
 Для `scope=favorites` берутся только видимые отметки текущего гостя из сессии (если гостя нет — `403`, `email_required`;
-`guest`, `guest_id` и списки id из запроса не читаются). Для `scope=section` — видимые фото раздела (`Sections::of()`).
+`guest`, `guest_id` и списки id из запроса не читаются). Для `scope=section` — видимые фото раздела (`Photo::sectionName()`).
 Порядок — как в галерее. `name` — как у одиночного скачивания (`Photo::downloadName()`); для `size=web` расширение
 заменяется на `.jpg` (`ftdsk.processing.variants.web.format`). Одинаковые имена (`a.heic` и `a.jpg` в `size=web`)
 манифест не переименовывает — суффикс ` (2)` добавляет клиент при сборке ZIP. Если у любого из выбранных фото нет
