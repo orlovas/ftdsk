@@ -24,6 +24,16 @@ final class GalleryLinks
         return rtrim((string) config('app.url'), '/').route('gallery.show', ['photographer' => $photographer, 'gallery' => $gallery], false);
     }
 
+    /** Fotografo puslapio viešas adresas: subdomenas arba kelias, pagal tą pačią taisyklę kaip shared(). */
+    public static function page(string $photographer): string
+    {
+        if (self::onSubdomain($photographer)) {
+            return Subdomains::url($photographer);
+        }
+
+        return rtrim((string) config('app.url'), '/').route('gallery.author', ['photographer' => $photographer], false);
+    }
+
     /**
      * Fotografo adresas, kaip jis rašomas tekste (be schemos): „vardas.ftd.sk“ arba „ftdsk.com/vardas“.
      */
