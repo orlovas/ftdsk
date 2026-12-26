@@ -176,6 +176,19 @@
     margin: 0;
 }
 
+.form__content > p {
+    margin: 0;
+}
+
+.form__content > p + .rows {
+    margin-top: var(--space-2);
+}
+
+/* Pastaba po grupėmis: toje pačioje vertikalėje kaip turinys. */
+.form__after {
+    padding: 0 var(--space-3) var(--space-3);
+}
+
 .page--form .rows.form__content,
 .form__content > .rows {
     margin: 0;
@@ -260,6 +273,11 @@
 
     .form__notes {
         padding-inline: calc(var(--album-nav) + var(--space-4)) var(--space-4);
+    }
+
+    .form__after {
+        max-width: calc(var(--album-nav) + var(--space-4) + var(--form-content));
+        padding-inline: calc(var(--album-nav) + var(--space-4)) 0;
     }
 
     .form__group {
