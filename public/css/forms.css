@@ -160,7 +160,8 @@
     padding: var(--space-4) var(--space-3);
 }
 
-.form__group + .form__group {
+.form__group + .form__group,
+.form__groups + .form__group {
     border-top: var(--line) solid var(--color-line);
 }
 
@@ -190,7 +191,8 @@
 }
 
 .page--form .rows.form__content,
-.form__content > .rows {
+.form__content > .rows,
+.form__content > .choices:first-child .rows {
     margin: 0;
     border-top: 0;
 }
@@ -203,6 +205,35 @@
 .rows.form__content > :last-child,
 .form__content > .rows > :last-child {
     padding-bottom: 0;
+    border-bottom: 0;
+}
+
+/* Tarifas: jo pavadinimas telefone užima visą eilutę, kad ilga nuoroda šalia jo nesulaužytų. */
+.form__plan {
+    flex-basis: 100%;
+}
+
+.form__row-note {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.form__resume {
+    margin-top: var(--space-3);
+}
+
+/* Išskleidžiama nuoroda po „Atšaukti“: atskirai ir pirštui pakankamo aukščio. */
+.form__content summary {
+    min-height: var(--touch-min);
+    line-height: var(--touch-min);
+    cursor: pointer;
+}
+
+.form__content > .choices {
+    margin: 0;
+}
+
+.form__content > .choices:first-child .rows > :last-child {
     border-bottom: 0;
 }
 
@@ -260,6 +291,10 @@
 }
 
 @media (min-width: 744px) {
+    .form__plan {
+        flex-basis: 0;
+    }
+
     .form__guest-state {
         text-align: right;
     }
@@ -295,6 +330,11 @@
 
     .form__content {
         flex: 1;
+    }
+
+    /* Tekstas pirmoje eilutėje – vienoje linijoje su grupės pavadinimu. */
+    .form__content > p:first-child {
+        padding-top: var(--space-2);
     }
 
     .form__main {

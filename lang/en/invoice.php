@@ -32,6 +32,8 @@ return [
     ],
     'list' => [
         'title' => 'Invoices',
+        'all' => 'All invoices',
+        'back' => '← To the plan',
         'about' => ':title, :date, :amount',
         'empty' => 'No invoices yet.',
         'preparing' => 'Being prepared',
