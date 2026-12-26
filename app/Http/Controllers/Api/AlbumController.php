@@ -42,7 +42,7 @@ class AlbumController extends Controller
             ->map(fn (Photo $photo) => [
                 'id' => $photo->id,
                 'name' => $photo->original_name,
-                'section' => Sections::of($photo->original_name),
+                'section' => $photo->sectionName(),
                 'size' => $photo->bytes_declared,
                 'sha256' => $photo->sha256,
                 'state' => $photo->status->value,

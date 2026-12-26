@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PhotoStatus;
 use App\Media\MediaRegistry;
+use App\Support\Sections;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use LogicException;
  * @property string $kind Medijos tipas (config ftdsk.media.types), pagal įkėlimo plėtinį
  * @property string $original_key
  * @property string $original_name
+ * @property string|null $section Skyrius, į kurį perkelta; null – pirmas original_name aplankas. Skaityti per sectionName()
  * @property int $bytes_declared
  * @property int|null $bytes
  * @property int|null $uploaded_seq
@@ -122,13 +124,41 @@ class Photo extends Model
             .($this->avg_color === null ? '' : '; background-color: '.$this->avg_color);
     }
 
+    /** Skyrius, kuriame nuotrauka rodoma; tuščias – be skyriaus. */
+    public function sectionName(): string
+    {
+        return $this->section ?? Sections::of($this->original_name);
+    }
+
     /**
-     * Vardas, kuriuo svečias gauna originalą. original_name – kelias nutemptame aplanke („Ceremonija/IMG_1.jpg“),
+     * Perkėlimas original_name nekeičia: pagal jį įkėlimas atpažįsta tą patį failą, kai aplankas nutempiamas dar kartą.
+     */
+    public function moveToSection(string $section): void
+    {
+        $this->section = $section === Sections::of($this->original_name) ? null : $section;
+    }
+
+    /** Kelias su skyriaus, kuriame nuotrauka rodoma, aplanku: taip ji vadinasi archyve ir taip rikiuojama pagal vardą. */
+    public function placedName(): string
+    {
+        if ($this->section === null) {
+            return $this->original_name;
+        }
+
+        $folder = Sections::of($this->original_name);
+        $rest = $folder === '' ? $this->original_name : substr($this->original_name, strlen($folder) + 1);
+
+        // Be skyriaus poaplankis atrodytų kaip skyrius.
+        return $this->section === '' ? basename($rest) : $this->section.'/'.$rest;
+    }
+
+    /**
+     * Vardas, kuriuo svečias gauna originalą: kelias su skyriaus aplanku („Ceremonija/IMG_1.jpg“),
      * todėl skyrikliai pakeičiami: vienas vardas ir nuorodai be JS, ir meniu „Pasidalinti“.
      */
     public function downloadName(): string
     {
-        return str_replace(['/', '\\'], '_', $this->original_name);
+        return str_replace(['/', '\\'], '_', $this->placedName());
     }
 
     /**

@@ -26,7 +26,7 @@ use RuntimeException;
  * Pakeistoms iki paskelbimo vietos nelieka: tada dalių dar nebuvo.
  *
  * Tai laikosi, kol nuotraukų eilutės netrinamos (2 invariantas), o uploaded_seq, original_name ir bytes po
- * priėmimo nesikeičia (išimtys: atkurta iš šiukšlinės gali gauti numerį, o skyrių pervadinus keičiasi vardai – tada
+ * priėmimo nesikeičia (išimtys: atkurta iš šiukšlinės gali gauti numerį, o skyrių pervadinus ar nuotrauką perkėlus į kitą keičiasi vardai – tada
  * tos dalys statomos iš naujo, nes vardas įeina į sudėties maišą). Pakeitus ribas ar ArchiveNames taisykles dalys bus statomos iš naujo.
  */
 final class ZipPlanner
@@ -83,8 +83,15 @@ final class ZipPlanner
         $bytes = PlannedPart::END_BYTES;
         $slots = 0;
 
+        // Savo aplanke likusios vardą gauna pirmos: perkėlus kitą tuo pačiu vardu, numeris tenka jai.
         foreach ($accepted as $photo) {
-            $name = $names->nameFor($photo->original_name, $extension);
+            if ($photo->section === null) {
+                $names->nameFor($photo->placedName(), $extension, $photo->original_name);
+            }
+        }
+
+        foreach ($accepted as $photo) {
+            $name = $names->nameFor($photo->placedName(), $extension, $photo->original_name);
 
             if ($web !== null && ! isset($visible[$photo->id])) {
                 continue;
