@@ -10,6 +10,9 @@
     <form class="form-contents stack" method="post" action="{{ route('register.store') }}" novalidate>
         @csrf
         <input type="hidden" name="started" value="{{ $started }}">
+        @if ($ref ?? null)
+            <input type="hidden" name="ref" value="{{ $ref }}">
+        @endif
         <div hidden aria-hidden="true">
             <input name="{{ $honeypot }}" type="text" value="" tabindex="-1" autocomplete="off">
         </div>

@@ -14,6 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
  * „__Host-“ slapukai priklauso vienam serveriui. 302, o ne 301: 301 naršyklė įsimena visam laikui, ir būsimas puslapis
  * pagrindiniame domene tokiu vardu pas tą žmogų neatsidarytų. Kai domenas vienas (vietoje, CI), nedaro nieko.
  *
+ * Išimtis: rekomendacijos nuorodą ftd.sk/r/{vardas} programa atsako pati, be tarpinio peradresavimo (ReferralController).
+ *
  * Adresas sudaromas tik iš konfigūracijos, ne iš Host antraštės. Duomenų bazė neklausiama: ar toks fotografas yra,
  * atsako pats subdomenas. Vardų su programos keliais supainioti negalima: kiekvienas pirmas kelio segmentas yra
  * names.reserved (ReservedNamesTest).
@@ -40,6 +42,13 @@ final class CanonicalHost
         // Ne getQueryString(): šis perrikiuoja ir perkoduoja parametrus.
         $query = (string) $request->server->get('QUERY_STRING');
         $query = $query === '' ? '' : '?'.$query;
+
+        // Kaip maršrutizatorius: galinis „/“ nesiskaito, o %2F – tas pats „/“.
+        $code = rtrim(rawurldecode($rest), '/');
+
+        if ($short && $first === 'r' && $code !== '' && ! str_contains($code, '/')) {
+            return $next($request);
+        }
 
         $name = Subdomains::eligible($first);
 

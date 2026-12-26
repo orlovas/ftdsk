@@ -14,6 +14,7 @@ use App\Services\GalleryAccess;
 use App\Services\LoginMailLimiter;
 use App\Support\AccountEmail;
 use App\Support\HumanCheck;
+use App\Support\Referral;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,10 @@ final class RegisterController extends Controller
             ]);
         }
 
-        return response()->view('register.create', HumanCheck::fields());
+        return response()->view('register.create', [
+            ...HumanCheck::fields(),
+            'ref' => Referral::code($request->old('ref', $request->query('ref'))),
+        ]);
     }
 
     public function store(Request $request, LoginMailLimiter $limiter, GalleryAccess $networks, ActionLog $log): RedirectResponse
@@ -74,7 +78,7 @@ final class RegisterController extends Controller
         }
 
         if (Account::query()->where('email', $email)->doesntExist()) {
-            $this->createAccount($email, (string) $request->string('slug'), $log);
+            $this->createAccount($email, (string) $request->string('slug'), Referral::code($request->input('ref')), $log);
         }
 
         // Laiškų riba – adresui iš to paties tinklo ir adresui per parą (kaip prisijungime): kitaip vienas tinklas, žinodamas
@@ -107,15 +111,21 @@ final class RegisterController extends Controller
     /**
      * Sukuria paskyrą ir sutikimo įrašą vienoje transakcijoje: sutikimas be paskyros ar paskyra be sutikimo neatsiranda.
      */
-    private function createAccount(string $email, string $slug, ActionLog $log): void
+    private function createAccount(string $email, string $slug, ?string $ref, ActionLog $log): void
     {
         try {
-            DB::transaction(function () use ($email, $slug, $log): void {
+            DB::transaction(function () use ($email, $slug, $ref, $log): void {
                 $account = new Account(['plan' => Plan::Free]);
                 $account->slug = $slug;
                 $account->email = $email;
                 // Formos kalba lieka paskyrai: ja siunčiamas patvirtinimo laiškas ir rodomas kabinetas.
                 $account->locale = app()->getLocale();
+
+                // „Atvedė“: įrašoma tik esančio fotografo adreso dalis; nežinomas kodas registracijai netrukdo.
+                if ($ref !== null && Account::query()->where('slug', $ref)->exists()) {
+                    $account->referred_by = $ref;
+                }
+
                 $account->save();
 
                 $log->record(ActorType::System, null, LoggedAction::TermsAccepted, $account, [], null);

@@ -477,6 +477,15 @@ return [
         'booking_invalid' => 'Įvesk nuorodą į puslapį, pavyzdžiui, https://tavosvetaine.lt/uzsakymas. El. paštas ir telefono numeris netinka.',
     ],
 
+    // Rekomendacijos nuoroda profilyje. Atlygio nėra, todėl jo nežadame. Juodraštis (Q-055).
+    'referral' => [
+        'title' => 'Rekomendacijos nuoroda', // RU: Реферальная ссылка
+        'lead' => 'Pasidalink ja su kolegomis fotografais. Jei kas nors užsiregistruos per šią nuorodą, matysime, kad atėjo nuo tavęs.', // RU: Поделись ею с коллегами-фотографами. Если кто-то зарегистрируется по этой ссылке, мы увидим, что он пришёл от тебя.
+        'copy' => 'Kopijuoti', // RU: Копировать
+        'copied' => 'Nukopijuota', // RU: Скопировано
+        'copy_manually' => 'Adresas pažymėtas – nukopijuok jį pats.', // RU: Адрес выделен — скопируй его сам.
+    ],
+
     'upload' => [
         'title' => 'Naujas albumas',
         'album_link' => 'Albumo nuotraukos ir nustatymai', // RU: Фото и настройки альбома

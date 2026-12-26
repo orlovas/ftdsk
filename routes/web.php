@@ -30,6 +30,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PhotographerController;
 use App\Http\Controllers\RawFilesController;
 use App\Http\Controllers\RawUploadController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SlugController;
@@ -335,6 +336,10 @@ $galleryRoutes = function (string $prefix, string $name) use ($slug): void {
 if (Subdomains::root() !== '') {
     Route::domain('{photographer}.'.Subdomains::root())->group(fn () => $galleryRoutes('', 'gallery.sub.'));
 }
+
+// Rekomendacijos nuoroda: vieša, be „web“ grupės – nei slapukų, nei sesijos. Po subdomeno (ten galerija „r“ lieka galerija)
+// ir prieš galerijos kelius.
+Route::get('/r/{photographer}', ReferralController::class)->withoutMiddleware('web')->name('referral');
 
 $galleryRoutes('/{photographer}', 'gallery.');
 

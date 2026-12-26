@@ -156,6 +156,14 @@ return [
         'booking_invalid' => 'Enter a link to a page, for example https://yourwebsite.com/booking. An email address or phone number will not work.',
     ],
 
+    'referral' => [
+        'title' => 'Referral link',
+        'lead' => 'Share it with fellow photographers. If someone signs up through this link, we will see that they came from you.',
+        'copy' => 'Copy',
+        'copied' => 'Copied',
+        'copy_manually' => 'The address is selected. Copy it yourself.',
+    ],
+
     'report' => [
         'link' => 'Report',
         'title' => 'Report illegal content',

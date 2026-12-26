@@ -9,6 +9,7 @@ use App\Support\AccountEmail;
 use App\Support\Locales;
 use App\Support\PlainText;
 use App\Support\PublicLink;
+use App\Support\Referral;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -57,6 +58,7 @@ class AccountController extends Controller
             'account' => $account,
             'locale' => Locales::ofAccount($account) ?? Locales::default(),
             'hasInvoices' => $account->invoices()->exists(),
+            'referralUrl' => Referral::code($account->slug) === null ? null : Referral::link((string) $account->slug),
         ]);
     }
 
