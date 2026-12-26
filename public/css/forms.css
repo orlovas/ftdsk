@@ -1,0 +1,75 @@
+/*
+ * Kabineto formų puslapiai (layouts/album-form). Antraštė ir kairė kolona – album.css; spalvos, šriftai ir matmenys – ftdsk.css.
+ */
+
+.page--form {
+    max-width: none;
+    padding: 0;
+    gap: 0;
+}
+
+.form__main {
+    padding: var(--space-4) var(--space-3) var(--space-5);
+}
+
+.form__section {
+    max-width: var(--form-content);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.form__main--wide .form__section {
+    max-width: var(--form-content-wide);
+}
+
+.form__section + .form__section {
+    margin-top: var(--space-5);
+}
+
+.form__section > *,
+.form__section > form > * {
+    margin: 0;
+}
+
+.form__heading {
+    padding-bottom: var(--space-2);
+    border-bottom: var(--line) solid var(--color-line);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+/* „← Į albumą“: telefone virš pavadinimo, kompiuteryje – eilutės gale. */
+.form__back {
+    justify-self: start;
+}
+
+.page--form .stack {
+    gap: var(--space-3);
+}
+
+.page--form .stack--tight {
+    gap: var(--space-1);
+}
+
+.form__date {
+    width: var(--form-date);
+}
+
+/* Paprastas žymimasis laukelis: tas pats dydis kaip režimų, tekstas nepusjuodis. */
+.form__choice {
+    font-weight: 400;
+}
+
+@media (min-width: 1000px) {
+    .form__back {
+        order: 1;
+        flex: none;
+    }
+
+    .form__main {
+        flex: 1;
+        min-width: 0;
+        padding-inline: var(--space-4);
+    }
+}
