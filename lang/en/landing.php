@@ -45,10 +45,6 @@ return [
         'title' => 'Clients select and download on their own.',
         'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as ZIP files using the PIN you share.',
         'album' => 'Rūta and Mantas',
-        'count' => '312 photos',
-        'favorites' => 'Favorites 24',
-        'slideshow' => 'Slideshow',
-        'download_all' => 'Download all',
         'photos' => [
             'g_lift' => 'Bride lifted up in the middle of the dance circle, black and white',
             'g_table' => 'Friends laughing at the dinner table',
@@ -62,9 +58,17 @@ return [
         ],
     ],
 
+    // The album screen of the account; button and setting labels come from the real screen (ftdsk, guests, pin).
+    'album' => [
+        'title' => 'Your album on one screen.',
+        'lead' => 'Sections, guest selections, access and the PIN sit next to the photos.',
+        'label' => 'Album screen in the photographer’s account',
+        'ceremony' => 'Ceremony',
+        'party' => 'Party',
+    ],
+
     'access' => [
         'title' => 'You decide who sees each gallery.',
-        'counter' => '14 of 312',
         'modes' => [
             ['title' => 'Public', 'text' => 'Anyone with the link can open it. Convenient for wedding guests.'],
             ['title' => 'Password protected', 'text' => 'Only those who have the password you shared.'],
