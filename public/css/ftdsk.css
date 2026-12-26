@@ -146,8 +146,10 @@
     --landing-gap-sm: 14px;
     --landing-gap-xs: 6px;
     --landing-btn-md-pad: 18px;
-    --landing-jr-row: 200px;
-    --landing-jr-row-m: 130px;
+    --landing-grid-row: min(196px, calc((100vw - 2 * var(--landing-pad)) / 6.6));
+    --landing-grid-row-m: calc((100vw - 2 * var(--landing-pad-m)) / 3.2);
+    --landing-album-h: 654px;
+    --landing-album-h-m: 700px;
     --landing-dark-pad-y: 104px;
     --landing-dark-photo-max: 720px;
     --landing-phone-w: 300px;
@@ -155,7 +157,8 @@
     /* Tamsioje temoje juodas rėmas susilietų su puslapiu. */
     --landing-phone-frame: #000000;
     --landing-phone-radius: 44px;
-    --landing-phone-cover-h: 380px;
+    --landing-phone-cover-h: 300px;
+    --landing-phone-btn: 40px;
     --landing-phone-overlay-top: 60px;
     --landing-phone-gap: 3px;
     --landing-pricing-top: 160px;

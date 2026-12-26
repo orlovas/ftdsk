@@ -5,7 +5,7 @@
 Galioja nuo :date.
 
 #### 1. Šalys ir sąvokos
-1.1. Paslaugą ftdsk (ftd.sk) teikia :company, įmonės kodas :code, buveinė :address, Lietuva, el. paštas hello@jodians.com (toliau – **mes**).
+1.1. Paslaugą ftdsk (ftdsk.com ir ftd.sk) teikia :company, įmonės kodas :code, buveinė :address, Lietuva, el. paštas hello@jodians.com (toliau – **mes**).
 1.2. **Naudotojas** – asmuo, susikūręs ftdsk paskyrą (dažniausiai fotografas). **Svečias** – asmuo, kuris atidaro naudotojo galeriją pagal nuorodą. **Vartotojas** – naudotojas fizinis asmuo, kuris paslauga naudojasi ne verslo ar profesiniais tikslais.
 1.3. Šios sąlygos, jų priedas „Duomenų tvarkymo sutartis“ ir Privatumo politika sudaro visą mūsų sutartį. Paskyrą susikurti ir sąlygas priimti gali tik pilnamečiai.
 
@@ -81,7 +81,7 @@ d) praėjus 90 dienų, galime ištrinti nuotraukas, kurios viršija nemokamo pla
 10.3. Jei pranešimas pagrįstas, visą galeriją užblokuojame: svečiai jos nebemato, bet failai neištrinami. Galerijos savininkui el. paštu pateikiame sprendimo motyvus, o pranešėjui – sprendimą.
 10.4. Su sprendimu nesutinkantis asmuo gali atsakyti į laišką – sprendimą peržiūrėsime. Taip pat galima kreiptis į skaitmeninių paslaugų koordinatorių – Ryšių reguliavimo tarnybą (www.rrt.lt) – arba į teismą.
 10.5. Jei kyla įtarimas dėl nusikaltimo, keliančio grėsmę žmogaus gyvybei ar saugumui, informuojame teisėsaugos institucijas.
-10.6. Kontaktinis punktas naudotojams ir institucijoms: hello@jodians.com, lietuvių ir anglų kalbomis. Pranešimai apie saugumo spragas: security@ftd.sk.
+10.6. Kontaktinis punktas naudotojams ir institucijoms: hello@jodians.com, lietuvių ir anglų kalbomis. Pranešimai apie saugumo spragas: hello@jodians.com.
 
 #### 11. Atsakomybė
 11.1. Kiekvieną originalą saugome dviejose vietose pas skirtingus tiekėjus (RAW failus – vienoje) ir kasdien darome duomenų bazės kopiją. Vis dėlto visiško duomenų išsaugojimo negarantuojame (2.1 punktas).

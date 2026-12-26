@@ -3,7 +3,7 @@ return {
     LrSdkMinimumVersion = 6.0,
     LrToolkitIdentifier = 'sk.ftd.lightroom',
     LrPluginName = 'ftdsk',
-    LrPluginInfoUrl = 'https://ftd.sk',
+    LrPluginInfoUrl = 'https://ftdsk.com',
     LrInitPlugin = 'FtdskInit.lua',
     LrForceInitPlugin = true,
     LrExportServiceProvider = {
@@ -13,5 +13,5 @@ return {
     LrLibraryMenuItems = {
         { title = 'Get Guest Selections...', file = 'FtdskSelectionsMenu.lua' },
     },
-    VERSION = { major = 0, minor = 1, revision = 2, build = 1 },
+    VERSION = { major = 0, minor = 1, revision = 3, build = 1 },
 }
