@@ -23,7 +23,7 @@ local tests = {
             T.assertEqual(Transport.retrieveToken('https://ftd.sk/api/v1'), 'secret-tok-1')
             Transport.storeToken('https://ftd.sk', '')
             T.assertNil(Transport.retrieveToken('https://ftd.sk'))
-            T.assertEqual(Transport.resolveUrl('   '), 'https://ftd.sk')
+            T.assertEqual(Transport.resolveUrl('   '), 'https://ftdsk.com')
         end,
     },
     {

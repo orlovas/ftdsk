@@ -195,9 +195,9 @@ class LandingTest extends TestCase
                 $this->assertSame(1, preg_match('/\balt=""/', $phoneImg), "Expected empty alt on phone image on {$path}: {$phoneImg}");
             }
 
-            // Kiekvienas <img> turi alt (12 – netuščią, 5 telefono maketo – alt=""), width, height, sizes ir tikrą WebP failą.
+            // Kiekvienas <img> turi alt (12 – netuščią, 5 telefono maketo ir 12 albumo ekrano – alt=""), width, height, sizes ir tikrą WebP failą.
             preg_match_all('/<img\b[^>]*>/s', $html, $imgMatches);
-            $this->assertCount(17, $imgMatches[0], "Expected 17 images on {$path}");
+            $this->assertCount(29, $imgMatches[0], "Expected 29 images on {$path}");
 
             $nonEmptyAlts = 0;
             $emptyAlts = 0;
@@ -235,10 +235,12 @@ class LandingTest extends TestCase
                 }
             }
             $this->assertSame(12, $nonEmptyAlts, "Expected 12 non-empty alts on {$path}");
-            $this->assertSame(5, $emptyAlts, "Expected 5 empty phone alts on {$path}");
+            $this->assertSame(17, $emptyAlts, "Expected 17 empty phone and album screen alts on {$path}");
 
-            // Viršelio mygtukas veda į #pavyzdys, visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
-            $this->assertStringContainsString('href="#pavyzdys" class="landing-btn landing-btn--inverted">', $html);
+            // Be LANDING_DEMO_URL nėra nė vieno pavyzdžio mygtuko; visi 4 prieigos režimai ir Unsplash autoriai – puslapyje.
+            $this->assertStringNotContainsString('class="landing-btn landing-btn--inverted"', $html);
+            $this->assertStringNotContainsString('>'.__('landing.hero.cta_secondary', [], $locale).'</a>', $html);
+            $this->assertStringNotContainsString('>'.__('landing.cover.cta', [], $locale).'</a>', $html);
             foreach (__('landing.access.modes', [], $locale) as $mode) {
                 $this->assertStringContainsString($mode['title'], $html);
                 $this->assertStringContainsString($mode['text'], $html);
