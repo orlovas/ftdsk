@@ -4,7 +4,6 @@
 return [
     'link' => 'Guests and selections',
     'title' => 'Guests',
-    'back' => 'Back to the gallery',
     'saved' => 'Saved.',
     'none' => 'No guests yet: they appear when they mark a photo.',
     'unverified' => 'address not verified',
