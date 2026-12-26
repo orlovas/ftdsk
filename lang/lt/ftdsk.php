@@ -661,8 +661,8 @@ return [
             'count_only' => ':count nuotr.', // RU: :count фото
             'summary' => ':count nuotr. · :size', // RU: :count фото · :size
             'batches' => ':count dal.: :ranges', // RU: :count пач.: :ranges
-            'original_note' => ':size · :label', // RU: :size · :label
-            'web_note' => ':size · :px px', // RU: :size · :px px
+            'original_note' => ':label · :size', // RU: :label · :size
+            'web_note' => ':px px · :size', // RU: :px px · :size
             'prepare' => 'Paruošti :range', // RU: Подготовить :range
             'save' => 'Išsaugoti :range', // RU: Сохранить :range
             'retry' => 'Pakartoti :range', // RU: Повторить :range
