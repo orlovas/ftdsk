@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Number;
 
 /**
- * Viešas pradinis puslapis ftd.sk (D-247): kol vėliava išjungta, „/“ rodo esamą užsklandą, o „/en“ – 404.
+ * Viešas pradinis puslapis ftdsk.com (D-247): kol vėliava išjungta, „/“ rodo esamą užsklandą, o „/en“ – 404.
  */
 final class LandingController extends Controller
 {

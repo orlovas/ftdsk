@@ -173,6 +173,7 @@
         el.primary.textContent = primaryText;
         el.primary.disabled = next === 'preparing' || next === 'loading';
         el.secondary.textContent = next === 'done' || next === 'ready' || next === 'next' ? texts.close : texts.cancel;
+        el.secondary.className = primaryText ? 'link link--button' : 'button button--outline';
         if (next === 'choose' || next === 'preparing' || next === 'loading') el.title.focus();
         else if (!el.primary.hidden && !el.primary.disabled) el.primary.focus();
         else el.secondary.focus();

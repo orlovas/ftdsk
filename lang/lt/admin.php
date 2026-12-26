@@ -97,7 +97,8 @@ return [
         'days' => 'Galioja dienų', // RU: Действует дней
         'days_hint' => 'Tuščia – :default d. Daugiausia :max d.', // RU: Пусто – :default дн. Максимум :max дн.
         'slug' => 'Adreso dalis', // RU: Часть адреса (slug)
-        'slug_hint' => 'ftd.sk/{adreso dalis}/… Vėliau pakeisti negalima. Be jos paskyra negalės skelbti galerijų.', // RU: ftd.sk/{slug}/… Позже изменить нельзя. Без неё аккаунт не сможет публиковать галереи.
+        'slug_hint' => ':address/… Vėliau pakeisti negalima. Be jos paskyra negalės skelbti galerijų.', // RU: :address/… Позже изменить нельзя. Без неё аккаунт не сможет публиковать галереи.
+        'slug_placeholder' => '{adreso dalis}', // RU: {часть адреса}
         'submit' => 'Išduoti kvietimą', // RU: Выдать приглашение
         'done' => 'Kvietimas išduotas', // RU: Приглашение выдано
         'link' => 'Nuoroda', // RU: Ссылка

@@ -26,6 +26,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LightroomController;
 use App\Http\Controllers\LocalPreviewController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\PhotographerController;
 use App\Http\Controllers\RawFilesController;
 use App\Http\Controllers\RawUploadController;
 use App\Http\Controllers\RegisterController;
@@ -43,7 +44,15 @@ use App\Support\Subdomains;
 use Illuminate\Support\Facades\Route;
 
 // Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
-// Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} – paskutiniai.
+// Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} ir fotografo puslapis – paskutiniai.
+
+// Fotografo puslapis subdomene „/“: prieš pradinį puslapį, nes šis maršrutas be domeno tiktų ir subdomenui.
+if (Subdomains::root() !== '') {
+    Route::domain('{photographer}.'.Subdomains::root())
+        ->get('/', PhotographerController::class)
+        ->middleware(SetLocale::class)
+        ->name('gallery.sub.author');
+}
 
 // Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
 foreach (Locales::all() as $locale) {
@@ -324,3 +333,9 @@ if (Subdomains::root() !== '') {
 }
 
 $galleryRoutes('/{photographer}', 'gallery.');
+
+// Fotografo puslapis keliu (vienas domenas ar išjungti subdomenai): paskutinis, nes tinka bet kuriam vienos dalies keliui.
+Route::get('/{photographer}', PhotographerController::class)
+    ->where('photographer', $slug)
+    ->middleware(SetLocale::class)
+    ->name('gallery.author');

@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Atvira registracija ftd.sk/registracija (D-316…D-319, G2): el. paštas, adresas ftd.sk/{vardas} ir sutikimas su sąlygomis.
+ * Atvira registracija ftdsk.com/registracija (D-316…D-319, G2): el. paštas, fotografo adresas ir sutikimas su sąlygomis.
  * Sukuriama Free paskyra be įrenginio ir be email_verified_at; įrenginys atsiranda tik atidarius nuorodą iš laiško
  * (LoginController::show/activate → LoginLinkActivator: el. paštas patvirtinamas toje pačioje transakcijoje).
  *

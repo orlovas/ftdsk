@@ -55,6 +55,17 @@ class AdminIssueInviteTest extends TestCase
             ->assertSee('autocomplete="one-time-code"', false);
     }
 
+    public function test_the_address_hint_of_the_form_follows_the_way_addresses_are_shared(): void
+    {
+        $this->signInAs();
+
+        $this->get('/admin/invites/new')->assertSee('localhost/{adreso dalis}/…');
+
+        config(['ftdsk.subdomains.links' => true]);
+
+        $this->get('/admin/invites/new')->assertSee('{adreso dalis}.localhost/…');
+    }
+
     public function test_support_gets_neither_the_form_nor_the_action_and_keeps_the_code(): void
     {
         $support = $this->signInAs(AdminRole::Support);

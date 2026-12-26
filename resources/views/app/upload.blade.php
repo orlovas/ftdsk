@@ -13,27 +13,16 @@
         {{-- D-272: fotografas mato blokavimą ir priežastį, nuimti negali. --}}
         <p class="error prewrap" role="status">{{ $blocked }}</p>
     @endif
-    @if ($orderUrl !== null)
-        <a class="link" href="{{ $orderUrl }}">{{ __('ftdsk.albums.order.link') }}</a>
-    @endif
-    @if ($detailsUrl !== null)
-        <a class="link" href="{{ $detailsUrl }}">{{ __('ftdsk.albums.details.title') }}</a>
-    @endif
-    @if ($access !== null)
-        <a class="link" href="{{ $access['url'] }}">{{ $access['label'] }}</a>
-    @endif
-    @if ($photosUrl !== null)
-        <a class="link" href="{{ $photosUrl }}">{{ __('ftdsk.albums.photos.title') }}</a>
-        <a class="link" href="{{ $deleteUrl }}">{{ __('ftdsk.albums.trash.delete_album') }}</a>
-    @endif
-    @if ($rawUrl !== null)
-        <a class="link" href="{{ $rawUrl }}">{{ __('ftdsk.raw.link') }}</a>
-    @endif
-    @if ($coverUrl !== null)
-        <a class="link" href="{{ $coverUrl }}">{{ __('ftdsk.cover.link') }}</a>
-    @endif
-    @if ($guestsUrl !== null)
-        <a class="link" href="{{ $guestsUrl }}">{{ __('guests.link') }}</a>
+    @if ($links !== null)
+        {{-- Visa kita – albumo ekrane. Prieiga (su PIN) ir čia: kol nuotraukų nėra ar jos keliamos, „albumas“ veda į šį puslapį. --}}
+        <div class="actions">
+            <a class="link" href="{{ $links['album'] }}">{{ __('ftdsk.upload.album_link') }}</a>
+            <a class="link" href="{{ $links['access'] }}">{{ $links['accessLabel'] }}</a>
+            <a class="link" href="{{ $links['guests'] }}">{{ __('guests.link') }}</a>
+            @if ($links['raw'] !== null)
+                <a class="link" href="{{ $links['raw'] }}">{{ __('ftdsk.raw.link') }}</a>
+            @endif
+        </div>
     @endif
 
     <div class="progress" id="upload-progress" hidden>

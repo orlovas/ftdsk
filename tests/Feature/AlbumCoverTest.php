@@ -62,9 +62,8 @@ class AlbumCoverTest extends TestCase
 
     public function test_the_album_screen_links_to_the_cover_screen(): void
     {
-        $this->asDevice($this->ownerDevice)->get(route('app.albums.show', ['album' => $this->album->id]))
-            ->assertSee('href="'.$this->screen().'"', false)
-            ->assertSee(__('ftdsk.cover.link'));
+        $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id]))
+            ->assertSee('href="'.$this->screen().'"', false);
     }
 
     public function test_an_album_without_ready_photos_says_when_a_cover_can_be_chosen(): void

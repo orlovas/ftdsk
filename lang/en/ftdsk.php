@@ -130,9 +130,10 @@ return [
 
     'profile' => [
         'title' => 'Profile',
-        'lead' => 'Guests see these details at the end of each of your galleries. All fields are optional.',
+        'lead' => 'Guests see these details at the end of each of your galleries and on your photographer page. All fields are optional.',
+        'page' => 'Your page:',
         'display_name' => 'Name or studio name',
-        'display_name_hint' => 'If empty, the address part of your gallery is shown.',
+        'display_name_hint' => 'If empty, the address part of your gallery is shown and there is no photographer page.',
         'website' => 'Website',
         'website_hint' => 'For example, https://yourwebsite.com',
         'instagram' => 'Instagram',
@@ -195,7 +196,7 @@ return [
         'mail' => [
             'subject' => 'We received your report',
             'received' => 'We received your report about the content at :url (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
-            // Q-098: the address is not on ftd.sk – the letter has no link.
+            // Q-098: the address is not on our domains – the letter has no link.
             'received_external' => 'We received your report about the content you indicated (:date). We will review it and tell you the decision at this address. This usually takes up to 2 working days.',
             'signature' => '– ftdsk, MB Jodian',
         ],
@@ -331,8 +332,8 @@ return [
             'count_only' => ':count photos',
             'summary' => ':count photos · :size',
             'batches' => ':count batches: :ranges',
-            'original_note' => ':size · :label',
-            'web_note' => ':size · :px px',
+            'original_note' => ':label · :size',
+            'web_note' => ':px px · :size',
             'prepare' => 'Prepare :range',
             'save' => 'Save :range',
             'retry' => 'Retry :range',
@@ -382,6 +383,9 @@ return [
         'title' => 'Albums',
         'empty' => 'Your first album',
         'empty_lead' => 'Upload photos and send your client the link.',
+        'none' => 'No albums',
+        'none_lead' => 'Your albums are in the trash. You can still restore them.',
+        'none_trash' => 'Open the trash',
         'new' => 'New album',
         'untitled' => 'Album :date',
         'usage' => 'Used :used of :limit.',
@@ -473,7 +477,6 @@ return [
         ],
         // D-367: photo order in the gallery.
         'order' => [
-            'link' => 'Photo order',
             'title' => 'Photo order',
             'lead' => 'This is how guests will see the photos. Photos without a capture time are sorted by name and shown at the end.',
             'mode' => [
@@ -566,6 +569,7 @@ return [
 
     'upload' => [
         'title' => 'New album',
+        'album_link' => 'Album photos and settings',
         'drop' => 'Drop a folder of photos here',
         'drop_more' => 'Want to add or replace photos? Drop the folder again – only new and changed files will be uploaded.',
         'hint' => 'JPG, HEIC, PNG, TIFF and GIF files up to :mb MB are accepted.',
@@ -658,8 +662,9 @@ return [
         'reserved' => 'This word is reserved by the system.',
         'taken' => 'This address part is already taken.',
         'missing' => 'No --slug given: without an address part, this account can\'t publish galleries.',
+        'placeholder' => 'address',
         'change_title' => 'Address',
-        'change_lead' => 'Your galleries are available at :host/address/… You can change the address until you publish your first gallery.',
+        'change_lead' => 'Your galleries are available at :address/… You can change the address until you publish your first gallery.',
         'change_label' => 'Address part',
         'change_hint' => ':min to :max characters: lowercase letters without diacritics, digits and hyphens between them. Once your first gallery is published, you can\'t change the address. The old address is released immediately.',
         'change_warning' => 'After you change the address, links you shared earlier will stop working.',

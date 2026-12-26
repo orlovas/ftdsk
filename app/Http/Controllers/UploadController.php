@@ -145,17 +145,13 @@ class UploadController extends Controller
         return view('app.upload', [
             'title' => $album === null ? __('ftdsk.upload.title') : $album->title,
             'maxMegabytes' => intdiv($accountLimits->maxFileBytes(), 1024 * 1024),
-            'access' => $album === null ? null : [
-                'url' => route('app.albums.access', ['album' => $album->id]),
-                'label' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
+            'links' => $album === null ? null : [
+                'album' => route('app.albums.photos', ['album' => $album->id]),
+                'access' => route('app.albums.access', ['album' => $album->id]),
+                'accessLabel' => __('ftdsk.access.link', ['mode' => ($album->access_mode ?? AccessMode::Closed)->label()]),
+                'guests' => route('app.albums.guests', ['album' => $album->id]),
+                'raw' => RawLink::of($album, CurrentDevice::of($request)->account),
             ],
-            'orderUrl' => $album === null ? null : route('app.albums.order', ['album' => $album->id]),
-            'guestsUrl' => $album === null ? null : route('app.albums.guests', ['album' => $album->id]),
-            'detailsUrl' => $album === null ? null : route('app.albums.details', ['album' => $album->id]),
-            'photosUrl' => $album === null ? null : route('app.albums.photos', ['album' => $album->id]),
-            'deleteUrl' => $album === null ? null : route('app.albums.delete', ['album' => $album->id]),
-            'coverUrl' => $album === null ? null : route('app.albums.cover', ['album' => $album->id]),
-            'rawUrl' => $album === null ? null : RawLink::of($album, CurrentDevice::of($request)->account),
             'blocked' => BlockedText::owner($album),
             // Viskas, ko reikia public/js/upload.js ir share.js: jokių tekstų ar skaičių pačiuose scenarijuose.
             'config' => [

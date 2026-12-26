@@ -12,7 +12,7 @@ use Illuminate\Routing\Route;
  * vis tiek atskiri, o fotografo adreso dalis neturi tapti antru įėjimu į paskyrą.
  *
  * Šaknis – FTDSK_ROOT_DOMAIN arba APP_URL serveris (vietoje ir CI – localhost, todėl *.localhost). Kiekvienas subdomenas,
- * kurio vardo SlugPolicy nepriima (www, admin, ftdsk…, per trumpas), – 404; senų adresų ftd.sk/{vardas}/{galerija} tai nekeičia.
+ * kurio vardo SlugPolicy nepriima (www, admin, ftdsk…, per trumpas), – 404; kelio adresų {serveris}/{vardas}/{galerija} tai nekeičia.
  */
 final class Subdomains
 {
@@ -23,11 +23,19 @@ final class Subdomains
     {
         $root = config('ftdsk.subdomains.root');
 
-        if (! is_string($root) || $root === '') {
-            $root = parse_url((string) config('app.url'), PHP_URL_HOST);
-        }
+        return is_string($root) && $root !== '' ? strtolower($root) : self::mainHost();
+    }
 
-        return is_string($root) ? strtolower($root) : '';
+    /** Pagrindinio domeno (APP_URL) serveris: pradinis puslapis, kabinetas, mokėjimai, laiškų nuorodos. */
+    public static function mainHost(): string
+    {
+        return strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+    }
+
+    /** Ar galerijoms skirtas atskiras domenas: tada peradresavimus sprendžia CanonicalHost. */
+    public static function twoDomains(): bool
+    {
+        return self::root() !== self::mainHost();
     }
 
     /**

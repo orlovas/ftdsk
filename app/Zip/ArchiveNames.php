@@ -15,7 +15,7 @@ final class ArchiveNames
     /** Vienos kelio dalies riba baitais: failų sistemos leidžia 255, dar turi tilpti priesaga „ (2)“. */
     private const SEGMENT_BYTES = 200;
 
-    /** @var array<string, string> original_name => duotas vardas */
+    /** @var array<string, string> failas (original_name) ir jo kelias => duotas vardas */
     private array $assigned = [];
 
     /** @var array<string, true> užimti failų keliai mažosiomis raidėmis */
@@ -29,10 +29,11 @@ final class ArchiveNames
      * taip pakeistas failas (D-128) lieka tuo pačiu vardu, o ne „IMG (2).jpg“.
      *
      * @param  string|null  $extension  web dydžio archyvui (WS2): failo plėtinys, kai originalo tipas kitas (HEIC → jpg)
+     * @param  string|null  $file  original_name, kai kelias kitas: perkėlus į skyrių du skirtingi failai gali turėti tą patį kelią
      */
-    public function nameFor(string $originalName, ?string $extension = null): string
+    public function nameFor(string $originalName, ?string $extension = null, ?string $file = null): string
     {
-        return $this->assigned[$originalName] ??= $this->reserve($originalName, $extension);
+        return $this->assigned[($file ?? $originalName)."\0".$originalName] ??= $this->reserve($originalName, $extension);
     }
 
     private function reserve(string $originalName, ?string $target): string

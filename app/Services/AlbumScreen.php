@@ -107,11 +107,11 @@ final class AlbumScreen
      */
     public function numbers(Album $album): array
     {
-        $names = $album->visiblePhotos()->pluck('original_name');
+        $photos = $album->visiblePhotos()->get(['id', 'original_name', 'section']);
 
         return [
-            'total' => $names->count(),
-            'sections' => $names->countBy(fn (string $name) => Sections::of($name))->all(),
+            'total' => $photos->count(),
+            'sections' => $photos->countBy(fn (Photo $photo) => $photo->sectionName())->all(),
             'guests' => MarkedPhotos::byGuest($album),
             'cover' => $this->cover($album),
         ];
@@ -159,7 +159,7 @@ final class AlbumScreen
         return Sections::sort($photos->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'name' => basename($photo->original_name),
-            'section' => Sections::of($photo->original_name),
+            'section' => $photo->sectionName(),
             'thumb' => $this->previews->url($photo->variantKey('thumb')),
             'view' => $this->previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,

@@ -24,7 +24,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '1.1',
-                        'text' => 'Paslaugą ftdsk (ftd.sk) teikia :company, įmonės kodas :code, buveinė :address, Lietuva, el. paštas hello@jodians.com (toliau – [[b]]mes[[/b]]).',
+                        'text' => 'Paslaugą ftdsk (ftdsk.com ir ftd.sk) teikia :company, įmonės kodas :code, buveinė :address, Lietuva, el. paštas hello@jodians.com (toliau – [[b]]mes[[/b]]).',
                     ],
                     [
                         'type' => 'item',
@@ -364,7 +364,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '10.6',
-                        'text' => 'Kontaktinis punktas naudotojams ir institucijoms: hello@jodians.com, lietuvių ir anglų kalbomis. Pranešimai apie saugumo spragas: security@ftd.sk.',
+                        'text' => 'Kontaktinis punktas naudotojams ir institucijoms: hello@jodians.com, lietuvių ir anglų kalbomis. Pranešimai apie saugumo spragas: hello@jodians.com.',
                     ],
                 ],
             ],

@@ -17,13 +17,13 @@ use App\Services\GuestSessions;
 use App\Services\LinkPreview;
 use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
+use App\Support\AuthorCard;
 use App\Support\CoverFrame;
 use App\Support\DownloadPinScreen;
 use App\Support\FavoritesScreen;
 use App\Support\GalleryLinks;
 use App\Support\LimitWait;
 use App\Support\PhotoOrder;
-use App\Support\PublicLink;
 use App\Support\RawDownloadScreen;
 use App\Support\Sections;
 use App\Zip\ZipOffer;
@@ -74,7 +74,7 @@ class GalleryController extends Controller
             'album' => $album,
             'photographer' => $photographer,
             'preview' => $links->of($album, $address),
-            'author' => $this->author($album->account),
+            'author' => AuthorCard::of($album->account),
             'cover' => $cover,
             // Telefono nuotrauka ir kadrai – tik iš tų pačių matomų plytelių.
             'framing' => $cover === null ? null : CoverFrame::shown($album, $cover, $tiles),
@@ -365,7 +365,7 @@ class GalleryController extends Controller
         } elseif ($scope === 'section' && is_string($section) && $section !== '') {
             $photos = $album->visiblePhotos()->with($withPreviews)->get()
                 // Aplanko vardas gali baigtis tarpu, o užklausos parametrus TrimStrings jau apkarpė.
-                ->filter(fn (Photo $photo): bool => Str::trim(Sections::of($photo->original_name)) === Str::trim($section));
+                ->filter(fn (Photo $photo): bool => Str::trim($photo->sectionName()) === Str::trim($section));
         } else {
             return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
         }
@@ -373,7 +373,7 @@ class GalleryController extends Controller
         $sorted = Sections::sort(
             PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo): array => [
                 'photo' => $photo,
-                'section' => Sections::of($photo->original_name),
+                'section' => $photo->sectionName(),
             ]),
             $album->section_order ?? [],
         );
@@ -661,27 +661,6 @@ class GalleryController extends Controller
         };
     }
 
-    /**
-     * Fotografo blokas galerijos pabaigoje (D-121). Kas neįrašyta – null. Nuorodos dar kartą praeina PublicLink:
-     * net jei duomenų bazėje atsidurtų svetima schema (javascript:, data: ...), į puslapį ji nepateks.
-     *
-     * @return array{name: string|null, website: string|null, website_label: string|null, instagram: string|null, instagram_url: string|null, booking: string|null}
-     */
-    private function author(Account $account): array
-    {
-        $website = PublicLink::address($account->website_url);
-        $instagram = PublicLink::instagramName($account->instagram);
-
-        return [
-            'name' => $account->display_name,
-            'website' => $website,
-            'website_label' => $website === null ? null : PublicLink::host($website),
-            'instagram' => $instagram,
-            'instagram_url' => $instagram === null ? null : PublicLink::instagramAddress($instagram),
-            'booking' => PublicLink::address($account->booking_url),
-        ];
-    }
-
     protected function publishedAlbum(string $photographer, string $gallery): Album
     {
         $account = Account::query()->where('slug', $photographer)->first();
@@ -736,7 +715,7 @@ class GalleryController extends Controller
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,
             'style' => $photo->tileStyle(),
-            'section' => Sections::of($photo->original_name),
+            'section' => $photo->sectionName(),
             'seq' => (int) $photo->uploaded_seq,
         ];
     }

@@ -79,7 +79,7 @@ return [
         'mail' => [
             'subject' => 'Gavome jūsų pranešimą', // RU: Мы получили ваше сообщение
             'received' => 'Gavome jūsų pranešimą dėl turinio adresu :url (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение о контенте по адресу :url (:date). Рассмотрим и сообщим о решении на этот адрес. Обычно до 2 рабочих дней. (шаблон A)
-            // Q-098: adresas ne ftd.sk – laiške be nuorodos.
+            // Q-098: adresas ne mūsų domeno – laiške be nuorodos.
             'received_external' => 'Gavome jūsų pranešimą dėl jūsų nurodyto turinio (:date). Jį išnagrinėsime ir apie sprendimą pranešime šiuo adresu. Paprastai tai užtrunka iki 2 darbo dienų.', // RU: Получили ваше сообщение об указанном вами контенте (:date). Рассмотрим… (шаблон A без ссылки)
             'signature' => '– ftdsk, MB Jodian', // RU: – ftdsk, MB Jodian
         ],
@@ -214,6 +214,10 @@ return [
         'title' => 'Albumai',
         'empty' => 'Pirmasis albumas', // RU: Первый альбом
         'empty_lead' => 'Įkelk nuotraukas ir nusiųsk klientui nuorodą.', // RU: Загрузи фото и отправь клиенту ссылку.
+        // Visi albumai šiukšlinėje. Juodraštis (Q-055).
+        'none' => 'Albumų nėra', // RU: Альбомов нет
+        'none_lead' => 'Tavo albumai šiukšlinėje, juos dar galima atkurti.', // RU: Твои альбомы в корзине, их ещё можно восстановить.
+        'none_trash' => 'Atidaryti šiukšlinę', // RU: Открыть корзину
         'new' => 'Naujas albumas',
         'untitled' => 'Albumas :date',
         'usage' => 'Užimta :used iš :limit.',
@@ -305,7 +309,6 @@ return [
         ],
         // D-367: nuotraukų tvarka galerijoje.
         'order' => [
-            'link' => 'Nuotraukų tvarka', // RU: Порядок фото
             'title' => 'Nuotraukų tvarka', // RU: Порядок фото
             'lead' => 'Taip nuotraukas matys svečiai. Nuotraukos be fotografavimo laiko rikiuojamos pagal vardą ir rodomos pabaigoje.', // RU: Так фото увидят гости. Фото без времени съёмки идут по имени в конце.
             'mode' => [
@@ -396,7 +399,7 @@ return [
         ],
     ],
 
-    // Fotografo adreso dalis (ftd.sk/{slug}/…): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
+    // Fotografo adreso dalis ({slug}.ftd.sk arba ftdsk.com/{slug}): klaidos komandoje „ftdsk:invite“, registracijoje ir adreso keitime kabinete.
     'slug' => [
         'length' => 'Adreso dalis turi būti nuo :min iki :max ženklų.',
         'format' => 'Adreso dalyje gali būti tik mažosios lotyniškos raidės, skaitmenys ir brūkšneliai tarp jų.',
@@ -405,8 +408,9 @@ return [
         'missing' => 'Nenurodytas --slug: be adreso dalies ši paskyra negalės skelbti galerijų.',
 
         // Fotografo adreso keitimas kabinete (D-346).
+        'placeholder' => 'adresas', // RU: адрес
         'change_title' => 'Adresas', // RU: Адрес
-        'change_lead' => 'Tavo galerijos pasiekiamos adresu :host/adresas/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :host/адрес/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
+        'change_lead' => 'Tavo galerijos pasiekiamos adresu :address/… Adresą gali pakeisti, kol nepaskelbei nė vienos galerijos.', // RU: Твои галереи доступны по адресу :address/… Адрес можно изменить, пока ты не опубликовал ни одной галереи.
         'change_label' => 'Adreso dalis', // RU: Часть адреса
         'change_hint' => 'Nuo :min iki :max ženklų: mažosios raidės be diakritikų, skaitmenys ir brūkšneliai tarp jų. Kai bus paskelbta pirma galerija, adreso keisti nebegalėsi. Senas adresas atsilaisvina iškart.', // RU: От :min до :max знаков: строчные латинские буквы, цифры и дефисы между ними. Когда будет опубликована первая галерея, менять адрес уже нельзя. Старый адрес освобождается сразу.
         'change_warning' => 'Pakeitus adresą, anksčiau išduotos nuorodos nustos veikti.', // RU: После смены адреса выданные раньше ссылки перестанут работать.
@@ -424,12 +428,14 @@ return [
         'taken' => 'Šis el. paštas jau naudojamas.',
     ],
 
-    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121).
+    // Fotografo duomenys, kuriuos svečiai mato galerijos pabaigoje (D-121) ir fotografo puslapyje.
     'profile' => [
         'title' => 'Profilis',
-        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje. Visi laukeliai neprivalomi.',
+        // Juodraštis (Q-055): „lead“, „display_name_hint“, „page“.
+        'lead' => 'Šiuos duomenis svečiai mato kiekvienos tavo galerijos pabaigoje ir tavo fotografo puslapyje. Visi laukeliai neprivalomi.', // RU: Эти данные гости видят в конце каждой твоей галереи и на твоей странице фотографа. Все поля необязательны.
+        'page' => 'Tavo puslapis:', // RU: Твоя страница:
         'display_name' => 'Vardas arba studijos pavadinimas',
-        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis.',
+        'display_name_hint' => 'Jei tuščia, rodoma tavo galerijos adreso dalis, o fotografo puslapio nėra.', // RU: Если пусто, показывается часть адреса галереи, а страницы фотографа нет.
         'website' => 'Svetainė',
         'website_hint' => 'Pavyzdžiui, https://tavosvetaine.lt',
         'instagram' => 'Instagram',
@@ -456,6 +462,7 @@ return [
 
     'upload' => [
         'title' => 'Naujas albumas',
+        'album_link' => 'Albumo nuotraukos ir nustatymai', // RU: Фото и настройки альбома
         'drop' => 'Nutempk čia aplanką su nuotraukomis',
         'drop_more' => 'Nori pridėti ar pakeisti nuotraukų? Nutempk aplanką dar kartą – bus įkelti tik nauji ir pakeisti failai.',
         'hint' => 'Tinka JPG, HEIC, PNG, TIFF ir GIF failai iki :mb MB.',
@@ -654,8 +661,8 @@ return [
             'count_only' => ':count nuotr.', // RU: :count фото
             'summary' => ':count nuotr. · :size', // RU: :count фото · :size
             'batches' => ':count dal.: :ranges', // RU: :count пач.: :ranges
-            'original_note' => ':size · :label', // RU: :size · :label
-            'web_note' => ':size · :px px', // RU: :size · :px px
+            'original_note' => ':label · :size', // RU: :label · :size
+            'web_note' => ':px px · :size', // RU: :px px · :size
             'prepare' => 'Paruošti :range', // RU: Подготовить :range
             'save' => 'Išsaugoti :range', // RU: Сохранить :range
             'retry' => 'Pakartoti :range', // RU: Повторить :range
