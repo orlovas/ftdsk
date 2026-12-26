@@ -9,6 +9,7 @@ use App\Http\Controllers\AlbumDetailsController;
 use App\Http\Controllers\AlbumGuestsController;
 use App\Http\Controllers\AlbumOrderController;
 use App\Http\Controllers\AlbumPhotosController;
+use App\Http\Controllers\AlbumPhotoSectionController;
 use App\Http\Controllers\AlbumPinController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BillingSubscriptionController;
@@ -139,6 +140,9 @@ Route::middleware([AuthenticateDevice::class, SetAccountLocale::class])->prefix(
         Route::post('/details', [AlbumDetailsController::class, 'update'])->name('app.albums.details.update');
         Route::get('/photos', [AlbumPhotosController::class, 'index'])->name('app.albums.photos');
         Route::post('/photos/delete', [AlbumPhotosController::class, 'destroy'])->name('app.albums.photos.delete');
+        // Pažymėtų perkėlimas į kitą skyrių ir jo „Atkurti“ (tik JSON).
+        Route::post('/photos/section', [AlbumPhotoSectionController::class, 'update'])->name('app.albums.photos.section');
+        Route::post('/photos/section/undo', [AlbumPhotoSectionController::class, 'undo'])->name('app.albums.photos.section.undo');
         // Šiukšlinė (F3): ištrintos šios galerijos nuotraukos ir pačios galerijos perkėlimas.
         Route::get('/trash', [TrashController::class, 'photos'])->name('app.albums.trash');
         Route::post('/trash', [TrashController::class, 'restorePhotos'])->name('app.albums.trash.restore');

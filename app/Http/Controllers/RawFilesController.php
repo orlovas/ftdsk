@@ -52,10 +52,7 @@ class RawFilesController extends Controller
             ],
             // Įkelti gali tik ftdsk+ ir tik į neužblokuotą galeriją.
             'upload' => $limit === 0 || $album->blocked_at !== null ? null : $this->uploadConfig($album),
-            'usage' => $limit === 0 ? null : __('ftdsk.raw.usage', [
-                'used' => Number::fileSize($quota->rawUsedBytes($album->account), precision: 1),
-                'limit' => Number::fileSize($limit, precision: 1),
-            ]),
+            'usage' => $limit === 0 ? null : $this->usage($quota->rawUsedBytes($album->account), $limit),
             'files' => $album->rawFiles()->whereNull('deleted_at')->orderBy('original_name')->get()
                 ->map(fn (RawFile $raw) => $this->row($raw) + [
                     'ready' => $raw->uploaded_at !== null,
@@ -133,6 +130,18 @@ class RawFilesController extends Controller
         return $album->rawFiles()->whereNull('uploaded_at')->whereNull('purged_at')
             ->where('deleted_at', '>', Photo::trashTermEnd())
             ->orderBy('original_name')->pluck('original_name')->unique()->diff($live)->values();
+    }
+
+    /**
+     * @return array{text: string, percent: int}
+     */
+    private function usage(int $used, int $limit): array
+    {
+        return [
+            'text' => __('ftdsk.raw.usage', ['used' => Number::fileSize($used, precision: 1), 'limit' => Number::fileSize($limit, precision: 1)]),
+            // Kad ir kiek mažai užimta, juosta neatrodo tuščia.
+            'percent' => $used === 0 ? 0 : max(1, min(100, intdiv(100 * $used, $limit))),
+        ];
     }
 
     private function guestUrl(Album $album, GalleryAccess $guests): ?string

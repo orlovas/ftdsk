@@ -365,7 +365,7 @@ class GalleryController extends Controller
         } elseif ($scope === 'section' && is_string($section) && $section !== '') {
             $photos = $album->visiblePhotos()->with($withPreviews)->get()
                 // Aplanko vardas gali baigtis tarpu, o užklausos parametrus TrimStrings jau apkarpė.
-                ->filter(fn (Photo $photo): bool => Str::trim(Sections::of($photo->original_name)) === Str::trim($section));
+                ->filter(fn (Photo $photo): bool => Str::trim($photo->sectionName()) === Str::trim($section));
         } else {
             return $this->noindex(ApiError::json('invalid_request', 422, headers: $headers));
         }
@@ -373,7 +373,7 @@ class GalleryController extends Controller
         $sorted = Sections::sort(
             PhotoOrder::sort($photos, $album->sort_mode)->map(fn (Photo $photo): array => [
                 'photo' => $photo,
-                'section' => Sections::of($photo->original_name),
+                'section' => $photo->sectionName(),
             ]),
             $album->section_order ?? [],
         );
@@ -715,7 +715,7 @@ class GalleryController extends Controller
             'height' => (int) $photo->height,
             'color' => $photo->avg_color,
             'style' => $photo->tileStyle(),
-            'section' => Sections::of($photo->original_name),
+            'section' => $photo->sectionName(),
             'seq' => (int) $photo->uploaded_seq,
         ];
     }

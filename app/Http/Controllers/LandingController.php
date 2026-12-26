@@ -91,6 +91,23 @@ final class LandingController extends Controller
         ['name' => 'cliff', 'ratio' => '1.5', 'favorite' => false],
     ];
 
+    /** Pavyzdinio albumo fotosesijos data: galerijos juostoje ir albumo ekrane. */
+    private const SAMPLE_SHOT_ON = '2026-06-14';
+
+    /**
+     * Albumo ekrano skyriai (vertimų raktas => kiek nuotraukų ir kelios pirmosios: failas, numeris, svečių širdelės).
+     * Skaičių suma – visas pavyzdinis albumas.
+     */
+    private const ALBUM_SECTIONS = [
+        'ceremony' => ['count' => 148, 'photos' => [['g-hands', 101, 0], ['g-walk', 108, 1], ['g-dip', 112, 2], ['g-champ', 119, 1], ['cliff', 127, 0], ['photog', 133, 0]]],
+        'party' => ['count' => 164, 'photos' => [['cover', 241, 2], ['g-table', 246, 1], ['g-lift', 252, 1], ['g-shoe', 260, 0], ['g-confetti', 268, 0]]],
+    ];
+
+    private const ALBUM_GUESTS = [
+        ['email' => 'ruta@example.com', 'count' => 24, 'submitted' => '2026-06-20 19:05'],
+        ['email' => 'mama@example.com', 'count' => 9, 'submitted' => null],
+    ];
+
     public function show(Request $request, string $locale): View
     {
         if (! config('ftdsk.landing.enabled')) {
@@ -152,6 +169,12 @@ final class LandingController extends Controller
             ],
             'coverImage' => $cover,
             'samplePhotos' => $samplePhotos,
+            'sampleShotOn' => self::SAMPLE_SHOT_ON,
+            'sampleTotal' => array_sum(array_column(self::ALBUM_SECTIONS, 'count')),
+            'albumSections' => $this->albumSections(),
+            'albumGuests' => self::ALBUM_GUESTS,
+            'albumRow' => (int) config('ftdsk.album_screen.row'),
+            'albumRowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'darkPhoto' => $darkPhoto,
             'phoneCover' => $this->image('family', 640, '300px'),
             'phoneThumbs' => $phoneThumbs,
@@ -166,7 +189,8 @@ final class LandingController extends Controller
             'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
             'signupUrl' => $signupUrl,
-            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')) ?? '#pavyzdys',
+            // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
+            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
             'plusUrl' => $this->plusUrl($request, $query),
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
@@ -176,6 +200,31 @@ final class LandingController extends Controller
             'contactPhoneHref' => $phoneDigits !== '' ? 'tel:'.$phoneDigits : null,
             'reportUrl' => Route::has('report') ? route('report') : null,
         ]);
+    }
+
+    /**
+     * @return array<string, array{count: int, tiles: list<array{image: array{src: string, srcset: string, sizes: string, width: int, height: int}, ratio: float, file: string, hearts: int, cover: bool}>}>
+     */
+    private function albumSections(): array
+    {
+        $sections = [];
+
+        foreach (self::ALBUM_SECTIONS as $key => $section) {
+            $tiles = [];
+            foreach ($section['photos'] as [$name, $number, $hearts]) {
+                $image = $this->image($name, $name === 'cover' ? 640 : 400, '(max-width: 860px) 46vw, 240px');
+                $tiles[] = [
+                    'image' => $image,
+                    'ratio' => round($image['width'] / $image['height'], 3),
+                    'file' => sprintf('RM_%04d.jpg', $number),
+                    'hearts' => $hearts,
+                    'cover' => $name === 'cover',
+                ];
+            }
+            $sections[$key] = ['count' => $section['count'], 'tiles' => $tiles];
+        }
+
+        return $sections;
     }
 
     /**

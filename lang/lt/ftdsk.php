@@ -234,6 +234,10 @@ return [
             'empty' => 'Čia atsiras paruoštos nuotraukos.', // RU: Здесь появятся готовые фото.
         ],
         // Albumo ekranas. Juodraštis (Q-055).
+        'nav' => [
+            'access' => 'Prieiga ir PIN', // RU: Доступ и PIN
+            'trash' => 'Ištrintos nuotraukos', // RU: Удалённые фото
+        ],
         'screen' => [
             'back' => '← Albumai', // RU: ← Альбомы
             'open_guest' => 'Atidaryti kaip svečias', // RU: Открыть как гость
@@ -261,6 +265,13 @@ return [
             'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
             'order' => 'Tvarka', // RU: Порядок
+            'to_section' => 'Į skyrių…', // RU: В раздел…
+            'to_section_title' => 'Perkelti į skyrių', // RU: Переместить в раздел
+            'new_section' => 'Naujas skyrius', // RU: Новый раздел
+            'move' => 'Perkelti', // RU: Переместить
+            'section_invalid' => 'Skyriaus pavadinimas – ne ilgesnis nei :max ženklų, be „/“ ir „\\“.', // RU: Название раздела не длиннее :max символов, без «/» и «\».
+            'moved' => 'Perkelta nuotraukų: :count', // RU: Перемещено фото: :count
+            'already_there' => 'Šios nuotraukos jau tame skyriuje.', // RU: Эти фото уже в этом разделе.
             'cover_changed' => 'Viršelis pakeistas.', // RU: Обложка изменена.
             'viewer' => 'Nuotraukos peržiūra', // RU: Просмотр фото
             'send' => 'Nusiųsti klientui', // RU: Отправить клиенту
@@ -272,13 +283,17 @@ return [
         'trash' => [
             'title' => 'Šiukšlinė', // RU: Корзина
             'empty' => 'Šiukšlinė tuščia.', // RU: Корзина пуста.
+            'lead' => 'Atkurti galima dienų: :days. Po to ištrinama visam laikui.', // RU: Дней на восстановление: :days. Потом стирается навсегда.
+            'albums' => 'Galerijos', // RU: Галереи
+            'open' => 'Peržiūrėti', // RU: Посмотреть
             'until' => 'Atkurti galima iki :date', // RU: Можно восстановить до :date
+            'until_short' => 'iki :date', // RU: до :date
             'restore' => 'Atkurti', // RU: Восстановить
             'restore_selected' => 'Atkurti pažymėtas', // RU: Восстановить отмеченные
             'photos_restored' => 'Atkurta nuotraukų: :count', // RU: Восстановлено фото: :count
             'none_selected' => 'Nepažymėta nė viena nuotrauka.', // RU: Не отмечено ни одно фото.
             'no_space' => 'Netelpa į vietos limitą. Atlaisvink vietos ir bandyk dar kartą.', // RU: Не помещается в лимит. Освободи место и попробуй снова.
-            'in_album' => ':title – ištrintų nuotraukų: :count', // RU: :title – удалённых фото: :count
+            'in_album' => 'Ištrintų nuotraukų: :count', // RU: Удалённых фото: :count
             'delete_album' => 'Ištrinti galeriją', // RU: Удалить галерею
             'delete_lead' => 'Galerija iškart nebebus matoma. Dienų, per kurias ją galima atkurti: :days. Po to ji ištrinama visam laikui.', // RU: Галерея сразу перестанет быть видна. Дней на восстановление: :days. Потом она стирается навсегда.
             'confirm' => 'Suprantu: klientai nebematys šios galerijos.', // RU: Понимаю: клиенты перестанут видеть эту галерею.
@@ -319,8 +334,10 @@ return [
             'sections' => 'Skyrių tvarka', // RU: Порядок разделов
             'up' => 'Aukštyn', // RU: Вверх
             'down' => 'Žemyn', // RU: Вниз
+            'save' => 'Išsaugoti', // RU: Сохранить
+            'here' => 'Rikiuoti čia', // RU: Упорядочить здесь
             'photos' => 'Rankinė nuotraukų tvarka', // RU: Ручной порядок фото
-            'photos_lead' => 'Pažymėk nuotraukas ir perkelk jas į skyriaus pradžią arba pabaigą.', // RU: Отметь фото и перенеси в начало или конец раздела.
+            'photos_lead' => 'Pažymėtos nuotraukos keliamos į savo skyriaus pradžią arba pabaigą. Tą patį gali padaryti ir albumo ekrane.', // RU: Отмеченные фото переносятся в начало или конец своего раздела. То же можно сделать и на экране альбома.
             'to_start' => 'Į pradžią', // RU: В начало
             'to_end' => 'Į pabaigą', // RU: В конец
             'pick' => 'Pažymėk bent vieną nuotrauką.', // RU: Отметь хотя бы одно фото
@@ -670,8 +687,8 @@ return [
             'count_only' => ':count nuotr.', // RU: :count фото
             'summary' => ':count nuotr. · :size', // RU: :count фото · :size
             'batches' => ':count dal.: :ranges', // RU: :count пач.: :ranges
-            'original_note' => ':size · :label', // RU: :size · :label
-            'web_note' => ':size · :px px', // RU: :size · :px px
+            'original_note' => ':label · :size', // RU: :label · :size
+            'web_note' => ':px px · :size', // RU: :px px · :size
             'prepare' => 'Paruošti :range', // RU: Подготовить :range
             'save' => 'Išsaugoti :range', // RU: Сохранить :range
             'retry' => 'Pakartoti :range', // RU: Повторить :range
@@ -715,7 +732,8 @@ return [
         'idle_note' => 'Įrenginys, kuriuo nesinaudojama :days d., atjungiamas automatiškai.', // RU: Устройство, которым не пользуются :days дн., отключается автоматически.
         // Juodraštis (Q-055). Q-136: įrenginio atjungimas Lightroom tokenų neatšaukia; po tekstu – nuoroda „Lightroom“.
         'tokens_note' => 'Atjungus įrenginį, Lightroom tokenai neatšaukiami. Juos atšauk puslapyje', // RU: При отключении устройства токены Lightroom не отзываются. Отзови их на странице [Lightroom].
-        'current' => 'šis įrenginys',
+        'current' => 'Šis įrenginys', // RU: Это устройство
+        'others' => 'Kiti įrenginiai', // RU: Другие устройства
         'unknown' => 'Nežinomas įrenginys',
         'last_seen' => 'Paskutinį kartą matytas :when',
         'revoke' => 'Atšaukti',
@@ -749,6 +767,7 @@ return [
     // RAW (D-352). Juodraštis (Q-055).
     'raw' => [
         'guests' => [
+            'title' => 'Svečiams', // RU: Гостям
             'label' => 'Leisti galerijos svečiams atsisiųsti RAW',
             'hint' => 'Veikia tik galerijose su nuolatiniu slaptažodžiu.',
             'save' => 'Išsaugoti',
@@ -788,8 +807,8 @@ return [
             ],
         ],
         'link' => 'RAW failai',
+        'files' => 'Įkelti failai', // RU: Загруженные файлы
         'title' => 'RAW failai',
-        'lead' => 'Originalūs kameros failai.',
         'usage' => 'Užimta :used iš :limit',
         'erase_after' => 'ftdsk+ baigėsi. :date ištrinsime šiuos RAW failus – atsisiųsk juos iki tol.',
         'empty' => 'RAW failų šioje galerijoje nėra.',
@@ -800,7 +819,7 @@ return [
         'delete_selected' => 'Ištrinti pažymėtus',
         'deleted' => 'Į šiukšlinę perkelta failų: :count. Atkurti galima dienų: :days.',
         'restored' => 'Atkurta failų: :count',
-        'in_album' => ':title – ištrintų RAW failų: :count',
+        'in_album' => 'Ištrintų RAW failų: :count', // RU: Удалённых RAW: :count
         'no_space' => 'Netelpa į RAW failų vietos limitą: ji skaičiuojama atskirai nuo nuotraukų. Atlaisvink RAW vietos ir bandyk dar kartą.',
         'plus_only' => 'RAW failai įeina tik į ftdsk+.',
         'quota' => 'RAW failai netelpa į limitą (:limit). Užimta :used, bandoma įkelti :requested.',

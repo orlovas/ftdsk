@@ -83,11 +83,13 @@ class TrashController extends Controller
                 ->orderByDesc('deleted_at')->orderBy('id')->get()
                 ->map(fn (Photo $photo) => [
                     'id' => $photo->id,
-                    'name' => $photo->original_name,
+                    'name' => $photo->placedName(),
                     // Ištrinta dar apdorojama nuotrauka peržiūros neturi.
                     'thumb' => $photo->previews->firstWhere('variant', 'thumb') === null
                         ? null : $previews->url($photo->variantKey('thumb')),
                     'until' => DisplayTime::trashUntil($photo->deleted_at),
+                    // Be proporcijos plytelė susispaustų iki juostelės. Dar neapdorotos matmenys nežinomi.
+                    'style' => (int) $photo->height > 0 ? $photo->tileStyle() : '--ratio: 1',
                 ]),
         ]);
     }

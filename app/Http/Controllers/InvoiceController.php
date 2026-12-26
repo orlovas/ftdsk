@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\CurrentDevice;
 use App\Models\Invoice;
 use App\Storage\OriginalStore;
-use App\Support\Euro;
+use App\Support\InvoiceRow;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,15 +22,7 @@ final class InvoiceController extends Controller
 
         return view('app.invoices', ['invoices' => CurrentDevice::of($request)->account->invoices()
             ->orderByDesc('issued_at')->orderByDesc('id')->get()
-            ->map(fn (Invoice $invoice): array => [
-                'number' => $invoice->full_number,
-                'about' => __('invoice.list.about', [
-                    'title' => __('invoice.title.'.$invoice->kind->value),
-                    'date' => $invoice->issuedOn(),
-                    'amount' => Euro::exact($invoice->signedCents(), $locale),
-                ]),
-                'url' => $invoice->pdf_path === null ? null : route('app.billing.invoice', ['invoice' => $invoice->id]),
-            ])->all()]);
+            ->map(fn (Invoice $invoice): array => InvoiceRow::of($invoice, $locale))->all()]);
     }
 
     public function show(Request $request, string $invoice, OriginalStore $originals): RedirectResponse

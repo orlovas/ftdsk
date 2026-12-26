@@ -1,0 +1,345 @@
+/*
+ * Kabineto formų puslapiai (layouts/album-form). Antraštė ir kairė kolona – album.css; spalvos, šriftai ir matmenys – ftdsk.css.
+ */
+
+.page--form {
+    max-width: none;
+    padding: 0;
+    gap: 0;
+}
+
+.form__main {
+    padding: var(--space-4) var(--space-3) var(--space-5);
+}
+
+.form__section {
+    max-width: var(--form-content);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.form__main--wide .form__section {
+    max-width: var(--form-content-wide);
+}
+
+.form__section + .form__section {
+    margin-top: var(--space-5);
+}
+
+.form__section > *,
+.form__section > form > * {
+    margin: 0;
+}
+
+.form__heading {
+    padding-bottom: var(--space-2);
+    border-bottom: var(--line) solid var(--color-line);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+/* „← Į albumą“: telefone virš pavadinimo, kompiuteryje – eilutės gale. */
+.form__back {
+    justify-self: start;
+}
+
+.page--form .stack {
+    gap: var(--space-3);
+}
+
+.page--form .stack--tight {
+    gap: var(--space-1);
+}
+
+.form__date {
+    width: var(--form-date);
+}
+
+/* Paprastas žymimasis laukelis: tas pats dydis kaip režimų, tekstas nepusjuodis. */
+.form__choice {
+    font-weight: 400;
+}
+
+/* Eilutės kaip albumo ekrano nustatymuose: plona linija ir viršuje, žemesnės nei kitur. */
+.page--form .rows {
+    border-top-color: var(--color-line);
+}
+
+.form__heading ~ .rows,
+.form__heading ~ form .rows,
+.form__heading + .stack > .choices .rows {
+    margin-top: calc(-1 * var(--space-3));
+    border-top: 0;
+}
+
+.page--form .rows__item {
+    min-height: calc(var(--touch-min) + 2 * var(--space-2));
+    padding: var(--space-2) 0;
+    gap: 0 var(--space-4);
+}
+
+/* Paaiškinimas – iškart po režimo pavadinimu, kurio eilutė lieka paspaudžiamo aukščio. */
+.page--form .choice__hint {
+    margin-top: calc(-1 * var(--space-2));
+}
+
+/* Į dvi eilutes lūžęs pavadinimas neužlipa ant paaiškinimo. */
+.page--form .choice__label {
+    padding-block: var(--space-2);
+}
+
+.form__actions {
+    gap: 0 var(--space-4);
+}
+
+/* Svečias: adresas kairėje, kiek pažymėjo – dešinėje, po jais veiksmai. */
+.form__guest {
+    align-items: flex-start;
+}
+
+.form__guest-email {
+    flex: 1 1 var(--form-guest);
+}
+
+.form__guest-more {
+    flex-basis: 100%;
+    align-items: flex-start;
+}
+
+.form__guest-more p {
+    margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.form__guest-more details[open] {
+    flex-basis: 100%;
+}
+
+/* Pavadinimas kairėje, veiksmas dešinėje: ilgas vardas laužomas, veiksmas lieka toje pačioje eilutėje. */
+.form__fact {
+    flex: 1;
+}
+
+.page--form .link:disabled {
+    opacity: var(--album-disabled-opacity);
+    cursor: default;
+}
+
+.page--form .link--button,
+.page--form .rows__item > .link {
+    justify-content: center;
+    min-width: var(--touch-min);
+}
+
+/* Paskyros puslapiai: grupės pavadinimas kairėje (kaip kolona albumo puslapiuose), turinys – toje pačioje vertikalėje. */
+.form__head {
+    border-bottom: var(--line) solid var(--color-text);
+}
+
+.form__lead {
+    max-width: var(--form-lead);
+}
+
+.form__notes {
+    padding: 0 var(--space-3);
+}
+
+.form__notes > * {
+    margin: var(--space-4) 0 0;
+}
+
+.form__notes:last-child {
+    padding-bottom: var(--space-5);
+}
+
+.form__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-3);
+}
+
+.form__group + .form__group,
+.form__groups + .form__group {
+    border-top: var(--line) solid var(--color-line);
+}
+
+.form__label {
+    margin: 0;
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.form__content {
+    min-width: 0;
+    max-width: var(--form-content);
+    margin: 0;
+}
+
+.form__content > p {
+    margin: 0;
+}
+
+.form__content > p + .rows {
+    margin-top: var(--space-2);
+}
+
+/* Pastaba po grupėmis: toje pačioje vertikalėje kaip turinys. */
+.form__after {
+    padding: 0 var(--space-3) var(--space-3);
+}
+
+.page--form .rows.form__content,
+.form__content > .rows,
+.form__content > .choices:first-child .rows {
+    margin: 0;
+    border-top: 0;
+}
+
+.rows.form__content > :first-child,
+.form__content > .rows > :first-child {
+    padding-top: 0;
+}
+
+.rows.form__content > :last-child,
+.form__content > .rows > :last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+/* Tarifas: jo pavadinimas telefone užima visą eilutę, kad ilga nuoroda šalia jo nesulaužytų. */
+.form__plan {
+    flex-basis: 100%;
+}
+
+.form__row-note {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.form__resume {
+    margin-top: var(--space-3);
+}
+
+/* Išskleidžiama nuoroda po „Atšaukti“: atskirai ir pirštui pakankamo aukščio. */
+.form__content summary {
+    min-height: var(--touch-min);
+    line-height: var(--touch-min);
+    cursor: pointer;
+}
+
+.form__content > .choices {
+    margin: 0;
+}
+
+.form__content > .choices:first-child .rows > :last-child {
+    border-bottom: 0;
+}
+
+/* RAW: ilgas kelias laužomas, dydis ir būsena lieka dešinėje arba po juo. */
+.form__raw {
+    flex: 1 1 var(--form-guest);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.form__raw > span {
+    min-width: 0;
+}
+
+.form__address {
+    overflow-wrap: anywhere;
+}
+
+.form__raw-download > * {
+    margin: 0;
+}
+
+.form__raw-download .split:not(:empty) {
+    margin-top: var(--space-2);
+}
+
+.page--form .drop .button {
+    cursor: pointer;
+}
+
+.page--form .drop .button:focus-within {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--space-1);
+}
+
+/* Šiukšlinės plytelės: po kadru vardas ir terminas. Plotis – kadro, todėl ilgas vardas plytelės nepraplečia. */
+.form__tiles {
+    --grid-row: var(--form-tile);
+    align-items: flex-start;
+    row-gap: var(--space-3);
+}
+
+/* Siauriausias kadras – kad po juo tilptų terminas. */
+.form__tiles .grid__item {
+    min-width: var(--form-tile-min);
+}
+
+/* Kaip vardas albumo ekrane (album.css), tik terminas su valanda matomas visas. */
+.form__until {
+    white-space: normal;
+}
+
+.form__tiles-name {
+    padding: var(--space-3) 0 var(--space-1);
+}
+
+@media (min-width: 744px) {
+    .form__plan {
+        flex-basis: 0;
+    }
+
+    .form__guest-state {
+        text-align: right;
+    }
+}
+
+@media (min-width: 1000px) {
+    .form__back {
+        order: 1;
+        flex: none;
+    }
+
+    .form__notes {
+        padding-inline: calc(var(--album-nav) + var(--space-4)) var(--space-4);
+    }
+
+    .form__after {
+        max-width: calc(var(--album-nav) + var(--space-4) + var(--form-content));
+        padding-inline: calc(var(--album-nav) + var(--space-4)) 0;
+    }
+
+    .form__group {
+        flex-direction: row;
+        gap: var(--space-4);
+        margin: 0 var(--space-4);
+        padding-inline: 0;
+    }
+
+    .form__label {
+        flex: none;
+        width: calc(var(--album-nav) - var(--space-4));
+        padding-top: var(--space-2);
+    }
+
+    .form__content {
+        flex: 1;
+    }
+
+    /* Tekstas pirmoje eilutėje – vienoje linijoje su grupės pavadinimu. */
+    .form__content > p:first-child {
+        padding-top: var(--space-2);
+    }
+
+    .form__main {
+        flex: 1;
+        min-width: 0;
+        padding-inline: var(--space-4);
+    }
+}

@@ -33,6 +33,8 @@ return [
     ],
     'list' => [
         'title' => 'Sąskaitos', // RU: Счета
+        'all' => 'Visos sąskaitos', // RU: Все счета
+        'back' => '← Į tarifą', // RU: ← К тарифу
         'about' => ':title, :date, :amount', // RU: вид документа, дата, сумма
         'empty' => 'Sąskaitų dar nėra.', // RU: Счетов пока нет.
         'preparing' => 'Ruošiama', // RU: Готовится

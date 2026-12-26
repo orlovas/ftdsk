@@ -1,6 +1,6 @@
 {{-- Visų RAW atsisiuntimas į aplanką (public/js/raw-download.js). $download – App\Support\RawDownloadScreen. --}}
 <p class="muted" id="raw-download-unsupported" hidden>{{ __('ftdsk.gallery.raw.unsupported') }}</p>
-<button class="button" type="button" id="raw-download-start" hidden>{{ __('ftdsk.gallery.raw.start') }}</button>
+<button @class(['button', 'button--outline' => $outline ?? false]) type="button" id="raw-download-start" hidden>{{ __('ftdsk.gallery.raw.start') }}</button>
 <div class="split">
     <p id="raw-download-status" role="status"></p>
     <p class="muted"><span id="raw-download-count"></span> <span id="raw-download-bytes"></span></p>

@@ -76,6 +76,7 @@
     --album-nav: 232px;
     --album-title: 28px;
     --album-section-row: 36px;
+    --album-move: 24rem;
     --album-guest-row: 52px;
     --album-settings: 288px;
     --album-settings-collapsed: 48px;
@@ -85,6 +86,14 @@
     --album-viewer-bar: 56px;
     --album-disabled-opacity: 0.45;
     --album-sheet-height: 85%;
+    /* Kabineto formos (forms.css): turinio plotis. */
+    --form-content: 640px;
+    --form-content-wide: 960px;
+    --form-date: 200px;
+    --form-guest: 240px;
+    --form-lead: 560px;
+    --form-tile: clamp(96px, 28vw, 132px);
+    --form-tile-min: 6.75rem;
     --cover-thumb-width: 96px;
     --cover-thumb-height: 64px;
     --album-names-height: 30vh;
@@ -145,8 +154,10 @@
     --landing-gap-sm: 14px;
     --landing-gap-xs: 6px;
     --landing-btn-md-pad: 18px;
-    --landing-jr-row: 200px;
-    --landing-jr-row-m: 130px;
+    --landing-grid-row: min(196px, calc((100vw - 2 * var(--landing-pad)) / 6.6));
+    --landing-grid-row-m: calc((100vw - 2 * var(--landing-pad-m)) / 3.2);
+    --landing-album-h: 654px;
+    --landing-album-h-m: 700px;
     --landing-dark-pad-y: 104px;
     --landing-dark-photo-max: 720px;
     --landing-phone-w: 300px;
@@ -154,7 +165,8 @@
     /* Tamsioje temoje juodas rėmas susilietų su puslapiu. */
     --landing-phone-frame: #000000;
     --landing-phone-radius: 44px;
-    --landing-phone-cover-h: 380px;
+    --landing-phone-cover-h: 300px;
+    --landing-phone-btn: 40px;
     --landing-phone-overlay-top: 60px;
     --landing-phone-gap: 3px;
     --landing-pricing-top: 160px;
@@ -2446,29 +2458,44 @@ html:not(.has-picks) .picks .favorites__bar { margin: 0; padding-block: var(--sp
 
 @media (max-width: 743.98px) {
     .picks__submit { padding: 0 var(--space-3); }
+}
 
-    /* Kai rodomas „Atsisiųsti“, siaurame telefone (ir 320 px be N) juosta perkelia mygtukus į antrą eilę. */
+/* Su „Atsisiųsti“ juosta lieka vienos eilutės aukščio. Telefone: kairėje skaičius ir filtras, dešinėje veiksmai. */
+@media (max-width: 743.98px) {
     .picks__row--download {
-        flex-wrap: wrap;
-        padding: var(--space-2) 0;
-        row-gap: var(--space-2);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas: 'counter download submit' 'filter download submit';
+        align-content: center;
+        column-gap: var(--space-2);
     }
 
-    .picks__row--download::after {
-        content: '';
-        order: 2;
-        width: 100%;
-        height: 0;
-    }
+    .picks__row--download .favorites__counter { grid-area: counter; line-height: 1.2; }
 
-    .picks__row--download .favorites__counter { order: 1; }
-    .picks__row--download #favorites-filter { order: 2; }
-    .picks__row--download #favorites-download,
-    .picks__row--download #favorites-submit { order: 3; }
+    /* Zona lieka 44 px, bet užeina ant skaičiaus (jis neliečiamas), kad abi eilutės tilptų į juostos aukštį. */
+    .picks__row--download #favorites-filter { grid-area: filter; justify-self: start; text-align: left; margin-top: calc(-1 * var(--space-2)); font-size: var(--text-small); }
+    .picks__row--download #favorites-download { grid-area: download; }
+    .picks__row--download #favorites-submit { grid-area: submit; }
+    .picks__row--download:has(#favorites-submit[hidden]) #favorites-download { grid-column: 2 / -1; justify-self: end; }
+}
+
+/* Kol yra „Pateikti“, atsisiuntimas – antraeilis: nuoroda, ne antras toks pat mygtukas. */
+.picks__row--download:has(#favorites-submit:not([hidden])) #favorites-download {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* Kompiuteryje filtras lieka juostos viduryje, kaip ir be „Atsisiųsti“; veiksmai greta vienas kito dešinėje. */
+@media (min-width: 744px) {
+    .picks__row--download #favorites-filter { position: absolute; left: 50%; transform: translateX(-50%); }
     .picks__row--download #favorites-download { margin-left: auto; }
 }
 
-.selection__sizes { width: 100%; }
+.selection__sizes { width: 100%; grid-template-columns: minmax(0, 1fr); gap: 0; }
 
 .selection__size {
     border: 0;
@@ -2495,7 +2522,11 @@ html:not(.has-picks) .picks .favorites__bar { margin: 0; padding-block: var(--sp
 
 .selection__progress > * { margin: 0; }
 
-.selection__actions { flex-wrap: wrap; }
+.selection__actions { flex-wrap: wrap; column-gap: var(--space-4); }
+.selection__actions .link { min-width: var(--touch-min); }
+
+/* Ruošiant yra eiga ir „Atšaukti“: pilko neveikiančio mygtuko nereikia. */
+.selection__progress:not([hidden]) ~ .selection__actions #selection-primary:disabled { display: none; }
 
 @media (min-width: 744px) {
     .has-picks .picks,

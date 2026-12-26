@@ -23,7 +23,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class AlbumScreen
 {
-    public function __construct(private readonly GalleryShare $shares, private readonly PreviewStore $previews) {}
+    public function __construct(
+        private readonly GalleryShare $shares,
+        private readonly PreviewStore $previews,
+        private readonly AlbumSections $sections,
+    ) {}
 
     /**
      * @param  string|null  $requested  skyrius iš adreso: null – visos nuotraukos, '' – be aplanko; nėra tokio – 404
@@ -59,7 +63,7 @@ final class AlbumScreen
             'undoSeconds' => (int) config('ftdsk.album_screen.undo_seconds'),
             'rowMax' => (int) config('ftdsk.album_screen.row_max'),
             'noticeSeconds' => (int) config('ftdsk.album_screen.notice_seconds'),
-            'date' => ($album->shot_on ?? $album->created_at)?->format('Y-m-d'),
+            'date' => $this->date($album),
             'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
             'clientText' => $enters ? $share['message'] : null,
             'needsEmail' => $share['needs_email'],
@@ -81,6 +85,8 @@ final class AlbumScreen
                 'count' => $sections->get($name),
                 'current' => $name === $current,
             ])->all(),
+            // Kur galima perkelti pažymėtas; „Be skyriaus“ – tik kai yra iš ko išimti.
+            'targets' => $this->targets($album, $current),
             'current' => $current,
             'guest' => $guest,
             'picks' => $guest === null ? null : ($marked[$guest->id] ?? ['names' => '', 'count' => 0, 'deleted' => 0]),
@@ -101,20 +107,41 @@ final class AlbumScreen
     }
 
     /**
+     * Eilutė po pavadinimu nustatymų puslapiuose (layouts/album-form) – ta pati kaip ekrane.
+     *
+     * @return array{date: string|null, status: string}
+     */
+    public function head(Album $album): array
+    {
+        return ['date' => $this->date($album), 'status' => $this->status($album, $this->shares->of($album)['state'])];
+    }
+
+    /**
      * Ekrano skaičiai po veiksmo be perkrovimo (trynimas, atkūrimas): skaičiuoja serveris, naršyklė tik įrašo.
      *
      * @return array{total: int, sections: array<string, int>, guests: array<string, array{names: string, count: int, deleted: int}>, cover: array{id: string, name: string, thumb: string}|null}
      */
     public function numbers(Album $album): array
     {
-        $names = $album->visiblePhotos()->pluck('original_name');
+        $photos = $album->visiblePhotos()->get(['id', 'original_name', 'section']);
 
         return [
-            'total' => $names->count(),
-            'sections' => $names->countBy(fn (string $name) => Sections::of($name))->all(),
+            'total' => $photos->count(),
+            'sections' => $photos->countBy(fn (Photo $photo) => $photo->sectionName())->all(),
             'guests' => MarkedPhotos::byGuest($album),
             'cover' => $this->cover($album),
         ];
+    }
+
+    /**
+     * @param  string|null  $current  rodomas skyrius: į jį perkelti nėra ko
+     * @return list<string>
+     */
+    private function targets(Album $album, ?string $current): array
+    {
+        $names = $this->sections->names($album);
+
+        return $names === [] ? [] : array_values(array_filter([...$names, ''], fn (string $name) => $name !== $current));
     }
 
     /** @return array{id: string, name: string, thumb: string}|null */
@@ -124,6 +151,11 @@ final class AlbumScreen
 
         return $photo === null ? null
             : ['id' => $photo->id, 'name' => basename($photo->original_name), 'thumb' => $this->previews->url($photo->variantKey('thumb'))];
+    }
+
+    private function date(Album $album): ?string
+    {
+        return ($album->shot_on ?? $album->created_at)?->format('Y-m-d');
     }
 
     /** Galerijos būsena žodžiais, po jos – kiek nuotraukų dar ruošiama ir kiek neapdorota. */
@@ -159,7 +191,7 @@ final class AlbumScreen
         return Sections::sort($photos->map(fn (Photo $photo) => [
             'id' => $photo->id,
             'name' => basename($photo->original_name),
-            'section' => Sections::of($photo->original_name),
+            'section' => $photo->sectionName(),
             'thumb' => $this->previews->url($photo->variantKey('thumb')),
             'view' => $this->previews->url($photo->variantKey('view')),
             'width' => (int) $photo->width,
