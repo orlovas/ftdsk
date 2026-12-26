@@ -24,7 +24,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '1.1',
-                        'text' => 'The ftdsk service (ftd.sk) is provided by :company, company code :code, registered office :address, Lithuania, email hello@jodians.com (hereinafter – [[b]]we[[/b]]).',
+                        'text' => 'The ftdsk service (ftdsk.com and ftd.sk) is provided by :company, company code :code, registered office :address, Lithuania, email hello@jodians.com (hereinafter – [[b]]we[[/b]]).',
                     ],
                     [
                         'type' => 'item',
@@ -364,7 +364,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '10.6',
-                        'text' => 'Point of contact for users and authorities: hello@jodians.com, in Lithuanian and English. Security vulnerability reports: security@ftd.sk.',
+                        'text' => 'Point of contact for users and authorities: hello@jodians.com, in Lithuanian and English. Security vulnerability reports: hello@jodians.com.',
                     ],
                 ],
             ],

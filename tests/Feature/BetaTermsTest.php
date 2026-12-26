@@ -70,7 +70,7 @@ class BetaTermsTest extends TestCase
         $this->get('/salygos')
             ->assertOk()
             ->assertSee('<a class="legal__link" href="'.route('report').'">ftd.sk/pranesti</a>.', false)
-            ->assertSeeText('Paslaugą ftdsk (ftd.sk) teikia MB Jodian')
+            ->assertSeeText('Paslaugą ftdsk (ftdsk.com ir ftd.sk) teikia MB Jodian')
             ->assertDontSeeText('123456789')
             ->assertDontSee(':code')
             ->assertDontSee(':report')
