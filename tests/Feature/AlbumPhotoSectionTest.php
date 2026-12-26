@@ -171,6 +171,23 @@ class AlbumPhotoSectionTest extends TestCase
         $this->assertSame('Pobūvis', $this->a->refresh()->sectionName());
     }
 
+    public function test_the_screen_offers_every_section_but_the_open_one(): void
+    {
+        $offered = function (array $query): array {
+            $html = (string) $this->asDevice($this->ownerDevice)->get(route('app.albums.photos', ['album' => $this->album->id] + $query))->assertOk()->getContent();
+            preg_match_all('/data-album-section-to="([^"]*)"/', $html, $found);
+
+            return $found[1];
+        };
+
+        $this->assertSame(['Ceremonija', 'Pobūvis', ''], $offered([]));
+        $this->assertSame(['Pobūvis', ''], $offered(['section' => 'Ceremonija']));
+
+        // Be skyrių – tik naujo skyriaus laukas.
+        Photo::query()->update(['section' => '']);
+        $this->assertSame([], $offered([]));
+    }
+
     public function test_only_the_owner_moves_photos(): void
     {
         $stranger = $this->signIn();

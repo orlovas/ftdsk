@@ -62,7 +62,7 @@
                 <span>{{ __('ftdsk.albums.screen.all') }}</span> <span class="muted small" data-album-number="total">{{ $total }}</span>
             </a>
             @foreach ($sections as $section)
-                <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id, 'section' => $section['name']]) }}" @if ($section['current']) aria-current="page" @endif>
+                <a class="album__section" href="{{ route('app.albums.photos', ['album' => $album->id, 'section' => $section['name']]) }}" data-album-drop="{{ $section['name'] }}" @if ($section['current']) aria-current="page" @endif>
                     <span>{{ $section['name'] === '' ? __('ftdsk.albums.screen.no_section') : $section['name'] }}</span> <span class="muted small" data-album-number="section:{{ $section['name'] }}">{{ $section['count'] }}</span>
                 </a>
             @endforeach
@@ -91,6 +91,7 @@
                 <div class="album__picked">
                 <button class="link link--button" type="button" data-album-move="start">{{ __('ftdsk.albums.order.to_start') }}</button>
                 <button class="link link--button" type="button" data-album-move="end">{{ __('ftdsk.albums.order.to_end') }}</button>
+                <button class="link link--button album__to-section" type="button" data-album-section-open>{{ __('ftdsk.albums.screen.to_section') }}</button>
                 <button class="link link--button" type="button" data-album-cover-set>{{ __('ftdsk.cover.mark') }}</button>
                 <button class="link link--button" type="button" data-album-delete>{{ __('ftdsk.albums.screen.delete') }}</button>
                 </div>
@@ -145,6 +146,7 @@
                 @else
                     <form method="post" action="{{ route('app.albums.photos.delete', ['album' => $album->id]) }}" data-album-grid data-corner="{{ $corner }}" data-guest="{{ $guest?->id }}"
                         data-order-url="{{ route('app.albums.order.update', ['album' => $album->id]) }}" data-move-url="{{ route('app.albums.order.photos', ['album' => $album->id]) }}"
+                        data-section-url="{{ route('app.albums.photos.section', ['album' => $album->id]) }}" data-section-undo-url="{{ route('app.albums.photos.section.undo', ['album' => $album->id]) }}" data-moved="{{ __('ftdsk.albums.screen.moved') }}" data-already="{{ __('ftdsk.albums.screen.already_there') }}"
                         data-cover-url="{{ route('app.albums.cover.update', ['album' => $album->id]) }}" data-cover-changed="{{ __('ftdsk.albums.screen.cover_changed') }}"
                         data-restore-url="{{ route('app.albums.trash.restore', ['album' => $album->id]) }}" data-undo="{{ $undoSeconds }}" data-failed="{{ __('guests.failed') }}"
                         data-deleted="{{ __('ftdsk.albums.photos.deleted') }}" data-restore="{{ __('ftdsk.albums.trash.restore') }}" style="--album-row: {{ $row }}px; --album-row-phone: {{ $rowPhone }}px">
@@ -273,6 +275,29 @@
             <button class="link link--button" type="button" data-album-viewer-prev>{{ __('ftdsk.gallery.previous') }}</button>
             <button class="link link--button" type="button" data-album-viewer-next>{{ __('ftdsk.gallery.next') }}</button>
         </div>
+    </dialog>
+    @endif
+
+    @if ($groups !== [])
+    <dialog class="album__sheet album__move" data-album-section-dialog aria-labelledby="album-move">
+        <div class="album__settings-head">
+            <h2 class="album__settings-title" id="album-move">{{ __('ftdsk.albums.screen.to_section_title') }}</h2>
+            <button class="link link--button album__sheet-close" type="button" data-album-section-close>{{ __('ftdsk.gallery.slideshow.close') }}</button>
+        </div>
+        @if ($targets !== [])
+            <ul class="album__targets">
+                @foreach ($targets as $name)
+                    <li><button class="album__target" type="button" data-album-section-to="{{ $name }}">{{ $name === '' ? __('ftdsk.albums.screen.no_section') : $name }}</button></li>
+                @endforeach
+            </ul>
+        @endif
+        <form class="album__new" data-album-section-new>
+            <label class="muted small" for="album-new-section">{{ __('ftdsk.albums.screen.new_section') }}</label>
+            <div class="album__new-row">
+                <input class="field" id="album-new-section" type="text" maxlength="{{ \App\Services\AlbumSections::NAME_LENGTH }}" autocomplete="off" required>
+                <button class="button" type="submit">{{ __('ftdsk.albums.screen.move') }}</button>
+            </div>
+        </form>
     </dialog>
     @endif
 
