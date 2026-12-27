@@ -125,6 +125,7 @@ Duomenų valdytojas – :company, įmonės kodas :code, buveinė :address, Lietu
 | Duomenys | Tikslas | Teisinis pagrindas | Kiek saugome |
 |---|---|---|---|
 | El. paštas, adresas ftd.sk/vardas ir vardas.ftd.sk, profilis (vardas, svetainė, Instagram, rezervacijos nuoroda) | paskyra, prisijungimas el. paštu, galerijos pristatymas | sutarties vykdymas (BDAR 6 str. 1 d. b p.) | kol yra paskyra; po ištrynimo – iki 60 dienų atsarginėse kopijose |
+| Kas rekomendavo ftdsk (rekomendavusio fotografo adreso dalis) | rekomendacijų apskaita | teisėtas interesas (f p.) | kol yra paskyra |
 | Prijungti įrenginiai (naršyklės duomenys), prisijungimo ir paskutinio naudojimo laikas | saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų, registracijos ir pakvietimo būsenos nustatymas | teisėtas interesas (f p.) | naršyklės duomenis – kol įrenginys prijungtas; prisijungimo ir naudojimo laiką – kol yra paskyra |
 | Veiksmų žurnalas: svarbūs veiksmai paskyroje ir administravime su IP adresu ir naršyklės duomenimis | saugumas, ginčų ir pažeidimų tyrimas | teisėtas interesas (f p.) | kol yra paskyra |
 | Albumų ir failų pavadinimai, dydžiai | paslaugos veikimas ir pagalba | sutarties vykdymas | kol yra albumas |
