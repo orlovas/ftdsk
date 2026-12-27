@@ -40,6 +40,16 @@
     @if ($account->display_name !== null && $account->slug !== null)
         <p>{{ __('ftdsk.profile.page') }} <a class="link" href="{{ App\Support\GalleryLinks::page($account->slug) }}">{{ App\Support\GalleryLinks::written($account->slug) }}</a></p>
     @endif
+    @if ($referralUrl)
+        <section class="stack" aria-labelledby="referral-title">
+            <h2 id="referral-title">{{ __('ftdsk.referral.title') }}</h2>
+            <p class="muted" id="referral-lead">{{ __('ftdsk.referral.lead') }}</p>
+            <input class="field stack__field" id="referral-url" type="text" value="{{ $referralUrl }}" readonly aria-labelledby="referral-title" aria-describedby="referral-lead">
+            <button class="button button--outline" type="button" id="referral-copy" data-copied="{{ __('ftdsk.referral.copied') }}" data-manual="{{ __('ftdsk.referral.copy_manually') }}" hidden>{{ __('ftdsk.referral.copy') }}</button>
+            <p class="muted small" id="referral-copied" role="status"></p>
+        </section>
+        <script src="{{ asset('js/referral.js') }}?v={{ filemtime(public_path('js/referral.js')) }}" defer></script>
+    @endif
 
     @if ($hasInvoices)
         <p><a class="link" href="{{ route('app.billing.invoices') }}">{{ __('invoice.list.title') }}</a></p>

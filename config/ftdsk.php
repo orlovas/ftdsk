@@ -185,7 +185,7 @@ return [
             // Programos keliai: dabartiniai (routes/web.php, public/) ir būsimi.
             // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
             'en', 'lt',
-            'invite', 'login', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
+            'invite', 'login', 'r', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
             'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',

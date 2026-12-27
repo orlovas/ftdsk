@@ -7,6 +7,7 @@ use App\Http\DeviceCookie;
 use App\Support\Euro;
 use App\Support\Limits;
 use App\Support\Locales;
+use App\Support\Referral;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -120,7 +121,10 @@ final class LandingController extends Controller
         $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
         $savingsCents = 12 * $monthlyCents - $yearlyCents;
 
-        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register');
+        // Rekomendacijos kodas („ref“) lieka visose nuorodose į registraciją ir kitoje kalboje; kanoniniame adrese jo nėra.
+        $ref = Referral::code($request->query('ref'));
+        $query = $ref === null ? [] : ['ref' => $ref];
+        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register', $query);
         $contactEmail = $this->nonEmpty(config('ftdsk.landing.contact_email'));
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
         $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
@@ -153,7 +157,7 @@ final class LandingController extends Controller
             'locale' => $locale,
             'ogLocale' => Locales::og($locale),
             'canonicalUrl' => route(Locales::homeRoute($locale)),
-            'switchLocaleUrl' => route(Locales::homeRoute(Locales::other($locale))),
+            'switchLocaleUrl' => route(Locales::homeRoute(Locales::other($locale)), $query),
             'switchLocaleCode' => Locales::other($locale),
             'alternates' => array_map(fn (string $code): array => ['locale' => $code, 'url' => route(Locales::homeRoute($code))], Locales::all()),
             'defaultUrl' => route(Locales::homeRoute(Locales::default())),
@@ -187,7 +191,7 @@ final class LandingController extends Controller
             'signupUrl' => $signupUrl,
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
-            'plusUrl' => $this->plusUrl($request),
+            'plusUrl' => $this->plusUrl($request, $query),
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
             'contactName' => $this->nonEmpty(config('ftdsk.landing.contact_name')),
@@ -264,13 +268,15 @@ final class LandingController extends Controller
     /**
      * „Rinktis ftdsk+“ (Sergej, 2026-12-21): kol pirkimas išjungtas (FTDSK_BILLING_ENABLED, D-492) – mygtuko nėra;
      * prisijungusiam įrenginiui – pirkimo ekranas, kitiems – registracija.
+     *
+     * @param  array<string, string>  $query
      */
-    private function plusUrl(Request $request): ?string
+    private function plusUrl(Request $request, array $query): ?string
     {
         if (! config('ftdsk.billing.enabled')) {
             return null;
         }
 
-        return DeviceCookie::device($request) !== null ? route('app.billing') : route('register');
+        return DeviceCookie::device($request) !== null ? route('app.billing') : route('register', $query);
     }
 }

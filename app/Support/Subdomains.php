@@ -63,10 +63,21 @@ final class Subdomains
     /** Subdomeno adresas: schema ir prievadas – iš APP_URL, vardas ir šaknis – kaip routes/web.php. */
     public static function url(string $label, string $path = ''): string
     {
+        return self::address($label.'.'.self::root(), $path);
+    }
+
+    /** Adresas pačioje šaknyje (ftd.sk/r/…), kai domenas vienas – jame. */
+    public static function rootUrl(string $path): string
+    {
+        return self::address(self::root(), $path);
+    }
+
+    private static function address(string $host, string $path): string
+    {
         $app = parse_url((string) config('app.url'));
         $port = isset($app['port']) ? ':'.$app['port'] : '';
 
-        return ($app['scheme'] ?? 'https').'://'.$label.'.'.self::root().$port.'/'.ltrim($path, '/');
+        return ($app['scheme'] ?? 'https').'://'.$host.$port.'/'.ltrim($path, '/');
     }
 
     /** Ar šį vardą galima rodyti subdomene: ta pati taisyklė kaip naujam adresui (SlugPolicy). */

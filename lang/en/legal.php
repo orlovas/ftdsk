@@ -499,6 +499,7 @@ return [
                         'headers' => ['Data', 'Purpose', 'Legal basis', 'How long we keep it'],
                         'rows' => [
                             ['Email, address ftd.sk/name and name.ftd.sk, profile (name, website, Instagram, booking link)', 'account, email sign-in, gallery delivery', 'performance of a contract (GDPR Art. 6(1)(b))', 'while the account exists; after deletion – up to 60 days in backups'],
+                            ['Who recommended ftdsk (the address name of the photographer who did)', 'keeping track of referrals', 'legitimate interest (point (f))', 'while the account exists'],
                             ['Connected devices (browser details), sign-in and last-use time', 'security, device list in account, identifying inactive accounts, registration and invitation status', 'legitimate interest (point (f))', 'browser details – while the device is connected; sign-in and use time – while the account exists'],
                             ['Action log: important actions in the account and administration with IP address and browser details', 'security, investigation of disputes and violations', 'legitimate interest (point (f))', 'while the account exists'],
                             ['Album and file names, sizes', 'operation of the service and support', 'performance of a contract', 'while the album exists'],

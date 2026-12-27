@@ -11,7 +11,7 @@ use Tests\TestCase;
  */
 class LegalPagesTest extends TestCase
 {
-    private const SOURCE_SHA256 = '0b035180ce5d1c897f539ac7924ffa4b24db39fba19708269419b5eb04b520c5';
+    private const SOURCE_SHA256 = 'cb2381f80b81c379da272c4b4cf973feb03cb8a7a2ff46b10450da728f801f6a';
 
     /** @var array<string, string> */
     private const ROUTES = [
@@ -59,7 +59,7 @@ class LegalPagesTest extends TestCase
 
         $this->assertCount(31, array_filter($lines, static fn (string $l): bool => str_starts_with($l, '#### ')));
         $this->assertCount(86, array_filter($lines, static fn (string $l): bool => preg_match('/^\d+\.\d+\.\s/', $l) === 1));
-        $this->assertCount(27, array_filter($lines, static fn (string $l): bool => str_starts_with($l, '|')));
+        $this->assertCount(28, array_filter($lines, static fn (string $l): bool => str_starts_with($l, '|')));
 
         $lt = $this->loadLegal('lt');
         $en = $this->loadLegal('en');
@@ -70,7 +70,7 @@ class LegalPagesTest extends TestCase
             $counts = $this->countElements($data);
             $this->assertSame(31, $counts['sections'], "Section count mismatch for {$locale}");
             $this->assertSame(86, $counts['items'], "Item count mismatch for {$locale}");
-            $this->assertSame(27, $counts['table_lines'], "Table line count mismatch for {$locale}");
+            $this->assertSame(28, $counts['table_lines'], "Table line count mismatch for {$locale}");
             $this->assertNoRawMarkupInStrings($data, $locale);
         }
 

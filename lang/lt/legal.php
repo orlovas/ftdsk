@@ -505,6 +505,12 @@ return [
                                 'kol yra paskyra; po ištrynimo – iki 60 dienų atsarginėse kopijose',
                             ],
                             [
+                                'Kas rekomendavo ftdsk (rekomendavusio fotografo adreso dalis)',
+                                'rekomendacijų apskaita',
+                                'teisėtas interesas (f p.)',
+                                'kol yra paskyra',
+                            ],
+                            [
                                 'Prijungti įrenginiai (naršyklės duomenys), prisijungimo ir paskutinio naudojimo laikas',
                                 'saugumas, įrenginių sąrašas paskyroje, neaktyvių paskyrų, registracijos ir pakvietimo būsenos nustatymas',
                                 'teisėtas interesas (f p.)',
