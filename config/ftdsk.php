@@ -187,6 +187,7 @@ return [
             'en', 'lt',
             'invite', 'login', 'r', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
             'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            'ideas', 'bug-report',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
             'saskaitos', 'mokejimai', 'paypal', 'bank',
