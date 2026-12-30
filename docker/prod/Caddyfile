@@ -13,7 +13,7 @@
 	email {$ACME_EMAIL}
 	skip_install_trust
 
-	# Kiek laukiama užklausos antraščių ir viso kūno. read_body – toks pat kaip php-fpm request_terminate_timeout.
+	# Kiek laukiama antraščių (HTTP/1.1) ir viso kūno (visi protokolai). read_body – toks pat kaip php-fpm request_terminate_timeout.
 	servers {
 		timeouts {
 			read_header 10s
@@ -49,7 +49,7 @@
 	}
 
 	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4). Didžiausias – įkėlimo
-	# planas: 20 000 failų, kai vardas su aplanku vidutiniškai iki ~70 baitų. Kūnas surenkamas prieš kreipiantis į PHP:
+	# planas: 20 000 failų, kai vardas su aplanku vidutiniškai iki ~70 baitų. Kol kūnas siunčiamas, PHP neužimtas:
 	# request_buffers (žemiau) turi būti didesnis už max_size, o abu – tilpti į Caddy atmintį (compose.prod.yaml).
 	# Skaičius tikrina tests/ci/request-body.mjs.
 	request_body {

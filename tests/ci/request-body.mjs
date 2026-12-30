@@ -26,21 +26,30 @@ function setting(file, pattern) {
     return value;
 }
 
-/** Atsakymo kodas. Sertifikatas – vidinio Caddy CA, todėl netikrinamas. */
+/**
+ * Atsakymo kodas. Sertifikatas – vidinio Caddy CA, todėl netikrinamas. Kūnas siunčiamas tik serveriui sutikus
+ * (100-continue): per didelį Caddy atmeta neskaitęs, ir atsakymas dingtų uždarant jungtį, į kurią dar rašoma.
+ */
 function status(path, body = undefined) {
     return new Promise((resolve, reject) => {
         const request = https.request(new URL(path, base), {
             method: body === undefined ? 'GET' : 'POST',
-            headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': body.length },
+            headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': body.length, Expect: '100-continue' },
             rejectUnauthorized: false,
             agent: false,
             signal: AbortSignal.timeout(ANSWER_MS),
         }, (response) => {
-            response.resume();
             resolve(response.statusCode);
+            request.destroy();
         });
         request.on('error', (error) => reject(new Error(`${path}: ${error.message}`)));
-        request.end(body);
+
+        if (body === undefined) {
+            request.end();
+        } else {
+            request.on('continue', () => request.end(body));
+            request.flushHeaders();
+        }
     });
 }
 
@@ -52,10 +61,10 @@ function expect(what, actual, expected) {
     }
 }
 
-/** POST, kurio kūnas nebaigtas: beveik visas iškart, toliau po baitą per sekundę. „finished“ – kai serveris atsakė ar uždarė. */
+/** POST, kurio kūnas nebaigtas: beveik visas iškart, toliau po baitą per sekundę. „finishedAt“ – kada serveris atsakė ar uždarė. */
 function unfinishedPost() {
     return new Promise((resolve, reject) => {
-        const post = { finished: false };
+        const post = { finishedAt: null };
         const socket = tls.connect({ host: hostname, port: Number(port || 443), servername: hostname, rejectUnauthorized: false }, () => {
             socket.write(`POST /login HTTP/1.1\r\nHost: ${hostname}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${maxBytes}\r\n\r\n`);
             socket.write('a'.repeat(maxBytes - 1000));
@@ -63,7 +72,7 @@ function unfinishedPost() {
             resolve(post);
         });
         const finish = () => {
-            post.finished = true;
+            post.finishedAt ??= Date.now();
             clearInterval(post.drip);
         };
         post.close = () => socket.destroy();
@@ -78,7 +87,7 @@ expect('/up', await status('/up'), 200);
 
 const started = Date.now();
 const posts = await Promise.all(Array.from({ length: 2 * processes }, unfinishedPost));
-const waiting = () => posts.filter((post) => !post.finished).length;
+const waiting = () => posts.filter((post) => post.finishedAt === null).length;
 
 try {
     await sleep(2000);
@@ -94,6 +103,9 @@ try {
     }
 
     expect(`POST requests waiting after ${Math.round((Date.now() - started) / 1000)} s`, waiting(), 0);
+
+    const first = Math.min(...posts.map((post) => post.finishedAt)) - started;
+    expect(`the first one ended after ${Math.round(first / 1000)} s, not before the limit`, first > timeoutMs - 3000, true);
 } finally {
     posts.forEach((post) => post.close());
 }
