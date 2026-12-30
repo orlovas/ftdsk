@@ -56,6 +56,12 @@ return [
     |
     */
 
+    // Pagalbos serveris (help.ftdsk.com). Tuščias serveris – nieko nekeičia; išjungus – visas serveris 404, išskyrus /up.
+    'help' => [
+        'host' => env('FTDSK_HELP_HOST'),
+        'enabled' => (bool) env('FTDSK_HELP_ENABLED', false),
+    ],
+
     // Fotografų subdomenai (D-281, G4): šaknis – tuščia reiškia APP_URL serverį (vietoje ir CI – localhost, tad *.localhost).
     'subdomains' => [
         'root' => env('FTDSK_ROOT_DOMAIN'),
@@ -187,6 +193,7 @@ return [
             'en', 'lt',
             'invite', 'login', 'r', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
             'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'perkelti-galerijas', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            'ideas', 'bug-report',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
             'saskaitos', 'mokejimai', 'paypal', 'bank',
@@ -1084,6 +1091,21 @@ return [
         ],
     ],
 
+    'robots' => [
+        // DI robotai: fotografų subdomenuose (galerijose) jiems „Disallow: /“ (Sergej, 2026-12-30); pagrindiniame domene leidžiama
+        // visiems. Nuorodų peržiūrų robotų (facebookexternalhit, WhatsApp, TelegramBot, Twitterbot) čia būti negali – dingtų
+        // galerijų kortelės. Vardai sutikrinti 2026-12-30 su savininkų dokumentais: developers.openai.com/api/docs/bots,
+        // support.claude.com/en/articles/8896518, docs.perplexity.ai, developers.google.com (common crawlers),
+        // support.apple.com/119829, commoncrawl.org/ccbot, developers.facebook.com (web crawlers). Išimtis – Bytespider:
+        // ByteDance dokumento rasti nepavyko, vardas iš antrinių šaltinių.
+        'ai_user_agents' => [
+            'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
+            'ClaudeBot', 'Claude-SearchBot', 'Claude-User',
+            'PerplexityBot', 'Perplexity-User',
+            'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider',
+            'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer',
+        ],
+    ],
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),

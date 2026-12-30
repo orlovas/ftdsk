@@ -7,7 +7,7 @@ use Illuminate\Routing\Route;
 
 /**
  * Fotografų subdomenai <vardas>.ftd.sk (D-281, G4). Čia – vienintelė vieta, kuri sprendžia, ar užklausos serveris yra
- * subdomenas ir ką jame galima: tik galerijos maršrutai (gallery.sub.*) ir du bendri (kalbos perjungiklis, vietinės peržiūros).
+ * subdomenas ir ką jame galima: tik galerijos maršrutai (gallery.sub.*) ir trys bendri (kalbos perjungiklis, vietinės peržiūros, robots.txt).
  * Kabinetas, prisijungimas, administravimas ir pradinis puslapis subdomene – 404: slapukai (`__Host-`, be domain) ten
  * vis tiek atskiri, o fotografo adreso dalis neturi tapti antru įėjimu į paskyrą.
  *
@@ -17,7 +17,7 @@ use Illuminate\Routing\Route;
 final class Subdomains
 {
     /** Maršrutai, kurie veikia ir subdomene (nėra gallery.sub.*). */
-    private const SHARED_ROUTES = ['gallery.locale', 'previews.local'];
+    private const SHARED_ROUTES = ['gallery.locale', 'previews.local', 'robots'];
 
     public static function root(): string
     {
@@ -72,7 +72,8 @@ final class Subdomains
         return self::address(self::root(), $path);
     }
 
-    private static function address(string $host, string $path): string
+    /** Adresas nurodytame serveryje: schema ir prievadas – iš APP_URL (galerijoms ir pagalbos serveriui). */
+    public static function address(string $host, string $path): string
     {
         $app = parse_url((string) config('app.url'));
         $port = isset($app['port']) ? ':'.$app['port'] : '';
@@ -99,7 +100,7 @@ final class Subdomains
 
         $name = (string) $route->getName();
 
-        // Zarezervuotas ar netinkamas vardas – 404 visiems maršrutams, ir bendriems (_locale, _previews).
+        // Zarezervuotas ar netinkamas vardas – 404 visiems maršrutams, ir bendriems (SHARED_ROUTES).
         abort_unless(self::eligible($label), 404);
 
         abort_unless(str_starts_with($name, 'gallery.sub.') || in_array($name, self::SHARED_ROUTES, true), 404);

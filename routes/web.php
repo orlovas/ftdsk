@@ -20,6 +20,7 @@ use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GalleryPinController;
 use App\Http\Controllers\GuestLocaleController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LandingController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\RawUploadController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SiteFilesController;
 use App\Http\Controllers\SlugController;
 use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UploadController;
@@ -41,12 +43,22 @@ use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\EnsureAlbumOwner;
 use App\Http\Middleware\SetAccountLocale;
 use App\Http\Middleware\SetLocale;
+use App\Support\HelpHost;
 use App\Support\Locales;
 use App\Support\Subdomains;
 use Illuminate\Support\Facades\Route;
 
 // Raudona zona (CLAUDE.md): čia sprendžiama, kuri maršrutų grupė kokį middleware turi, t. y. kas pasiekiama be prisijungimo.
 // Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} ir fotografo puslapis – paskutiniai.
+
+// Pagalbos serveris (HelpHost): pirmas, nes vietoje help.localhost tiktų ir fotografo subdomenui. Be „web“ grupės – jame
+// nėra sesijos, slapukų ir formų. Kas jame atidaroma, sprendžia HelpHost::guard. /pagalba ir /help – nuoroda į pagalbą iš
+// pagrindinio domeno, kol pagalba išjungta – 404. Be FTDSK_HELP_HOST nė vieno iš šių maršrutų nėra.
+if (HelpHost::name() !== '') {
+    Route::domain(HelpHost::name())->withoutMiddleware('web')->group(base_path('routes/help.php'));
+    Route::get('/pagalba', [HelpController::class, 'link']);
+    Route::get('/help', [HelpController::class, 'link']);
+}
 
 // Fotografo puslapis subdomene „/“: prieš pradinį puslapį, nes šis maršrutas be domeno tiktų ir subdomenui.
 if (Subdomains::root() !== '') {
@@ -55,6 +67,13 @@ if (Subdomains::root() !== '') {
         ->middleware(SetLocale::class)
         ->name('gallery.sub.author');
 }
+
+// Failai robotams: be „web“ grupės – nei slapukų, nei sesijos. robots.txt atsako kiekvienam serveriui savaip, todėl veikia ir
+// subdomene (Subdomains::SHARED_ROUTES); sitemap.xml – tik pagrindiniame domene.
+Route::withoutMiddleware('web')->group(function () {
+    Route::get('/robots.txt', [SiteFilesController::class, 'robots'])->name('robots');
+    Route::get('/sitemap.xml', [SiteFilesController::class, 'sitemap'])->name('sitemap');
+});
 
 // Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
 foreach (Locales::all() as $locale) {
