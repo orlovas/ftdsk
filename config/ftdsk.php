@@ -56,6 +56,12 @@ return [
     |
     */
 
+    // Pagalbos serveris (help.ftdsk.com). Tuščias serveris – nieko nekeičia; išjungus – visas serveris 404, išskyrus /up.
+    'help' => [
+        'host' => env('FTDSK_HELP_HOST'),
+        'enabled' => (bool) env('FTDSK_HELP_ENABLED', false),
+    ],
+
     // Fotografų subdomenai (D-281, G4): šaknis – tuščia reiškia APP_URL serverį (vietoje ir CI – localhost, tad *.localhost).
     'subdomains' => [
         'root' => env('FTDSK_ROOT_DOMAIN'),

@@ -72,7 +72,8 @@ final class Subdomains
         return self::address(self::root(), $path);
     }
 
-    private static function address(string $host, string $path): string
+    /** Adresas nurodytame serveryje: schema ir prievadas – iš APP_URL (galerijoms ir pagalbos serveriui). */
+    public static function address(string $host, string $path): string
     {
         $app = parse_url((string) config('app.url'));
         $port = isset($app['port']) ? ':'.$app['port'] : '';
