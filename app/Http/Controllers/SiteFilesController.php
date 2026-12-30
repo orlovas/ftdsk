@@ -40,23 +40,8 @@ final class SiteFilesController extends Controller
         abort_unless((bool) config('ftdsk.landing.enabled'), 404);
 
         return response()->view('site.sitemap', [
-            'pages' => [$this->page(Locales::homeRoute(...))],
+            'pages' => [Locales::homeUrls()],
             'defaultLocale' => Locales::default(),
         ], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
-    }
-
-    /**
-     * @param  callable(string): string  $routeName  maršruto vardas kalbai
-     * @return array<string, string> kalba => adresas
-     */
-    private function page(callable $routeName): array
-    {
-        $urls = [];
-
-        foreach (Locales::all() as $locale) {
-            $urls[$locale] = route($routeName($locale));
-        }
-
-        return $urls;
     }
 }

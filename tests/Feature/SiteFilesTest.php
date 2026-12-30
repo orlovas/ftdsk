@@ -57,7 +57,7 @@ class SiteFilesTest extends TestCase
         $robots = (string) $this->get($sub.'/robots.txt')->assertOk()->getContent();
         $rules = $this->rules($robots);
 
-        foreach (['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'meta-externalagent'] as $bot) {
+        foreach (['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer'] as $bot) {
             $this->assertSame('/', $rules[strtolower($bot)] ?? null, $bot);
         }
 
@@ -97,15 +97,19 @@ class SiteFilesTest extends TestCase
         $xml = simplexml_load_string((string) $this->get('/sitemap.xml')->getContent());
         $this->assertNotFalse($xml);
 
+        // Kalbų rinkinys kiekvienam adresui – tas pats, kurį rodo paties puslapio <link rel="alternate">.
         $listed = [];
         foreach ($xml->url as $url) {
             $listed[] = (string) $url->loc;
 
-            $languages = [];
+            $alternates = [];
             foreach ($url->children('http://www.w3.org/1999/xhtml')->link as $link) {
-                $languages[] = (string) $link->attributes()?->hreflang;
+                $alternates[(string) $link->attributes()?->hreflang] = (string) $link->attributes()?->href;
             }
-            $this->assertSame([...Locales::all(), 'x-default'], $languages);
+            $this->assertSame([...Locales::all(), 'x-default'], array_keys($alternates));
+
+            preg_match_all('/rel="alternate" hreflang="([^"]+)" href="([^"]+)"/', (string) $this->get((string) $url->loc)->getContent(), $onPage);
+            $this->assertSame(array_combine($onPage[1], $onPage[2]), $alternates, (string) $url->loc);
         }
 
         $indexable = [];

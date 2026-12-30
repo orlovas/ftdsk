@@ -153,14 +153,16 @@ final class LandingController extends Controller
             ],
         ];
 
+        $homeUrls = Locales::homeUrls();
+
         return view('landing.show', [
             'locale' => $locale,
             'ogLocale' => Locales::og($locale),
             'canonicalUrl' => route(Locales::homeRoute($locale)),
             'switchLocaleUrl' => route(Locales::homeRoute(Locales::other($locale)), $query),
             'switchLocaleCode' => Locales::other($locale),
-            'alternates' => array_map(fn (string $code): array => ['locale' => $code, 'url' => route(Locales::homeRoute($code))], Locales::all()),
-            'defaultUrl' => route(Locales::homeRoute(Locales::default())),
+            'alternates' => array_map(fn (string $code, string $url): array => ['locale' => $code, 'url' => $url], array_keys($homeUrls), $homeUrls),
+            'defaultUrl' => $homeUrls[Locales::default()],
             'ogImage' => asset('img/landing/cover-1200.webp'),
             'coverPreload' => [
                 'href' => $cover['src'],

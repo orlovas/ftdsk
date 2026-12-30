@@ -99,7 +99,7 @@ final class Subdomains
 
         $name = (string) $route->getName();
 
-        // Zarezervuotas ar netinkamas vardas – 404 visiems maršrutams, ir bendriems (_locale, _previews).
+        // Zarezervuotas ar netinkamas vardas – 404 visiems maršrutams, ir bendriems (SHARED_ROUTES).
         abort_unless(self::eligible($label), 404);
 
         abort_unless(str_starts_with($name, 'gallery.sub.') || in_array($name, self::SHARED_ROUTES, true), 404);
