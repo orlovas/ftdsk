@@ -1085,6 +1085,21 @@ return [
     ],
 
     // Pradinis puslapis ftd.sk (D-247, D-249, D-251): kol neįjungta atvira registracija, paslėptas už vėliavos.
+    'robots' => [
+        // DI robotai: fotografų subdomenuose (galerijose) jiems „Disallow: /“ (Sergej, 2026-12-30); pagrindiniame domene leidžiama
+        // visiems. Nuorodų peržiūrų robotų (facebookexternalhit, WhatsApp, TelegramBot, Twitterbot) čia būti negali – dingtų
+        // galerijų kortelės. Vardai sutikrinti 2026-12-30 su savininkų dokumentais: developers.openai.com/api/docs/bots,
+        // support.claude.com/en/articles/8896518, docs.perplexity.ai, developers.google.com (common crawlers),
+        // support.apple.com/119829, commoncrawl.org/ccbot, developers.facebook.com (web crawlers). Išimtis – Bytespider:
+        // ByteDance dokumento rasti nepavyko, vardas iš antrinių šaltinių.
+        'ai_user_agents' => [
+            'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
+            'ClaudeBot', 'Claude-SearchBot', 'Claude-User',
+            'PerplexityBot', 'Perplexity-User',
+            'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider',
+            'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer',
+        ],
+    ],
     'landing' => [
         'enabled' => (bool) env('LANDING_ENABLED', false),
         'price_monthly_cents' => 1990,
