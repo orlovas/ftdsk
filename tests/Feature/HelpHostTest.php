@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -106,10 +105,8 @@ class HelpHostTest extends TestCase
         }
 
         foreach ($requests as $name => [$method, $url]) {
-            // Pradinio puslapio „/“ ir „/en“ adresus pagalbos serveryje užima jos pačios maršrutai.
-            $matched = Route::getRoutes()->match(Request::create($url, $method));
-
-            if ($matched->getDomain() === self::HOST) {
+            // Pradinio puslapio „/“ ir „/en“ bei /up adresus pagalbos serveryje užima jos pačios maršrutai.
+            if ($method === 'GET' && in_array($url, [$this->help(), $this->help('en'), $this->help('up')], true)) {
                 continue;
             }
 

@@ -3,6 +3,7 @@
 use App\Http\Api\ApiError;
 use App\Http\Middleware\AuthenticateApiToken;
 use App\Http\Middleware\CanonicalHost;
+use App\Http\Middleware\HelpHostGate;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -27,8 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Saugos antraštės visiems atsakymams, įskaitant administravimą ir klaidų puslapius. CanonicalHost – po jų, kad
         // antraštės būtų ir peradresavimuose tarp dviejų domenų, ir prieš HandleCors: kitaip šis pats atsakytų į OPTIONS
-        // galerijų domene, kur viskas, kas ne GET/HEAD, – 404.
-        $middleware->replace(HandleCors::class, [SecurityHeaders::class, CanonicalHost::class, HandleCors::class]);
+        // galerijų domene, kur viskas, kas ne GET/HEAD, – 404. HelpHostGate prieš HandleCors dėl to paties pagalbos serveryje.
+        $middleware->replace(HandleCors::class, [SecurityHeaders::class, CanonicalHost::class, HelpHostGate::class, HandleCors::class]);
 
         // Kalba (svečio ar pagal adresą) nustatoma po slapukų iššifravimo, bet prieš CSRF tikrinimą ir
         // throttle:signed-links, kad 419 ir 429 atsakymai galerijoje išeitų pasirinkta kalba.

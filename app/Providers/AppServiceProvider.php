@@ -95,10 +95,11 @@ class AppServiceProvider extends ServiceProvider
             throw new InvalidArgumentException('A __Host- session cookie needs SESSION_DOMAIN empty, SESSION_SECURE_COOKIE=true and SESSION_PATH=/ (or set FTDSK_COOKIE_PREFIX empty).');
         }
 
-        // Subdomene (G4) galima tik galerija, pagalbos serveryje – tik pagalba: kitus maršrutus atmeta guard, kol jie dar
-        // nepaleido middleware. Pagalbos serveris tikrinamas pirmas: vietoje help.localhost tiktų ir fotografo subdomenui.
+        // Subdomene (G4) galima tik galerija: kitus maršrutus atmeta Subdomains::guard, kol jie dar
+        // nepaleido middleware. Pagalbos serverį anksčiau patikrina HelpHostGate, ir čia jis praleidžiamas: vietoje
+        // help.localhost kitaip būtų laikomas fotografo subdomenu.
         Event::listen(RouteMatched::class, fn (RouteMatched $matched) => HelpHost::is($matched->request)
-            ? HelpHost::guard($matched->request, $matched->route)
+            ? null
             : Subdomains::guard($matched->request, $matched->route));
 
         // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….

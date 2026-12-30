@@ -51,13 +51,13 @@ use Illuminate\Support\Facades\Route;
 // Kiekvieną grupę paaiškina komentaras prie jos; galerijos adresai {fotografas}/{galerija} ir fotografo puslapis – paskutiniai.
 
 // Pagalbos serveris (HelpHost): pirmas, nes vietoje help.localhost tiktų ir fotografo subdomenui. Be „web“ grupės – jame
-// nėra sesijos, slapukų ir formų. Kokius maršrutus jame galima atidaryti, sprendžia HelpHost::guard.
+// nėra sesijos, slapukų ir formų. Kas jame atidaroma, sprendžia HelpHost::guard. /pagalba ir /help – nuoroda į pagalbą iš
+// pagrindinio domeno, kol pagalba išjungta – 404. Be FTDSK_HELP_HOST nė vieno iš šių maršrutų nėra.
 if (HelpHost::name() !== '') {
     Route::domain(HelpHost::name())->withoutMiddleware('web')->group(base_path('routes/help.php'));
+    Route::get('/pagalba', [HelpController::class, 'link']);
+    Route::get('/help', [HelpController::class, 'link']);
 }
-// Nuoroda į pagalbą iš pagrindinio domeno; kol pagalba išjungta – 404.
-Route::get('/pagalba', [HelpController::class, 'link']);
-Route::get('/help', [HelpController::class, 'link']);
 
 // Fotografo puslapis subdomene „/“: prieš pradinį puslapį, nes šis maršrutas be domeno tiktų ir subdomenui.
 if (Subdomains::root() !== '') {
