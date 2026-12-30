@@ -24,7 +24,8 @@ return [
 
     'home' => [
         'title' => 'Photo galleries for photographers',
-        'text' => 'Sign-up by invitation only.',
+        'text' => 'Client galleries for photographers: viewing, photo selection and downloads of the originals.',
+        'register' => 'Start for free',
     ],
 
     // Account email change (D-208). Draft (Q-055).
