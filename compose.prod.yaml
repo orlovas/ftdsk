@@ -44,7 +44,8 @@ services:
             - caddy_config:/config
             - /var/log/caddy:/var/log/caddy
         restart: unless-stopped
-        mem_limit: 256m
+        # Užklausų kūnai prieš PHP laikomi Caddy atmintyje (Caddyfile, request_body ir request_buffers).
+        mem_limit: 1g
         cpus: 1
         depends_on:
             app:

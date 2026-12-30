@@ -222,6 +222,10 @@ jobs:
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
 
+      # Užklausos kūno dydis, laikas ir surinkimas prieš PHP. Skaičiai – iš Caddyfile ir php-fpm nustatymų.
+      - name: Request bodies (size, time, buffering before PHP)
+        run: node tests/ci/request-body.mjs https://localhost
+
       # G5: fotografų subdomenai. Pakaitinio simbolio sertifikatas *.ftd.localhost (vidinis CA, curl -k), subdomeną aptarnauja
       # programa (nėra tokio fotografo – 404, ne 5xx ir ne Caddy klaida), statika veikia, www kaip anksčiau.
       - name: Wildcard subdomains (*.ftd.localhost)
