@@ -22,6 +22,7 @@ use App\Storage\OriginalStore;
 use App\Storage\PreviewStore;
 use App\Storage\S3OriginalStore;
 use App\Storage\SftpArchiveStore;
+use App\Support\HelpHost;
 use App\Support\SecretToken;
 use App\Support\Subdomains;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -94,8 +95,11 @@ class AppServiceProvider extends ServiceProvider
             throw new InvalidArgumentException('A __Host- session cookie needs SESSION_DOMAIN empty, SESSION_SECURE_COOKIE=true and SESSION_PATH=/ (or set FTDSK_COOKIE_PREFIX empty).');
         }
 
-        // Subdomene (G4) galima tik galerija: kitus maršrutus atmeta Subdomains::guard, kol jie dar nepaleido middleware.
-        Event::listen(RouteMatched::class, fn (RouteMatched $matched) => Subdomains::guard($matched->request, $matched->route));
+        // Subdomene (G4) galima tik galerija, pagalbos serveryje – tik pagalba: kitus maršrutus atmeta guard, kol jie dar
+        // nepaleido middleware. Pagalbos serveris tikrinamas pirmas: vietoje help.localhost tiktų ir fotografo subdomenui.
+        Event::listen(RouteMatched::class, fn (RouteMatched $matched) => HelpHost::is($matched->request)
+            ? HelpHost::guard($matched->request, $matched->route)
+            : Subdomains::guard($matched->request, $matched->route));
 
         // Pasirašytų nuorodų išdavimo ribos (ftdsk.rate_limits). Maršrutai – routes/web.php, middleware throttle:….
         // Svečiams – pagal tinklą; fotografui – pagal paskyrą. Laravel throttle paleidžia anksčiau už AuthenticateDevice

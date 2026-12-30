@@ -153,7 +153,7 @@ class HelpHostTest extends TestCase
             $this->get($this->help($path))->assertNotFound();
         }
 
-        $this->get($this->help('up'))->assertOk();
+        $this->assertNoCookiesAndNoForm($this->get($this->help('up'))->assertOk());
         $this->get('http://localhost/pagalba')->assertNotFound();
         $this->get('http://localhost/help')->assertNotFound();
     }
