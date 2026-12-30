@@ -13,6 +13,14 @@
 	email {$ACME_EMAIL}
 	skip_install_trust
 
+	# Kiek laukiama užklausos antraščių ir kūno: numatytosios ribos kūnui Caddy neturi.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+		}
+	}
+
 	# Caddy klaidose būna kliento IP, o „docker logs“ neturi laiko ribos. Todėl jos rašomos į failą su ta pačia 30 dienų
 	# riba kaip access.log (žr. ten); ribas keisk abiejose vietose kartu.
 	log default {
@@ -40,9 +48,10 @@
 		-X-Powered-By
 	}
 
-	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4).
+	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4). Didžiausias – 20 000 failų planas, ~1,5 MB.
+	# Kūną Caddy surenka visą ir tik tada kreipiasi į PHP: request_buffers (žemiau) turi būti didesnis už max_size.
 	request_body {
-		max_size 10MB
+		max_size 4MB
 	}
 
 	# JSON žurnalas CrowdSec'ui (serverio /var/log/caddy, acquis.d/caddy.yaml).
@@ -63,6 +72,7 @@
 	# perimtų docker-proxy ir visi IPv6 klientai atrodytų kaip Docker šliuzas. DNS – tik A įrašai, be AAAA.
 	php_fastcgi app:9000 {
 		root /app/public
+		request_buffers 4MiB
 	}
 	file_server
 }
