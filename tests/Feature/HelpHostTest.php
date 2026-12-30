@@ -121,8 +121,13 @@ class HelpHostTest extends TestCase
     {
         $paths = array_unique(array_map(fn (array $request): string => $request[1], array_values($this->otherRoutes())));
 
-        foreach ([...$paths, $this->help(), $this->help('lt'), $this->help('en'), $this->help('up')] as $url) {
-            foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as $method) {
+        $own = [$this->help(), $this->help('lt'), $this->help('en'), $this->help('up')];
+
+        foreach (array_unique([...$paths, ...$own]) as $url) {
+            // GET ir HEAD atsako tik pagalbos adresai, kiti metodai – niekur.
+            $reading = in_array($url, $own, true) ? [] : ['GET', 'HEAD'];
+
+            foreach ([...$reading, 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as $method) {
                 $response = $this->call($method, $url, server: [
                     'HTTP_ORIGIN' => 'http://localhost',
                     'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
