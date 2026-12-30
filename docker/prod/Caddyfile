@@ -13,11 +13,10 @@
 	email {$ACME_EMAIL}
 	skip_install_trust
 
-	# Kiek laukiama užklausos antraščių ir kūno: numatytosios ribos kūnui Caddy neturi.
+	# Kiek laukiama užklausos antraščių; kūno – request_body žemiau.
 	servers {
 		timeouts {
 			read_header 10s
-			read_body 60s
 		}
 	}
 
@@ -48,10 +47,13 @@
 		-X-Powered-By
 	}
 
-	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4). Didžiausias – 20 000 failų planas, ~1,5 MB.
-	# Kūną Caddy surenka visą ir tik tada kreipiasi į PHP: request_buffers (žemiau) turi būti didesnis už max_size.
+	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4). Didžiausias – įkėlimo
+	# planas: 20 000 failų, kai vardas su aplanku vidutiniškai iki ~70 baitų. Kūnas surenkamas prieš kreipiantis į PHP:
+	# request_buffers (žemiau) turi būti didesnis už max_size, o abu – tilpti į Caddy atmintį (compose.prod.yaml).
+	# read_timeout – toks pat kaip php-fpm request_terminate_timeout. Skaičius tikrina tests/ci/request-body.mjs.
 	request_body {
-		max_size 4MB
+		max_size 2MB
+		read_timeout 60s
 	}
 
 	# JSON žurnalas CrowdSec'ui (serverio /var/log/caddy, acquis.d/caddy.yaml).
@@ -72,7 +74,7 @@
 	# perimtų docker-proxy ir visi IPv6 klientai atrodytų kaip Docker šliuzas. DNS – tik A įrašai, be AAAA.
 	php_fastcgi app:9000 {
 		root /app/public
-		request_buffers 4MiB
+		request_buffers 2MiB
 	}
 	file_server
 }

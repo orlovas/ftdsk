@@ -222,13 +222,9 @@ jobs:
           if curl -ksSI https://localhost/login | grep -qiE '^(x-powered-by|server):'; then echo "server headers leak"; exit 1; fi
           curl -kfsS https://localhost/css/ftdsk.css -o /dev/null -w 'static css %{http_code}\n'
 
-      # Lėtai siunčiamas užklausos kūnas laukia Caddy, o ne užima php-fpm procesą; 2 MB kūnas programą pasiekia, 5 MB – ne.
-      - name: Request bodies are read by Caddy, not by php-fpm; the size limit
-        run: |
-          node tests/ci/request-body.mjs https://localhost docker/prod/fpm-pool.conf
-          code=$(head -c 5000000 /dev/zero | curl -ksS -o /dev/null -w '%{http_code}' --data-binary @- https://localhost/login || true)
-          echo "a 5 MB body: $code"
-          test "$code" = 413
+      # Užklausos kūno dydis, laikas ir surinkimas prieš PHP. Skaičiai – iš Caddyfile ir php-fpm nustatymų.
+      - name: Request bodies (size, time, buffering before PHP)
+        run: node tests/ci/request-body.mjs https://localhost
 
       # G5: fotografų subdomenai. Pakaitinio simbolio sertifikatas *.ftd.localhost (vidinis CA, curl -k), subdomeną aptarnauja
       # programa (nėra tokio fotografo – 404, ne 5xx ir ne Caddy klaida), statika veikia, www kaip anksčiau.
