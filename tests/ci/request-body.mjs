@@ -10,7 +10,7 @@ const base = process.argv[2];
 const { hostname, port } = new URL(base);
 const processes = setting('docker/prod/fpm-pool.conf', /^pm\.max_children = (\d+)$/m);
 const maxBytes = 1_000_000 * setting('docker/prod/Caddyfile', /^\t\tmax_size (\d+)MB$/m);
-const timeoutMs = 1000 * setting('docker/prod/Caddyfile', /^\t\tread_timeout (\d+)s$/m);
+const timeoutMs = 1000 * setting('docker/prod/Caddyfile', /^\t\t\tread_body (\d+)s$/m);
 
 /** Kiek laukiama atsakymo, kuris turi ateiti iškart. */
 const ANSWER_MS = 5000;

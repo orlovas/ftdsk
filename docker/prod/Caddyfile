@@ -13,10 +13,11 @@
 	email {$ACME_EMAIL}
 	skip_install_trust
 
-	# Kiek laukiama užklausos antraščių; kūno – request_body žemiau.
+	# Kiek laukiama užklausos antraščių ir viso kūno. read_body – toks pat kaip php-fpm request_terminate_timeout.
 	servers {
 		timeouts {
 			read_header 10s
+			read_body 60s
 		}
 	}
 
@@ -50,10 +51,9 @@
 	# Per programą eina tik formos ir JSON (įkėlimo planas), ne failai (invariantas 4). Didžiausias – įkėlimo
 	# planas: 20 000 failų, kai vardas su aplanku vidutiniškai iki ~70 baitų. Kūnas surenkamas prieš kreipiantis į PHP:
 	# request_buffers (žemiau) turi būti didesnis už max_size, o abu – tilpti į Caddy atmintį (compose.prod.yaml).
-	# read_timeout – toks pat kaip php-fpm request_terminate_timeout. Skaičius tikrina tests/ci/request-body.mjs.
+	# Skaičius tikrina tests/ci/request-body.mjs.
 	request_body {
 		max_size 2MB
-		read_timeout 60s
 	}
 
 	# JSON žurnalas CrowdSec'ui (serverio /var/log/caddy, acquis.d/caddy.yaml).
