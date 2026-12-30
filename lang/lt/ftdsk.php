@@ -27,8 +27,6 @@ return [
         'title' => 'Nuotraukų galerijos fotografams',
         // RU: Галереи фото, которыми фотографы делятся с клиентами: просмотр, отбор и скачивание оригиналов. Черновик (Q-055).
         'text' => 'Fotografų nuotraukų galerijos klientams: peržiūra, atsirinkimas ir originalų atsisiuntimas.',
-        // RU: Начать бесплатно. Черновик (Q-055).
-        'register' => 'Pradėti nemokamai',
     ],
 
     // Nuorodų tekstai į /salygos ir /privatumas (kvietimo ir pradiniame puslapyje).

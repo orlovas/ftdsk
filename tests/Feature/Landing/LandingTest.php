@@ -25,7 +25,7 @@ class LandingTest extends TestCase
             ->assertSee('noindex', false)
             ->assertSeeText(__('ftdsk.home.title', [], 'lt'))
             ->assertSeeText(__('ftdsk.home.text', [], 'lt'))
-            ->assertSeeInOrder(['href="'.route('register').'"', __('ftdsk.home.register', [], 'lt'), 'href="'.route('login').'"'], false)
+            ->assertSeeInOrder(['href="'.route('register').'"', __('landing.cta.start_free', [], 'lt'), 'href="'.route('login').'"'], false)
             ->assertDontSeeText('pakvietimu')
             ->assertDontSeeText(__('landing.hero.title_line_1', [], 'lt'));
 
