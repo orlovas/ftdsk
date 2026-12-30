@@ -34,6 +34,7 @@ use App\Http\Controllers\RawUploadController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SiteFilesController;
 use App\Http\Controllers\SlugController;
 use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UploadController;
@@ -66,6 +67,13 @@ if (Subdomains::root() !== '') {
         ->middleware(SetLocale::class)
         ->name('gallery.sub.author');
 }
+
+// Failai robotams: be „web“ grupės – nei slapukų, nei sesijos. robots.txt atsako kiekvienam serveriui savaip, todėl veikia ir
+// subdomene (Subdomains::SHARED_ROUTES); sitemap.xml – tik pagrindiniame domene.
+Route::withoutMiddleware('web')->group(function () {
+    Route::get('/robots.txt', [SiteFilesController::class, 'robots'])->name('robots');
+    Route::get('/sitemap.xml', [SiteFilesController::class, 'sitemap'])->name('sitemap');
+});
 
 // Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
 foreach (Locales::all() as $locale) {

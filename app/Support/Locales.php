@@ -86,6 +86,22 @@ final class Locales
     }
 
     /**
+     * Pradinio puslapio adresai: hreflang pačiame puslapyje ir sitemap.xml.
+     *
+     * @return array<string, string> kalba => adresas
+     */
+    public static function homeUrls(): array
+    {
+        $urls = [];
+
+        foreach (self::all() as $locale) {
+            $urls[$locale] = route(self::homeRoute($locale));
+        }
+
+        return $urls;
+    }
+
+    /**
      * Paskyros pasirinkta kalba arba null (taikoma numatytoji).
      */
     public static function ofAccount(?Account $account): ?string
