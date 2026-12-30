@@ -15,14 +15,14 @@ use Tests\TestCase;
  */
 class HelpHostTest extends TestCase
 {
-    private const HOST = 'help.localhost';
+    protected const HOST = 'help.localhost';
 
     private const ENV = ['FTDSK_HELP_HOST' => self::HOST, 'FTDSK_HELP_ENABLED' => 'true'];
 
     protected function setUp(): void
     {
         // Maršrutai registruojami paleidžiant programą, todėl aplinka nustatoma prieš parent::setUp().
-        foreach (self::ENV as $name => $value) {
+        foreach ($this->environment() as $name => $value) {
             $_SERVER[$name] = $_ENV[$name] = $value;
             putenv($name.'='.$value);
         }
@@ -30,11 +30,17 @@ class HelpHostTest extends TestCase
         parent::setUp();
     }
 
+    /** @return array<string, string> */
+    protected function environment(): array
+    {
+        return self::ENV;
+    }
+
     protected function tearDown(): void
     {
         parent::tearDown();
 
-        foreach (array_keys(self::ENV) as $name) {
+        foreach (array_keys($this->environment()) as $name) {
             unset($_SERVER[$name], $_ENV[$name]);
             putenv($name);
         }
@@ -111,6 +117,41 @@ class HelpHostTest extends TestCase
 
             $this->assertSame(404, $response->getStatusCode(), $name);
             $this->assertSame([], $response->headers->getCookies(), $name);
+        }
+    }
+
+    public function test_no_method_opens_anything_else_on_the_help_host(): void
+    {
+        $paths = array_unique(array_map(fn (array $request): string => $request[1], array_values($this->otherRoutes())));
+
+        foreach ([...$paths, $this->help(), $this->help('lt'), $this->help('en'), $this->help('up')] as $url) {
+            foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as $method) {
+                $response = $this->call($method, $url, server: [
+                    'HTTP_ORIGIN' => 'http://localhost',
+                    'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+                ]);
+
+                $this->assertSame(404, $response->getStatusCode(), $method.' '.$url);
+                $this->assertSame([], $response->headers->getCookies(), $method.' '.$url);
+                $this->assertFalse($response->headers->has('Access-Control-Allow-Origin'), $method.' '.$url);
+            }
+        }
+    }
+
+    public function test_a_trailing_dot_in_the_host_opens_nothing(): void
+    {
+        foreach (['', 'lt', 'login', 'app', 'up/x'] as $path) {
+            $this->assertNoCookiesAndNoForm($this->get('http://'.self::HOST.'./'.$path)->assertNotFound());
+        }
+    }
+
+    public function test_a_scheme_or_port_in_the_configured_host_does_not_open_the_app(): void
+    {
+        foreach (['https://'.self::HOST, self::HOST.':8000', 'HTTP://'.self::HOST.'./'] as $value) {
+            config(['ftdsk.help.host' => $value]);
+
+            $this->get($this->help('login'))->assertNotFound();
+            $this->get($this->help())->assertHeader('Location', 'http://'.self::HOST.':8000/lt');
         }
     }
 
