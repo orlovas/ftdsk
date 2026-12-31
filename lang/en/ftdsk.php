@@ -437,6 +437,7 @@ return [
             'copy' => 'Copy',
             'copy_names' => 'Copy file names',
             'size' => 'Size',
+            'view' => 'View',
             'selected' => 'Selected: :count',
             'delete' => 'Delete',
             'clear' => 'Clear selection',

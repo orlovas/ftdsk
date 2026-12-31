@@ -1,4 +1,5 @@
 <script src="{{ asset('js/menu.js') }}"></script>
+<script src="{{ asset('js/popover.js') }}?v={{ filemtime(public_path('js/popover.js')) }}" defer></script>
 <button class="button button--outline bar__toggle" type="button" aria-expanded="false" aria-controls="bar-links" data-menu-toggle
     data-open="{{ __('ftdsk.nav.menu') }}" data-close="{{ __('ftdsk.nav.close') }}">{{ __('ftdsk.nav.menu') }}</button>
 <div class="bar__links" id="bar-links">

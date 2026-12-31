@@ -261,6 +261,7 @@ return [
             'copy' => 'Kopijuoti', // RU: Копировать
             'copy_names' => 'Kopijuoti failų vardus', // RU: Копировать имена файлов
             'size' => 'Dydis', // RU: Размер
+            'view' => 'Rodinys', // RU: Вид
             'selected' => 'Pažymėta: :count', // RU: Выделено: :count
             'delete' => 'Ištrinti', // RU: Удалить
             'clear' => 'Nuimti žymėjimą', // RU: Снять выделение
