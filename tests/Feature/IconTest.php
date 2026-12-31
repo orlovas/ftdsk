@@ -34,10 +34,13 @@ class IconTest extends TestCase
         $this->assertNotSame([], $known);
 
         foreach (File::allFiles(resource_path('views')) as $view) {
-            preg_match_all('/<x-icon\s+name="([a-z-]+)"/', $view->getContents(), $matches);
+            preg_match_all('/<x-icon\b[^>]*>/', $view->getContents(), $tags);
 
-            foreach ($matches[1] as $name) {
-                $this->assertContains('i-'.$name, $known, $view->getRelativePathname());
+            foreach ($tags[0] as $tag) {
+                // Vardas turi būti įrašytas tiesiai: kintamo (:name) šis testas patikrinti negalėtų.
+                $this->assertMatchesRegularExpression('/\sname=(["\'])[a-z0-9-]+\1/', $tag, $view->getRelativePathname());
+                preg_match('/\sname=["\']([a-z0-9-]+)/', $tag, $name);
+                $this->assertContains('i-'.$name[1], $known, $view->getRelativePathname().': '.$tag);
             }
         }
     }
