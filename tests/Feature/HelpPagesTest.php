@@ -4,41 +4,16 @@ namespace Tests\Feature;
 
 use App\Support\HelpArticle;
 use App\Support\HelpLibrary;
+use App\Support\HelpText;
 use App\Support\Locales;
 use App\Support\Subdomains;
-use Tests\TestCase;
 
 /** Pagalbos puslapiai: atsidaro be slapukų ir formų, veda vienas į kitą, o nežinomas adresas – 404. */
-class HelpPagesTest extends TestCase
+class HelpPagesTest extends HelpHostTest
 {
-    private const HOST = 'help.localhost';
-
-    private const ENV = ['FTDSK_HELP_HOST' => self::HOST, 'FTDSK_HELP_ENABLED' => 'true'];
-
-    protected function setUp(): void
-    {
-        // Maršrutai registruojami paleidžiant programą (kaip HelpHostTest).
-        foreach (self::ENV as $name => $value) {
-            $_SERVER[$name] = $_ENV[$name] = $value;
-            putenv($name.'='.$value);
-        }
-
-        parent::setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-
-        foreach (array_keys(self::ENV) as $name) {
-            unset($_SERVER[$name], $_ENV[$name]);
-            putenv($name);
-        }
-    }
-
     private function help(string $path): string
     {
-        return 'http://'.self::HOST.'/'.ltrim($path, '/');
+        return 'http://'.static::HOST.'/'.ltrim($path, '/');
     }
 
     public function test_every_article_and_its_topic_open_without_cookies_and_forms(): void
@@ -57,7 +32,7 @@ class HelpPagesTest extends TestCase
                     foreach ([$topicPath, $topicPath.'/'.$slug] as $path) {
                         $response = $this->get($this->help($path))->assertOk()
                             ->assertSee('<html lang="'.$locale.'">', false)
-                            ->assertSee($article->title)
+                            ->assertSee(app(HelpText::class)->fill($article->title, $locale))
                             ->assertDontSee('<form', false)
                             ->assertDontSee('noindex', false)
                             ->assertDontSee(':web_px', false);

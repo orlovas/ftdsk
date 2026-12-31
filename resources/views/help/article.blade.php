@@ -19,7 +19,7 @@
             <p id="help-siblings"><strong>{{ __('help.topics.'.$topic['key']) }}</strong></p>
             <ul class="help-list">
                 @foreach ($siblings as $slug => $name)
-                    <li><a class="link" href="/{{ app()->getLocale() }}/{{ $topic['slug'] }}/{{ $slug }}" @if ($slug === $current) aria-current="page" @endif>{{ $name }}</a></li>
+                    <li><a class="link" href="/{{ app()->getLocale() }}/{{ $topic['slug'] }}/{{ $slug }}" @if ((string) $slug === $current) aria-current="page" @endif>{{ $name }}</a></li>
                 @endforeach
             </ul>
         </aside>
