@@ -195,15 +195,17 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
 1. Bunny → CDN → Pull Zone → Security → Token Authentication: скопировать ключ, переключатель пока **не** включать. Там же, в Caching: «Vary Cache» по URL Query String выключен (иначе каждый день кэш собирается заново).
 2. `BUNNY_TOKEN_KEY=<ключ>` в `/srv/ftdsk/.env`, затем `sh /srv/ftdsk/current/deploy.sh --restart`.
 3. Открыть галерею: в адресах фото есть `?token=HS256-…&expires=…`, фото видны.
-4. Включить Token Authentication в Bunny. Обновить галерею: фото видны. Проверить кабинет, просмотр одного фото, «Web size», ZIP выбранного и карточку ссылки в WhatsApp.
+4. Не раньше чем через сутки после шага 2, вечером: у страниц, открытых до него, адреса ещё без подписи, и после включения их фото не догрузятся до обновления. Включить Token Authentication в Bunny. Обновить галерею: фото видны. Проверить кабинет, просмотр одного фото, «Web size», ZIP выбранного и карточку ссылки в WhatsApp.
 5. Адрес фото без части после `?` отвечает `403`:
    `curl -s -o /dev/null -w '%{http_code}\n' "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/view-<HASH>.jpg"`
 
 Откат: выключить Token Authentication в Bunny. Ключ в `.env` при этом не мешает.
 
+**Перед `deploy.sh --rollback` на выпуск без этой правки и перед удалением `BUNNY_TOKEN_KEY` сначала выключить Token Authentication в Bunny.** Иначе все фото ответят `403`, а сам откат этого не заметит.
+
 ## Скачивание избранного и раздела: CORS `GET` (OVH и Bunny)
 
-После включения срока (раздел выше) в командах ниже нужен полный адрес из галереи, вместе с `?token=…&expires=…`.
+После включения срока (раздел выше) адрес для команд Bunny ниже берётся целиком, вместе с `?token=…&expires=…`, из заголовка `Location` ответа `{g}/{photo}/web`: у каждого файла своя подпись.
 
 Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для `https://ftdsk.com` и `https://*.ftd.sk` (гости смотрят галереи на поддоменах). Панели Bunny и OVH настраивает Sergej.
 
