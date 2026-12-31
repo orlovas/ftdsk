@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Paskyros apimtis (bytes_originals) lygi priimtų originalų sumai, t. y. nuotraukų būsenose processing ir ready.
  * Todėl priėmimas ją padidina, o perėjimas į failed ar rejected sumažina: objektas saugykloje lieka, bet fotografui
- * neberodomas ir kvotos neberiboja.
+ * neberodomas ir šios apimties neberiboja. Free ribą kartu su šiukšline (Quota::assertUploadFits) jis tebeužima.
  */
 final class PhotoTransitions
 {
@@ -269,18 +269,18 @@ final class PhotoTransitions
     }
 
     /**
-     * Nepavykę ir netinkami failai, kurių per terminą niekas nepataisė, keliauja į šiukšlinę: iš ten juos ištrina
+     * Netinkami failai (rejected: ne nuotrauka, kartoti nėra prasmės) po termino keliauja į šiukšlinę: iš ten juos ištrina
      * TrashPurger (2 invariantas). Fotografui šiukšlinėje jie nerodomi ir neatkuriami. Apimties nekeičia: ji grąžinta jau
-     * pereinant į failed ar rejected.
+     * atmetant.
      *
      * @return int kiek perkelta
      */
-    public function discardUnusable(Album $album, Carbon $unchangedSince): int
+    public function discardRejected(Album $album, Carbon $unchangedSince): int
     {
         return DB::transaction(function () use ($album, $unchangedSince): int {
             // Ta pati eilių tvarka kaip verifyUpload: pirma paskyra, paskui nuotraukos.
             $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
-            $photos = Photo::query()->unusableSince($unchangedSince)->where('album_id', $album->id)->lockForUpdate()->get();
+            $photos = Photo::query()->rejectedSince($unchangedSince)->where('album_id', $album->id)->lockForUpdate()->get();
 
             $this->markDeleted($photos, $account);
 

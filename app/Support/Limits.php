@@ -38,7 +38,7 @@ final class Limits
         return new self(
             $account->quota_bytes ?? $tariff->quotaBytes,
             $shown,
-            self::storedFor($shown),
+            $plan === Plan::Free ? self::storedFor((int) $shown) : null,
             $account->max_file_bytes ?? $tariff->maxFileBytes,
             $account->max_devices ?? $tariff->maxDevices,
             // Sutarta RAW riba galioja tik ftdsk+: pasibaigus planui ji RAW neatveria.
@@ -58,7 +58,7 @@ final class Limits
         return new self(
             $plan === Plan::Free ? $free + (int) config('ftdsk.quota.free_tolerance_bytes') : null,
             $plan === Plan::Free ? $free : null,
-            self::storedFor($plan === Plan::Free ? $free : null),
+            $plan === Plan::Free ? self::storedFor($free) : null,
             (int) config('ftdsk.upload.max_file_bytes'),
             (int) config($plan === Plan::Plus ? 'ftdsk.device.max_per_account_plus' : 'ftdsk.device.max_per_account'),
             $plan === Plan::Plus ? $rawQuota : 0,
@@ -83,7 +83,7 @@ final class Limits
     }
 
     /**
-     * Kiek paskyra gali užimti kartu su šiukšline ir netinkamais failais, arba null, jei apimtis neribojama.
+     * Kiek paskyra gali užimti kartu su šiukšline ir netinkamais failais, arba null (ftdsk+): ribojama tik Free.
      */
     public function storedBytes(): ?int
     {
@@ -124,8 +124,8 @@ final class Limits
         return $this->rawRestoreLimitBytes;
     }
 
-    private static function storedFor(?int $shownBytes): ?int
+    private static function storedFor(int $shownBytes): int
     {
-        return $shownBytes === null ? null : $shownBytes * (int) config('ftdsk.quota.stored_factor');
+        return $shownBytes * (int) config('ftdsk.quota.stored_factor');
     }
 }

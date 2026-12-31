@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PhotoStatus;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Models\RawFile;
@@ -296,9 +297,9 @@ final class TrashPurger
         $built = ZipPart::query()->where('album_id', $albumId)->where('created_at', '<=', $builtBefore)->get();
 
         if ($photos !== null) {
-            // Be numerio nuotrauka niekada nebuvo priimta: jokiame ZIP jos nėra.
+            // Į ZIP patenka tik „ready“ (Album::visiblePhotos): neapdorota ar netinkama dalių neliečia.
             $built = $built->filter(fn (ZipPart $part): bool => $photos->contains(
-                fn (Photo $photo): bool => $photo->uploaded_seq !== null
+                fn (Photo $photo): bool => $photo->status === PhotoStatus::Ready && $photo->uploaded_seq !== null
                     && $photo->uploaded_seq >= $part->first_seq && $photo->uploaded_seq <= $part->last_seq,
             ));
         }

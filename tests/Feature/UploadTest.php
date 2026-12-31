@@ -522,20 +522,18 @@ class UploadTest extends TestCase
         $this->assertSame(1, app(PhotoTransitions::class)->restore($album, [$trashed->id]));
     }
 
-    public function test_an_unusable_file_takes_space_but_a_file_that_never_arrived_does_not(): void
+    public function test_rejected_and_failed_files_take_space_too(): void
     {
         config(['ftdsk.quota.free_bytes' => 10 * self::MB, 'ftdsk.quota.free_tolerance_bytes' => 0]);
         $album = $this->createAlbum('Vestuvės');
         $transitions = app(PhotoTransitions::class);
 
-        // Neatkeliavęs failas: nuotrauka „failed“ be dydžio.
-        $transitions->verifyUpload($this->openOne($album, 'dingo.jpg', 10 * self::MB));
-
-        foreach (['x.jpg', 'y.jpg'] as $name) {
-            $photo = $this->openOne($album, $name, 10 * self::MB);
-            $this->store($album, $photo);
-            $transitions->reject($photo->refresh(), 'signature');
-        }
+        $rejected = $this->openOne($album, 'x.jpg', 10 * self::MB);
+        $this->store($album, $rejected);
+        $transitions->reject($rejected->refresh(), 'signature');
+        // Patvirtinta anksčiau, nei failas atkeliavo: nuoroda dar galioja, objektas gali atsirasti vėliau.
+        $early = $transitions->verifyUpload($this->openOne($album, 'y.jpg', 10 * self::MB));
+        $this->assertSame(PhotoStatus::Failed, $early->status);
 
         $this->open($album, [$this->file('z.jpg', 1)])->assertUnprocessable();
     }

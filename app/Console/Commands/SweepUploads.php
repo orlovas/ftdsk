@@ -68,19 +68,19 @@ class SweepUploads extends Command
         ));
 
         $rawUnavailable = $this->sweepRaw($rawTransitions, $giveUpAt);
-        $this->discardUnusable($transitions);
+        $this->discardRejected($transitions);
 
         return $counts['unavailable'] + $rawUnavailable === 0 ? self::SUCCESS : self::FAILURE;
     }
 
-    /** Nepavykę ir netinkami failai po termino keliauja į šiukšlinę (ftdsk.upload.unusable_days). */
-    private function discardUnusable(PhotoTransitions $transitions): void
+    /** Netinkami failai po termino keliauja į šiukšlinę (ftdsk.upload.rejected_days). */
+    private function discardRejected(PhotoTransitions $transitions): void
     {
-        $since = Carbon::now()->subDays((int) config('ftdsk.upload.unusable_days'));
+        $since = Carbon::now()->subDays((int) config('ftdsk.upload.rejected_days'));
         $discarded = 0;
 
-        foreach (Album::query()->whereIn('id', Photo::query()->unusableSince($since)->select('album_id'))->lazyById(200) as $album) {
-            $discarded += $transitions->discardUnusable($album, $since);
+        foreach (Album::query()->whereIn('id', Photo::query()->rejectedSince($since)->select('album_id'))->lazyById(200) as $album) {
+            $discarded += $transitions->discardRejected($album, $since);
         }
 
         if ($discarded > 0) {

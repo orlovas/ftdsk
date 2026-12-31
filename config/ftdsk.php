@@ -303,9 +303,9 @@ return [
         'sweep_every_minutes' => 15,
         // Saugyklai neatsakant, šlavėjas po tiek minučių baigia (likusieji – kitam kartui). Mažiau nei sweep_every_minutes.
         'sweep_gives_up_minutes' => 10,
-        // Nepavykęs ar netinkamas failas tiek dienų matomas prie galerijos problemų ir gali būti pakartotas
-        // (ftdsk:process-pending --failed), paskui šlavėjas jį perkelia į šiukšlinę, o iš ten jis ištrinamas kaip visi (D-358).
-        'unusable_days' => 30,
+        // Ne nuotrauka (rejected) tiek dienų matoma prie galerijos problemų, paskui šlavėjas ją perkelia į šiukšlinę, o iš
+        // ten ji ištrinama kaip visi (D-358). Nepavykusių (failed) neliečia: tai gali būti gera nuotrauka.
+        'rejected_days' => 30,
 
         // Naršyklė: kiek failų keliama vienu metu ir po kiek sekundžių kartojama nepavykus.
         'parallel' => 5,

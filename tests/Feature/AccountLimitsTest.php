@@ -69,6 +69,7 @@ class AccountLimitsTest extends TestCase
         $limits = Limits::for($this->account(Plan::Plus, ['quota_bytes' => 5 * self::MB]));
 
         $this->assertSame(5 * self::MB, $limits->quotaBytes());
+        $this->assertNull($limits->storedBytes(), 'Riba kartu su šiukšline – tik Free.');
         $this->assertSame((int) config('ftdsk.upload.max_file_bytes'), $limits->maxFileBytes());
     }
 

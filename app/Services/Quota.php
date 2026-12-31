@@ -89,8 +89,9 @@ final class Quota
     }
 
     /**
-     * Viskas, kas dar guli saugykloje: nuotraukos, keliami failai, šiukšlinė, nepavykę ir netinkami. Šiukšlinė – tik iki
-     * termino: jei fizinis trynimas išjungtas ar vėluoja, fotografas dėl to vietos neturi netekti.
+     * Viskas, kas dar gali gulėti saugykloje: nuotraukos, keliami failai, šiukšlinė, nepavykę ir netinkami. Pagal deklaruotą
+     * dydį ir be išimčių būsenoms: kol nuoroda galioja, objektas gali atsirasti ir po nesėkmės. Šiukšlinė – tik iki termino:
+     * jei fizinis trynimas išjungtas ar vėluoja, fotografas dėl to vietos neturi netekti.
      */
     private function storedBytes(Account $account): int
     {
@@ -98,8 +99,6 @@ final class Quota
             ->whereIn('album_id', $account->albums()->select('id'))
             ->whereNull('purged_at')
             ->where(fn (Builder $kept) => $kept->whereNull('deleted_at')->orWhere('deleted_at', '>', Photo::trashTermEnd()))
-            // Be „bytes“ ir jau nekeliamas – failas saugyklos nepasiekė. Priimto failo dydis lygus deklaruotam (verifyUpload).
-            ->where(fn (Builder $arrived) => $arrived->whereNotNull('bytes')->orWhere('status', PhotoStatus::Uploading))
             ->sum('bytes_declared');
     }
 

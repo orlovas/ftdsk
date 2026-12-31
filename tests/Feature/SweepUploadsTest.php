@@ -123,7 +123,7 @@ class SweepUploadsTest extends TestCase
         $this->assertSame(PhotoStatus::Failed, $photos[2]->refresh()->status);
     }
 
-    public function test_unusable_files_move_to_the_trash_after_their_term_and_are_then_erased(): void
+    public function test_rejected_files_move_to_the_trash_after_their_term_and_are_then_erased(): void
     {
         $this->app->instance(ArchiveStore::class, new FakeArchiveStore);
         config(['ftdsk.trash.purge_enabled' => true]);
@@ -145,22 +145,27 @@ class SweepUploadsTest extends TestCase
         $this->assertSame(0, Photo::query()->whereNotNull('deleted_at')->count());
 
         $this->travel(1)->minutes();
-        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('moved to the trash: 2')->assertSuccessful();
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('moved to the trash: 1')->assertSuccessful();
         $this->assertNotNull($photos['notes.jpg']->refresh()->deleted_at);
-        $this->assertNotNull($photos['broken.jpg']->refresh()->deleted_at);
-        $this->assertNull($photos['fine.jpg']->refresh()->deleted_at);
-        // Vieta grąžinta jau nepavykus: antrą kartą ji nemažinama.
+        // Nepavykusi gali būti gera nuotrauka, kurios neįveikėme mes: ji lieka.
+        $this->assertNull($photos['broken.jpg']->refresh()->deleted_at);
+        // Vieta grąžinta jau atmetant: antrą kartą ji nemažinama.
         $this->assertSame(1000, $this->album->account->refresh()->bytes_originals);
 
         $this->travel(15)->days();
         $this->artisan('ftdsk:purge-trash')->assertSuccessful();
-        $this->assertSame([$photos['fine.jpg']->original_key], array_keys($this->originals->objects));
+        $this->assertSame(
+            [$photos['broken.jpg']->original_key, $photos['fine.jpg']->original_key],
+            array_keys($this->originals->objects),
+        );
     }
 
-    public function test_unusable_files_of_a_blocked_album_stay_where_they_are(): void
+    public function test_rejected_files_of_a_blocked_album_stay_where_they_are(): void
     {
-        $photo = $this->startUpload('missing.jpg', 1000);
-        app(PhotoTransitions::class)->verifyUpload($photo);
+        $photo = $this->startUpload('notes.jpg', 1000);
+        $this->originals->put($photo->original_key, 1000);
+        $transitions = app(PhotoTransitions::class);
+        $transitions->reject($transitions->verifyUpload($photo), 'signature');
         $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
 
         $this->travel(31)->days();
