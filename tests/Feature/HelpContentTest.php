@@ -32,6 +32,13 @@ class HelpContentTest extends TestCase
         }
     }
 
+    public function test_every_topic_has_its_tile_photo(): void
+    {
+        foreach ((new HelpLibrary)->topics() as $topic => $data) {
+            $this->assertFileExists(public_path('img/landing/'.$data['photo'].'.webp'), $topic);
+        }
+    }
+
     public function test_every_file_is_an_article_of_a_known_topic(): void
     {
         $library = new HelpLibrary;
