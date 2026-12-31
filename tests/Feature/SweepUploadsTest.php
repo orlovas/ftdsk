@@ -7,10 +7,12 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
+use App\Storage\ArchiveStore;
 use App\Uploads\DeclaredFile;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\FakeArchiveStore;
 use Tests\TestCase;
 
 /**
@@ -123,6 +125,7 @@ class SweepUploadsTest extends TestCase
 
     public function test_unusable_files_move_to_the_trash_after_their_term_and_are_then_erased(): void
     {
+        $this->app->instance(ArchiveStore::class, new FakeArchiveStore);
         config(['ftdsk.trash.purge_enabled' => true]);
         $transitions = app(PhotoTransitions::class);
         $photos = [];
