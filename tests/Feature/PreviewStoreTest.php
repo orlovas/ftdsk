@@ -188,6 +188,38 @@ class PreviewStoreTest extends TestCase
         $this->bunny(null)->url('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg');
     }
 
+    public function test_with_a_token_key_the_address_is_signed_the_way_bunny_checks_it(): void
+    {
+        $this->travelTo('2027-01-01 15:30:00');
+
+        // Etalonas – BunnyWay/BunnyCDN.TokenAuthentication, php/url_signing.php: sign_bcdn_url(adresas, raktas, expires_at: 1798934400).
+        $this->assertSame('https://ftdsk.b-cdn.net/p/album/photo/view-aaaaaaaaaaaaaaaa.jpg?token=HS256-YAQKloxf963G48vXJ_IPsOWOkaNqWhPYY1iaXGxXZJ8&expires=1798934400', $this->bunny('https://ftdsk.b-cdn.net/', 'bunny-token-key')->url('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg'));
+    }
+
+    public function test_a_signed_address_stays_the_same_all_day_and_lives_at_least_a_day(): void
+    {
+        $store = $this->bunny('https://ftdsk.b-cdn.net', 'bunny-token-key');
+        $key = 'p/album/photo/view-aaaaaaaaaaaaaaaa.jpg';
+
+        $this->travelTo('2027-01-01 00:00:00');
+        $morning = $store->url($key);
+        $this->travelTo('2027-01-01 23:59:59');
+        $this->assertSame($morning, $store->url($key));
+        parse_str((string) parse_url($morning, PHP_URL_QUERY), $query);
+        $this->assertGreaterThanOrEqual(86400, (int) $query['expires'] - now()->getTimestamp());
+
+        $this->travelTo('2027-01-02 00:00:00');
+        $this->assertNotSame($morning, $store->url($key));
+    }
+
+    public function test_every_file_has_its_own_signature(): void
+    {
+        $store = $this->bunny('https://ftdsk.b-cdn.net', 'bunny-token-key');
+        $token = fn (string $key): string => explode('?', $store->url($key))[1];
+
+        $this->assertNotSame($token('p/album/photo/share-locked-lt-aaaaaaaaaaaaaaaa.jpg'), $token('p/album/photo/view-aaaaaaaaaaaaaaaa.jpg'));
+    }
+
     public function test_the_configured_driver_decides_which_store_is_used(): void
     {
         config(['ftdsk.previews.driver' => 'folder']);
@@ -201,13 +233,15 @@ class PreviewStoreTest extends TestCase
         app(PreviewStore::class);
     }
 
-    private function bunny(?string $publicUrl = null): BunnyPreviewStore
+    private function bunny(?string $publicUrl = null, ?string $tokenKey = null): BunnyPreviewStore
     {
         return new BunnyPreviewStore([
             'storage_host' => 'storage.bunnycdn.com',
             'zone' => 'ftdsk-previews',
             'access_key' => 'secret-key',
             'public_url' => $publicUrl,
+            'token_key' => $tokenKey,
+            'link_days' => 2,
             'timeout_seconds' => 5,
         ]);
     }

@@ -44,7 +44,7 @@ use Symfony\Component\HttpFoundation\Response as BaseResponse;
  * paskelbtas, ne šiukšlinėje esantis albumas su režimu; albumas be režimo (senas juodraštis, NULL) – 404; užblokuotas
  * operatoriaus (D-272) – 451 „galerija neprieinama“.
  * Ką svečias gali (matyti, atsisiųsti, nieko), sprendžia GalleryAccess (D-131, D-132, D-139). Kol svečias negali
- * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): peržiūros Bunny vieši, saugo tik neatspėjamas raktas.
+ * matyti, atsakyme nėra nė vieno peržiūros adreso (D-140): jau išduotas galioja iki termino (Q-067).
  * Viena išimtis – slaptažodžio puslapio og:image: atskiras sulietas paveikslas, iš kurio nuotraukos neatkursi (LinkPreview).
  * Kiekvienas atsisiuntimas eina ta pačia tvarka: teisė (canDownload), PIN ir el. paštas (askFirst), tik tada failas.
  */
@@ -163,7 +163,7 @@ class GalleryController extends Controller
         }
 
         $taken->record($album, $request->session(), 'web', photoId: $photo);
-        // Peržiūrų adresas viešas ir be galiojimo (kaip „view“ puslapyje), todėl atsakymas nelaikomas jokioje talpykloje.
+        // Peržiūrų adresas atsidaro be prisijungimo ir turi terminą (Q-067), todėl atsakymas nelaikomas jokioje talpykloje.
         $response = redirect()->away($previews->url((string) $key));
         $response->headers->set('Cache-Control', 'no-store, private');
 

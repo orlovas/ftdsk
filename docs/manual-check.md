@@ -188,7 +188,22 @@ Kol kibiro CORS neleidžia antraštės `If-None-Match`, `.env` palikti `ORIGINAL
    Pastaba: šis bandymas su 200 perrašo bandomąjį failą, todėl daryti su nereikalinga nuotrauka.
 5. Jei įkėlimas sustoja – grąžinti `false` ir paleisti `deploy.sh --restart`.
 
+## Peržiūrų adresų terminas (Q-067)
+
+Порядок важен: сначала ключ в `.env`, потом переключатель в Bunny. Наоборот — фото перестанут открываться у всех.
+
+1. Bunny → CDN → Pull Zone → Security → Token Authentication: скопировать ключ, переключатель пока **не** включать. Там же, в Caching: «Vary Cache» по URL Query String выключен (иначе каждый день кэш собирается заново).
+2. `BUNNY_TOKEN_KEY=<ключ>` в `/srv/ftdsk/.env`, затем `sh /srv/ftdsk/current/deploy.sh --restart`.
+3. Открыть галерею: в адресах фото есть `?token=HS256-…&expires=…`, фото видны.
+4. Включить Token Authentication в Bunny. Обновить галерею: фото видны. Проверить кабинет, просмотр одного фото, «Web size», ZIP выбранного и карточку ссылки в WhatsApp.
+5. Адрес фото без части после `?` отвечает `403`:
+   `curl -s -o /dev/null -w '%{http_code}\n' "https://<BUNNY_HOST>/p/<ALBUM_ID>/<PHOTO_ID>/view-<HASH>.jpg"`
+
+Откат: выключить Token Authentication в Bunny. Ключ в `.env` при этом не мешает.
+
 ## Скачивание избранного и раздела: CORS `GET` (OVH и Bunny)
+
+После включения срока (раздел выше) в командах ниже нужен полный адрес из галереи, вместе с `?token=…&expires=…`.
 
 Браузер сам качает оригиналы из OVH (по подписанной ссылке из `{g}/{photo}/download`) и web-версии из Bunny (редирект с `{g}/{photo}/web`), поэтому на обоих хостах нужен CORS `GET` для `https://ftdsk.com` и `https://*.ftd.sk` (гости смотрят галереи на поддоменах). Панели Bunny и OVH настраивает Sergej.
 
