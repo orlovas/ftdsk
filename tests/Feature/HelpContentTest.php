@@ -90,6 +90,9 @@ class HelpContentTest extends TestCase
             // Nežinomas pakaitalas čia meta klaidą.
             $source = $text->fill(implode("\n", [$article->title, $article->lead, $article->body]), $locale);
 
+            // Nė vienas pakaitalas nelieka tekste: praslydęs („iki:web_px“, „:Web_px“) matytųsi svečiui.
+            $this->assertDoesNotMatchRegularExpression('/:[a-z_]/i', str_replace(['https:', 'mailto:'], '', $source), $path);
+
             preg_match_all('/(!?)\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)/', $source, $links, PREG_SET_ORDER);
 
             foreach ($links as [, $image, $target]) {

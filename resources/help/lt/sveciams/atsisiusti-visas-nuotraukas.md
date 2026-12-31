@@ -10,7 +10,7 @@ Atidaryk nuorodą, kurią atsiuntė fotografas. Jei galerija apsaugota slaptažo
 
 ## 2. Paspausk „Atsisiųsti“
 
-Mygtukas yra galerijos viršuje, prie pavadinimo. Galerija gali paprašyti PIN kodo (:pin_digits skaitmenys, jį žino fotografas) arba tavo el. pašto.
+Mygtukas yra po viršeliu, prie galerijos pavadinimo (telefone paslink žemyn). Galerija gali paprašyti PIN kodo (jį žino fotografas) arba tavo el. pašto.
 
 > Jei mygtuko „Atsisiųsti“ nėra, galerija atverta tik peržiūrai. Kreipkis į fotografą.
 

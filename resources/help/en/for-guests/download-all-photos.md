@@ -10,7 +10,7 @@ Open the link your photographer sent you. If the gallery is password protected, 
 
 ## 2. Select “Download”
 
-The button is at the top of the gallery, next to its name. The gallery may ask for a PIN (:pin_digits digits, your photographer knows it) or for your email.
+The button is below the cover, next to the gallery name (on a phone, scroll down). The gallery may ask for a PIN (your photographer knows it) or for your email.
 
 > If there is no “Download” button, the gallery is open for viewing only. Ask your photographer.
 
