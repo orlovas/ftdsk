@@ -220,12 +220,6 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    :root {
-        --motion-pop: 0ms;
-    }
-}
-
 /* Tamsi tema: data-theme ant <html> uždeda scenarijus, be jo puslapis šviesus. */
 :root[data-theme='dark'] {
     color-scheme: dark;
@@ -2359,6 +2353,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
     :root {
         --slideshow-fade: 0ms;
+        --motion-pop: 0ms;
         --motion-mark: 0ms;
         --motion-unmark: 0ms;
         --motion-count: 0ms;
