@@ -10,7 +10,6 @@ use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Number;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -504,10 +503,7 @@ class UploadTest extends TestCase
         $this->store($album, $second);
 
         // 30 GB užimta (15 šiukšlinėje, 15 galerijoje): paskyros ribos paklaida dar likusi, o vietos kartu su šiukšline – ne.
-        $full = Number::fileSize(30 * 1024 * self::MB, precision: 1);
-        $message = __('ftdsk.upload.quota_trash', [
-            'limit' => $full, 'used' => $full, 'requested' => Number::fileSize(self::MB, precision: 1), 'days' => 14,
-        ]);
+        $message = __('ftdsk.upload.quota_trash', ['limit' => '30,0 GB', 'used' => '30,0 GB', 'requested' => '1,0 MB', 'days' => 14]);
         $this->open($album, [$this->file('c.jpg', self::MB)])->assertUnprocessable()->assertJsonPath('quota', $message);
         $this->plan($album, [$this->file('c.jpg', self::MB)])->assertOk()->assertJsonPath('quota', $message);
 
