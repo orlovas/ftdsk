@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\Plan;
+use Composer\InstalledVersions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
@@ -58,13 +59,13 @@ final class HelpText
             : throw new RuntimeException('Nežinomas pagalbos pakaitalas: '.$match[0]), $text);
     }
 
-    /** Raktas – jau užpildytas tekstas, todėl pakeitus straipsnį ar konfigūraciją senas HTML nebenaudojamas. */
+    /** Raktas – jau užpildytas tekstas, todėl pakeitus straipsnį, konfigūraciją ar Markdown biblioteką senas HTML nebenaudojamas. */
     public function html(string $markdown, string $locale): HtmlString
     {
         $source = $this->fill($markdown, $locale);
 
         return new HtmlString(Cache::remember(
-            'help.html.'.hash('sha256', json_encode(self::MARKDOWN).$source),
+            'help.html.'.hash('sha256', InstalledVersions::getVersion('league/commonmark').json_encode(self::MARKDOWN).$source),
             now()->addDays((int) config('ftdsk.help.cache_days')),
             fn (): string => Str::markdown($source, self::MARKDOWN),
         ));
