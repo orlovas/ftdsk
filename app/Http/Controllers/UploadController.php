@@ -198,10 +198,11 @@ class UploadController extends Controller
 
     private function quotaMessage(QuotaExceeded $e): string
     {
-        return __('ftdsk.upload.quota', [
+        return __($e->withTrash ? 'ftdsk.upload.quota_trash' : 'ftdsk.upload.quota', [
             'limit' => Number::fileSize($e->limitBytes, precision: 1),
             'used' => Number::fileSize($e->usedBytes, precision: 1),
             'requested' => Number::fileSize($e->requestedBytes, precision: 1),
+            'days' => (int) config('ftdsk.trash.days'),
         ]);
     }
 

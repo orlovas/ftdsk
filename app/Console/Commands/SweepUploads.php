@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\PhotoStatus;
 use App\Jobs\VerifyRawFile;
+use App\Models\Album;
 use App\Models\Photo;
 use App\Models\RawFile;
 use App\Services\PhotoTransitions;
@@ -67,8 +68,24 @@ class SweepUploads extends Command
         ));
 
         $rawUnavailable = $this->sweepRaw($rawTransitions, $giveUpAt);
+        $this->discardUnusable($transitions);
 
         return $counts['unavailable'] + $rawUnavailable === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** Nepavykę ir netinkami failai po termino keliauja į šiukšlinę (ftdsk.upload.unusable_days). */
+    private function discardUnusable(PhotoTransitions $transitions): void
+    {
+        $since = Carbon::now()->subDays((int) config('ftdsk.upload.unusable_days'));
+        $discarded = 0;
+
+        foreach (Album::query()->whereIn('id', Photo::query()->unusableSince($since)->select('album_id'))->lazyById(200) as $album) {
+            $discarded += $transitions->discardUnusable($album, $since);
+        }
+
+        if ($discarded > 0) {
+            $this->line('moved to the trash: '.$discarded);
+        }
     }
 
     /**

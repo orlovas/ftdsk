@@ -269,6 +269,26 @@ final class PhotoTransitions
     }
 
     /**
+     * Nepavykę ir netinkami failai, kurių per terminą niekas nepataisė, keliauja į šiukšlinę: iš ten juos ištrina
+     * TrashPurger (2 invariantas). Fotografui šiukšlinėje jie nerodomi ir neatkuriami. Apimties nekeičia: ji grąžinta jau
+     * pereinant į failed ar rejected.
+     *
+     * @return int kiek perkelta
+     */
+    public function discardUnusable(Album $album, Carbon $unchangedSince): int
+    {
+        return DB::transaction(function () use ($album, $unchangedSince): int {
+            // Ta pati eilių tvarka kaip verifyUpload: pirma paskyra, paskui nuotraukos.
+            $account = Account::query()->lockForUpdate()->findOrFail($album->account_id);
+            $photos = Photo::query()->unusableSince($unchangedSince)->where('album_id', $album->id)->lockForUpdate()->get();
+
+            $this->markDeleted($photos, $account);
+
+            return $photos->count();
+        });
+    }
+
+    /**
      * Visos albumo nuotraukos kartu su galerija (F3): deleted_at lygus albumo trashed_at, todėl atkuriant galeriją
      * grįžta tik jos, o anksčiau po vieną ištrintos lieka šiukšlinėje. Kviečiama AlbumTrash transakcijoje.
      */

@@ -303,6 +303,9 @@ return [
         'sweep_every_minutes' => 15,
         // Saugyklai neatsakant, šlavėjas po tiek minučių baigia (likusieji – kitam kartui). Mažiau nei sweep_every_minutes.
         'sweep_gives_up_minutes' => 10,
+        // Nepavykęs ar netinkamas failas tiek dienų matomas prie galerijos problemų ir gali būti pakartotas
+        // (ftdsk:process-pending --failed), paskui šlavėjas jį perkelia į šiukšlinę, o iš ten jis ištrinamas kaip visi (D-358).
+        'unusable_days' => 30,
 
         // Naršyklė: kiek failų keliama vienu metu ir po kiek sekundžių kartojama nepavykus.
         'parallel' => 5,
@@ -647,6 +650,9 @@ return [
     'quota' => [
         'free_bytes' => 15 * 1024 * 1024 * 1024,
         'free_tolerance_bytes' => 1024 * 1024 * 1024,
+        // Kiek kartų daugiau už rodomą ribą gali užimti viskas, kas dar guli saugykloje: nuotraukos, šiukšlinė ir netinkami
+        // failai (Sergej, 2027-01-01: Free – 30 GB).
+        'stored_factor' => 2,
     ],
 
     // Lightroom įskiepio API (L6, L7). touch_after_minutes – kaip dažnai atnaujinamas tokeno „paskutinį kartą naudotas“.

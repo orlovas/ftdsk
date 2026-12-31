@@ -121,6 +121,51 @@ class SweepUploadsTest extends TestCase
         $this->assertSame(PhotoStatus::Failed, $photos[2]->refresh()->status);
     }
 
+    public function test_unusable_files_move_to_the_trash_after_their_term_and_are_then_erased(): void
+    {
+        config(['ftdsk.trash.purge_enabled' => true]);
+        $transitions = app(PhotoTransitions::class);
+        $photos = [];
+
+        foreach (['notes.jpg', 'broken.jpg', 'fine.jpg'] as $name) {
+            $photos[$name] = $this->startUpload($name, 1000);
+            $this->originals->put($photos[$name]->original_key, 1000);
+            $transitions->verifyUpload($photos[$name]);
+        }
+
+        $transitions->reject($photos['notes.jpg']->refresh(), 'signature');
+        $transitions->failProcessing($photos['broken.jpg']->refresh(), 'decoder');
+
+        $this->travel(30)->days();
+        $this->travel(-1)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+        $this->assertSame(0, Photo::query()->whereNotNull('deleted_at')->count());
+
+        $this->travel(1)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('moved to the trash: 2')->assertSuccessful();
+        $this->assertNotNull($photos['notes.jpg']->refresh()->deleted_at);
+        $this->assertNotNull($photos['broken.jpg']->refresh()->deleted_at);
+        $this->assertNull($photos['fine.jpg']->refresh()->deleted_at);
+        // Vieta grąžinta jau nepavykus: antrą kartą ji nemažinama.
+        $this->assertSame(1000, $this->album->account->refresh()->bytes_originals);
+
+        $this->travel(15)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertSame([$photos['fine.jpg']->original_key], array_keys($this->originals->objects));
+    }
+
+    public function test_unusable_files_of_a_blocked_album_stay_where_they_are(): void
+    {
+        $photo = $this->startUpload('missing.jpg', 1000);
+        app(PhotoTransitions::class)->verifyUpload($photo);
+        $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
+
+        $this->travel(31)->days();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+
+        $this->assertNull($photo->refresh()->deleted_at);
+    }
+
     public function test_the_sweeper_gives_up_before_its_next_run(): void
     {
         $this->assertLessThan((int) config('ftdsk.upload.sweep_every_minutes'), (int) config('ftdsk.upload.sweep_gives_up_minutes'));

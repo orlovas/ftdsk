@@ -49,7 +49,7 @@ final class UploadIntake
         $verdicts = $this->withNameChoices($album, $files, $this->verdicts($album, $files));
 
         try {
-            $this->quota->assertFits($album->account, $this->newBytes($verdicts));
+            $this->quota->assertUploadFits($album->account, $this->newBytes($verdicts));
         } catch (QuotaExceeded $e) {
             return ['verdicts' => $verdicts, 'quota' => $e];
         }
@@ -84,7 +84,7 @@ final class UploadIntake
 
             $verdicts = $this->verdicts($album, $files, $replace);
 
-            $this->quota->assertFits($account, $this->newBytes($verdicts));
+            $this->quota->assertUploadFits($account, $this->newBytes($verdicts));
 
             $opened = [];
 
