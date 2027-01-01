@@ -203,6 +203,21 @@
     --motion-filter: 180ms;
     --motion-limit: 260ms;
     --motion-done: 360ms;
+
+    /* Kabineto langai ir meniu: fonas, fonas užvedus, šešėlis (tik iškylantiems), atsiradimo judesys. */
+    --color-pop: #ffffff;
+    --color-hover: #ececec;
+    --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.16);
+    --motion-pop: 130ms;
+    /* Kabineto mygtukų, laukelių ir meniu eilučių aukštis: pirštui – visas, pelei plačiame lange – žemesnis. */
+    --control-small: var(--touch-min);
+    --icon-size: 16px;
+}
+
+@media (min-width: 1000px) and (pointer: fine) {
+    :root {
+        --control-small: 32px;
+    }
 }
 
 /* Tamsi tema: data-theme ant <html> uždeda scenarijus, be jo puslapis šviesus. */
@@ -217,6 +232,9 @@
     --color-body: #d6d6d6;
     --color-subtle: #c4c4c4;
     --landing-phone-frame: #3a3a3a;
+    --color-pop: #1e1e1e;
+    --color-hover: #2a2a2a;
+    --shadow-pop: 0 0 0 1px #333333, 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 *,
@@ -227,6 +245,18 @@
 
 [hidden] {
     display: none !important;
+}
+
+/* Kabineto ženklas (x-icon): vienas linijos stilius, spalva – teksto. */
+.icon {
+    flex: none;
+    width: var(--icon-size);
+    height: var(--icon-size);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 body {
@@ -2323,6 +2353,7 @@ html:has(.viewer) { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
     :root {
         --slideshow-fade: 0ms;
+        --motion-pop: 0ms;
         --motion-mark: 0ms;
         --motion-unmark: 0ms;
         --motion-count: 0ms;
