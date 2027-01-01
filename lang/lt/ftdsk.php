@@ -25,7 +25,8 @@ return [
 
     'home' => [
         'title' => 'Nuotraukų galerijos fotografams',
-        'text' => 'Registracija tik su pakvietimu.',
+        // RU: Галереи фото, которыми фотографы делятся с клиентами: просмотр, отбор и скачивание оригиналов. Черновик (Q-055).
+        'text' => 'Fotografų nuotraukų galerijos klientams: peržiūra, atsirinkimas ir originalų atsisiuntimas.',
     ],
 
     // Nuorodų tekstai į /salygos ir /privatumas (kvietimo ir pradiniame puslapyje).

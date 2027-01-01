@@ -192,7 +192,7 @@ return [
             // Kalbų kodai (pradinio puslapio adresai /en…): kiekviena ftdsk.locales kalba čia būtina (LocaleCoreTest).
             'en', 'lt',
             'invite', 'login', 'r', 'tv', 'css', 'js', 'fonts', 'downloads', 'vendor', 'storage', 'salygos', 'pranesti',
-            'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
+            'registracija', 'privatumas', 'subtvarkytojai', 'kainos', 'perkelti-galerijas', 'pagalba', 'help', 'support', 'kontaktai', 'blog',
             'ideas', 'bug-report',
             // Prekės ženklas ir pasitikėjimas.
             'ftdsk', 'ftd', 'jodian', 'jodians', 'smartakcija', 'hello', 'info', 'security', 'abuse', 'postmaster', 'billing',
