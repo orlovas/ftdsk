@@ -36,9 +36,11 @@
         </section>
 
         <figure class="landing-cover-wrap">
-            <div class="landing-cover">
+            {{-- Kaip tikros galerijos viršelis (gallery/show, tie patys stiliai): kompiuteryje tik nuotrauka, telefone stačiai –
+                 pavadinimas, data ir skaičius. Demo mygtukas – ten, kur tikrame telefone „į nuotraukas“. --}}
+            <div class="landing-cover cover cover--{{ $coverView }}">
                 <img
-                    class="landing-cover__img"
+                    class="landing-cover__img cover__image"
                     src="{{ $coverImage['src'] }}"
                     srcset="{{ $coverImage['srcset'] }}"
                     sizes="{{ $coverImage['sizes'] }}"
@@ -47,16 +49,17 @@
                     alt="{{ __('landing.cover.alt') }}"
                     fetchpriority="high"
                 >
-                <div class="landing-cover__overlay">
-                    <div class="landing-cover__meta">
-                        <span class="landing-cover__photographer">{{ __('landing.cover.photographer') }}</span>
-                        <span class="display-font landing-cover__title">{{ __('landing.cover.album') }}</span>
-                        <span class="landing-cover__date">{{ __('landing.cover.meta') }}</span>
+                <div class="cover__text">
+                    <div aria-hidden="true">
+                        <p class="cover__title display-font">{{ __('landing.sample.album') }}</p>
+                        <p class="cover__facts">{{ $sampleShotOn }} · {{ trans_choice('ftdsk.gallery.count', $sampleTotal, ['count' => $sampleTotal]) }}</p>
                     </div>
-                    @if ($demoUrl !== null)
-                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
-                    @endif
                 </div>
+                @if ($demoUrl !== null)
+                    <div class="landing-cover__overlay">
+                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
+                    </div>
+                @endif
             </div>
             <figcaption class="landing-cover__caption">
                 <span>{{ __('landing.cover.caption') }}</span>
@@ -148,7 +151,7 @@
         <section id="galimybes" class="landing-wrap landing-section landing-two landing-two--center">
             <div class="landing-phone-wrap">
                 <div class="landing-phone" role="img" aria-label="{{ __('landing.features.phone_label') }}">
-                    <div class="landing-phone__cover">
+                    <div class="landing-phone__cover cover--{{ $phoneView }}">
                         <img
                             src="{{ $phoneCover['src'] }}"
                             srcset="{{ $phoneCover['srcset'] }}"
@@ -159,8 +162,10 @@
                             loading="lazy"
                         >
                         <div class="landing-phone__overlay" aria-hidden="true">
-                            <div class="display-font landing-phone__title">{{ __('landing.features.phone_title') }}</div>
-                            <div class="landing-phone__meta">{{ __('landing.features.phone_meta') }}</div>
+                            <div class="cover__text">
+                                <p class="cover__title display-font">{{ __('landing.features.phone_title') }}</p>
+                                <p class="cover__facts">{{ $phoneShotOn }} · {{ trans_choice('ftdsk.gallery.count', $phonePhotos, ['count' => $phonePhotos]) }}</p>
+                            </div>
                         </div>
                     </div>
                     <div class="landing-phone__actions" aria-hidden="true">

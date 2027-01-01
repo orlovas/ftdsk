@@ -35,9 +35,6 @@ return [
 
     'cover' => [
         'alt' => 'Guests lifting the newlyweds in the air surrounded by photographer flashes',
-        'photographer' => 'Photographer Austėja Kairė',
-        'album' => 'Rūta and Mantas',
-        'meta' => '14 June 2026, Trakai',
         'cta' => 'Open gallery',
         'caption' => 'How clients see the gallery cover on phone and desktop.',
         'credit' => 'Photo: Ruben Mavarez, Unsplash',
@@ -83,7 +80,6 @@ return [
         'title' => 'What you get with ftdsk',
         'phone_label' => 'Gallery on phone',
         'phone_title' => 'Gintarė’s family',
-        'phone_meta' => 'September, Kaunas Lagoon',
         'items' => [
             'subdomain' => [
                 'title' => 'Your own address',

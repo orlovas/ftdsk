@@ -36,9 +36,6 @@ return [
 
     'cover' => [
         'alt' => 'Jaunavedžius svečiai iškėlę ant rankų, aplink fotografų blykstės', // RU: Гости подняли молодожёнов на руки, вокруг вспышки фотографов
-        'photographer' => 'Fotografė Austėja Kairė', // RU: Фотограф Аустея Кайре
-        'album' => 'Rūta ir Mantas', // RU: Рута и Мантас
-        'meta' => '2026 m. birželio 14 d., Trakai', // RU: 14 июня 2026 г., Тракай
         'cta' => 'Atidaryti galeriją', // RU: Открыть галерею
         'caption' => 'Taip klientas mato galerijos viršelį telefone ir kompiuteryje.', // RU: Так клиент видит обложку галереи на телефоне и компьютере.
         'credit' => 'Nuotrauka: Ruben Mavarez, Unsplash', // RU: Фото: Ruben Mavarez, Unsplash
@@ -84,7 +81,6 @@ return [
         'title' => 'Ką gaunate su ftdsk', // RU: Что вы получаете с ftdsk
         'phone_label' => 'Galerija telefone', // RU: Галерея на телефоне
         'phone_title' => 'Gintarės šeima', // RU: Семья Гинтаре
-        'phone_meta' => 'Rugsėjis, Kauno marios', // RU: Сентябрь, Каунасское море
         'items' => [
             'subdomain' => [
                 'title' => 'Savas adresas', // RU: Свой адрес

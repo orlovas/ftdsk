@@ -144,7 +144,6 @@
     --landing-overlay-scrim: rgba(0, 0, 0, 0.62);
     --landing-h2: clamp(28px, 3.4vw, 50px);
     --landing-h2-sm: clamp(28px, 3.2vw, 46px);
-    --landing-cover-title: clamp(30px, 4vw, 56px);
     --landing-text-md: 16px;
     --landing-lead-sample-max: 52ch;
     --landing-credits-max: 44ch;
@@ -167,7 +166,6 @@
     --landing-phone-radius: 44px;
     --landing-phone-cover-h: 300px;
     --landing-phone-btn: 40px;
-    --landing-phone-overlay-top: 60px;
     --landing-phone-gap: 3px;
     --landing-pricing-top: 160px;
     --landing-plan-price: clamp(56px, 6vw, 88px);
