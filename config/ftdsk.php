@@ -60,6 +60,8 @@ return [
     'help' => [
         'host' => env('FTDSK_HELP_HOST'),
         'enabled' => (bool) env('FTDSK_HELP_ENABLED', false),
+        // Kiek dienų laikomas straipsnio HTML talpykloje (raktas – tekstas, todėl pasenusio turinio nerodo).
+        'cache_days' => 30,
     ],
 
     // Fotografų subdomenai (D-281, G4): šaknis – tuščia reiškia APP_URL serverį (vietoje ir CI – localhost, tad *.localhost).
