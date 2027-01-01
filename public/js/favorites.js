@@ -53,7 +53,22 @@
         return texts.limit_full.replace(/:limit/g, String(state.list.limit));
     }
 
+    // Pavyzdinė galerija: būsena ir žymos lieka šiame puslapyje, serveriui nesiunčiama ir el. pašto neklausiama.
+    var demoMarks = [];
+
+    function demoAnswer(method, url) {
+        var base = config.urls.mark.split('{photo}');
+        if (method === 'GET' && url === config.urls.state) return { guest: { email: '' }, ask: 'never', marks: demoMarks.slice(), list: null };
+        if (url.indexOf(base[0]) !== 0 || (method !== 'PUT' && method !== 'DELETE')) return null;
+        var id = decodeURIComponent(url.slice(base[0].length, url.length - base[1].length));
+        demoMarks = demoMarks.filter(function (mark) { return mark !== id; });
+        if (method === 'PUT') demoMarks.push(id);
+        return { marked: method === 'PUT', count: null, limit: null };
+    }
+
     function request(method, url, body) {
+        var local = config.demo ? demoAnswer(method, url) : null;
+        if (local) return Promise.resolve({ status: 200, ok: true, data: local, retryAfter: null });
         var headers = { Accept: 'application/json', 'X-CSRF-TOKEN': config.csrf };
         var opts = { method: method, headers: headers, credentials: 'same-origin' };
         if (body !== undefined) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }

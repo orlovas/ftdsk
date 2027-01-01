@@ -968,6 +968,40 @@
     font-size: var(--landing-text-sub);
 }
 
+.landing-demos {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: 0;
+    margin-top: var(--space-5);
+    list-style: none;
+}
+
+.landing-demos__link {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-5);
+    height: 100%;
+    padding: var(--space-4);
+    border: var(--line) solid var(--color-line);
+    color: inherit;
+    text-decoration: none;
+}
+
+.landing-demos__link:hover {
+    border-color: currentcolor;
+}
+
+.landing-demos__name {
+    font-size: var(--text-title);
+}
+
+.landing-demos__label {
+    text-decoration: underline;
+}
+
 @media (max-width: 860px) {
     /* Telefone trys tarnybos – stulpeliuose, funkcijos pavadinimas – virš jų per visą plotį. */
     .landing-table--compare tr {
@@ -1039,6 +1073,14 @@
     /* Devintas kadras liktų vienas eilėje. */
     .landing-grid > :last-child {
         display: none;
+    }
+
+    .landing-demos {
+        grid-auto-flow: row;
+    }
+
+    .landing-demos__link {
+        gap: var(--space-3);
     }
 
     .landing-hide-m {

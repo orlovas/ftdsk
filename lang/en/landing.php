@@ -40,6 +40,18 @@ return [
         'credit' => 'Photo: Ruben Mavarez, Unsplash',
     ],
 
+    'demos' => [
+        'title' => 'Sample galleries',
+        'lead' => 'Open one and see what your client will see.',
+        'label' => 'Sample gallery',
+        'types' => [
+            'wedding' => 'Wedding',
+            'family' => 'Family session',
+            'event' => 'Business event',
+            'product' => 'Product photography',
+        ],
+    ],
+
     'sample' => [
         'title' => 'Clients select and download on their own.',
         'lead' => 'The couple marks their favorite photos with a heart, and you see their selection to know what to retouch. They download the whole gallery as ZIP files using the PIN you share.',

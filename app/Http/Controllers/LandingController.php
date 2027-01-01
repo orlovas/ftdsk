@@ -180,7 +180,21 @@ final class LandingController extends Controller
             'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
+            'demos' => $this->demos(),
         ]);
+    }
+
+    /**
+     * Blokas „Pavyzdinės galerijos“: vestuvės ir kiti užduoti pavyzdžiai. Vien vestuvių nerodomas – į jas jau veda mygtukai.
+     *
+     * @return array<string, string>
+     */
+    private function demos(): array
+    {
+        $others = array_filter(array_map($this->nonEmpty(...), (array) config('ftdsk.landing.demo_urls')));
+        $wedding = $this->nonEmpty(config('ftdsk.landing.demo_url'));
+
+        return $others === [] ? [] : array_filter(['wedding' => $wedding]) + $others;
     }
 
     /** „/kainos“: planų palyginimas. Kol pradinis puslapis išjungtas, jo nėra. */

@@ -43,7 +43,7 @@ const TEXTS = {
 
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
-function pageHtml({ ask = 'action', page = 'grid' } = {}) {
+function pageHtml({ ask = 'action', page = 'grid', demo = false } = {}) {
     const config = {
         ask,
         csrf: 'test-csrf',
@@ -55,6 +55,7 @@ function pageHtml({ ask = 'action', page = 'grid' } = {}) {
         },
         texts: TEXTS,
         page,
+        ...(demo ? { demo: true } : {}),
     };
 
     const head = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css/ftdsk.css"></head>`;
@@ -235,6 +236,10 @@ function startServer() {
         if (pathname === '/img/1.svg') {
             res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
             return res.end(svg);
+        }
+        if (pathname === '/demo') {
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP });
+            return res.end(pageHtml({ ask: 'entry', demo: true }));
         }
         if (pathname === '/gallery' || pathname === '/gallery-entry' || pathname === '/photo') {
             const html = pageHtml({
@@ -1129,6 +1134,33 @@ export async function favoritesChecks(browser) {
                 const space = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom) - document.getElementById('favorites-panel').offsetHeight);
                 assert(Math.abs(space) < 1, `brūkšnio zonai tapus ${bottom} px, skirtumas ${space}`, problems);
             }
+        });
+
+        failed += await runGroup(browser, 'pavyzdinė galerija: širdelė be el. pašto ir be serverio', async (page, problems) => {
+            mock.reset();
+            await open(page, '/demo');
+            await flush(page);
+            const now = () => page.evaluate(() => ({
+                dialog: !!document.querySelector('dialog[open]'),
+                marked: [...document.querySelectorAll('[data-heart][aria-pressed="true"]')].map((b) => b.dataset.heart).join(),
+                counter: document.getElementById('favorites-counter').textContent,
+                email: !document.getElementById('favorites-email').hidden,
+            }));
+            const click = async (selector) => {
+                await page.evaluate((s) => document.querySelector(s).click(), selector);
+                await flush(page);
+            };
+            same(await now(), { dialog: false, marked: '', counter: 'Pažymėta: 0', email: false }, 'įėjus', problems);
+            await click('[data-heart="p2"]');
+            same(await now(), { dialog: false, marked: 'p2', counter: 'Pažymėta: 1', email: false }, 'pažymėjus', problems);
+            // Grįžus į kortelę būsena perskaitoma iš naujo: žyma turi likti.
+            await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+            await flush(page);
+            await click('#favorites-filter');
+            assert(await page.evaluate(() => document.getElementById('p1').hidden && !document.getElementById('p2').hidden), 'filtras rodo tik pažymėtą', problems);
+            await click('[data-heart="p2"]');
+            same((await now()).marked, '', 'nuėmus', problems);
+            same([mock.stateRequests, mock.markRequests], [0, 0], 'serveriui nieko nesiunčiama', problems);
         });
 
         // Naršyklė kartais laiko atvirą ryšį, kuriuo nieko neatsiuntė: server.close() jo lauktų be galo.
