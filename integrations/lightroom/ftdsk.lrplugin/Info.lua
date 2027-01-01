@@ -13,5 +13,5 @@ return {
     LrLibraryMenuItems = {
         { title = 'Get Guest Selections...', file = 'FtdskSelectionsMenu.lua' },
     },
-    VERSION = { major = 0, minor = 1, revision = 3, build = 1 },
+    VERSION = { major = 0, minor = 1, revision = 4, build = 1 },
 }

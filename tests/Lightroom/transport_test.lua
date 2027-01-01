@@ -114,6 +114,48 @@ local tests = {
             T.assertEqual(err, 'Could not connect to server')
         end,
     },
+    {
+        name = 'refuses invalid server urls in token storage, clientFromSettings, and checkStartup',
+        fn = function()
+            local state = Mock.setup({
+                passwords = { ['http://evil.com/api/v1|sk.ftd.lightroom.token.v1'] = 'raw-secret' },
+                prefs = { serverUrl = 'http://evil.com', language = 'en' },
+                onRequest = function() error('must not send HTTP') end,
+            })
+            local Transport = require('FtdskTransport')
+            T.assertEqual(Transport.storeToken('http://evil.com', 'tok-bad'), false)
+            T.assertEqual(state.passwords['http://evil.com/api/v1|sk.ftd.lightroom.token.v1'], 'raw-secret')
+            T.assertNil(Transport.retrieveToken('http://evil.com'))
+            T.assertEqual(Transport.storeToken('http://127.0.0.1:8000', 'tok-local'), true)
+            T.assertEqual(Transport.retrieveToken('http://127.0.0.1:8000/api/v1/'), 'tok-local')
+
+            local okEn, errEn = pcall(Transport.clientFromSettings, { serverUrl = 'http://ftdsk.com', language = 'en' }, true)
+            T.assertEqual(okEn, false)
+            T.assertNotNil(tostring(errEn):find('USER_ERROR:', 1, true))
+            T.assertNotNil(tostring(errEn):find('https://', 1, true))
+
+            local okLt, errLt = pcall(Transport.clientFromSettings, { serverUrl = 'http://ftdsk.com', language = 'lt' }, true)
+            T.assertEqual(okLt, false)
+            T.assertNotNil(tostring(errLt):find('USER_ERROR:', 1, true))
+            T.assertNotNil(tostring(errLt):find('https://', 1, true))
+            T.assertNotNil(tostring(errLt):find('leidžiamas', 1, true))
+
+            T.assertNil(Transport.clientFromSettings({ serverUrl = 'http://ftdsk.com', language = 'en' }, false))
+
+            local okStale, errStale = pcall(Transport.clientFromSettings, {
+                serverUrl = 'https://new.example',
+                _token = 'tok-old',
+                _tokenUrl = 'https://old.example/api/v1',
+                language = 'en',
+            }, true)
+            T.assertEqual(okStale, false)
+            T.assertNotNil(tostring(errStale):find('Missing ftdsk API token', 1, true))
+
+            Transport.checkStartup()
+            T.assertEqual(#state.httpCalls, 0)
+            T.assertEqual(#state.dialogs, 0)
+        end,
+    },
 }
 
 return T.runSuite('FtdskTransport', tests)

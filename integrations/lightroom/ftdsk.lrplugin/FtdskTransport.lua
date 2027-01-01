@@ -2,7 +2,7 @@
 local LrDialogs, LrErrors, LrFileUtils, LrHttp, LrLogger, LrPasswords, LrPrefs, LrTasks =
     import('LrDialogs'), import('LrErrors'), import('LrFileUtils'), import('LrHttp'), import('LrLogger'), import('LrPasswords'), import('LrPrefs'), import('LrTasks')
 local FtdskApi, FtdskSha256, FtdskStrings = require('FtdskApi'), require('FtdskSha256'), require('FtdskStrings')
-local M, SALT = { PLUGIN_VERSION = '0.1.3' }, 'sk.ftd.lightroom.token.v1'
+local M, SALT = { PLUGIN_VERSION = '0.1.4' }, 'sk.ftd.lightroom.token.v1'
 local logger = LrLogger('ftdsk')
 logger:enable('logfile')
 
@@ -11,11 +11,17 @@ function M.resolveUrl(serverUrl)
     local norm = FtdskApi.normalizeBaseUrl(serverUrl)
     return norm ~= '' and tostring(serverUrl):match('^%s*(.-)%s*$') or 'https://ftdsk.com'
 end
-local function tokenKey(serverUrl) return FtdskApi.normalizeBaseUrl(M.resolveUrl(serverUrl)) end
+function M.tokenKey(serverUrl) return FtdskApi.normalizeBaseUrl(M.resolveUrl(serverUrl)) end
+function M.validatedUrl(serverUrl, language)
+    return FtdskApi.validateServerUrl(M.resolveUrl(serverUrl), language)
+end
 function M.storeToken(serverUrl, token)
+    local url = M.validatedUrl(serverUrl)
+    if not url then return false end
     local t = tostring(token or '')
-    if t == '' and not M.retrieveToken(serverUrl) then return end
-    LrPasswords.store(tokenKey(serverUrl), t, SALT)
+    if t == '' and not M.retrieveToken(url) then return true end
+    LrPasswords.store(M.tokenKey(url), t, SALT)
+    return true
 end
 local function httpError(hdrs, fallback)
     if type(hdrs) == 'table' and hdrs.status then return nil end
@@ -23,7 +29,9 @@ local function httpError(hdrs, fallback)
     return e and tostring(e) or fallback
 end
 function M.retrieveToken(serverUrl)
-    local val = LrPasswords.retrieve(tokenKey(serverUrl), SALT)
+    local url = M.validatedUrl(serverUrl)
+    if not url then return nil end
+    local val = LrPasswords.retrieve(M.tokenKey(url), SALT)
     return (type(val) == 'string' and val ~= '') and val or nil
 end
 function M.sleep(seconds) LrTasks.sleep(seconds) end
@@ -111,8 +119,14 @@ end
 
 function M.clientFromSettings(settings, mustThrow)
     local s = settings or {}
-    local url = M.resolveUrl(s.serverUrl)
-    local tok = (type(s._token) == 'string' and s._token ~= '') and s._token or M.retrieveToken(url)
+    local url, urlErr = M.validatedUrl(s.serverUrl, s.language)
+    if not url then
+        if mustThrow then LrErrors.throwUserError(urlErr) end
+        return nil
+    end
+    local key = M.tokenKey(url)
+    local inline = (type(s._token) == 'string' and s._token ~= '' and (s._tokenUrl == nil or s._tokenUrl == key)) and s._token or nil
+    local tok = inline or M.retrieveToken(url)
     if not tok then
         if mustThrow then LrErrors.throwUserError(FtdskStrings.of(s)('missing_token')) end
         return nil
@@ -132,7 +146,8 @@ end
 function M.checkStartup()
     LrTasks.startAsyncTask(function()
         local prefs = LrPrefs.prefsForPlugin()
-        local url = M.resolveUrl(prefs.serverUrl)
+        local url = M.validatedUrl(prefs.serverUrl, prefs.language)
+        if not url then return end
         local token = M.retrieveToken(url)
         local me = token and M.makeClient(url, token, prefs.language):me() or nil
         if not me then return end

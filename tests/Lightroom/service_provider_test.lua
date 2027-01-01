@@ -285,6 +285,291 @@ local tests = {
             T.assertEqual(ops[2].body.to, 'New Sec')
         end,
     },
+    {
+        name = 'clears and isolates token when serverUrl changes in dialog and handles invalid urls and cancel',
+        fn = function()
+            local function makeObservableProps(initial)
+                local raw, obs, tbl = {}, {}, {}
+                for k, v in pairs(initial or {}) do raw[k] = v end
+                function tbl:addObserver(key, fn)
+                    obs[key] = obs[key] or {}
+                    obs[key][#obs[key] + 1] = fn
+                end
+                function tbl:removeObserver(key, fn)
+                    local list = obs[key]
+                    if not list then return end
+                    for i = #list, 1, -1 do
+                        if list[i] == fn then table.remove(list, i) end
+                    end
+                end
+                return setmetatable(tbl, {
+                    __index = function(_, key) return raw[key] end,
+                    __newindex = function(_, key, val)
+                        raw[key] = val
+                        local list = obs[key]
+                        if list then
+                            for _, fn in ipairs({ unpack(list) }) do fn(tbl, key, val) end
+                        end
+                    end,
+                })
+            end
+            local function headerValue(headers, name)
+                local target = name:lower()
+                for _, h in ipairs(headers or {}) do
+                    if h.field and h.field:lower() == target then return h.value end
+                end
+                return nil
+            end
+
+            local state = Mock.setup({
+                onRequest = function(method, url)
+                    if method == 'GET' and url:match('/me$') then
+                        return Json.encode({
+                            account = { email = 'jonas@example.com' },
+                            plus_active = true,
+                            file_limit_bytes = 26214400,
+                            plugin = { minimum_version = '0.1.0', latest_version = '0.1.4' },
+                        }), { status = 200 }
+                    end
+                end,
+            })
+            local Provider, Transport = require('FtdskServiceProvider'), require('FtdskTransport')
+            local f = setmetatable({}, { __index = function() return function(_, args) return args end end })
+            Transport.storeToken('https://a.example', 'tok-a')
+            Transport.storeToken('https://c.example', 'tok-c')
+
+            local props = makeObservableProps({ serverUrl = 'https://a.example', language = 'en' })
+            Provider.startDialog(props)
+            T.assertEqual(props._token, 'tok-a')
+            T.assertNil(props.LR_cantExportBecause)
+
+            props.serverUrl = 'HTTPS://A.EXAMPLE/'
+            T.assertEqual(props._token, 'tok-a')
+
+            props.serverUrl = 'https://b.example'
+            T.assertEqual(props._token, '')
+            local testBtn = Provider.sectionsForTopOfDialog(f, props)[1][3][3]
+            testBtn.action()
+            T.assertEqual(props._status, 'Enter an API token first.')
+            T.assertEqual(#state.httpCalls, 0)
+            T.assertNil(Transport.retrieveToken('https://b.example'))
+            T.assertEqual(Transport.retrieveToken('https://a.example'), 'tok-a')
+            Provider.endDialog(props)
+            T.assertNil(Transport.retrieveToken('https://b.example'))
+            T.assertEqual(Transport.retrieveToken('https://a.example'), 'tok-a')
+
+            props.serverUrl = 'https://a.example'
+            Provider.startDialog(props)
+            T.assertEqual(props._token, 'tok-a')
+            props.serverUrl = 'https://c.example'
+            T.assertEqual(props._token, 'tok-c')
+
+            props.serverUrl = 'https://b.example'
+            props._token = 'tok-b'
+            Provider.sectionsForTopOfDialog(f, props)[1][3][3].action()
+            T.assertEqual(#state.httpCalls, 1)
+            T.assertEqual(state.httpCalls[1].url, 'https://b.example/api/v1/me')
+            T.assertEqual(headerValue(state.httpCalls[1].headers, 'Authorization'), 'Bearer tok-b')
+            T.assertEqual(Transport.retrieveToken('https://b.example'), 'tok-b')
+            T.assertEqual(Transport.retrieveToken('https://a.example'), 'tok-a')
+
+            local beforeHttp = #state.httpCalls
+            props.serverUrl = 'http://evil.com'
+            T.assertEqual(props._token, '')
+            T.assertNotNil(tostring(props.LR_cantExportBecause):find('https://', 1, true))
+            T.assertNotNil(tostring(props._status):find('https://', 1, true))
+            props.language = 'lt'
+            T.assertNotNil(tostring(props.LR_cantExportBecause):find('leidžiamas', 1, true))
+            T.assertNotNil(tostring(props._status):find('leidžiamas', 1, true))
+            Provider.sectionsForTopOfDialog(f, props)[1][3][3].action()
+            T.assertEqual(#state.httpCalls, beforeHttp)
+            T.assertNil(Transport.retrieveToken('http://evil.com'))
+            Provider.endDialog(props)
+            T.assertEqual(state.prefs.serverUrl, 'https://b.example')
+            T.assertNil(Transport.retrieveToken('http://evil.com'))
+
+            -- cancel must not save modified token or prefs
+            props = makeObservableProps({ serverUrl = 'https://a.example', language = 'en' })
+            Provider.startDialog(props)
+            props._token = 'tok-unsaved'
+            props.language = 'lt'
+            Provider.endDialog(props, 'cancel')
+            T.assertEqual(Transport.retrieveToken('https://a.example'), 'tok-a')
+            T.assertEqual(state.prefs.serverUrl, 'https://b.example')
+        end,
+    },
+    {
+        name = 'plain-table fallback never sends or saves stale token after serverUrl changes',
+        fn = function()
+            local state = Mock.setup({
+                onRequest = function() error('must not send HTTP') end,
+            })
+            local Provider, Transport = require('FtdskServiceProvider'), require('FtdskTransport')
+            local f = setmetatable({}, { __index = function() return function(_, args) return args end end })
+            Transport.storeToken('https://a.example', 'tok-a')
+
+            local props = { serverUrl = 'https://a.example', language = 'en' }
+            Provider.startDialog(props)
+            props.serverUrl = 'https://b.example'
+            Provider.sectionsForTopOfDialog(f, props)[1][3][3].action()
+            T.assertEqual(props._token, '')
+            T.assertEqual(props._status, 'Enter an API token first.')
+            T.assertNil(Transport.retrieveToken('https://b.example'))
+            T.assertEqual(#state.httpCalls, 0)
+
+            props = { serverUrl = 'https://a.example', language = 'en' }
+            Provider.startDialog(props)
+            props.serverUrl = 'https://b.example'
+            Provider.endDialog(props)
+            T.assertNil(Transport.retrieveToken('https://b.example'))
+            T.assertEqual(#state.httpCalls, 0)
+
+            props = { serverUrl = 'https://a.example', language = 'en' }
+            Provider.startDialog(props)
+            props.serverUrl = 'https://b.example'
+            local ok, err = pcall(Provider.processRenderedPhotos, nil, { propertyTable = props })
+            T.assertEqual(ok, false)
+            T.assertNotNil(tostring(err):find('Missing ftdsk API token', 1, true))
+            T.assertNil(Transport.retrieveToken('https://b.example'))
+            T.assertEqual(#state.httpCalls, 0)
+        end,
+    },
+    {
+        name = 'rejects non-https serverUrl across publish service hooks in en and lt',
+        fn = function()
+            local state = Mock.setup({
+                collectionsByLocalId = { [9] = { getRemoteId = function() return 'alb1' end, getParent = function() end } },
+                onRequest = function() error('must not send HTTP') end,
+            })
+            local Provider = require('FtdskServiceProvider')
+            for _, case in ipairs({ { lang = 'en', marker = 'https://' }, { lang = 'lt', marker = 'leidžiamas' } }) do
+                local bad = { serverUrl = 'http://ftdsk.com', language = case.lang }
+                local ok1, err1 = pcall(Provider.processRenderedPhotos, nil, { propertyTable = bad })
+                T.assertEqual(ok1, false)
+                T.assertNotNil(tostring(err1):find(case.marker, 1, true))
+
+                local ok2, err2 = pcall(Provider.renamePublishedCollection, bad, { name = 'New', remoteId = 'alb1' })
+                T.assertEqual(ok2, false)
+                T.assertNotNil(tostring(err2):find(case.marker, 1, true))
+
+                local ok3, err3 = pcall(Provider.deletePhotosFromPublishedCollection, bad, { '01A' }, function() end, 9)
+                T.assertEqual(ok3, false)
+                T.assertNotNil(tostring(err3):find(case.marker, 1, true))
+
+                T.assertEqual(Provider.imposeSortOrderOnPublishedCollection(bad, { remoteId = 'alb1' }, { '01A' }), false)
+            end
+            T.assertEqual(#state.httpCalls, 0)
+        end,
+    },
+    {
+        name = 'handles startDialog with invalid or empty url, async Test Connection race, and plain-table existing token',
+        fn = function()
+            local function makeObservableProps(initial)
+                local raw, obs, tbl = {}, {}, {}
+                for k, v in pairs(initial or {}) do raw[k] = v end
+                function tbl:addObserver(key, fn)
+                    obs[key] = obs[key] or {}
+                    obs[key][#obs[key] + 1] = fn
+                end
+                function tbl:removeObserver(key, fn)
+                    local list = obs[key]
+                    if not list then return end
+                    for i = #list, 1, -1 do
+                        if list[i] == fn then table.remove(list, i) end
+                    end
+                end
+                return setmetatable(tbl, {
+                    __index = function(_, key) return raw[key] end,
+                    __newindex = function(_, key, val)
+                        raw[key] = val
+                        local list = obs[key]
+                        if list then
+                            for _, fn in ipairs({ unpack(list) }) do fn(tbl, key, val) end
+                        end
+                    end,
+                })
+            end
+            local function headerValue(headers, name)
+                local target = name:lower()
+                for _, h in ipairs(headers or {}) do
+                    if h.field and h.field:lower() == target then return h.value end
+                end
+                return nil
+            end
+
+            local pending = {}
+            local state = Mock.setup({
+                onRequest = function(method, url)
+                    if method == 'GET' and url:match('/me$') then
+                        return Json.encode({
+                            account = { email = 'jonas@example.com' },
+                            plus_active = true,
+                            file_limit_bytes = 26214400,
+                            plugin = { minimum_version = '0.1.0', latest_version = '0.1.4' },
+                        }), { status = 200 }
+                    end
+                end,
+            })
+            local Provider, Transport = require('FtdskServiceProvider'), require('FtdskTransport')
+            local f = setmetatable({}, { __index = function() return function(_, args) return args end end })
+            Transport.storeToken('https://ftdsk.com', 'tok-default')
+            Transport.storeToken('https://a.example', 'tok-a')
+            Transport.storeToken('https://b.example', 'tok-b')
+
+            -- startDialog opened with already-invalid URL
+            local badProps = makeObservableProps({ serverUrl = 'http://ftdsk.com', language = 'en' })
+            Provider.startDialog(badProps)
+            T.assertEqual(badProps._token, '')
+            T.assertNotNil(tostring(badProps.LR_cantExportBecause):find('https://', 1, true))
+            T.assertNotNil(tostring(badProps._status):find('https://', 1, true))
+
+            -- clearing serverUrl must not silently load https://ftdsk.com token
+            local clearProps = makeObservableProps({ serverUrl = 'https://a.example', language = 'en' })
+            Provider.startDialog(clearProps)
+            T.assertEqual(clearProps._token, 'tok-a')
+            clearProps.serverUrl = ''
+            T.assertEqual(clearProps._token, '')
+            T.assertNotNil(tostring(clearProps.LR_cantExportBecause):find('https://', 1, true))
+            Provider.sectionsForTopOfDialog(f, clearProps)[1][3][3].action()
+            T.assertEqual(#state.httpCalls, 0)
+            Provider.endDialog(clearProps)
+            T.assertEqual(Transport.retrieveToken('https://ftdsk.com'), 'tok-default')
+
+            -- async Test Connection race: switching serverUrl while request is in flight discards stale status
+            local origStartAsync = _G.import('LrTasks').startAsyncTask
+            _G.import('LrTasks').startAsyncTask = function(fn) pending[#pending + 1] = fn end
+            local raceProps = makeObservableProps({ serverUrl = 'https://a.example', language = 'en' })
+            Provider.startDialog(raceProps)
+            Provider.sectionsForTopOfDialog(f, raceProps)[1][3][3].action()
+            T.assertEqual(#pending, 1)
+            raceProps.serverUrl = 'http://evil.com'
+            local statusAfterSwitch = raceProps._status
+            pending[1]()
+            T.assertEqual(raceProps._status, statusAfterSwitch)
+            _G.import('LrTasks').startAsyncTask = origStartAsync
+
+            -- plain-table fallback preserves existing tok-b on endDialog and processRenderedPhotos
+            local plain = { serverUrl = 'https://a.example', language = 'en' }
+            Provider.startDialog(plain)
+            plain.serverUrl = 'https://b.example'
+            Provider.endDialog(plain)
+            T.assertEqual(Transport.retrieveToken('https://b.example'), 'tok-b')
+
+            local plainPub = { serverUrl = 'https://a.example', language = 'en' }
+            Provider.startDialog(plainPub)
+            plainPub.serverUrl = 'https://b.example'
+            local before = #state.httpCalls
+            pcall(Provider.processRenderedPhotos, nil, { propertyTable = plainPub })
+            T.assertEqual(Transport.retrieveToken('https://b.example'), 'tok-b')
+            T.assertEqual(#state.httpCalls > before, true)
+            T.assertEqual(state.httpCalls[before + 1].url, 'https://b.example/api/v1/me')
+            T.assertEqual(headerValue(state.httpCalls[before + 1].headers, 'Authorization'), 'Bearer tok-b')
+            for i = before + 1, #state.httpCalls do
+                T.assertNotContains(state.httpCalls[i].url, 'a.example')
+                T.assertEqual(headerValue(state.httpCalls[i].headers, 'Authorization'), 'Bearer tok-b')
+            end
+        end,
+    },
 }
 
 return T.runSuite('FtdskServiceProvider', tests)
