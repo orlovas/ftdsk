@@ -72,6 +72,31 @@ class SharePanelJsonTest extends TestCase
         $this->assertSame(GuestEmailAsk::Entry, $this->fresh()->guest_email_ask);
     }
 
+    public function test_a_temporary_password_never_comes_back(): void
+    {
+        $response = $this->send($this->device, 'app.albums.access.update', ['mode' => 'temporary', 'temporary_password' => 'trumpa-vasara-31', 'temporary_days' => 3])
+            ->assertOk()
+            ->assertJson(['has_temporary' => true, 'days' => 3]);
+
+        $this->assertStringNotContainsString('trumpa-vasara-31', (string) $response->getContent());
+    }
+
+    public function test_the_window_leaves_the_other_pin_choices_as_they_are(): void
+    {
+        $this->album->forceFill(['pin_web_free' => true, 'pin_singles_free' => true])->save();
+
+        $this->send($this->device, 'app.albums.access.pin', ['action' => 'save', 'pin' => '4071'])->assertOk();
+
+        $this->assertTrue($this->fresh()->pin_web_free);
+        $this->assertTrue($this->fresh()->pin_singles_free);
+    }
+
+    public function test_a_wrong_pin_or_question_is_a_field_error(): void
+    {
+        $this->send($this->device, 'app.albums.access.pin', ['action' => 'save', 'pin' => '12'])->assertStatus(422)->assertJsonValidationErrors(['pin']);
+        $this->send($this->device, 'app.albums.guests.ask', ['ask' => 'niekada'])->assertStatus(422)->assertJsonValidationErrors(['ask']);
+    }
+
     public function test_another_photographers_album_is_not_found_and_stays_as_it_was(): void
     {
         $other = $this->signIn();

@@ -34,8 +34,12 @@ class AlbumPinController extends Controller
             'random' => self::random($digits),
             default => $validated['pin'],
         };
-        $album->pin_singles_free = $request->boolean('pin_singles_free');
-        $album->pin_web_free = $request->boolean('pin_web_free');
+        // Lange „Bendrinti“ šių dviejų nuostatų nėra, todėl jo užklausa jų neliečia: atidarytas senas puslapis
+        // negali atšaukti to, kas nuo tada pakeista prieigos ekrane.
+        if (! $request->wantsJson()) {
+            $album->pin_singles_free = $request->boolean('pin_singles_free');
+            $album->pin_web_free = $request->boolean('pin_web_free');
+        }
         $album->save();
 
         // Lange „Bendrinti“ naujus skaitmenis parenka naršyklė ir siunčia „save“, todėl PIN atgal negrąžinamas.
