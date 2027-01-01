@@ -123,18 +123,6 @@ final class LandingController extends Controller
             return view('home');
         }
 
-        $monthlyCents = (int) config('ftdsk.landing.price_monthly_cents');
-        $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
-        $savingsCents = 12 * $monthlyCents - $yearlyCents;
-
-        // Rekomendacijos kodas („ref“) lieka visose nuorodose į registraciją ir kitoje kalboje; kanoniniame adrese jo nėra.
-        $ref = Referral::code($request->query('ref'));
-        $query = $ref === null ? [] : ['ref' => $ref];
-        $signupUrl = $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register', $query);
-        $contactEmail = $this->nonEmpty(config('ftdsk.landing.contact_email'));
-        $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
-        $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
-
         $cover = $this->image('cover', 1200, '(max-width: 860px) calc(100vw - 40px), calc(100vw - 80px)');
         $darkPhoto = $this->image('g-dip', 800, '(max-width: 860px) calc(100vw - 40px), 608px');
         $samplePhotos = array_map(fn (array $item): array => [
@@ -160,17 +148,13 @@ final class LandingController extends Controller
         ];
 
         $phoneCover = $this->image('family', 640, '300px');
-        $homeUrls = Locales::homeUrls();
+        $page = $this->page($request, $locale, 'home');
 
         return view('landing.show', [
-            'locale' => $locale,
-            'ogLocale' => Locales::og($locale),
-            'canonicalUrl' => route(Locales::homeRoute($locale)),
-            'switchLocaleUrl' => route(Locales::homeRoute(Locales::other($locale)), $query),
-            'switchLocaleCode' => Locales::other($locale),
-            'alternates' => array_map(fn (string $code, string $url): array => ['locale' => $code, 'url' => $url], array_keys($homeUrls), $homeUrls),
-            'defaultUrl' => $homeUrls[Locales::default()],
-            'ogImage' => asset('img/landing/cover-1200.webp'),
+            ...$page,
+            'metaTitle' => __('landing.meta.title'),
+            'metaDescription' => __('landing.meta.description', ['price' => $page['priceMonthly']]),
+            'photoCredits' => true,
             'coverPreload' => [
                 'href' => $cover['src'],
                 'srcset' => $cover['srcset'],
@@ -192,31 +176,63 @@ final class LandingController extends Controller
             'phonePhotos' => self::PHONE_PHOTOS,
             'phoneThumbs' => $phoneThumbs,
             'finalPhoto' => $this->image('photog', 800, '(max-width: 860px) calc(100vw - 40px), 608px'),
+            'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
+            'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
+            // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
+            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
+        ]);
+    }
+
+    /**
+     * Tai, kas bendra visiems viešiems puslapiams: adresai kalbomis, kainos ir ribos, registracija, poraštė.
+     *
+     * @return array<string, mixed>
+     */
+    private function page(Request $request, string $locale, string $page): array
+    {
+        $monthlyCents = (int) config('ftdsk.landing.price_monthly_cents');
+        $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
+        $savingsCents = 12 * $monthlyCents - $yearlyCents;
+
+        // Rekomendacijos kodas („ref“) lieka visose nuorodose į registraciją ir kitoje kalboje; kanoniniame adrese jo nėra.
+        $ref = Referral::code($request->query('ref'));
+        $query = $ref === null ? [] : ['ref' => $ref];
+        $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
+        $phoneDigits = $phone === null ? '' : (preg_replace('/[^\d+]/', '', $phone) ?? '');
+        $urls = Locales::pageUrls($page);
+        $numbers = $this->numbers();
+
+        return [
+            'locale' => $locale,
+            'ogLocale' => Locales::og($locale),
+            'canonicalUrl' => $urls[$locale],
+            'switchLocaleUrl' => route(Locales::pageRoute($page, Locales::other($locale)), $query),
+            'switchLocaleCode' => Locales::other($locale),
+            'alternates' => array_map(fn (string $code, string $url): array => ['locale' => $code, 'url' => $url], array_keys($urls), $urls),
+            'defaultUrl' => $urls[Locales::default()],
+            'ogImage' => asset('img/landing/cover-1200.webp'),
+            'homeUrl' => route(Locales::homeRoute($locale), $query),
             'priceFree' => Euro::format(0, $locale),
             'priceMonthly' => Euro::format($monthlyCents, $locale),
             'priceYearly' => Euro::format($yearlyCents, $locale),
             'yearlySavings' => $savingsCents > 0 ? Euro::format($savingsCents, $locale) : null,
             'freeUntil' => $this->formatDate((string) config('ftdsk.landing.free_until'), $locale),
-            'creditMonths' => (int) config('ftdsk.landing.credit_months'),
-            'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
-            'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
-            'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
-            'rawQuota' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
-            'plusEndDays' => (int) config('ftdsk.landing.plus_end_keep_days'),
+            'creditMonths' => $numbers['months'],
+            'freeQuota' => $numbers['free'],
+            'rawQuota' => $numbers['raw_total'],
+            'plusEndDays' => $numbers['days'],
             'plusFrom' => $this->monthAndYear((string) config('ftdsk.landing.plus_from'), $locale),
-            'faqNumbers' => $this->faqNumbers(),
-            'signupUrl' => $signupUrl,
-            // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
-            'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
+            'numbers' => $numbers,
+            'signupUrl' => $this->nonEmpty(config('ftdsk.landing.signup_url')) ?? route('register', $query),
             'plusUrl' => $this->plusUrl($request, $query),
             'companyName' => $this->nonEmpty(config('ftdsk.landing.company_name')),
             'companyCode' => $this->nonEmpty(config('ftdsk.landing.company_code')),
             'contactName' => $this->nonEmpty(config('ftdsk.landing.contact_name')),
-            'contactEmail' => $contactEmail,
+            'contactEmail' => $this->nonEmpty(config('ftdsk.landing.contact_email')),
             'contactPhone' => $phone,
             'contactPhoneHref' => $phoneDigits !== '' ? 'tel:'.$phoneDigits : null,
             'reportUrl' => Route::has('report') ? route('report') : null,
-        ]);
+        ];
     }
 
     /**
@@ -277,7 +293,7 @@ final class LandingController extends Controller
      *
      * @return array<string, int|string>
      */
-    private function faqNumbers(): array
+    private function numbers(): array
     {
         $free = Limits::forPlan(Plan::Free);
         [$firstNotice, $lastNotice] = (array) config('ftdsk.raw.erase_notice_days');

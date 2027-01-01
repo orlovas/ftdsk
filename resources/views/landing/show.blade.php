@@ -1,20 +1,7 @@
 @extends('layouts.landing')
 
 @section('content')
-    <header class="landing-wrap landing-header">
-        <a href="{{ $canonicalUrl }}" class="display-font landing-brand">{{ __('ftdsk.brand') }}</a>
-        <nav aria-label="{{ __('landing.nav.label') }}" class="landing-nav">
-            <a href="#pavyzdys" class="landing-hide-m">{{ __('landing.nav.sample') }}</a>
-            <a href="#galimybes" class="landing-hide-m">{{ __('landing.nav.features') }}</a>
-            <a href="#kainos">{{ __('landing.nav.pricing') }}</a>
-            <a href="{{ $switchLocaleUrl }}" hreflang="{{ $switchLocaleCode }}" class="landing-nav__lang">{{ __('landing.nav.switch_lang') }}</a>
-            <a href="{{ route('login') }}">{{ __('landing.nav.login') }}</a>
-            <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-btn--sm">
-                <span class="landing-hide-m">{{ __('landing.cta.start_free') }}</span>
-                <span class="landing-only-m">{{ __('landing.cta.start_short') }}</span>
-            </a>
-        </nav>
-    </header>
+    @include('landing.partials.header')
 
     <main class="landing-main">
         <section class="landing-wrap landing-hero">
@@ -291,13 +278,7 @@
                             <span class="landing-plan__clarify">{{ __('landing.pricing.plus.raw_note') }}</span>
                         </li>
                     </ul>
-                    {{-- $plusUrl yra tik tada, kai pirkimas įjungtas (billing.enabled). --}}
-                    @if ($plusUrl !== null)
-                        <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
-                    @else
-                        <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.cta.start_free') }}</a>
-                        <span class="landing-plan__from">{{ __('landing.pricing.plus.buy_from', $plusFrom) }}</span>
-                    @endif
+                    @include('landing.partials.plus-cta')
                 </div>
             </div>
 
@@ -331,41 +312,5 @@
         </section>
     </main>
 
-    <footer class="landing-footer">
-        <div class="landing-wrap landing-footer__inner">
-            <div class="landing-footer__col">
-                <span class="display-font landing-footer__brand">{{ __('ftdsk.brand') }}</span>
-                @if ($companyName !== null)
-                    <span>{{ __('landing.footer.company_country', ['company' => $companyName]) }}</span>
-                @endif
-            </div>
-
-            @if ($contactEmail !== null || $contactPhone !== null)
-                <div class="landing-footer__col">
-                    @if ($contactEmail !== null)
-                        <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
-                    @endif
-                    @if ($contactPhone !== null)
-                        @if ($contactPhoneHref !== null)
-                            <a href="{{ $contactPhoneHref }}">{{ $contactPhone }}</a>
-                        @else
-                            <span>{{ $contactPhone }}</span>
-                        @endif
-                    @endif
-                </div>
-            @endif
-
-            <div class="landing-footer__col">
-                <a href="{{ route('legal.terms') }}">{{ __('landing.footer.terms') }}</a>
-                <a href="{{ route('legal.privacy') }}">{{ __('landing.footer.privacy') }}</a>
-                @if ($reportUrl !== null)
-                    <a href="{{ $reportUrl }}">{{ __('landing.footer.report') }}</a>
-                @endif
-            </div>
-
-            <p class="landing-footer__credits">{{ __('landing.footer.photo_credits') }}</p>
-
-            @include('partials.theme')
-        </div>
-    </footer>
+    @include('landing.partials.footer')
 @endsection
