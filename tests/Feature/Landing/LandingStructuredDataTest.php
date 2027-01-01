@@ -45,6 +45,7 @@ class LandingStructuredDataTest extends TestCase
             $this->assertArrayNotHasKey('identifier', $graph[0]);
             $this->assertArrayNotHasKey('address', $graph[0]);
             $this->assertSame($graph[0]['@id'], $graph[1]['publisher']['@id']);
+            $this->assertSame(route('home'), $graph[1]['url']);
         }
     }
 

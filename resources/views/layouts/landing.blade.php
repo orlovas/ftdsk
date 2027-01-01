@@ -27,6 +27,7 @@
     {{-- Albumo ekrano iliustracija piešiama tikro ekrano stiliais. --}}
     <link rel="stylesheet" href="{{ asset('css/album.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
+    <script type="application/ld+json">@json(\App\Support\StructuredData::of($locale))</script>
 </head>
 <body class="landing">
 @yield('content')
