@@ -41,6 +41,18 @@ return [
         'credit' => 'Nuotrauka: Ruben Mavarez, Unsplash', // RU: Фото: Ruben Mavarez, Unsplash
     ],
 
+    'demos' => [
+        'title' => 'Pavyzdinės galerijos', // RU: Примерные галереи
+        'lead' => 'Atidarykite ir pamatykite tai, ką matys jūsų klientas.', // RU: Откройте и посмотрите то, что увидит ваш клиент.
+        'label' => 'Pavyzdinė galerija', // RU: Примерная галерея
+        'types' => [
+            'wedding' => 'Vestuvės', // RU: Свадьба
+            'family' => 'Šeimos fotosesija', // RU: Семейная фотосессия
+            'event' => 'Verslo renginys', // RU: Деловое мероприятие
+            'product' => 'Produktų fotografija', // RU: Предметная фотография
+        ],
+    ],
+
     'sample' => [
         'title' => 'Klientai patys atsirenka ir atsisiunčia.', // RU: Клиенты сами отбирают и скачивают.
         'lead' => 'Jaunavedžiai širdele pažymi patikusias nuotraukas, o jūs matote jų atranką ir žinote, ką retušuoti. Visą galeriją jie atsisiunčia ZIP failais, įvedę jūsų duotą PIN kodą.', // RU: Молодожёны отмечают понравившиеся фото сердечком, а вы видите их выбор и знаете, что ретушировать. Всю галерею они скачивают ZIP-файлами, введя ваш PIN-код.

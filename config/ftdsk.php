@@ -1156,6 +1156,14 @@ return [
         ],
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,
         'demo_url' => env('LANDING_DEMO_URL') ?: null,
+        // Kiti pavyzdžiai bloke „Pavyzdinės galerijos“; tuščias adresas – to pavyzdžio nėra. Vestuvės – demo_url.
+        'demo_urls' => [
+            'family' => env('LANDING_DEMO_FAMILY_URL') ?: null,
+            'event' => env('LANDING_DEMO_EVENT_URL') ?: null,
+            'product' => env('LANDING_DEMO_PRODUCT_URL') ?: null,
+        ],
+        // Pavyzdinių galerijų paskyros adreso dalis: jos galerijose širdelės el. pašto neklausia ir niekur nesaugomos.
+        'demo_account' => env('LANDING_DEMO_ACCOUNT') ?: null,
         'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,
         'company_code' => env('LANDING_COMPANY_CODE') ?: null,
         // Buveinės adresas teisiniuose puslapiuose (:address, 24-LEGAL-PROD.md). Tik iš aplinkos.

@@ -10,7 +10,7 @@ use App\Models\Album;
 final class FavoritesScreen
 {
     /**
-     * @return array{ask: string, csrf: string, urls: array<string, string>}
+     * @return array{demo?: true, ask: string, csrf: string, urls: array<string, string>}
      */
     public static function config(Album $album, string $photographer): array
     {
@@ -18,7 +18,11 @@ final class FavoritesScreen
         // Vietoje „{photo}“ scenarijus įrašo nuotraukos id (26 ženklai – toks maršruto šablonas).
         $placeholder = str_repeat('0', 26);
 
-        return [
+        $demoAccount = config('ftdsk.landing.demo_account');
+        // Pavyzdinėje galerijoje širdelės lieka tik puslapyje (favorites.js): lankytojo adreso neklausiama.
+        $demo = $demoAccount !== null && $album->account->slug === $demoAccount ? ['demo' => true] : [];
+
+        return $demo + [
             'ask' => $album->guest_email_ask->value,
             'csrf' => (string) csrf_token(),
             'urls' => [

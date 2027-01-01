@@ -92,6 +92,25 @@
             </ul>
         </section>
 
+        @if ($demos !== [])
+            <section id="galerijos" class="landing-wrap landing-section">
+                <div class="landing-two landing-two--end">
+                    <h2 class="display-font landing-h2">{{ __('landing.demos.title') }}</h2>
+                    <p class="landing-sample__lead">{{ __('landing.demos.lead') }}</p>
+                </div>
+                <ul class="landing-demos">
+                    @foreach ($demos as $type => $url)
+                        <li>
+                            <a class="landing-demos__link" href="{{ $url }}">
+                                <span class="display-font landing-demos__name">{{ __('landing.demos.types.'.$type) }}</span>
+                                <span class="landing-demos__label">{{ __('landing.demos.label') }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         <section class="landing-wrap landing-section">
             <div class="landing-two landing-two--end">
                 <h2 class="display-font landing-h2">{{ __('landing.album.title') }}</h2>
