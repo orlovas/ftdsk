@@ -11,13 +11,12 @@
             <p class="muted small">{{ $sampleShotOn }} · <span class="album__narrow">{{ __('ftdsk.access.mode.open') }} · </span>{{ __('ftdsk.share.state.published') }}</p>
         </div>
         <div class="album__actions">
-            <span class="button album__narrow">{{ __('ftdsk.albums.screen.send') }}</span>
             <span class="link album__wide">{{ __('ftdsk.albums.screen.open_guest') }}</span>
             <span class="button button--outline">
                 <span class="album__wide">{{ __('ftdsk.albums.screen.add') }}</span>
                 <span class="album__narrow">{{ __('ftdsk.albums.screen.add_short') }}</span>
             </span>
-            <span class="button album__wide">{{ __('ftdsk.share.copy_link') }}</span>
+            <span class="button album__share"><x-icon name="share" />{{ __('ftdsk.albums.screen.share') }}</span>
         </div>
     </div>
 
@@ -45,6 +44,7 @@
                 <p class="album__heading">{{ __('ftdsk.albums.screen.all_photos') }}</p>
                 <div class="album__controls">
                     <span class="album__control">{{ __('ftdsk.albums.screen.order') }} <span class="field landing-album__field">{{ __('ftdsk.albums.order.mode.time') }}</span></span>
+                    <span class="ghost"><x-icon name="grid" />{{ __('ftdsk.albums.screen.view') }}</span>
                 </div>
             </div>
             <div class="album__scroll">

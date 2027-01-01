@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Plan;
 use App\Http\DeviceCookie;
+use App\Support\CoverFrame;
 use App\Support\Euro;
 use App\Support\Limits;
 use App\Support\Locales;
@@ -94,6 +95,11 @@ final class LandingController extends Controller
     /** Pavyzdinio albumo fotosesijos data: galerijos juostoje ir albumo ekrane. */
     private const SAMPLE_SHOT_ON = '2026-06-14';
 
+    /** Telefono maketo galerija: fotografavimo data ir nuotraukų skaičius ant viršelio, kaip tikroje. */
+    private const PHONE_SHOT_ON = '2026-09-12';
+
+    private const PHONE_PHOTOS = 86;
+
     /**
      * Albumo ekrano skyriai (vertimų raktas => kiek nuotraukų ir kelios pirmosios: failas, numeris, svečių širdelės).
      * Skaičių suma – visas pavyzdinis albumas.
@@ -153,6 +159,7 @@ final class LandingController extends Controller
             ],
         ];
 
+        $phoneCover = $this->image('family', 640, '300px');
         $homeUrls = Locales::homeUrls();
 
         return view('landing.show', [
@@ -178,7 +185,11 @@ final class LandingController extends Controller
             'albumRow' => (int) config('ftdsk.album_screen.row'),
             'albumRowPhone' => (int) config('ftdsk.album_screen.row_phone'),
             'darkPhoto' => $darkPhoto,
-            'phoneCover' => $this->image('family', 640, '300px'),
+            'coverView' => CoverFrame::defaultPhoneMode($cover['width'], $cover['height']),
+            'phoneCover' => $phoneCover,
+            'phoneView' => CoverFrame::defaultPhoneMode($phoneCover['width'], $phoneCover['height']),
+            'phoneShotOn' => self::PHONE_SHOT_ON,
+            'phonePhotos' => self::PHONE_PHOTOS,
             'phoneThumbs' => $phoneThumbs,
             'finalPhoto' => $this->image('photog', 800, '(max-width: 860px) calc(100vw - 40px), 608px'),
             'priceFree' => Euro::format(0, $locale),
@@ -190,6 +201,9 @@ final class LandingController extends Controller
             'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
             'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
+            'rawQuota' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
+            'plusEndDays' => (int) config('ftdsk.landing.plus_end_keep_days'),
+            'plusFrom' => $this->monthAndYear((string) config('ftdsk.landing.plus_from'), $locale),
             'signupUrl' => $signupUrl,
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
@@ -254,6 +268,18 @@ final class LandingController extends Controller
     private function formatDate(string $isoDate, string $locale): string
     {
         return CarbonImmutable::parse($isoDate)->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
+    }
+
+    /**
+     * Mėnuo tokia forma, kokios reikia po skaičiaus („kovo“, ne „kovas“).
+     *
+     * @return array{month: string, year: int}
+     */
+    private function monthAndYear(string $isoMonth, string $locale): array
+    {
+        $date = CarbonImmutable::parse($isoMonth.'-01')->settings(['locale' => $locale]);
+
+        return ['month' => $date->getTranslatedMonthName('D MMMM'), 'year' => $date->year];
     }
 
     private function nonEmpty(mixed $value): ?string

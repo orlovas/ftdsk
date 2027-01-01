@@ -148,6 +148,11 @@
     padding-bottom: var(--landing-hero-bottom);
 }
 
+.landing-hero__kicker {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-large);
+}
+
 .landing-hero__title {
     margin: 0;
     font-size: var(--landing-h1);
@@ -208,19 +213,23 @@
     padding-inline: var(--landing-pad);
 }
 
-.landing-cover {
+/* Viršelio išvaizda – tikros galerijos (.cover, ftdsk.css); čia tik aukštis puslapyje ir kadras kompiuteryje. */
+.landing-cover.cover {
+    --cover-y: 35%;
     position: relative;
-    height: var(--landing-cover-h);
-    overflow: hidden;
+    height: min(var(--landing-cover-h), 90vh);
+    max-height: none;
     background: var(--landing-cover-bg);
 }
 
 .landing-cover__img {
-    display: block;
-    width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: center 35%;
+}
+
+@media screen and (max-width: 743.98px) and (orientation: portrait) {
+    .landing-cover.cover--whole .cover__image {
+        height: auto;
+    }
 }
 
 .landing-cover__overlay {
@@ -228,36 +237,12 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: var(--space-8) var(--space-5) var(--landing-hero-row-top);
-    background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
+    padding: var(--space-4);
     color: var(--color-on-dark);
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
+    justify-content: center;
     gap: var(--space-4);
     flex-wrap: wrap;
-}
-
-.landing-cover__meta {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-}
-
-.landing-cover__photographer {
-    font-size: var(--text-body);
-    opacity: 0.85;
-}
-
-.landing-cover__title {
-    font-size: var(--landing-cover-title);
-    font-weight: 560;
-    letter-spacing: -0.02em;
-    line-height: 1;
-}
-
-.landing-cover__date {
-    font-size: var(--landing-text-md);
 }
 
 .landing-cover__caption {
@@ -282,8 +267,13 @@
 
 /* Iliustracijose – galerijos ir kabineto mygtukai kaip paveikslėliai: žymeklis nesikeičia. */
 .landing .button,
-.landing .album__tile {
+.landing .album__tile,
+.landing .ghost {
     cursor: default;
+}
+
+.landing .ghost:hover {
+    background: none;
 }
 
 /* Tikros galerijos antraštė (.gallery__head), tik mažesnis pavadinimas: virš jo jau yra skyriaus antraštė. */
@@ -491,20 +481,17 @@
     left: 0;
     right: 0;
     bottom: 0;
-    padding: var(--landing-phone-overlay-top) var(--landing-btn-md-pad) var(--landing-btn-md-pad);
-    background: linear-gradient(to top, var(--landing-overlay-scrim), transparent);
+    padding: var(--space-7) var(--space-3) calc(2 * var(--space-3));
+    background: linear-gradient(transparent, var(--landing-overlay-scrim) var(--space-7));
     color: var(--color-on-dark);
 }
 
-.landing-phone__title {
-    font-size: var(--landing-text-brand);
-    font-weight: 560;
-    letter-spacing: -0.02em;
-}
-
-.landing-phone__meta {
-    font-size: var(--text-small);
-    margin-top: var(--space-1);
+/* Maketas rodo telefoną ir kompiuteryje, todėl užrašas matomas visada (ftdsk.css jį rodo tik telefone). */
+.landing-phone__overlay .cover__text {
+    position: static;
+    display: block;
+    padding: 0;
+    background: none;
 }
 
 .landing-phone__row {
@@ -695,8 +682,22 @@
     align-self: flex-start;
 }
 
-.landing-pricing__notes {
+.landing-plan__from {
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+.landing-only-m {
+    display: none;
+}
+
+.landing-pricing__note.landing-pricing__note--ended {
+    max-width: none;
     margin-top: var(--landing-hero-top);
+}
+
+.landing-pricing__notes {
+    margin-top: var(--space-5);
     padding-top: var(--landing-btn-pad);
     border-top: var(--line) solid var(--color-line);
 }
@@ -848,12 +849,8 @@
         gap: var(--space-2);
     }
 
-    .landing-cover {
+    .landing-cover.cover {
         height: var(--landing-cover-h-m);
-    }
-
-    .landing-cover__overlay {
-        padding-inline: var(--landing-pad-m);
     }
 
     .landing-grid {
@@ -867,5 +864,24 @@
 
     .landing-hide-m {
         display: none;
+    }
+
+    .landing-only-m {
+        display: inline;
+    }
+
+    /* „Kainos“ telefone matomos: tarpai ir raidės traukiasi su ekranu, kad šapka liktų vienoje eilėje (nuo 320 px). */
+    .landing-header {
+        gap: var(--space-1);
+    }
+
+    .landing-nav {
+        gap: clamp(var(--space-2), 5vw - var(--space-2), var(--space-3));
+        font-size: clamp(var(--text-small), 3.7vw, var(--text-body));
+    }
+
+    .landing-nav .landing-btn--sm {
+        padding-inline: clamp(var(--space-2), 10vw - var(--space-4), var(--space-3));
+        font-size: inherit;
     }
 }

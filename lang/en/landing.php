@@ -11,6 +11,7 @@ return [
 
     'cta' => [
         'start_free' => 'Start free',
+        'start_short' => 'Start free',
     ],
 
     'nav' => [
@@ -23,19 +24,17 @@ return [
     ],
 
     'hero' => [
+        'kicker' => 'Photo galleries for photographers',
         'title_line_1' => 'Unlimited gallery storage.',
         'title_line_2' => ':price a month.',
         'unlimited_note' => 'For photos you deliver to clients.',
-        'lead' => 'Galleries for your clients: favorites, slideshows, and downloads with a PIN. Upload the whole shoot without counting gigabytes.',
+        'lead' => 'ftdsk is a service photographers use to deliver photos to clients: you upload a shoot and send a link, and your client views it, picks favorites with a heart and downloads the originals.',
         'cta_secondary' => 'Sample gallery',
         'note' => ':free free, no card required',
     ],
 
     'cover' => [
         'alt' => 'Guests lifting the newlyweds in the air surrounded by photographer flashes',
-        'photographer' => 'Photographer Austėja Kairė',
-        'album' => 'Rūta and Mantas',
-        'meta' => '14 June 2026, Trakai',
         'cta' => 'Open gallery',
         'caption' => 'How clients see the gallery cover on phone and desktop.',
         'credit' => 'Photo: Ruben Mavarez, Unsplash',
@@ -70,7 +69,7 @@ return [
     'access' => [
         'title' => 'You decide who sees each gallery.',
         'modes' => [
-            ['title' => 'Public', 'text' => 'Anyone with the link can open it. Convenient for wedding guests.'],
+            ['title' => 'Open', 'text' => 'Anyone with the link can open it. Convenient for wedding guests.'],
             ['title' => 'Password protected', 'text' => 'Only those who have the password you shared.'],
             ['title' => 'Closed', 'text' => 'Visible only to you while the gallery is being prepared.'],
             ['title' => 'Temporary password', 'text' => 'Show your work to a prospective client and revoke access once the conversation ends.'],
@@ -81,7 +80,6 @@ return [
         'title' => 'What you get with ftdsk',
         'phone_label' => 'Gallery on phone',
         'phone_title' => 'Gintarė’s family',
-        'phone_meta' => 'September, Kaunas Lagoon',
         'items' => [
             'subdomain' => [
                 'title' => 'Your own address',
@@ -94,7 +92,7 @@ return [
             ],
             'originals' => [
                 'title' => 'Unaltered originals',
-                'text' => 'JPEG, HEIC, PNG, and TIFF up to :mb MB. Each file stays exactly as you uploaded it, with metadata.',
+                'text' => 'JPEG, HEIC, PNG, TIFF and GIF up to :mb MB. Each file stays exactly as you uploaded it, with metadata.',
             ],
             'languages' => [
                 'title' => 'Lithuanian and English',
@@ -135,6 +133,7 @@ return [
                 'Unlimited albums',
                 'Gallery address name.ftd.sk',
                 'Browser upload',
+                'Favorites, slideshows and downloads with a PIN',
             ],
             'cta' => 'Start free',
         ],
@@ -146,8 +145,13 @@ return [
             'unlimited' => 'Unlimited photo storage',
             'includes_free' => 'Everything in the free plan',
             'cta' => 'Choose ftdsk+',
+            'raw' => 'RAW files up to :size',
+            'raw_note' => 'RAW files are stored as a single copy.',
+            'buy_from' => 'ftdsk+ will be available to buy from :month :year.',
         ],
         'notes' => [
+            'ended_title' => 'When ftdsk+ ends:',
+            'ended_text' => 'after :days days we may delete photos above :free. We will email you first and let you choose which albums to keep.',
             'migrate_title' => 'Already using Pixieset or Pic-Time?',
             'migrate_text' => 'We will credit up to :months months you have already paid for there and help move your galleries.',
             'invite_title' => 'Got an invite?',

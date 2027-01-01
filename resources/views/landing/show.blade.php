@@ -6,15 +6,19 @@
         <nav aria-label="{{ __('landing.nav.label') }}" class="landing-nav">
             <a href="#pavyzdys" class="landing-hide-m">{{ __('landing.nav.sample') }}</a>
             <a href="#galimybes" class="landing-hide-m">{{ __('landing.nav.features') }}</a>
-            <a href="#kainos" class="landing-hide-m">{{ __('landing.nav.pricing') }}</a>
+            <a href="#kainos">{{ __('landing.nav.pricing') }}</a>
             <a href="{{ $switchLocaleUrl }}" hreflang="{{ $switchLocaleCode }}" class="landing-nav__lang">{{ __('landing.nav.switch_lang') }}</a>
             <a href="{{ route('login') }}">{{ __('landing.nav.login') }}</a>
-            <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-btn--sm">{{ __('landing.cta.start_free') }}</a>
+            <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-btn--sm">
+                <span class="landing-hide-m">{{ __('landing.cta.start_free') }}</span>
+                <span class="landing-only-m">{{ __('landing.cta.start_short') }}</span>
+            </a>
         </nav>
     </header>
 
     <main class="landing-main">
         <section class="landing-wrap landing-hero">
+            <p class="landing-hero__kicker">{{ __('landing.hero.kicker') }}</p>
             <h1 class="display-font landing-hero__title">{{ __('landing.hero.title_line_1') }}<br>{{ __('landing.hero.title_line_2', ['price' => $priceMonthly]) }}</h1>
             <p class="landing-hero__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}#4">{{ __('landing.footer.terms') }}</a></p>
             <div class="landing-hero__row">
@@ -32,9 +36,11 @@
         </section>
 
         <figure class="landing-cover-wrap">
-            <div class="landing-cover">
+            {{-- Kaip tikros galerijos viršelis (gallery/show, tie patys stiliai): kompiuteryje tik nuotrauka, telefone stačiai –
+                 pavadinimas, data ir skaičius. Demo mygtukas – ten, kur tikrame telefone „į nuotraukas“. --}}
+            <div class="landing-cover cover cover--{{ $coverView }}">
                 <img
-                    class="landing-cover__img"
+                    class="landing-cover__img cover__image"
                     src="{{ $coverImage['src'] }}"
                     srcset="{{ $coverImage['srcset'] }}"
                     sizes="{{ $coverImage['sizes'] }}"
@@ -43,16 +49,17 @@
                     alt="{{ __('landing.cover.alt') }}"
                     fetchpriority="high"
                 >
-                <div class="landing-cover__overlay">
-                    <div class="landing-cover__meta">
-                        <span class="landing-cover__photographer">{{ __('landing.cover.photographer') }}</span>
-                        <span class="display-font landing-cover__title">{{ __('landing.cover.album') }}</span>
-                        <span class="landing-cover__date">{{ __('landing.cover.meta') }}</span>
+                <div class="cover__text">
+                    <div aria-hidden="true">
+                        <p class="cover__title display-font">{{ __('landing.sample.album') }}</p>
+                        <p class="cover__facts">{{ $sampleShotOn }} · {{ trans_choice('ftdsk.gallery.count', $sampleTotal, ['count' => $sampleTotal]) }}</p>
                     </div>
-                    @if ($demoUrl !== null)
-                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
-                    @endif
                 </div>
+                @if ($demoUrl !== null)
+                    <div class="landing-cover__overlay">
+                        <a href="{{ $demoUrl }}" class="landing-btn landing-btn--inverted">{{ __('landing.cover.cta') }}</a>
+                    </div>
+                @endif
             </div>
             <figcaption class="landing-cover__caption">
                 <span>{{ __('landing.cover.caption') }}</span>
@@ -144,7 +151,7 @@
         <section id="galimybes" class="landing-wrap landing-section landing-two landing-two--center">
             <div class="landing-phone-wrap">
                 <div class="landing-phone" role="img" aria-label="{{ __('landing.features.phone_label') }}">
-                    <div class="landing-phone__cover">
+                    <div class="landing-phone__cover cover--{{ $phoneView }}">
                         <img
                             src="{{ $phoneCover['src'] }}"
                             srcset="{{ $phoneCover['srcset'] }}"
@@ -155,8 +162,10 @@
                             loading="lazy"
                         >
                         <div class="landing-phone__overlay" aria-hidden="true">
-                            <div class="display-font landing-phone__title">{{ __('landing.features.phone_title') }}</div>
-                            <div class="landing-phone__meta">{{ __('landing.features.phone_meta') }}</div>
+                            <div class="cover__text">
+                                <p class="cover__title display-font">{{ __('landing.features.phone_title') }}</p>
+                                <p class="cover__facts">{{ $phoneShotOn }} · {{ trans_choice('ftdsk.gallery.count', $phonePhotos, ['count' => $phonePhotos]) }}</p>
+                            </div>
                         </div>
                     </div>
                     <div class="landing-phone__actions" aria-hidden="true">
@@ -277,12 +286,22 @@
                             <span class="landing-plan__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}#4">{{ __('landing.footer.terms') }}</a></span>
                         </li>
                         <li>{{ __('landing.pricing.plus.includes_free') }}</li>
+                        <li>
+                            {{ __('landing.pricing.plus.raw', ['size' => $rawQuota]) }}
+                            <span class="landing-plan__clarify">{{ __('landing.pricing.plus.raw_note') }}</span>
+                        </li>
                     </ul>
+                    {{-- $plusUrl yra tik tada, kai pirkimas įjungtas (billing.enabled). --}}
                     @if ($plusUrl !== null)
                         <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
+                    @else
+                        <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.cta.start_free') }}</a>
+                        <span class="landing-plan__from">{{ __('landing.pricing.plus.buy_from', $plusFrom) }}</span>
                     @endif
                 </div>
             </div>
+
+            <p class="landing-pricing__note landing-pricing__note--ended"><strong>{{ __('landing.pricing.notes.ended_title') }}</strong> {{ __('landing.pricing.notes.ended_text', ['days' => $plusEndDays, 'free' => $freeQuota]) }}</p>
 
             <div class="landing-two landing-pricing__notes">
                 <p class="landing-pricing__note"><strong>{{ __('landing.pricing.notes.migrate_title') }}</strong> {{ __('landing.pricing.notes.migrate_text', ['months' => $creditMonths]) }}</p>
