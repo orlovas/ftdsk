@@ -325,9 +325,14 @@
     padding: var(--space-1);
 }
 
+.pop--menu .pop__head .ghost {
+    width: auto;
+}
+
 .pop--menu .ghost {
     justify-content: flex-start;
     width: 100%;
+    gap: var(--space-2);
 }
 
 /* Mygtukas be rėmelio: įrankių eilutė ir langų vidus. */
@@ -886,19 +891,9 @@ a {
     background: none;
 }
 
+:root:not([data-menu]) .bar__menu .pop__head,
 :root:not([data-menu]) .bar__menu .pop__sep {
     display: none;
-}
-
-/* Meniu eilutės: ženklas, žodis, dešinėje – prierašas ar varnelė. */
-.pop--menu {
-    padding: var(--space-1);
-}
-
-.pop--menu .ghost {
-    justify-content: flex-start;
-    width: 100%;
-    gap: var(--space-2);
 }
 
 :root:not([data-menu]) .bar__menu .ghost {
