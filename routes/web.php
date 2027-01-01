@@ -75,12 +75,18 @@ Route::withoutMiddleware('web')->group(function () {
     Route::get('/sitemap.xml', [SiteFilesController::class, 'sitemap'])->name('sitemap');
 });
 
-// Pradinis puslapis kiekvienai kalbai (ftdsk.locales): numatytoji – „/“, kitos – „/<kalba>“; kalba – iš adreso (Locales::resolve).
+// Pradinis puslapis ir kainos kiekvienai kalbai (ftdsk.locales): numatytoji – „/“ ir „/kainos“, kitos – po „/<kalba>“; kalba –
+// iš adreso (Locales::resolve). Vieši, tik skaitomi puslapiai; kol pradinis puslapis išjungtas, /kainos – 404.
 foreach (Locales::all() as $locale) {
-    Route::get($locale === Locales::default() ? '/' : '/'.$locale, [LandingController::class, 'show'])
+    $default = $locale === Locales::default();
+    Route::get($default ? '/' : '/'.$locale, [LandingController::class, 'show'])
         ->defaults('locale', $locale)
         ->middleware(SetLocale::class)
         ->name(Locales::homeRoute($locale));
+    Route::get($default ? '/kainos' : '/'.$locale.'/pricing', [LandingController::class, 'pricing'])
+        ->defaults('locale', $locale)
+        ->middleware(SetLocale::class)
+        ->name(Locales::pageRoute('pricing', $locale));
 }
 // Teisiniai puslapiai (24-LEGAL-PROD.md): sąlygos, jų priedas DPA, privatumo politika, subtvarkytojai. Vieši, kalba – kaip
 // svečio (D-331), prisijungusiam fotografui – paskyros (LegalController). Pirmi segmentai „salygos“, „privatumas“,

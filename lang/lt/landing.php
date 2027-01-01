@@ -126,6 +126,7 @@ return [
     ],
 
     'pricing' => [
+        'compare' => 'Visas planų palyginimas', // RU: Сравнить планы целиком
         'title' => 'Kainos', // RU: Цены
         'free' => [
             'name' => 'Nemokamai', // RU: Бесплатно
@@ -197,6 +198,89 @@ return [
                 'q' => 'Ko ftdsk neturi?', // RU: Чего нет в ftdsk?
                 'a' => 'ftdsk neturi vaizdo įrašų, nuotraukų spaudos, parduotuvės, vandens ženklų ir galimybės prijungti savo domeną. Galerijos atsidaro adresu vardas.ftd.sk.', // RU: Нет видео, печати, магазина, водяных знаков и своего домена. Галереи открываются по адресу имя.ftd.sk.
             ],
+        ],
+    ],
+
+    'pricing_page' => [
+        'title' => 'Kainos', // RU: Цены
+        'lead' => 'Du planai: nemokamas ir ftdsk+. Kainos galutinės – :company nėra PVM mokėtoja.', // RU: Два плана; цены окончательные, :company не плательщик PVM.
+        'rows' => [
+            'month' => [
+                'label' => 'Kaina per mėnesį', // RU: Цена в месяц
+                'free' => ':zero', // RU: :zero
+                'plus' => ':monthly', // RU: :monthly
+            ],
+            'year' => [
+                'label' => 'Kaina per metus', // RU: Цена в год
+                'free' => ':zero', // RU: :zero
+                'plus' => ':yearly (sutaupote :savings)', // RU: :yearly (экономия :savings)
+            ],
+            'storage' => [
+                'label' => 'Vieta nuotraukoms', // RU: Место для фото
+                'free' => ':free', // RU: :free
+                'plus' => 'Neribota klientams perduodamoms nuotraukoms', // RU: Без лимита для фото клиентам
+            ],
+            'raw' => [
+                'label' => 'RAW failai', // RU: RAW-файлы
+                'free' => '–', // RU: –
+                'plus' => 'Iki :raw_total, viena kopija', // RU: До :raw_total, одна копия
+            ],
+            'albums' => [
+                'label' => 'Albumai', // RU: Альбомы
+                'free' => 'Neriboti', // RU: Без лимита
+                'plus' => 'Neriboti', // RU: Без лимита
+            ],
+            'devices' => [
+                'label' => 'Prijungti įrenginiai', // RU: Подключённые устройства
+                'free' => 'Iki :devices', // RU: До :devices
+                'plus' => 'Neribotai', // RU: Без лимита
+            ],
+            'address' => [
+                'label' => 'Galerijos adresas vardas.ftd.sk', // RU: Адрес галереи имя.ftd.sk
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+            'hearts' => [
+                'label' => 'Širdelės ir atsirinkimas', // RU: Сердечки и отбор
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+            'slideshow' => [
+                'label' => 'Skaidrės', // RU: Слайдшоу
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+            'pin' => [
+                'label' => 'Atsisiuntimas su PIN kodu', // RU: Скачивание с PIN-кодом
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+            'copies' => [
+                'label' => 'Dvi originalų kopijos ES', // RU: Две копии оригиналов в ЕС
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+            'upload' => [
+                'label' => 'Įkėlimas per naršyklę', // RU: Загрузка через браузер
+                'free' => '✓', // RU: ✓
+                'plus' => '✓', // RU: ✓
+            ],
+        ],
+        'credit' => [
+            'title' => 'Jau mokate Pixieset ar Pic-Time?', // RU: Уже платите Pixieset или Pic-Time?
+            'text' => 'Įskaitysime iki :months pilnų mėnesių, kuriuos ten apmokėjote į priekį: atsiųskite sąskaitą arba ekrano nuotrauką. Įskaitoma vieną kartą, nuo ftdsk+ įjungimo, ir nesumuojama su pakvietimo sąlygomis.', // RU: Зачтём до :months оплаченных вперёд месяцев по счёту или скриншоту. Один раз, с включения ftdsk+, не суммируется с приглашением.
+        ],
+        'ended' => [
+            'title' => 'Kai ftdsk+ baigiasi', // RU: Когда ftdsk+ заканчивается
+            'text' => 'Įkeltos nuotraukos ir galerijos lieka matomos, nauji įkėlimai skaičiuojami pagal nemokamo plano limitus. RAW failus saugome dar :raw_days dienų ir ištriname, įspėję likus :notice_first ir :notice_last dienoms.', // RU: Фото и галереи видны, новые загрузки по лимитам Free. RAW храним ещё :raw_days дней и удаляем с предупреждениями за :notice_first и :notice_last дней.
+        ],
+        'missing' => [
+            'title' => 'Ko ftdsk neturi', // RU: Чего нет в ftdsk
+            'text' => 'Vaizdo įrašų, nuotraukų spaudos, parduotuvės, vandens ženklų ir savo domeno prijungimo.', // RU: Видео, печати, магазина, водяных знаков и подключения своего домена.
+        ],
+        'buyers' => [
+            'title' => 'Kas gali pirkti', // RU: Кто может купить
+            'text' => 'ftdsk+ kol kas parduodame tik Lietuvos adresu registruotiems pirkėjams. Nemokamas planas – visiems.', // RU: ftdsk+ пока продаём только покупателям с литовским адресом. Бесплатный план для всех.
         ],
     ],
 

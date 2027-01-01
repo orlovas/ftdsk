@@ -183,6 +183,18 @@ final class LandingController extends Controller
         ]);
     }
 
+    /** „/kainos“: planų palyginimas. Kol pradinis puslapis išjungtas, jo nėra. */
+    public function pricing(Request $request, string $locale): View
+    {
+        abort_unless((bool) config('ftdsk.landing.enabled'), 404);
+
+        return view('landing.pricing', [
+            ...$this->page($request, $locale, 'pricing'),
+            'metaTitle' => __('landing.pricing_page.title').' – '.__('ftdsk.brand'),
+            'metaDescription' => __('landing.pricing_page.lead', ['company' => $this->nonEmpty(config('ftdsk.landing.company_name'))]),
+        ]);
+    }
+
     /**
      * Tai, kas bendra visiems viešiems puslapiams: adresai kalbomis, kainos ir ribos, registracija, poraštė.
      *
@@ -194,7 +206,8 @@ final class LandingController extends Controller
         $yearlyCents = (int) config('ftdsk.landing.price_yearly_cents');
         $savingsCents = 12 * $monthlyCents - $yearlyCents;
 
-        // Rekomendacijos kodas („ref“) lieka visose nuorodose į registraciją ir kitoje kalboje; kanoniniame adrese jo nėra.
+        // Rekomendacijos kodas („ref“) lieka visose nuorodose į registraciją, kitus viešus puslapius ir kitoje kalboje;
+        // kanoniniame adrese jo nėra.
         $ref = Referral::code($request->query('ref'));
         $query = $ref === null ? [] : ['ref' => $ref];
         $phone = $this->nonEmpty(config('ftdsk.landing.contact_phone'));
@@ -212,6 +225,9 @@ final class LandingController extends Controller
             'defaultUrl' => $urls[Locales::default()],
             'ogImage' => asset('img/landing/cover-1200.webp'),
             'homeUrl' => route(Locales::homeRoute($locale), $query),
+            // Pradiniame puslapyje meniu veda į jo vietas, kituose – į tas pačias vietas pradiniame.
+            'anchorBase' => $page === 'home' ? '' : route(Locales::homeRoute($locale), $query),
+            'pricingUrl' => route(Locales::pageRoute('pricing', $locale), $query),
             'priceFree' => Euro::format(0, $locale),
             'priceMonthly' => Euro::format($monthlyCents, $locale),
             'priceYearly' => Euro::format($yearlyCents, $locale),
@@ -288,8 +304,8 @@ final class LandingController extends Controller
     }
 
     /**
-     * Skaičiai DUK atsakymams iš config: ribos – tos pačios, pagal kurias veikia programa; įskaitomi mėnesiai ir dienos po
-     * ftdsk+ pabaigos – tik pažadas šiame puslapyje ir sąlygose.
+     * Skaičiai DUK atsakymams ir kainų puslapiui iš config: ribos – tos pačios, pagal kurias veikia programa; įskaitomi
+     * mėnesiai ir dienos po ftdsk+ pabaigos – tik pažadas šiuose puslapiuose ir sąlygose.
      *
      * @return array<string, int|string>
      */
