@@ -3,6 +3,7 @@
 namespace Tests\Feature\Landing;
 
 use App\Enums\GuestEmailAsk;
+use App\Support\CoverFrame;
 use App\Zip\ZipReconciler;
 use Carbon\CarbonImmutable;
 use DOMDocument;
@@ -60,6 +61,53 @@ class LandingPreviewTest extends TestCase
         $shown = array_filter($this->texts($landing, "//*[contains(concat(' ', @class, ' '), ' landing-album ')]//text()"), fn (string $text): bool => preg_match('/^([\d\s·:-]*|RM_\d+\.jpg)$/u', $text) !== 1);
         $this->assertGreaterThan(30, count($shown));
         $this->assertSame([], array_values(array_diff($shown, $this->texts($this->page($this->realAlbumScreen($locale)), '//main//text()'))));
+    }
+
+    #[DataProvider('locales')]
+    public function test_the_album_head_has_the_actions_of_the_real_screen(string $path, string $locale): void
+    {
+        $actions = function (DOMXPath $page): array {
+            $found = [];
+            foreach ($page->query("//*[@class='album__actions']/*[not(self::input)]") ?: [] as $node) {
+                $this->assertInstanceOf(DOMElement::class, $node);
+                $found[] = [trim((string) preg_replace('/\s+/u', ' ', $node->textContent)), $node->getAttribute('class'), $node->getElementsByTagName('svg')->length];
+            }
+
+            return $found;
+        };
+
+        $real = $actions($this->page($this->realAlbumScreen($locale)));
+        $this->assertCount(3, $real);
+        $this->assertSame($real, $actions($this->page($this->get($path))));
+    }
+
+    #[DataProvider('locales')]
+    public function test_the_covers_look_like_the_cover_of_the_real_gallery(string $path, string $locale): void
+    {
+        $lines = fn (DOMXPath $page, string $block): array => array_map(
+            fn (DOMElement $line): string => $line->getAttribute('class'),
+            iterator_to_array($page->query("//*[contains(concat(' ', @class, ' '), ' {$block} ')]//*[@class='cover__text']//p") ?: [], false),
+        );
+        $real = $lines($this->page($this->realGallery($locale)), 'cover');
+        $this->assertSame(['cover__title display-font', 'cover__facts'], $real);
+
+        $landing = $this->page($this->get($path));
+        foreach (['landing-cover', 'landing-phone__cover'] as $block) {
+            $this->assertSame($real, $lines($landing, $block), $block);
+
+            // Telefone stačiai: gulsčia nuotrauka telpa visa, stačia užpildo ekraną – kaip tikroje galerijoje.
+            $cover = $this->one($landing, "//*[contains(concat(' ', @class, ' '), ' {$block} ')]");
+            $image = $cover->getElementsByTagName('img')->item(0);
+            $this->assertInstanceOf(DOMElement::class, $image);
+            $view = CoverFrame::defaultPhoneMode((int) $image->getAttribute('width'), (int) $image->getAttribute('height'));
+            $this->assertStringContainsString('cover--'.$view, $cover->getAttribute('class'));
+
+            // Ant viršelio – tik pavadinimas, data ir nuotraukų skaičius: nei fotografo vardo, nei vietos, nei mygtukų.
+            $texts = $this->texts($landing, "//*[contains(concat(' ', @class, ' '), ' {$block} ')]//text()");
+            $this->assertCount(2, $texts, $block);
+            $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} · \d+ \p{L}+$/u', $texts[1]);
+        }
+        $this->assertSame(__('landing.sample.album', [], $locale), $this->one($landing, "//*[contains(concat(' ', @class, ' '), ' landing-cover ')]//p[1]")->textContent);
     }
 
     #[DataProvider('locales')]
@@ -126,6 +174,7 @@ class LandingPreviewTest extends TestCase
 
         try {
             $this->account->forceFill(['locale' => $locale])->save();
+            $this->album->forceFill(['published_at' => now()])->save();
             foreach (['ceremony', 'party'] as $section) {
                 $this->processed($this->accepted(__('landing.album.'.$section, [], $locale).'/a.jpg', $section), 1500, 1000);
             }
