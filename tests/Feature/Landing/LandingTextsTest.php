@@ -88,7 +88,7 @@ class LandingTextsTest extends TestCase
     {
         foreach (['/' => ['Pradėti', 'Pradėti nemokamai'], '/en' => ['Start free', 'Start free']] as $path => [$short, $long]) {
             $page = $this->page($path);
-            $pricing = $page->query("//nav[@class='landing-nav']/a[@href='#kainos']");
+            $pricing = $page->query("//nav[@class='landing-nav']/a[@href='".route($path === '/en' ? 'pricing.en' : 'pricing')."']");
             $this->assertCount(1, $pricing);
             $this->assertStringNotContainsString('landing-hide-m', $pricing->item(0)?->attributes?->getNamedItem('class')?->nodeValue ?? '');
 
