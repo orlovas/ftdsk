@@ -4,7 +4,7 @@
     @foreach (__('landing.faq.items', $faqNumbers) as $key => $item)
         <details class="landing-faq__item" @if ($loop->first) open @endif>
             <summary class="landing-faq__question">{{ $item['q'] }}</summary>
-            <p class="landing-faq__answer">{{ $item['a'] }}@if ($key === 'move' && ! $billingEnabled) {{ __('landing.pricing.plus.buy_from', $plusFrom) }}@endif</p>
+            <p class="landing-faq__answer">{{ $item['a'] }}@if ($key === 'move' && $plusUrl === null) {{ __('landing.pricing.plus.buy_from', $plusFrom) }}@endif</p>
         </details>
     @endforeach
 </section>
