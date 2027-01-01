@@ -162,6 +162,44 @@ return [
         ],
     ],
 
+    'faq' => [
+        'title' => 'Dažni klausimai', // RU: Частые вопросы
+        'items' => [
+            'unlimited' => [
+                'q' => 'Ką reiškia „neribota vieta“?', // RU: Что значит «безлимит»?
+                'a' => 'Su ftdsk+ neribojame klientams perduodamų nuotraukų skaičiaus, dydžio ir srauto. Tai netaikoma asmeniniam archyvui, kurio niekam neperduodate, svetainių failų talpinimui ir kitų fotografų darbų perpardavimui. RAW failams yra :raw_total riba.', // RU: Не ограничиваем число, объём и трафик фото для клиентов. Не для личного архива, хостинга сайтов и перепродажи чужих работ. Для RAW лимит :raw_total.
+            ],
+            'free' => [
+                'q' => 'Kas yra nemokamame plane?', // RU: Что в бесплатном плане?
+                'a' => 'Nemokamai gaunate :free vietos ir neribotai albumų. Galerijos atsidaro adresu vardas.ftd.sk ir turi širdeles, skaidres bei atsisiuntimą su PIN kodu. Prijungti galite iki :devices įrenginių, mokėjimo kortelės nereikia.', // RU: Бесплатно :free и альбомы без лимита. Адрес имя.ftd.sk, сердечки, слайдшоу, скачивание с PIN. До :devices устройств, без карты.
+            ],
+            'ended' => [
+                'q' => 'Kas nutinka nuotraukoms, jei nustoju mokėti?', // RU: Что будет с фото, если перестану платить?
+                'a' => 'Jos iš karto nedingsta: nuotraukos ir galerijos lieka matomos, o nauji įkėlimai skaičiuojami pagal nemokamo plano limitus. Praėjus :days dienų galime ištrinti tai, kas viršija :free; prieš tai parašysime el. paštu ir leisime pasirinkti, kuriuos albumus palikti. RAW failus saugome dar :raw_days dienų, įspėjame likus :notice_first ir :notice_last dienoms ir tada ištriname.', // RU: Сразу не пропадают; новые загрузки по лимитам Free. Через :days дней можем удалить сверх :free после письма. RAW ещё :raw_days дней, предупреждения за :notice_first и :notice_last.
+            ],
+            'account' => [
+                'q' => 'Ar klientui reikia paskyros?', // RU: Нужен ли клиенту аккаунт?
+                'a' => 'Ne, klientui pakanka nuorodos. El. pašto adreso galerija paprašo, kai jis pažymi pirmą širdelę. Galerijos nustatymuose galite pasirinkti, kad adreso būtų prašoma atidarant galeriją arba ir prieš atsisiuntimą.', // RU: Нет, хватает ссылки. Email спрашивается при первом сердечке; можно настроить при входе или перед скачиванием.
+            ],
+            'move' => [
+                'q' => 'Kaip perkelti galerijas iš Pixieset ar Pic-Time?', // RU: Как перенести галереи из Pixieset или Pic-Time?
+                'a' => 'Atsisiunčiate archyvus iš dabartinės paslaugos ir įkeliate aplankus į ftdsk, o mes padedame. Jau apmokėtus ten mėnesius įskaitysime į ftdsk+, iki :months mėnesių.', // RU: Скачиваете архивы, загружаете папки, мы помогаем. Оплаченные там месяцы зачтём, до :months.
+            ],
+            'formats' => [
+                'q' => 'Kokius failus galima įkelti?', // RU: Какие файлы можно загружать?
+                'a' => 'JPEG, HEIC, PNG, TIFF ir GIF iki :size. Su ftdsk+ – ir RAW failus iki :raw_each kiekvieną, iš viso iki :raw_total. Vaizdo įrašų įkelti negalima.', // RU: JPEG, HEIC, PNG, TIFF, GIF до :size; с ftdsk+ RAW до :raw_each, всего до :raw_total; видео нельзя.
+            ],
+            'storage' => [
+                'q' => 'Kur saugomos nuotraukos ir ar ftdsk pakeičia archyvą?', // RU: Где хранятся фото и заменяет ли ftdsk архив?
+                'a' => 'Originalai saugomi Europos Sąjungoje, bet ftdsk nepakeičia jūsų archyvo. Laikome dvi originalų kopijas – Lenkijoje ir Vokietijoje, o RAW failų – vieną. Originalus saugokite ir pas save.', // RU: В ЕС, но архив не заменяет. Две копии оригиналов (Польша, Германия), RAW одна. Храните и у себя.
+            ],
+            'missing' => [
+                'q' => 'Ko ftdsk neturi?', // RU: Чего нет в ftdsk?
+                'a' => 'ftdsk neturi vaizdo įrašų, nuotraukų spaudos, parduotuvės, vandens ženklų ir galimybės prijungti savo domeną. Galerijos atsidaro adresu vardas.ftd.sk.', // RU: Нет видео, печати, магазина, водяных знаков и своего домена. Галереи открываются по адресу имя.ftd.sk.
+            ],
+        ],
+    ],
+
     'final' => [
         'title' => 'Pirmą galeriją galite įkelti šiandien.', // RU: Первую галерею можно загрузить сегодня.
         'lead' => ':free nemokamai. Mokėjimo kortelės nereikia.', // RU: :free бесплатно. Банковская карта не нужна.

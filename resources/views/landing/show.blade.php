@@ -310,6 +310,8 @@
             <p class="landing-pricing__note landing-pricing__note--region">{{ __('landing.pricing.notes.lithuania_only') }}</p>
         </section>
 
+        @include('landing.partials.faq')
+
         <section class="landing-wrap landing-two landing-two--center landing-final">
             <img
                 class="landing-final__img"

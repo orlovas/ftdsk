@@ -204,6 +204,7 @@ final class LandingController extends Controller
             'rawQuota' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
             'plusEndDays' => (int) config('ftdsk.landing.plus_end_keep_days'),
             'plusFrom' => $this->monthAndYear((string) config('ftdsk.landing.plus_from'), $locale),
+            'faqNumbers' => $this->faqNumbers(),
             'signupUrl' => $signupUrl,
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
@@ -268,6 +269,31 @@ final class LandingController extends Controller
     private function formatDate(string $isoDate, string $locale): string
     {
         return CarbonImmutable::parse($isoDate)->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
+    }
+
+    /**
+     * Skaičiai DUK atsakymams iš config: ribos – tos pačios, pagal kurias veikia programa; įskaitomi mėnesiai ir dienos po
+     * ftdsk+ pabaigos – tik pažadas šiame puslapyje ir sąlygose.
+     *
+     * @return array<string, int|string>
+     */
+    private function faqNumbers(): array
+    {
+        $free = Limits::forPlan(Plan::Free);
+        [$firstNotice, $lastNotice] = (array) config('ftdsk.raw.erase_notice_days');
+
+        return [
+            'free' => Number::fileSize((int) $free->quotaShownBytes()),
+            'devices' => $free->maxDevices(),
+            'size' => Number::fileSize($free->maxFileBytes()),
+            'months' => (int) config('ftdsk.landing.credit_months'),
+            'days' => (int) config('ftdsk.landing.plus_end_keep_days'),
+            'raw_days' => (int) config('ftdsk.raw.erase_after_days'),
+            'notice_first' => (int) $firstNotice,
+            'notice_last' => (int) $lastNotice,
+            'raw_each' => Number::fileSize((int) config('ftdsk.raw.file_bytes')),
+            'raw_total' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
+        ];
     }
 
     /**
