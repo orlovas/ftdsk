@@ -451,6 +451,20 @@ body:has(> .page--album) > .footer {
     transform: rotate(45deg);
 }
 
+.album__share {
+    gap: var(--space-2);
+}
+
+/* Pakeitus prieigą lange „Bendrinti“, svečio dalys puslapyje slepiamos (share-window.js). */
+[data-share-open][hidden] {
+    display: none;
+}
+
+/* Sistemos dalijimosi meniu nėra – „Nusiųsti klientui“ lange „Bendrinti“ nerodomas (lieka „Kopijuoti“). */
+html:not([data-album-share]) .share__send {
+    display: none;
+}
+
 @media (max-width: 999.98px) {
     /* Telefone ekrano antraštė – „← Albumai“; kabineto meniu lieka sąraše. */
     body:has(> .page--album) > .bar,
@@ -471,16 +485,6 @@ body:has(> .page--album) > .footer {
 
     .album__back {
         text-decoration: none;
-    }
-
-    /* „Nusiųsti klientui“ pirmas; kur sistemos meniu nėra – toje vietoje „Kopijuoti nuorodą“. */
-    .album__copy {
-        order: -1;
-    }
-
-    [data-album-share] .album__copy,
-    html:not([data-album-share]) .album__send {
-        display: none;
     }
 
     /* Kolona pereina į langą iš apačios; naršyklėje be <dialog> ji lieka po tinkleliu. */
@@ -606,6 +610,10 @@ body:has(> .page--album) > .footer {
         flex: 1;
         justify-content: center;
         white-space: nowrap;
+    }
+
+    .album__share {
+        order: -1;
     }
 
     .album__sections {
@@ -966,4 +974,11 @@ html:not([data-album-dialogs]) .album__to-section {
 /* Fokuso rėmelis – tik klaviatūrai: paspaudus pele jis atrodytų kaip antras pažymėjimas. */
 [data-album-mouse] .album__frame:focus-within:not(:has(:focus-visible)) {
     outline: 0;
+}
+
+/* Naršyklė be popover: lango nėra, todėl adresą nukopijuoti kolonoje galima ir plačiame ekrane. */
+@supports not selector(:popover-open) {
+    .album__links .album__keep {
+        display: list-item;
+    }
 }

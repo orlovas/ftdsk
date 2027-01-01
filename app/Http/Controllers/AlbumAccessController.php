@@ -5,10 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\AccessMode;
 use App\Models\Account;
 use App\Models\Album;
-use App\Services\GalleryAccess;
 use App\Services\SharePanel;
+use App\Support\AccessForm;
 use App\Support\CommonPasswords;
-use App\Support\DisplayTime;
 use App\Zip\ZipPartTransitions;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -31,7 +30,7 @@ class AlbumAccessController extends Controller
     private const HASH_MAX_BYTES = 72;
 
     public function __construct(
-        private readonly GalleryAccess $access,
+        private readonly AccessForm $form,
         private readonly ZipPartTransitions $parts,
     ) {}
 
@@ -42,10 +41,10 @@ class AlbumAccessController extends Controller
         return view('app.access', [
             'album' => $album,
             'current' => $album->access_mode ?? AccessMode::Closed,
-            'state' => $this->state($album),
-            'hasPassword' => self::isSet($album->password_hash),
-            'hasTemporary' => self::isSet($album->temp_password_hash),
-            'days' => is_string($old) ? $old : $this->suggestedDays($album),
+            'state' => $this->form->state($album),
+            'hasPassword' => $this->form->hasPassword($album),
+            'hasTemporary' => $this->form->hasTemporary($album),
+            'days' => is_string($old) ? $old : $this->form->days($album),
             'maxDays' => (int) config('ftdsk.gallery_access.temporary_max_days'),
             'pinDigits' => (int) config('ftdsk.download_pin.digits'),
         ]);
@@ -68,8 +67,8 @@ class AlbumAccessController extends Controller
         // Laukeliai, kurie nepriklauso pasirinktam režimui, neskaitomi (exclude_unless).
         $validated = $request->validate([
             'mode' => ['required', Rule::enum(AccessMode::class)],
-            'password' => ['exclude_unless:mode,password', Rule::requiredIf(! self::isSet($album->password_hash)), 'nullable', ...$this->passwordRules($bytes, $common)],
-            'temporary_password' => ['exclude_unless:mode,temporary', Rule::requiredIf(! self::isSet($album->temp_password_hash)), 'nullable', ...$this->passwordRules($bytes, $common)],
+            'password' => ['exclude_unless:mode,password', Rule::requiredIf(! $this->form->hasPassword($album)), 'nullable', ...$this->passwordRules($bytes, $common)],
+            'temporary_password' => ['exclude_unless:mode,temporary', Rule::requiredIf(! $this->form->hasTemporary($album)), 'nullable', ...$this->passwordRules($bytes, $common)],
             'temporary_days' => ['exclude_unless:mode,temporary', 'required', 'integer', 'min:1', 'max:'.(int) $limits['temporary_max_days']],
         ], [
             'mode.*' => __('ftdsk.access.mode_invalid'),
@@ -117,46 +116,14 @@ class AlbumAccessController extends Controller
         // Langas „Bendrinti“ (JSON): tas pats tikrinimas, tik atsakymas – naujas ekrano vaizdas be slaptažodžių.
         if ($request->wantsJson()) {
             return response()->json($panel->of($album) + [
-                'access_state' => $this->state($album),
-                'has_password' => self::isSet($album->password_hash),
-                'has_temporary' => self::isSet($album->temp_password_hash),
-                'days' => $this->suggestedDays($album),
+                'access_state' => $this->form->state($album),
+                'has_password' => $this->form->hasPassword($album),
+                'has_temporary' => $this->form->hasTemporary($album),
+                'days' => $this->form->days($album),
             ]);
         }
 
         return redirect()->route('app.albums.access', ['album' => $album->id])->with('access_saved', true);
-    }
-
-    /**
-     * Ką svečias mato dabar, jei tai ne vien iš režimo pavadinimo aišku (sprendžia GalleryAccess). Null – nėra ko pridėti.
-     */
-    private function state(Album $album): ?string
-    {
-        $opens = $this->access->acceptsPassword($album);
-
-        return match ($album->access_mode) {
-            AccessMode::Password => $opens ? null : (string) __('ftdsk.access.state.no_password'),
-            AccessMode::Temporary => $opens && $album->temp_password_expires_at !== null
-                ? (string) __('ftdsk.access.state.valid_until', ['date' => DisplayTime::format($album->temp_password_expires_at)])
-                : (string) __('ftdsk.access.state.expired'),
-            default => null,
-        };
-    }
-
-    /**
-     * Kiek dienų siūlyti formoje. Galiojantis laikinas slaptažodis – likusios dienos (suapvalinus į viršų), kad
-     * išsaugojus tą pačią formą terminas nesutrumpėtų; kitaip – numatytas skaičius (D-139).
-     */
-    private function suggestedDays(Album $album): int
-    {
-        $limits = (array) config('ftdsk.gallery_access');
-        $expires = $album->temp_password_expires_at;
-
-        if ($album->access_mode !== AccessMode::Temporary || $expires === null || ! $this->access->acceptsPassword($album)) {
-            return (int) $limits['temporary_default_days'];
-        }
-
-        return min((int) $limits['temporary_max_days'], max(1, (int) ceil(now()->diffInSeconds($expires, true) / 86400)));
     }
 
     /**
@@ -197,10 +164,5 @@ class AlbumAccessController extends Controller
         $value = trim($value);
 
         return $value === '' ? null : $value;
-    }
-
-    private static function isSet(?string $hash): bool
-    {
-        return $hash !== null && $hash !== '';
     }
 }
