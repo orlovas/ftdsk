@@ -979,6 +979,11 @@
         display: none;
     }
 
+    /* Stulpelių plotį duoda tinklelis, ne kainų lentelės taisyklės. */
+    .landing-table.landing-table--compare thead tr th {
+        width: auto;
+    }
+
     .landing-table--compare tbody th {
         grid-column: 1 / -1;
         border-bottom: 0;
