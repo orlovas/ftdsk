@@ -119,6 +119,31 @@ class LandingPricingTest extends TestCase
         $this->assertCount(1, $page->query("//nav[@class='landing-nav']/a[@href='".route('home')."#pavyzdys']"));
     }
 
+    public function test_the_limits_and_days_come_from_the_configuration_too(): void
+    {
+        config([
+            'ftdsk.quota.free_bytes' => 7 * 1024 ** 3, 'ftdsk.raw.quota_bytes' => 3 * 1024 ** 4, 'ftdsk.raw.erase_after_days' => 60,
+            'ftdsk.raw.erase_notice_days' => [20, 4], 'ftdsk.landing.plus_end_keep_days' => 45, 'ftdsk.landing.price_yearly_cents' => 23880,
+        ]);
+
+        $table = $this->table('/kainos');
+        // Kai metinė kaina nieko nesutaupo, apie sutaupymą nerašoma.
+        $this->assertSame(['Kaina per metus', '0 €', '238,80 €'], $table[2]);
+        $this->assertSame('7 GB', $table[3][1]);
+        $this->assertSame('Iki 3 TB, viena kopija', $table[4][2]);
+        $this->get('/kainos')->assertSeeText('dar 60 dienų ir ištriname, įspėję likus 20 ir 4 dienoms.')
+            ->assertSeeText('Praėjus 45 dienų galime ištrinti nuotraukas, kurios viršija 7 GB.');
+    }
+
+    public function test_the_referral_code_stays_on_the_way_between_the_pages(): void
+    {
+        $page = $this->page('/kainos?ref=abc123');
+        foreach ([route('home', ['ref' => 'abc123']), route('home', ['ref' => 'abc123']).'#galimybes', route('pricing.en', ['ref' => 'abc123'])] as $url) {
+            $this->assertGreaterThan(0, $page->query("//header//a[@href='".$url."']")?->length, $url);
+        }
+        $this->assertGreaterThan(0, $this->page('/en?ref=abc123')->query("//section[@id='kainos']//a[@href='".route('pricing.en', ['ref' => 'abc123'])."']")?->length);
+    }
+
     public function test_a_photographers_subdomain_has_no_pricing_page(): void
     {
         config(['ftdsk.subdomains.root' => 'ftd.example']);
