@@ -440,6 +440,7 @@ class LandingTest extends TestCase
             $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $customHtml, $customPricing));
             $this->assertStringNotContainsString('href="'.route('login').'"', $customPricing[0]);
             $this->assertSame(2, substr_count($customPricing[0], 'href="https://ftd.sk/register"'));
+            $this->assertSame(2, substr_count($customPricing[0], 'landing-plan__cta'));
         }
 
         // Mygtukas priklauso nuo pirkimo, ne nuo el. pašto (Sergej, 2026-12-21): išjungtas – nėra; įjungtas – svečiui

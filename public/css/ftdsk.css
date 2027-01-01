@@ -152,7 +152,6 @@
     --landing-cover-h-m: 560px;
     --landing-gap-sm: 14px;
     --landing-gap-xs: 6px;
-    --landing-btn-md-pad: 18px;
     --landing-grid-row: min(196px, calc((100vw - 2 * var(--landing-pad)) / 6.6));
     --landing-grid-row-m: calc((100vw - 2 * var(--landing-pad-m)) / 3.2);
     --landing-album-h: 654px;

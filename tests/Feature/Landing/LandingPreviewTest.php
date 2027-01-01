@@ -102,6 +102,12 @@ class LandingPreviewTest extends TestCase
             $view = CoverFrame::defaultPhoneMode((int) $image->getAttribute('width'), (int) $image->getAttribute('height'));
             $this->assertStringContainsString('cover--'.$view, $cover->getAttribute('class'));
 
+            // Didysis viršelis telefone atrodo kaip tikras tik su tikros galerijos klasėmis.
+            if ($block === 'landing-cover') {
+                $this->assertContains('cover', explode(' ', $cover->getAttribute('class')));
+                $this->assertContains('cover__image', explode(' ', $image->getAttribute('class')));
+            }
+
             // Ant viršelio – tik pavadinimas, data ir nuotraukų skaičius: nei fotografo vardo, nei vietos, nei mygtukų.
             $texts = $this->texts($landing, "//*[contains(concat(' ', @class, ' '), ' {$block} ')]//text()");
             $this->assertCount(2, $texts, $block);

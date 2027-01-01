@@ -203,7 +203,6 @@ final class LandingController extends Controller
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
             'rawQuota' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
             'plusEndDays' => (int) config('ftdsk.landing.plus_end_keep_days'),
-            'billingEnabled' => (bool) config('ftdsk.billing.enabled'),
             'plusFrom' => $this->monthAndYear((string) config('ftdsk.landing.plus_from'), $locale),
             'signupUrl' => $signupUrl,
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).

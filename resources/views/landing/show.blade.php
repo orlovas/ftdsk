@@ -291,7 +291,8 @@
                             <span class="landing-plan__clarify">{{ __('landing.pricing.plus.raw_note') }}</span>
                         </li>
                     </ul>
-                    @if ($billingEnabled)
+                    {{-- $plusUrl yra tik tada, kai pirkimas įjungtas (billing.enabled). --}}
+                    @if ($plusUrl !== null)
                         <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
                     @else
                         <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.cta.start_free') }}</a>

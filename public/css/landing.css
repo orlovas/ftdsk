@@ -267,8 +267,13 @@
 
 /* Iliustracijose – galerijos ir kabineto mygtukai kaip paveikslėliai: žymeklis nesikeičia. */
 .landing .button,
-.landing .album__tile {
+.landing .album__tile,
+.landing .ghost {
     cursor: default;
+}
+
+.landing .ghost:hover {
+    background: none;
 }
 
 /* Tikros galerijos antraštė (.gallery__head), tik mažesnis pavadinimas: virš jo jau yra skyriaus antraštė. */
@@ -686,7 +691,7 @@
     display: none;
 }
 
-.landing-pricing__note--ended {
+.landing-pricing__note.landing-pricing__note--ended {
     max-width: none;
     margin-top: var(--landing-hero-top);
 }
@@ -865,16 +870,18 @@
         display: inline;
     }
 
-    /* „Kainos“ telefone matomos, todėl tarpai mažesni: šapka lieka vienoje eilėje. */
+    /* „Kainos“ telefone matomos: tarpai ir raidės traukiasi su ekranu, kad šapka liktų vienoje eilėje (nuo 320 px). */
     .landing-header {
-        gap: var(--space-2);
+        gap: var(--space-1);
     }
 
     .landing-nav {
-        gap: var(--space-3);
+        gap: clamp(var(--space-2), 5vw - var(--space-2), var(--space-3));
+        font-size: clamp(var(--text-small), 3.7vw, var(--text-body));
     }
 
     .landing-nav .landing-btn--sm {
-        padding-inline: var(--space-3);
+        padding-inline: clamp(var(--space-2), 10vw - var(--space-4), var(--space-3));
+        font-size: inherit;
     }
 }
