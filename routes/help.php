@@ -13,7 +13,10 @@ Route::get('/', [HelpController::class, 'root']);
 Route::get('/up', [HelpController::class, 'up']);
 
 foreach (Locales::all() as $locale) {
-    Route::get('/'.$locale, [HelpController::class, 'home'])
-        ->defaults('locale', $locale)
-        ->middleware(SetLocale::class);
+    Route::prefix($locale)->middleware(SetLocale::class)->group(function () use ($locale): void {
+        Route::get('/', [HelpController::class, 'home'])->defaults('locale', $locale);
+        Route::get('/{topic}', [HelpController::class, 'topic'])->defaults('locale', $locale)->where('topic', '[a-z0-9-]+');
+        Route::get('/{topic}/{article}', [HelpController::class, 'article'])->defaults('locale', $locale)
+            ->where(['topic' => '[a-z0-9-]+', 'article' => '[a-z0-9-]+']);
+    });
 }
