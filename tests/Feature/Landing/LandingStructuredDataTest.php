@@ -66,10 +66,35 @@ class LandingStructuredDataTest extends TestCase
         $this->assertSame(['0.00', '9.00', '90.00'], array_column($offers, 'price'));
         $this->assertSame(['EUR', 'EUR', 'EUR'], array_column($offers, 'priceCurrency'));
         $this->assertSame([null, 'MON', 'ANN'], array_map(fn (array $offer) => $offer['priceSpecification']['unitCode'] ?? null, $offers));
-        $this->assertSame([null, '2027-05', '2027-05'], array_map(fn (array $offer) => $offer['availabilityStarts'] ?? null, $offers));
+        $this->assertSame([null, '2027-05-01', '2027-05-01'], array_map(fn (array $offer) => $offer['availabilityStarts'] ?? null, $offers));
 
         config(['ftdsk.billing.enabled' => true]);
         $this->assertSame([], array_column($this->graph('/kainos')[2]['offers'], 'availabilityStarts'));
+    }
+
+    public function test_offers_are_named_as_on_the_page(): void
+    {
+        foreach (['/kainos' => 'lt', '/en/pricing' => 'en'] as $path => $locale) {
+            $free = __('landing.pricing.free.name', [], $locale);
+            $plus = __('landing.pricing.plus.name', [], $locale);
+
+            $this->assertSame([$free, $plus, $plus], array_column($this->graph($path)[2]['offers'], 'name'), $path);
+        }
+    }
+
+    public function test_the_company_is_named_in_the_footer_and_not_only_in_the_data(): void
+    {
+        $this->assertStringContainsString('MB Pavyzdys', (string) $this->page('/')->query('//footer')->item(0)?->textContent);
+    }
+
+    public function test_values_of_only_spaces_are_left_out_like_on_the_page(): void
+    {
+        config(['ftdsk.landing.company_name' => '  ', 'ftdsk.landing.company_code' => '  ']);
+
+        $graph = $this->graph('/');
+
+        $this->assertSame(['WebSite', 'SoftwareApplication'], array_column($graph, '@type'));
+        $this->assertArrayNotHasKey('publisher', $graph[0]);
     }
 
     public function test_no_ratings_or_reviews(): void

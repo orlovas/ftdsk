@@ -15,27 +15,30 @@ final class StructuredData
         // Svetainės adresas visuose puslapiuose ir kalbose vienas – numatytosios kalbos pradinis.
         $homeUrl = route(Locales::homeRoute(Locales::default()));
         $price = Euro::format((int) $landing['price_monthly_cents'], $locale);
-        $organization = array_filter([
+        $value = fn (string $key): string => trim((string) ($landing[$key] ?? ''));
+        // Be pavadinimo įmonės neskelbiame: puslapio apačioje jos tada irgi nėra.
+        $organization = $value('company_name') === '' ? null : array_filter([
             '@type' => 'Organization',
             '@id' => $homeUrl.'#organization',
-            'name' => $landing['company_name'] ?? null,
+            'name' => $value('company_name'),
             'url' => $homeUrl,
-            'email' => $landing['contact_email'] ?? null,
-            'identifier' => $landing['company_code'] ?? null,
-            'address' => $landing['company_address'] ?? null,
+            'email' => $value('contact_email'),
+            'identifier' => $value('company_code'),
+            'address' => $value('company_address'),
         ]);
+        $plan = fn (string $key): string => __("landing.pricing.{$key}.name", [], $locale);
 
         return [
             '@context' => 'https://schema.org',
-            '@graph' => [
+            '@graph' => array_values(array_filter([
                 $organization,
-                [
+                array_filter([
                     '@type' => 'WebSite',
                     'name' => __('ftdsk.brand'),
                     'url' => $homeUrl,
                     'inLanguage' => $locale,
-                    'publisher' => ['@id' => $organization['@id']],
-                ],
+                    'publisher' => $organization === null ? null : ['@id' => $organization['@id']],
+                ]),
                 [
                     '@type' => 'SoftwareApplication',
                     'name' => __('ftdsk.brand'),
@@ -44,12 +47,12 @@ final class StructuredData
                     'operatingSystem' => 'Web',
                     'url' => $homeUrl,
                     'offers' => [
-                        self::offer('Free', 0, null),
-                        self::offer('ftdsk+', (int) $landing['price_monthly_cents'], 'MON'),
-                        self::offer('ftdsk+', (int) $landing['price_yearly_cents'], 'ANN'),
+                        self::offer($plan('free'), 0, null),
+                        self::offer($plan('plus'), (int) $landing['price_monthly_cents'], 'MON'),
+                        self::offer($plan('plus'), (int) $landing['price_yearly_cents'], 'ANN'),
                     ],
                 ],
-            ],
+            ])),
         ];
     }
 
@@ -69,7 +72,8 @@ final class StructuredData
 
         // Kol mokėjimai išjungti, ftdsk+ nusipirkti dar negalima.
         if (! config('ftdsk.billing.enabled')) {
-            $offer['availabilityStarts'] = (string) config('ftdsk.landing.plus_from');
+            // Konfigūracijoje – mėnuo, o schema.org reikia visos datos.
+            $offer['availabilityStarts'] = config('ftdsk.landing.plus_from').'-01';
         }
 
         return $offer;
