@@ -6,15 +6,19 @@
         <nav aria-label="{{ __('landing.nav.label') }}" class="landing-nav">
             <a href="#pavyzdys" class="landing-hide-m">{{ __('landing.nav.sample') }}</a>
             <a href="#galimybes" class="landing-hide-m">{{ __('landing.nav.features') }}</a>
-            <a href="#kainos" class="landing-hide-m">{{ __('landing.nav.pricing') }}</a>
+            <a href="#kainos">{{ __('landing.nav.pricing') }}</a>
             <a href="{{ $switchLocaleUrl }}" hreflang="{{ $switchLocaleCode }}" class="landing-nav__lang">{{ __('landing.nav.switch_lang') }}</a>
             <a href="{{ route('login') }}">{{ __('landing.nav.login') }}</a>
-            <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-btn--sm">{{ __('landing.cta.start_free') }}</a>
+            <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-btn--sm">
+                <span class="landing-hide-m">{{ __('landing.cta.start_free') }}</span>
+                <span class="landing-only-m">{{ __('landing.cta.start_short') }}</span>
+            </a>
         </nav>
     </header>
 
     <main class="landing-main">
         <section class="landing-wrap landing-hero">
+            <p class="landing-hero__kicker">{{ __('landing.hero.kicker') }}</p>
             <h1 class="display-font landing-hero__title">{{ __('landing.hero.title_line_1') }}<br>{{ __('landing.hero.title_line_2', ['price' => $priceMonthly]) }}</h1>
             <p class="landing-hero__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}#4">{{ __('landing.footer.terms') }}</a></p>
             <div class="landing-hero__row">
@@ -277,12 +281,21 @@
                             <span class="landing-plan__clarify">{{ __('landing.hero.unlimited_note') }} <a href="{{ route('legal.terms') }}#4">{{ __('landing.footer.terms') }}</a></span>
                         </li>
                         <li>{{ __('landing.pricing.plus.includes_free') }}</li>
+                        <li>
+                            {{ __('landing.pricing.plus.raw', ['size' => $rawQuota]) }}
+                            <span class="landing-plan__clarify">{{ __('landing.pricing.plus.raw_note') }}</span>
+                        </li>
                     </ul>
-                    @if ($plusUrl !== null)
+                    @if ($billingEnabled)
                         <a href="{{ $plusUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.pricing.plus.cta') }}</a>
+                    @else
+                        <a href="{{ $signupUrl }}" class="landing-btn landing-btn--primary landing-plan__cta">{{ __('landing.cta.start_free') }}</a>
+                        <span class="landing-plan__from">{{ __('landing.pricing.plus.buy_from', $plusFrom) }}</span>
                     @endif
                 </div>
             </div>
+
+            <p class="landing-pricing__note landing-pricing__note--ended"><strong>{{ __('landing.pricing.notes.ended_title') }}</strong> {{ __('landing.pricing.notes.ended_text', ['days' => $plusEndDays, 'free' => $freeQuota]) }}</p>
 
             <div class="landing-two landing-pricing__notes">
                 <p class="landing-pricing__note"><strong>{{ __('landing.pricing.notes.migrate_title') }}</strong> {{ __('landing.pricing.notes.migrate_text', ['months' => $creditMonths]) }}</p>

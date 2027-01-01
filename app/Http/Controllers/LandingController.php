@@ -190,6 +190,10 @@ final class LandingController extends Controller
             'shutdownNoticeDays' => (int) config('ftdsk.landing.shutdown_notice_days'),
             'maxUploadMb' => intdiv(Limits::forPlan(Plan::Free)->maxFileBytes(), 1024 * 1024),
             'freeQuota' => Number::fileSize((int) Limits::forPlan(Plan::Free)->quotaShownBytes()),
+            'rawQuota' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
+            'plusEndDays' => (int) config('ftdsk.landing.plus_end_keep_days'),
+            'billingEnabled' => (bool) config('ftdsk.billing.enabled'),
+            'plusFrom' => $this->monthAndYear((string) config('ftdsk.landing.plus_from'), $locale),
             'signupUrl' => $signupUrl,
             // Kol pavyzdinės galerijos nėra, jos mygtukų irgi nėra (Sergej, 2026-12-25).
             'demoUrl' => $this->nonEmpty(config('ftdsk.landing.demo_url')),
@@ -254,6 +258,18 @@ final class LandingController extends Controller
     private function formatDate(string $isoDate, string $locale): string
     {
         return CarbonImmutable::parse($isoDate)->settings(['locale' => $locale])->isoFormat(Locales::dateFormat($locale));
+    }
+
+    /**
+     * Mėnuo tokia forma, kokios reikia po skaičiaus („kovo“, ne „kovas“).
+     *
+     * @return array{month: string, year: int}
+     */
+    private function monthAndYear(string $isoMonth, string $locale): array
+    {
+        $date = CarbonImmutable::parse($isoMonth.'-01')->settings(['locale' => $locale]);
+
+        return ['month' => $date->getTranslatedMonthName('D MMMM'), 'year' => $date->year];
     }
 
     private function nonEmpty(mixed $value): ?string

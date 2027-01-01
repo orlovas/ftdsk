@@ -12,6 +12,7 @@ return [
 
     'cta' => [
         'start_free' => 'Pradėti nemokamai', // RU: Начать бесплатно
+        'start_short' => 'Pradėti', // RU: Начать (шапка на телефоне)
     ],
 
     'nav' => [
@@ -24,10 +25,11 @@ return [
     ],
 
     'hero' => [
+        'kicker' => 'Nuotraukų galerijos fotografams', // RU: Галереи фотографий для фотографов
         'title_line_1' => 'Neribota vieta galerijoms.', // RU: Неограниченное место для галерей.
         'title_line_2' => ':price per mėnesį.', // RU: :price в месяц.
         'unlimited_note' => 'Nuotraukoms, kurias perduodate klientams.', // RU: Для фотографий, которые вы передаёте клиентам.
-        'lead' => 'Galerijos jūsų klientams: atranka širdelėmis, skaidrės ir atsisiuntimas su PIN kodu. Įkeliate visą fotosesiją ir neskaičiuojate gigabaitų.', // RU: Галереи для ваших клиентов: отбор сердечками, слайдшоу и скачивание с PIN-кодом. Загружаете всю съёмку и не считаете гигабайты.
+        'lead' => 'ftdsk – paslauga fotografams, kuria perduodate nuotraukas klientams: įkeliate fotosesiją, nusiunčiate nuorodą, o klientas peržiūri, širdele atsirenka ir atsisiunčia originalus.', // RU: ftdsk — сервис, которым фотографы передают фото клиентам: загружаете съёмку, отправляете ссылку, клиент смотрит, отбирает сердечком и скачивает оригиналы.
         'cta_secondary' => 'Pavyzdinė galerija', // RU: Пример галереи
         'note' => ':free nemokamai, mokėjimo kortelės nereikia', // RU: :free бесплатно, банковская карта не нужна
     ],
@@ -71,7 +73,7 @@ return [
     'access' => [
         'title' => 'Kas mato galeriją, sprendžiate jūs.', // RU: Кто видит галерею, решаете вы.
         'modes' => [
-            ['title' => 'Vieša', 'text' => 'Atidaro kiekvienas, turintis nuorodą. Patogu vestuvių svečiams.'], // RU: Публичная — открывает любой, у кого есть ссылка. Удобно для гостей свадьбы.
+            ['title' => 'Atvira', 'text' => 'Atidaro kiekvienas, turintis nuorodą. Patogu vestuvių svečiams.'], // RU: Открытая — открывает любой, у кого есть ссылка. Удобно для гостей свадьбы.
             ['title' => 'Su slaptažodžiu', 'text' => 'Tik tie, kuriems davėte slaptažodį.'], // RU: С паролем — только те, кому вы дали пароль.
             ['title' => 'Uždara', 'text' => 'Matote tik jūs, kol galerija ruošiama.'], // RU: Закрытая — видите только вы, пока галерея готовится.
             ['title' => 'Laikinas slaptažodis', 'text' => 'Parodote darbus būsimam klientui ir atšaukiate prieigą, kai pokalbis baigtas.'], // RU: Временный пароль — показываете работы будущему клиенту и отзываете доступ, когда разговор окончен.
@@ -95,7 +97,7 @@ return [
             ],
             'originals' => [
                 'title' => 'Originalai nekeičiami', // RU: Оригиналы не изменяются
-                'text' => 'JPEG, HEIC, PNG ir TIFF iki :mb MB. Failas lieka toks, kokį įkėlėte, su metaduomenimis.', // RU: JPEG, HEIC, PNG и TIFF до :mb МБ. Файл остаётся таким, каким вы его загрузили, с метаданными.
+                'text' => 'JPEG, HEIC, PNG, TIFF ir GIF iki :mb MB. Kiekvienas failas lieka toks, kokį įkėlėte, su metaduomenimis.', // RU: JPEG, HEIC, PNG, TIFF и GIF до :mb МБ. Каждый файл остаётся таким, каким вы его загрузили, с метаданными.
             ],
             'languages' => [
                 'title' => 'Lietuviškai ir angliškai', // RU: На литовском и английском
@@ -136,6 +138,7 @@ return [
                 'Neriboti albumai', // RU: Неограниченные альбомы
                 'Galerijos adresas vardas.ftd.sk', // RU: Адрес галереи imya.ftd.sk
                 'Įkėlimas per naršyklę', // RU: Загрузка через браузер
+                'Širdelės, skaidrės ir atsisiuntimas su PIN kodu', // RU: Сердечки, слайдшоу и скачивание с PIN
             ],
             'cta' => 'Pradėti nemokamai', // RU: Начать бесплатно
         ],
@@ -147,8 +150,13 @@ return [
             'unlimited' => 'Neribota vieta nuotraukoms', // RU: Неограниченное место для фотографий
             'includes_free' => 'Viskas, kas yra nemokamame plane', // RU: Всё, что есть в бесплатном плане
             'cta' => 'Rinktis ftdsk+', // RU: Выбрать ftdsk+
+            'raw' => 'RAW failai iki :size', // RU: RAW-файлы до :size
+            'raw_note' => 'Saugome vieną RAW failų kopiją.', // RU: Храним одну копию RAW-файлов.
+            'buy_from' => 'ftdsk+ bus galima įsigyti nuo :year m. :month.', // RU: ftdsk+ можно будет купить с :month :year г.
         ],
         'notes' => [
+            'ended_title' => 'Pasibaigus ftdsk+:', // RU: Когда ftdsk+ заканчивается:
+            'ended_text' => 'praėjus :days dienų galime ištrinti nuotraukas, kurios viršija :free. Prieš tai parašysime el. paštu ir leisime pasirinkti, kuriuos albumus palikti.', // RU: через :days дней можем удалить фото сверх :free. До этого напишем на email и дадим выбрать, какие альбомы оставить.
             'migrate_title' => 'Dabar naudojate Pixieset ar Pic-Time?', // RU: Сейчас пользуетесь Pixieset или Pic-Time?
             'migrate_text' => 'Įskaitysime iki :months mėnesių, kuriuos ten jau apmokėjote, ir padėsime perkelti galerijas.', // RU: Зачтём до :months месяцев, которые вы там уже оплатили, и поможем перенести галереи.
             'invite_title' => 'Gavote kvietimą?', // RU: Получили приглашение?

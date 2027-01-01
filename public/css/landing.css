@@ -148,6 +148,11 @@
     padding-bottom: var(--landing-hero-bottom);
 }
 
+.landing-hero__kicker {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-large);
+}
+
 .landing-hero__title {
     margin: 0;
     font-size: var(--landing-h1);
@@ -695,8 +700,22 @@
     align-self: flex-start;
 }
 
-.landing-pricing__notes {
+.landing-plan__from {
+    font-size: var(--landing-text-note);
+    color: var(--color-muted);
+}
+
+.landing-only-m {
+    display: none;
+}
+
+.landing-pricing__note--ended {
+    max-width: none;
     margin-top: var(--landing-hero-top);
+}
+
+.landing-pricing__notes {
+    margin-top: var(--space-5);
     padding-top: var(--landing-btn-pad);
     border-top: var(--line) solid var(--color-line);
 }
@@ -867,5 +886,22 @@
 
     .landing-hide-m {
         display: none;
+    }
+
+    .landing-only-m {
+        display: inline;
+    }
+
+    /* „Kainos“ telefone matomos, todėl tarpai mažesni: šapka lieka vienoje eilėje. */
+    .landing-header {
+        gap: var(--space-2);
+    }
+
+    .landing-nav {
+        gap: var(--space-3);
+    }
+
+    .landing-nav .landing-btn--sm {
+        padding-inline: var(--space-3);
     }
 }

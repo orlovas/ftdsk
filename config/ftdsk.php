@@ -1127,6 +1127,10 @@ return [
         'free_until' => $planUntil,
         'credit_months' => 12,
         'shutdown_notice_days' => 90,
+        // Nuo kurio mėnesio bus galima pirkti ftdsk+: rodoma, kol pirkimas išjungtas (Sergej, 2026-12-30).
+        'plus_from' => '2027-03',
+        // Po ftdsk+ pabaigos po tiek dienų nuotraukos virš nemokamo plano gali būti ištrintos (sąlygų 7.2 d).
+        'plus_end_keep_days' => 90,
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,
         'demo_url' => env('LANDING_DEMO_URL') ?: null,
         'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,
