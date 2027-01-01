@@ -1083,6 +1083,10 @@
         gap: var(--space-3);
     }
 
+    .landing-demos__name {
+        font-size: var(--text-author);
+    }
+
     .landing-hide-m {
         display: none;
     }
