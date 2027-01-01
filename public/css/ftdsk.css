@@ -81,7 +81,6 @@
     --album-guest-row: 52px;
     --album-settings: 288px;
     --album-settings-collapsed: 48px;
-    --album-size-width: 112px;
     --album-check: 20px;
     --album-check-inset: 10px;
     --album-viewer-bar: 56px;
@@ -220,6 +219,8 @@
     --avatar-size: 32px;
     --pop-sheet-height: 85%;
     --pop-enter: 4px;
+    --pop-gap: 6px;
+    --pop-edge: 8px;
     --switch-width: 34px;
     --switch-height: 20px;
 }
@@ -319,6 +320,16 @@
     accent-color: var(--color-text);
 }
 
+/* Meniu eilutės: ženklas, žodis, dešinėje – prierašas ar varnelė. */
+.pop--menu {
+    padding: var(--space-1);
+}
+
+.pop--menu .ghost {
+    justify-content: flex-start;
+    width: 100%;
+}
+
 /* Mygtukas be rėmelio: įrankių eilutė ir langų vidus. */
 .ghost {
     display: inline-flex;
@@ -413,6 +424,19 @@
 @supports not selector(:popover-open) {
     .pop,
     button[data-pop-open] {
+        display: none;
+    }
+
+    /* „Rodinys“ savo puslapio neturi: dydis ir failų vardai lieka įrankių eilutėje. */
+    .album__controls .pop {
+        position: static;
+        display: block;
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .album__controls .pop__head {
         display: none;
     }
 }

@@ -15,7 +15,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const FILES = Object.fromEntries(['js/popover.js', 'css/ftdsk.css'].map((name) => ['/' + name, fs.readFileSync(path.join(ROOT, 'public', name), 'utf8')]));
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; object-src 'none'";
 // Puslapio klausytojas: Esc atidarytame lange jo neturi pasiekti (albume jis nuimtų žymėjimą).
-const PAGE_JS = "window.escapes = 0; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.escapes++; });";
+const PAGE_JS = "window.escapes = 0; window.under = 0; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.escapes++; });"
+    + "document.addEventListener('click', (e) => { if (e.target.id === 'under') window.under++; });";
 
 const opener = (id, label, extra = '') => `<button class="ghost" type="button" id="open-${id}" data-pop-open="${id}" aria-expanded="false" ${extra}>${label}</button>`;
 const dialog = (id, body, extra = '') => `<div class="pop" id="${id}" popover="manual" role="dialog" aria-label="${id}" tabindex="-1" ${extra}>
@@ -25,7 +26,8 @@ const item = (id, attributes = '') => `<button class="ghost" type="button" role=
 
 const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/css/ftdsk.css"><script src="/page.js"></script><script src="/js/popover.js" defer></script></head>
-<body><h1 id="outside">Albumas</h1>
+<body><button type="button" id="under" style="position: fixed; left: 0; top: 0; width: 100%; height: 30px">Po fonu</button>
+<h1 id="outside" style="margin-top: 40px">Albumas</h1>
 <p style="padding: 0 100px">${opener('end', 'Dešinėje', 'style="float: right"')} ${opener('view', 'Rodinys')} ${opener('account', 'Paskyra')} <a class="ghost" id="open-share" href="/share" data-pop-open="share" aria-expanded="false">Bendrinti</a></p>
 ${dialog('view', '<label class="pop__row">Dydis <input type="range" id="size"></label><label class="pop__row">Failų vardai <input class="switch" type="checkbox" role="switch" id="names"></label>')}
 ${menu('account', item('profile') + item('devices') + item('more', 'data-pop-open="sub" aria-expanded="false"') + menu('sub', item('one') + item('two')) + item('exit'))}
@@ -160,6 +162,34 @@ export async function popoverChecks(browser) {
             is('pakeitus plotį perstatomas', (await rect(page, '#corner')).right <= 1100 - 8, true);
         });
 
+        await run('390 px: paspaudus foną pele, tai, kas po juo, nepaspaudžiama', { width: 390 }, async (page, is) => {
+            await page.click('#open-view');
+            await page.mouse.click(195, 15);
+            is('uždaryta', await open(page), '');
+            is('mygtukas po fonu', await page.evaluate(() => window.under), 0);
+            await page.mouse.click(195, 15);
+            is('be lango tas mygtukas veikia', await page.evaluate(() => window.under), 1);
+        });
+
+        await run('1440 px: aukštas langas slenka, o paslėpus ar nuslinkus mygtukui užsidaro', {}, async (page, is) => {
+            await page.click('#open-share');
+            await page.$eval('#share .pop__body', (el) => { el.style.height = '2000px'; });
+            await page.setViewport({ width: 1440, height: 700 });
+            await page.mouse.move(...await page.$eval('#share', (el) => { const r = el.getBoundingClientRect(); return [r.left + 20, r.top + 60]; }));
+            await page.mouse.wheel({ deltaY: 300 });
+            await page.waitForFunction(() => document.querySelector('#share').scrollTop > 0, { timeout: 2000 }).catch(() => {});
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            is('nuslinkta', await page.$eval('#share', (el) => el.scrollTop > 0), true);
+            is('telpa ekrane', (await rect(page, '#share')).bottom <= 700, true);
+            await page.$eval('#open-share', (el) => { el.style.display = 'none'; window.dispatchEvent(new Event('resize')); });
+            is('paslėpus mygtuką', await open(page), '');
+            await page.evaluate(() => { document.body.style.height = '3000px'; });
+            await page.click('#open-view');
+            await page.evaluate(() => window.scrollTo(0, 2000));
+            await page.waitForFunction(() => !document.querySelector('.pop:popover-open'), { timeout: 2000 }).catch(() => {});
+            is('mygtukui nuvažiavus', await open(page), '');
+        });
+
         await run('390 px: lapas iš apačios, palietus foną užsidaro', { width: 390, touch: true }, async (page, is) => {
             await page.tap('#open-share');
             const panel = await rect(page, '#share');
@@ -167,9 +197,10 @@ export async function popoverChecks(browser) {
             is('prie apačios', Math.round(panel.bottom), 800);
             is('ne aukštesnis kaip 85 %', panel.height <= 680, true);
             is('uždarymo mygtukas 44 px', (await rect(page, '#share [data-pop-close]')).height >= 44, true);
-            await page.touchscreen.tap(195, 20);
+            await page.touchscreen.tap(195, 15);
             await page.waitForFunction(() => !document.querySelector('.pop:popover-open'), { timeout: 2000 });
-            is('adresas nepasikeitė', page.url(), address);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            is('mygtukas po fonu', await page.evaluate(() => window.under), 0);
         });
 
         await run('be JS nuoroda veda į puslapį', { js: false }, async (page, is) => {

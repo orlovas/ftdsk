@@ -872,11 +872,6 @@ html:not([data-album-dialogs]) .album__to-section {
         font-size: var(--text-small);
     }
 
-    .album__size {
-        width: var(--album-size-width);
-        accent-color: var(--color-text);
-    }
-
     /*
      * Pažymėjimas: atvirkščių spalvų juosta uždengia įrankių eilutę. Ta lieka vietoje (nematoma ir nefokusuojama),
      * todėl tinklelis nepajuda, net kai ji dviejų eilių.
