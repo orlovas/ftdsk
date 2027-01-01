@@ -27,7 +27,7 @@
     }
 
     function items(panel) {
-        return Array.prototype.filter.call(panel.querySelectorAll('[role="menuitem"]'), function (item) {
+        return Array.prototype.filter.call(panel.querySelectorAll('[role^="menuitem"]'), function (item) {
             return item.closest('[role="menu"]') === panel && item.getClientRects().length > 0;
         });
     }
@@ -75,8 +75,13 @@
         trigger.setAttribute('aria-expanded', 'true');
         place(stack[stack.length - 1]);
 
-        var first = panel.getAttribute('role') === 'menu' ? items(panel)[0] : null;
-        (panel.querySelector('[autofocus]') || first || panel).focus({ preventScroll: true });
+        // „Uždaryti“ lapo viršuje pasiekiamas rodyklėmis, bet fokusas prasideda nuo pirmos tikros eilutės.
+        var first = panel.getAttribute('role') === 'menu'
+            ? items(panel).filter(function (item) { return !item.hasAttribute('data-pop-close'); })[0]
+            : null;
+        // data-pop-focus: laukas, į kurį rašoma iškart. Telefone ne – klaviatūra uždengtų lapą.
+        var field = wide.matches ? panel.querySelector('[data-pop-focus]') : null;
+        (field || first || panel).focus({ preventScroll: true });
     }
 
     // Lapo patamsinto fono paspausti negalima (::backdrop įvykių negauna), jie eina tiesiai į tai, kas po juo.

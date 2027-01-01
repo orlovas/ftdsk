@@ -271,6 +271,20 @@ class Album extends Model
     }
 
     /**
+     * Kabineto albumų sąrašas: paskyros albumai be šiukšlinės, naujausi viršuje, su skaičiais state() žodžiui.
+     *
+     * @return EloquentCollection<int, self>
+     */
+    public static function listOf(string $accountId): EloquentCollection
+    {
+        return self::withPhotoCounts()
+            ->where('account_id', $accountId)
+            ->whereNull('trashed_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
      * Albumai su nuotraukų skaičiais pagal būseną (be pažymėtų deleted_at): jų reikia state(). photos_unarchived –
      * paruoštos nuotraukos be archived_at, t. y. dar be antros kopijos.
      *

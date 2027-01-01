@@ -12,8 +12,12 @@ return [
         'billing' => 'Plan',
         'profile' => 'Profile',
         'trash' => 'Trash',
-        'menu' => 'Menu',
-        'close' => 'Close',
+        'account' => 'Account',
+        'dark' => 'Dark theme',
+        'sign_out' => 'Sign out',
+        'pick_album' => 'Choose an album',
+        'find_album' => 'Search albums',
+        'no_album' => 'No such album.',
     ],
 
     'theme' => [

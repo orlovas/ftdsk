@@ -6,6 +6,7 @@ use App\Alerts\AlertChannel;
 use App\Alerts\AlertSender;
 use App\Alerts\LogAlertChannel;
 use App\Alerts\TelegramAlertChannel;
+use App\Http\Composers\CabinetNav;
 use App\Http\DeviceCookie;
 use App\Media\MediaRegistry;
 use App\Processing\PreviewRenderer;
@@ -30,6 +31,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 
@@ -85,6 +87,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('app._nav', CabinetNav::class);
+
         if ((bool) config('ftdsk.landing.enabled') && blank(config('ftdsk.landing.contact_email'))) {
             throw new InvalidArgumentException('LANDING_CONTACT_EMAIL is required when LANDING_ENABLED=true.');
         }

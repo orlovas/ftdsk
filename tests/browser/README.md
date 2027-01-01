@@ -83,7 +83,7 @@ cd tests/browser && npm ci && node grid.mjs
 
 ## Kabineto meniu ir albumų sąrašas telefone
 
-`menu.mjs` tikrina tikrus `menu.js` ir `ftdsk.css` naršyklėje su CSP antrašte: meniu mygtuką ir Esc, puslapį be JavaScript, lentelę kompiuteryje ir korteles 320–999 px ekrane. Žymėjimas atkartoja `app/_nav.blade.php` ir `app/albums.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node menu.mjs`).
+`menu.mjs` tikrina tikrus `menu.js`, `popover.js`, `album-picker.js`, `theme.js` ir `ftdsk.css` naršyklėje su CSP antrašte: viršutinės eilutės paskyros meniu ir albumo pasirinkimą, puslapį be JavaScript, lentelę kompiuteryje ir korteles 320–999 px ekrane. Žymėjimas atkartoja `app/_nav.blade.php` ir `app/albums.blade.php`. Paleidžiama kartu su `grid.mjs` arba atskirai (`CHROME=/kelias/iki/chrome node menu.mjs`).
 
 ## Pažymėtų ir skyriaus atsisiuntimas telefone
 
