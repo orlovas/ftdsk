@@ -261,6 +261,7 @@ return [
             'copy' => 'Kopijuoti', // RU: Копировать
             'copy_names' => 'Kopijuoti failų vardus', // RU: Копировать имена файлов
             'size' => 'Dydis', // RU: Размер
+            'share' => 'Bendrinti', // RU: Поделиться
             'view' => 'Rodinys', // RU: Вид
             'selected' => 'Pažymėta: :count', // RU: Выделено: :count
             'delete' => 'Ištrinti', // RU: Удалить
@@ -531,6 +532,22 @@ return [
     ],
 
     // Įkėlimo ekranas: galerijos adresas ir tekstas klientui (D-074, D-122).
+    'share_window' => [
+        'title' => 'Bendrinti galeriją', // RU: Поделиться галереей
+        'who' => 'Kas gali atidaryti', // RU: Кто может открыть
+        'password' => 'Slaptažodis', // RU: Пароль
+        'temporary' => 'Laikinas', // RU: Временный
+        'copy' => 'Kopijuoti', // RU: Копировать
+        'copied' => 'Nukopijuota.', // RU: Скопировано.
+        'as_guest' => 'Kaip svečias', // RU: Как гость
+        'all' => 'Visi prieigos nustatymai', // RU: Все настройки доступа
+        'saved' => 'Išsaugota.', // RU: Сохранено.
+        'failed' => 'Nepavyko išsaugoti. Patikrink ryšį ir bandyk dar kartą.', // RU: Не удалось сохранить. Проверьте связь и попробуйте ещё раз.
+        'expired' => 'Puslapis paseno: perkrauk jį ir bandyk dar kartą.', // RU: Страница устарела: перезагрузите её и попробуйте ещё раз.
+        'manual' => 'Nepavyko nukopijuoti. Tekstas pažymėtas, nukopijuok pats.', // RU: Не удалось скопировать. Текст выделен, скопируйте сами.
+        'ask' => 'Klausti el. pašto', // RU: Спрашивать email
+        'random' => 'Naujas atsitiktinis PIN', // RU: Новый случайный PIN
+    ],
     'share' => [
         'link' => 'Galerijos adresas',
         'copy_link' => 'Kopijuoti nuorodą',

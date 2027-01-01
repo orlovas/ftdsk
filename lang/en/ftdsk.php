@@ -437,6 +437,7 @@ return [
             'copy' => 'Copy',
             'copy_names' => 'Copy file names',
             'size' => 'Size',
+            'share' => 'Share',
             'view' => 'View',
             'selected' => 'Selected: :count',
             'delete' => 'Delete',
@@ -637,6 +638,22 @@ return [
     ],
 
     // Upload screen: gallery address and text for the client (D-074, D-122).
+    'share_window' => [
+        'title' => 'Share the gallery',
+        'who' => 'Who can open it',
+        'password' => 'Password',
+        'temporary' => 'Temporary',
+        'copy' => 'Copy',
+        'copied' => 'Copied.',
+        'as_guest' => 'As a guest',
+        'all' => 'All access settings',
+        'saved' => 'Saved.',
+        'failed' => 'Could not save. Check your connection and try again.',
+        'expired' => 'The page has expired: reload it and try again.',
+        'manual' => 'Could not copy. The text is selected, copy it yourself.',
+        'ask' => 'Ask for email',
+        'random' => 'New random PIN',
+    ],
     'share' => [
         'link' => 'Gallery address',
         'copy_link' => 'Copy link',

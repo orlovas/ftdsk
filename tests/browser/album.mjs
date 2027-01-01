@@ -28,8 +28,8 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <body><main class="page page--album">
 <div class="album__head"><div class="album__narrow album__top"><a class="link album__back" href="#">← Albumai</a><button class="link link--button" type="button" data-album-js data-album-sheet-open>Nustatymai</button></div>
     <input type="hidden" id="album-url" value="https://ftd.example.test/jonas/rasa">
-    <button class="button album__narrow album__send" type="button" data-album-js data-album-send>Nusiųsti klientui</button>
-    <button class="button album__copy" type="button" data-album-js data-album-copy="album-url" data-done="Nuoroda nukopijuota.">Kopijuoti nuorodą</button></div>
+    <a class="button album__share" href="#" data-pop-open="share" aria-haspopup="dialog" aria-expanded="false">Bendrinti</a>
+    <div class="pop pop--share" id="share" popover="manual" role="dialog" aria-label="Bendrinti galeriją" tabindex="-1"><div class="share"><button class="button share__send" type="button" data-album-send data-pop-close>Nusiųsti klientui</button></div></div></div>
 <div class="album__body">
 <nav class="album__sections">${['Visos', 'Ceremonija', 'Vakarėlis', 'Portretai', 'ona@example.test'].map((name, i) => `<a class="album__section" href="#"${i === 4 ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
 <div class="album__main"><div class="album__tools">
@@ -44,6 +44,7 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
     <button class="link link--button album__sheet-close" type="button" data-album-sheet-close>Uždaryti</button></div>
     <dl class="album__rows"><div class="album__row"><dt>Prieiga</dt><dd>Atvira</dd></div></dl>
     <textarea id="album-message" readonly aria-label="Tekstas klientui">Sveiki, štai jūsų nuotraukos</textarea>
+    <button class="link link--button small" type="button" data-album-js data-album-copy="album-message" data-done="Tekstas nukopijuotas.">Kopijuoti</button>
     <ul class="album__links"><li class="album__narrow" data-album-js><button class="link link--button" type="button" data-album-copy="album-url" data-done="Nuoroda nukopijuota.">Kopijuoti nuorodą</button></li></ul></aside></div>
 <dialog class="album__sheet" data-album-sheet aria-labelledby="album-settings"></dialog>
 <div class="album__notice" role="status" data-album-notice data-idle data-seconds="1" data-manual="Nukopijuok pats."><span data-album-said></span>
@@ -127,7 +128,7 @@ const state = () => {
         panel: Math.round(document.querySelector('.album__settings').getBoundingClientRect().width),
         rows: visible('.album__rows'),
         notice: notice.hasAttribute('data-idle') ? null : notice.querySelector('[data-album-said]').textContent,
-        copy: visible('[data-album-copy="album-url"]'),
+        copy: visible('[data-album-copy="album-message"]'),
     };
 };
 
@@ -226,18 +227,18 @@ export async function albumChecks(browser) {
         });
 
         await run('kopijavimas: pavyko, o atsisakius tekstas lieka pažymėtas', {}, async (page, problems) => {
-            await page.click('[data-album-copy="album-url"]');
-            await expect(page, problems, 'nukopijavus', { notice: 'Nuoroda nukopijuota.' });
+            await page.click('[data-album-copy="album-message"]');
+            await expect(page, problems, 'nukopijavus', { notice: 'Tekstas nukopijuotas.' });
             await page.click('[data-album-copy="album-file-names"]');
             const written = await page.evaluate(() => window.written);
             if (written !== 'IMG_1.jpg, IMG_2.jpg') problems.push(`nukopijuota: ${written}`);
             await page.waitForFunction(() => document.querySelector('[data-album-notice]').hasAttribute('data-idle'), { timeout: 3000 });
 
             await page.evaluate(() => { window.refuse = true; });
-            await page.click('[data-album-copy="album-url"]');
+            await page.click('[data-album-copy="album-message"]');
             await expect(page, problems, 'atsisakius', { notice: 'Nukopijuok pats.' });
             const selected = await page.evaluate(() => document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd));
-            if (selected !== 'https://ftd.example.test/jonas/rasa') problems.push(`pažymėta: ${selected}`);
+            if (selected !== 'Sveiki, štai jūsų nuotraukos') problems.push(`pažymėta: ${selected}`);
             const height = await page.$eval('[data-album-notice] textarea', (el) => el.getBoundingClientRect().height);
             if (height > 130) problems.push(`laukas ${Math.round(height)} px aukščio`);
             // Paspaudus patį pranešimą tekstas lieka, paspaudus šalia – dingsta.
@@ -245,7 +246,7 @@ export async function albumChecks(browser) {
             await expect(page, problems, 'paspaudus pranešimą', { notice: 'Nukopijuok pats.' });
             await page.click('.album__sections');
             await expect(page, problems, 'paspaudus šalia', { notice: null });
-            await page.click('[data-album-copy="album-url"]');
+            await page.click('[data-album-copy="album-message"]');
             await page.keyboard.press('Escape');
             await expect(page, problems, 'Esc', { notice: null });
         });
@@ -792,19 +793,23 @@ export async function albumChecks(browser) {
             is(problems, 'fokusas', await page.evaluate(() => document.activeElement.hasAttribute('data-album-mark')), true);
         });
 
-        const offered = (page) => page.evaluate(() => ['.album__send', '.album__copy'].map((q) => document.querySelector(q).getClientRects().length > 0).join(' '));
+        // Lapas įvažiuoja iš apačios – spausti galima tik pasibaigus animacijai.
+        const shareOpen = async (page) => {
+            await page.click('.album__share');
+            await page.evaluate(() => Promise.all(document.querySelector('#share').getAnimations().map((animation) => animation.finished)));
+        };
+        const offered = (page) => page.evaluate(() => document.querySelector('.share__send').getClientRects().length > 0);
 
-        await run('telefone „Nusiųsti klientui“ atiduoda sistemai kliento tekstą', { width: 390, touch: true, share: true }, async (page, problems) => {
-            is(problems, 'siųsti, kopijuoti', await offered(page), 'true false');
+        await run('telefone „Bendrinti“ lange „Nusiųsti klientui“ atiduoda sistemai kliento tekstą', { width: 390, touch: true, share: true }, async (page, problems) => {
+            await shareOpen(page);
+            is(problems, 'siūloma', await offered(page), true);
             await page.click('[data-album-send]');
             is(problems, 'perduota', await page.evaluate(() => JSON.stringify(window.shared)), '[{"text":"Sveiki, štai jūsų nuotraukos"}]');
         });
 
-        await run('telefone be sistemos meniu toje vietoje – „Kopijuoti nuorodą“', { width: 390, touch: true, share: false }, async (page, problems) => {
-            is(problems, 'siųsti, kopijuoti', await offered(page), 'false true');
-            await page.click('.album__copy');
-            await expect(page, problems, 'kopija', { notice: 'Nuoroda nukopijuota.' });
-            is(problems, 'nukopijuota', await page.evaluate(() => window.written), 'https://ftd.example.test/jonas/rasa');
+        await run('be sistemos meniu „Nusiųsti klientui“ lange nerodomas', { width: 390, touch: true, share: false }, async (page, problems) => {
+            await shareOpen(page);
+            is(problems, 'siūloma', await offered(page), false);
         });
 
         await run('keičiant plotį pažymėjimas lieka: plačiame be režimo, siaurame – „Žymėti“', { path: 'select', width: 800 }, async (page, problems) => {
@@ -822,6 +827,7 @@ export async function albumChecks(browser) {
         await run('telefone atšaukus ar dukart palietus „Nusiųsti klientui“ – tyla, o klaida parodo tekstą', { width: 390, touch: true, share: true }, async (page, problems) => {
             const fail = async (name) => {
                 await page.evaluate((error) => { navigator.share = () => Promise.reject(Object.assign(new Error('x'), { name: error })); }, name);
+                await shareOpen(page);
                 await page.click('[data-album-send]');
                 await new Promise((resolve) => setTimeout(resolve, 100));
             };
@@ -835,6 +841,7 @@ export async function albumChecks(browser) {
 
         await run('telefone be kliento teksto siunčiamas adresas', { width: 390, touch: true, share: true }, async (page, problems) => {
             await page.$eval('#album-message', (el) => el.remove());
+            await shareOpen(page);
             await page.click('[data-album-send]');
             is(problems, 'perduota', await page.evaluate(() => JSON.stringify(window.shared)), '[{"text":"https://ftd.example.test/jonas/rasa"}]');
         });

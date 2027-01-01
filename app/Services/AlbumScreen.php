@@ -7,6 +7,7 @@ use App\Models\Album;
 use App\Models\Guest;
 use App\Models\Photo;
 use App\Storage\PreviewStore;
+use App\Support\AccessForm;
 use App\Support\BlockedText;
 use App\Support\DisplayTime;
 use App\Support\MarkedPhotos;
@@ -27,6 +28,7 @@ final class AlbumScreen
         private readonly GalleryShare $shares,
         private readonly PreviewStore $previews,
         private readonly AlbumSections $sections,
+        private readonly AccessForm $form,
     ) {}
 
     /**
@@ -66,6 +68,16 @@ final class AlbumScreen
             'date' => $this->date($album),
             'access' => ($album->access_mode ?? AccessMode::Closed)->label(),
             'clientText' => $enters ? $share['message'] : null,
+            // Langas „Bendrinti“ (app/_share-window): kas išsaugota dabar. Slaptažodžių reikšmių nėra.
+            'shareState' => $share['state'],
+            'mayEnter' => $open && $album->published_at !== null && $tiles->isNotEmpty(),
+            'mode' => $album->access_mode ?? AccessMode::Closed,
+            'hasPassword' => $this->form->hasPassword($album),
+            'hasTemporary' => $this->form->hasTemporary($album),
+            'accessState' => $this->form->state($album),
+            'days' => $this->form->days($album),
+            'maxDays' => (int) config('ftdsk.gallery_access.temporary_max_days'),
+            'pinDigits' => (int) config('ftdsk.download_pin.digits'),
             'needsEmail' => $share['needs_email'],
             'ask' => __('guests.ask.'.$album->guest_email_ask->value),
             'cover' => $this->cover($album),
