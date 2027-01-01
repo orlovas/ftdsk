@@ -33,6 +33,45 @@
                 <a href="{{ $signupUrl }}" class="landing-btn landing-btn--secondary">{{ __('landing.cta.start_free') }}</a>
             </div>
         </section>
+
+        {{-- Be svetimų kainų ir logotipų; rodoma ir tai, ką jie turi, o mes ne. --}}
+        <section class="landing-wrap landing-section landing-compare">
+            <h2 class="display-font landing-h2 landing-h2--sm">{{ __('landing.move.compare.title') }}</h2>
+            <table class="landing-table landing-table--compare">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ __('landing.move.compare.feature') }}</th>
+                        <th scope="col">{{ __('ftdsk.brand') }}</th>
+                        @foreach (array_keys($sources) as $service)
+                            <th scope="col">{{ $service }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (__('landing.move.compare.rows', $numbers) as $row)
+                        <tr>
+                            <th scope="row">{{ $row['label'] }}</th>
+                            <td>{{ $row['ftdsk'] }}</td>
+                            <td>{{ $row['pixieset'] }}</td>
+                            <td>{{ $row['pictime'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+
+            <div class="landing-sources">
+                <p>{{ __('landing.move.compare.checked', ['date' => $checkedOn]) }}</p>
+                <p>{{ __('landing.move.compare.sources') }}</p>
+                <ul>
+                    @foreach ($sources as $service => $urls)
+                        @foreach ($urls as $url)
+                            <li><a href="{{ $url }}" rel="nofollow" class="link">{{ $service }}: {{ parse_url($url, PHP_URL_HOST).parse_url($url, PHP_URL_PATH) }}</a></li>
+                        @endforeach
+                    @endforeach
+                </ul>
+                <p>{{ __('landing.move.compare.disclaimer') }}</p>
+            </div>
+        </section>
     </main>
 
     @include('landing.partials.footer')

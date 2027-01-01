@@ -204,6 +204,8 @@ final class LandingController extends Controller
             ...$this->page($request, $locale, 'move'),
             'metaTitle' => __('landing.move.title').' – '.__('ftdsk.brand'),
             'metaDescription' => __('landing.move.lead'),
+            'checkedOn' => (string) config('ftdsk.landing.compare_checked_on'),
+            'sources' => (array) config('ftdsk.landing.compare_sources'),
         ]);
     }
 

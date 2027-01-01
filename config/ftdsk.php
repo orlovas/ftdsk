@@ -1134,6 +1134,26 @@ return [
         // Senų galerijų perkėlimas: kiek galima įkelti ir per kiek dienų nuo ftdsk+ įjungimo (sąlygų 4.6).
         'import_days' => 90,
         'import_bytes' => 1024 * 1024 * 1024 * 1024,
+        // Kada funkcijų palyginimas „/perkelti-galerijas“ tikrintas pačių paslaugų svetainėse ir kur. Keičiant eilutę
+        // (lang/*/landing.php, move.compare) tikrinti iš naujo ir atnaujinti datą.
+        'compare_checked_on' => '2027-01-02',
+        'compare_sources' => [
+            'Pixieset' => [
+                'https://pixieset.com/pricing/',
+                'https://help.pixieset.com/hc/en-us/articles/9731769811469-Controlling-Slideshows-in-Client-Gallery',
+                'https://help.pixieset.com/hc/en-us/articles/115002962291-Adding-a-collection-password',
+                'https://help.pixieset.com/hc/en-us/articles/34126787845133-Uploading-RAW-files-to-Client-Gallery',
+                'https://help.pixieset.com/hc/en-us/articles/115003009832-How-do-I-install-the-Lightroom-Plugin',
+                'https://help.pixieset.com/hc/en-us/articles/115003506032-Adding-and-applying-watermarks',
+            ],
+            'Pic-Time' => [
+                'https://www.pic-time.com/pricing',
+                'https://www.pic-time.com/features/client-galleries',
+                'https://help.pic-time.com/en/articles/7915295-how-do-i-create-a-slideshow',
+                'https://help.pic-time.com/en/articles/7905048-what-is-the-difference-between-public-and-private-galleries',
+                'https://help.pic-time.com/en/articles/7915442-how-do-i-prepare-files-for-upload',
+            ],
+        ],
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,
         'demo_url' => env('LANDING_DEMO_URL') ?: null,
         'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,

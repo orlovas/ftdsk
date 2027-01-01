@@ -321,6 +321,69 @@ return [
         ],
         'by_hand' => 'We move galleries by hand, so we do not promise a timeline in advance.',
         'write' => 'Write to us',
+        'compare' => [
+            'title' => 'ftdsk, Pixieset and Pic-Time: features',
+            'feature' => 'Feature',
+            'rows' => [
+                'hearts' => [
+                    'label' => 'Selection with hearts',
+                    'ftdsk' => '✓',
+                    'pixieset' => '✓',
+                    'pictime' => '✓',
+                ],
+                'slideshow' => [
+                    'label' => 'Slideshows',
+                    'ftdsk' => '✓',
+                    'pixieset' => '✓ (not in phone browsers)',
+                    'pictime' => '✓',
+                ],
+                'password' => [
+                    'label' => 'Gallery with a password or code',
+                    'ftdsk' => '✓',
+                    'pixieset' => '✓',
+                    'pictime' => '✓',
+                ],
+                'raw' => [
+                    'label' => 'RAW files',
+                    'ftdsk' => 'ftdsk+, up to :raw_total',
+                    'pixieset' => 'On higher-priced plans',
+                    'pictime' => 'Not listed among upload formats',
+                ],
+                'lightroom' => [
+                    'label' => 'Lightroom plugin',
+                    'ftdsk' => 'Coming soon (ftdsk+)',
+                    'pixieset' => '✓',
+                    'pictime' => '✓',
+                ],
+                'video' => [
+                    'label' => 'Video',
+                    'ftdsk' => '–',
+                    'pixieset' => 'On paid plans',
+                    'pictime' => '✓',
+                ],
+                'print' => [
+                    'label' => 'Print and store',
+                    'ftdsk' => '–',
+                    'pixieset' => '✓',
+                    'pictime' => '✓',
+                ],
+                'watermark' => [
+                    'label' => 'Watermarks',
+                    'ftdsk' => '–',
+                    'pixieset' => '✓',
+                    'pictime' => 'On paid plans',
+                ],
+                'domain' => [
+                    'label' => 'Custom domain',
+                    'ftdsk' => '–',
+                    'pixieset' => 'On paid plans',
+                    'pictime' => 'On higher plans',
+                ],
+            ],
+            'checked' => 'Checked on :date on each service’s own website.',
+            'sources' => 'Sources:',
+            'disclaimer' => 'ftdsk is not affiliated with Pixieset or Pic-Time; the names belong to their owners.',
+        ],
     ],
 
     'final' => [
