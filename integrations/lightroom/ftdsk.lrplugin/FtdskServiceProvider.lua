@@ -6,11 +6,71 @@ local parseRemoteId, clientFromSettings, textsOf = FtdskApi.parseRemoteId, Ftdsk
 
 local function leafName(path) return tostring(path):match('[^/\\]+$') or 'photo.jpg' end
 local function formatMb(bytes) return string.format('%.1f MB', (tonumber(bytes) or 0) / 1048576) end
+local observers = setmetatable({}, { __mode = 'k' })
+local testSeq = setmetatable({}, { __mode = 'k' })
+
+local function validateDialogUrl(propertyTable)
+    if propertyTable.serverUrl == nil then
+        return FtdskTransport.validatedUrl(nil, propertyTable.language)
+    end
+    return FtdskApi.validateServerUrl(propertyTable.serverUrl, propertyTable.language)
+end
+
+local function setInvalidUrl(propertyTable, urlErr)
+    propertyTable._token = ''
+    propertyTable._tokenUrl = ''
+    propertyTable._status = urlErr
+    propertyTable.LR_cantExportBecause = urlErr
+end
+
+local function isCurrentTest(propertyTable, reqId, reqKey)
+    if testSeq[propertyTable] ~= reqId then return false end
+    local curUrl = validateDialogUrl(propertyTable)
+    return curUrl ~= nil and FtdskTransport.tokenKey(curUrl) == reqKey
+end
+
+local function detachObservers(propertyTable)
+    local fn = observers[propertyTable]
+    if not fn then return end
+    observers[propertyTable] = nil
+    if type(propertyTable.removeObserver) == 'function' then
+        propertyTable:removeObserver('serverUrl', fn)
+        propertyTable:removeObserver('language', fn)
+    end
+end
+
+local function syncUrlState(propertyTable, key)
+    testSeq[propertyTable] = (testSeq[propertyTable] or 0) + 1
+    local validUrl, urlErr = validateDialogUrl(propertyTable)
+    if not validUrl then
+        setInvalidUrl(propertyTable, urlErr)
+        return
+    end
+    propertyTable.LR_cantExportBecause = nil
+    local newKey = FtdskTransport.tokenKey(validUrl)
+    if propertyTable._tokenUrl ~= newKey then
+        propertyTable._token = FtdskTransport.retrieveToken(validUrl) or ''
+        propertyTable._tokenUrl = newKey
+        propertyTable._status = ''
+    elseif key == 'serverUrl' and propertyTable._status ~= '' then
+        propertyTable._status = ''
+    end
+end
+
 local function saveConfig(propertyTable)
-    local url = FtdskTransport.resolveUrl(propertyTable.serverUrl)
-    if propertyTable._token ~= nil then FtdskTransport.storeToken(url, propertyTable._token) end
+    local url = validateDialogUrl(propertyTable)
+    if not url then return nil end
+    local key = FtdskTransport.tokenKey(url)
+    if propertyTable._tokenUrl ~= nil and propertyTable._tokenUrl ~= key then
+        propertyTable._token = FtdskTransport.retrieveToken(url) or ''
+        propertyTable._tokenUrl = key
+    elseif propertyTable._token ~= nil then
+        FtdskTransport.storeToken(url, propertyTable._token)
+        propertyTable._tokenUrl = key
+    end
     local prefs = LrPrefs.prefsForPlugin()
     prefs.serverUrl, prefs.language = url, propertyTable.language or 'en'
+    return url
 end
 
 local function setRemoteOnCatalog(t, target, remoteId, remoteUrl)
@@ -36,11 +96,32 @@ local provider = {
 }
 
 function provider.startDialog(propertyTable)
-    propertyTable._token = FtdskTransport.retrieveToken(propertyTable.serverUrl) or ''
-    propertyTable._status = ''
+    detachObservers(propertyTable)
+    testSeq[propertyTable] = (testSeq[propertyTable] or 0) + 1
+    local validUrl, urlErr = validateDialogUrl(propertyTable)
+    if validUrl then
+        propertyTable._token = FtdskTransport.retrieveToken(validUrl) or ''
+        propertyTable._tokenUrl = FtdskTransport.tokenKey(validUrl)
+        propertyTable._status = ''
+        propertyTable.LR_cantExportBecause = nil
+    else
+        setInvalidUrl(propertyTable, urlErr)
+    end
+    if type(propertyTable.addObserver) == 'function' then
+        local fn = function(tbl, key) syncUrlState(tbl, key) end
+        observers[propertyTable] = fn
+        propertyTable:addObserver('serverUrl', fn)
+        propertyTable:addObserver('language', fn)
+    end
 end
-function provider.endDialog(propertyTable)
-    saveConfig(propertyTable); propertyTable._token = nil; propertyTable._status = nil
+function provider.endDialog(propertyTable, why)
+    detachObservers(propertyTable)
+    testSeq[propertyTable] = (testSeq[propertyTable] or 0) + 1
+    if why ~= 'cancel' then saveConfig(propertyTable) end
+    propertyTable._token = nil
+    propertyTable._tokenUrl = nil
+    propertyTable._status = nil
+    propertyTable.LR_cantExportBecause = nil
 end
 function provider.getCollectionBehaviorInfo(publishSettings)
     return { defaultCollectionName = textsOf(publishSettings)('default_gallery'), defaultCollectionCanBeDeleted = true, canAddCollection = true, maxCollectionSetDepth = 1 }
@@ -61,11 +142,24 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
                 action = function()
                     -- The language may have been changed since the dialog was opened.
                     local t = textsOf(propertyTable)
+                    local reqId = (testSeq[propertyTable] or 0) + 1
+                    testSeq[propertyTable] = reqId
+                    local url, urlErr = validateDialogUrl(propertyTable)
+                    if not url then
+                        setInvalidUrl(propertyTable, urlErr)
+                        return
+                    end
+                    local reqKey = FtdskTransport.tokenKey(url)
+                    propertyTable.LR_cantExportBecause = nil
                     saveConfig(propertyTable); propertyTable._status = t('checking')
                     LrTasks.startAsyncTask(function()
-                        local tok = FtdskTransport.retrieveToken(propertyTable.serverUrl)
-                        if not tok then propertyTable._status = t('enter_token'); return end
-                        local me, err = FtdskTransport.makeClient(propertyTable.serverUrl, tok, propertyTable.language):me()
+                        local tok = FtdskTransport.retrieveToken(url)
+                        if not tok then
+                            if isCurrentTest(propertyTable, reqId, reqKey) then propertyTable._status = t('enter_token') end
+                            return
+                        end
+                        local me, err = FtdskTransport.makeClient(url, tok, propertyTable.language):me()
+                        if not isCurrentTest(propertyTable, reqId, reqKey) then return end
                         if not me then propertyTable._status = t('check_failed', FtdskStrings.reason(t, err)); return end
                         local vStatus, vMsg = FtdskTransport.versionNote(me.plugin, propertyTable.language)
                         local plan = t(me.plus_active and 'plus_active' or 'plus_inactive')

@@ -374,6 +374,23 @@ local tests = {
             T.assertNil(cancelled.report)
         end,
     },
+    {
+        name = 'rejects non-https serverUrl in en and lt without HTTP calls',
+        fn = function()
+            for _, case in ipairs({ { lang = 'en', marker = 'https://' }, { lang = 'lt', marker = 'leidžiamas' } }) do
+                local badService = {
+                    getPublishSettings = function() return { serverUrl = 'http://ftdsk.com', language = case.lang } end,
+                    getChildCollections = function() return { collection('Wedding', 'alb1', {}) } end,
+                    getChildCollectionSets = function() return {} end,
+                }
+                local seen = runMenu(fakeCatalog({ services = { badService } }), {})
+                T.assertEqual(#seen.state.httpCalls, 0)
+                T.assertEqual(#seen.errors, 1)
+                T.assertNotNil(seen.errors[1]:find('USER_ERROR:', 1, true))
+                T.assertNotNil(seen.errors[1]:find(case.marker, 1, true))
+            end
+        end,
+    },
 }
 
 return T.runSuite('FtdskSelections', tests)

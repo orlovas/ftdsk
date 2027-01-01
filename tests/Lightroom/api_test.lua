@@ -42,12 +42,93 @@ local tests = {
         fn = function()
             T.assertEqual(Api.normalizeBaseUrl('https://ftd.sk'), 'https://ftd.sk/api/v1')
             T.assertEqual(Api.normalizeBaseUrl(' https://ftd.sk/// '), 'https://ftd.sk/api/v1')
+            T.assertEqual(Api.normalizeBaseUrl('HTTPS://FTDSK.COM/'), 'https://ftdsk.com/api/v1')
+            T.assertEqual(Api.normalizeBaseUrl('HTTP://LOCALHOST:8000/'), 'http://localhost:8000/api/v1')
             T.assertEqual(Api.normalizeBaseUrl('http://localhost:8000/api/v1/'), 'http://localhost:8000/api/v1')
             T.assertEqual(Api.compareVersion('0.1.0', '0.1.0'), 0)
             T.assertEqual(Api.compareVersion('0.2.0', '0.10.0'), -1)
             T.assertEqual(Api.checkPluginVersion('0.0.9', { minimum_version = '0.1.0', latest_version = '0.2.0' }), 'blocked')
             T.assertEqual(Api.checkPluginVersion('0.1.0', { minimum_version = '0.1.0', latest_version = '0.2.0' }), 'update_available')
             T.assertEqual(Api.checkPluginVersion('0.2.0', { minimum_version = '0.1.0', latest_version = '0.2.0' }), 'ok')
+        end,
+    },
+    {
+        name = 'validates server urls allowing https and local http only',
+        fn = function()
+            local valid = {
+                'https://ftdsk.com',
+                'https://ftdsk.com/',
+                '  HTTPS://FTDSK.COM:8443/api/v1/  ',
+                'https://localhost:8443',
+                'https://[::1]:8443',
+                'http://localhost',
+                'http://localhost:8000',
+                'http://localhost:8000/api/v1/',
+                'http://LOCALHOST:8000',
+                'http://127.0.0.1',
+                'http://127.0.0.1:8000',
+                'http://127.0.0.1:8000/api/v1',
+            }
+            for _, url in ipairs(valid) do
+                local okUrl, err = Api.validateServerUrl(url, 'en')
+                T.assertNotNil(okUrl, 'expected valid: ' .. url)
+                T.assertNil(err, 'unexpected error: ' .. url)
+            end
+
+            local invalid = {
+                'http://ftdsk.com',
+                'http://ftd.sk',
+                'http://example.com:8000',
+                'http://192.168.1.10:8000',
+                'http://127.0.0.2:8000',
+                'http://0.0.0.0:8000',
+                'http://[::1]:8000',
+                'http://localhost.evil.com',
+                'http://127.0.0.1.evil.com',
+                'http://sub.localhost',
+                'http://localhost@evil.com',
+                'https://user:pass@ftdsk.com',
+                'http://localhost?evil=1',
+                'http://localhost#evil',
+                'http://localhost\\evil',
+                'ftdsk.com',
+                'ftp://ftdsk.com',
+                'https://',
+                'https:///api/v1',
+                'https://ftdsk.com:abc',
+                'https://ftdsk.com:0',
+                'https://ftdsk.com:70000',
+                'https://ftdsk.com:',
+                'https://-bad.com',
+                'https://ftdsk.com/a b',
+                'https://[:]/',
+                'https://[a::b::c]/',
+                '',
+                '   ',
+            }
+            for _, url in ipairs(invalid) do
+                for _, lang in ipairs({ 'en', 'lt' }) do
+                    local okUrl, err = Api.validateServerUrl(url, lang)
+                    T.assertNil(okUrl, 'expected invalid (' .. lang .. '): ' .. url)
+                    T.assertNotNil(err, 'expected error (' .. lang .. '): ' .. url)
+                    T.assertNotNil(err:find('https://', 1, true), 'missing https:// in ' .. err)
+                    T.assertNotNil(err:find('localhost', 1, true), 'missing localhost in ' .. err)
+                    T.assertNotNil(err:find('127.0.0.1', 1, true), 'missing 127.0.0.1 in ' .. err)
+                end
+            end
+
+            local called = false
+            local ok, newErr = pcall(Api.new, {
+                baseUrl = 'http://evil.com',
+                token = 'tok',
+                transport = {
+                    request = function() called = true end,
+                    putFile = function() called = true end,
+                },
+            })
+            T.assertEqual(ok, false)
+            T.assertNotNil(tostring(newErr):find('https://', 1, true))
+            T.assertEqual(called, false)
         end,
     },
     {

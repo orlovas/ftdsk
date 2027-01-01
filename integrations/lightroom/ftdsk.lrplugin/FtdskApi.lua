@@ -8,8 +8,69 @@ local M, SECTION_MAX = {}, 100
 function M.normalizeBaseUrl(url)
     local s = tostring(url or ''):match('^%s*(.-)%s*$'):gsub('/+$', '')
     if s == '' then return '' end
+    local scheme, rest = s:match('^([A-Za-z][A-Za-z0-9+.-]*)://(.+)$')
+    if scheme then
+        local authority, path = rest:match('^([^/]*)(.*)$')
+        s = scheme:lower() .. '://' .. authority:lower() .. path
+    end
     if s:sub(-7) == '/api/v1' then return s end
     return s .. '/api/v1'
+end
+
+function M.validateServerUrl(url, language)
+    local t = FtdskStrings.translator(language)
+    local s = tostring(url or ''):match('^%s*(.-)%s*$')
+    if s == '' or s:find('[%z\001-\031\127%s\\?#]') then
+        return nil, t('invalid_server_url')
+    end
+    local scheme, rest = s:match('^([A-Za-z][A-Za-z0-9+.-]*)://(.+)$')
+    if not scheme then return nil, t('invalid_server_url') end
+    scheme = scheme:lower()
+    if scheme ~= 'https' and scheme ~= 'http' then
+        return nil, t('invalid_server_url')
+    end
+    local authority = rest:match('^([^/]+)')
+    if not authority or authority:find('@', 1, true) then
+        return nil, t('invalid_server_url')
+    end
+    local host, portStr
+    if authority:sub(1, 1) == '[' then
+        local portRest
+        host, portRest = authority:match('^%[([0-9A-Fa-f:]+)%](.*)$')
+        if not host then return nil, t('invalid_server_url') end
+        local _, colons = host:gsub(':', '')
+        local _, doubleColons = host:gsub('::', '')
+        if colons < 2 or doubleColons > 1 or host:find(':::', 1, true) then
+            return nil, t('invalid_server_url')
+        end
+        if portRest ~= '' then
+            portStr = portRest:match('^:(%d+)$')
+            if not portStr then return nil, t('invalid_server_url') end
+        end
+    else
+        local colon = authority:find(':', 1, true)
+        if colon then
+            host = authority:sub(1, colon - 1)
+            portStr = authority:sub(colon + 1)
+            if not portStr:match('^%d+$') then return nil, t('invalid_server_url') end
+        else
+            host = authority
+        end
+        if host == '' or not host:match('^[A-Za-z0-9.-]+$')
+            or host:sub(1, 1) == '.' or host:sub(-1) == '.'
+            or host:sub(1, 1) == '-' or host:sub(-1) == '-'
+            or host:find('..', 1, true) then
+            return nil, t('invalid_server_url')
+        end
+    end
+    if portStr then
+        local port = tonumber(portStr)
+        if not port or port < 1 or port > 65535 then return nil, t('invalid_server_url') end
+    end
+    if scheme == 'http' and host:lower() ~= 'localhost' and host:lower() ~= '127.0.0.1' then
+        return nil, t('invalid_server_url')
+    end
+    return s
 end
 
 function M.validateSectionName(name, language)
@@ -105,8 +166,9 @@ end
 
 function M.new(opts)
     assert(type(opts) == 'table' and opts.transport, 'transport is required')
-    local baseUrl = M.normalizeBaseUrl(opts.baseUrl)
-    assert(baseUrl ~= '', 'baseUrl is required')
+    local validUrl, urlErr = M.validateServerUrl(opts.baseUrl, opts.language)
+    assert(validUrl, urlErr)
+    local baseUrl = M.normalizeBaseUrl(validUrl)
     local token = tostring(opts.token or '')
     local lang = opts.language or 'en'
     local t, transport = FtdskStrings.translator(lang), opts.transport

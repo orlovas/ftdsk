@@ -46,7 +46,7 @@ local tests = {
             local technical = {
                 ['Authorization'] = true, ['Bearer '] = true, ['Accept'] = true, ['Accept-Language'] = true, ['Content-Type'] = true,
                 ['English'] = true, ['Lietuvių'] = true, -- a language is named in itself
-                ['HTTP '] = true, ['%.1f MB'] = true, ['transport is required'] = true, ['baseUrl is required'] = true, -- for the developer
+                ['HTTP '] = true, ['%.1f MB'] = true, ['transport is required'] = true, -- for the developer
                 ['Unable to read file for hashing'] = true, -- a rare read error, not translated
                 ['ftdsk guest selections'] = true, -- task name in the Lightroom debugger
             }
