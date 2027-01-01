@@ -34,10 +34,11 @@ final class HelpController extends Controller
         $locale = app()->getLocale();
         $topics = [];
 
-        foreach (array_keys($library->topics()) as $topic) {
+        foreach ($library->topics() as $topic => $data) {
             $topics[] = [
                 'key' => $topic,
-                'slug' => $library->topicSlug($topic, $locale),
+                'slug' => $data[$locale],
+                'photo' => $data['photo'],
                 'count' => count($library->articles($topic, $locale)),
             ];
         }

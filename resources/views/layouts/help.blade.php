@@ -9,31 +9,33 @@
         <meta name="description" content="@yield('description')">
     @endif
     <script src="{{ asset('js/theme.js') }}"></script>
+    <script src="{{ asset('js/help.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
-@stack('styles')</head>
-<body>
-<header class="bar help-head">
-    <a class="bar__brand" href="/{{ app()->getLocale() }}">{{ __('ftdsk.brand') }} <span class="help-head__name">{{ __('help.title') }}</span></a>
-    <nav class="bar__nav" aria-label="{{ __('help.menu') }}">
+    <link rel="stylesheet" href="{{ asset('css/help.css') }}">
+</head>
+<body class="help-body">
+<header class="help-wrap help-head">
+    <a class="help-brand display-font" href="/{{ app()->getLocale() }}">{{ __('ftdsk.brand') }} <span>{{ __('help.title') }}</span></a>
+    <nav class="help-nav" aria-label="{{ __('help.menu') }}">
         @foreach ($alternates as $locale => $path)
             @if ($locale !== app()->getLocale())
-                <a class="link" href="/{{ $path }}" hreflang="{{ $locale }}" lang="{{ $locale }}">{{ \Illuminate\Support\Str::upper($locale) }}</a>
+                <a class="muted" href="/{{ $path }}" hreflang="{{ $locale }}" lang="{{ $locale }}">{{ \Illuminate\Support\Str::upper($locale) }}</a>
             @endif
         @endforeach
-        <a class="link" href="{{ \App\Support\Subdomains::address(\App\Support\Subdomains::mainHost(), '/login') }}">{{ __('landing.nav.login') }}</a>
+        @include('partials.theme')
+        <a href="{{ \App\Support\Subdomains::address(\App\Support\Subdomains::mainHost(), '/login') }}">{{ __('landing.nav.login') }}</a>
     </nav>
 </header>
-<main class="page help">
+<main class="help-wrap help-main">
     @yield('content')
 </main>
-<footer class="footer help-foot">
+<footer class="help-wrap help-foot">
     @if (filled(config('ftdsk.landing.company_name')))
         <span>{{ __('landing.footer.company_country', ['company' => config('ftdsk.landing.company_name')]) }}</span>
     @endif
     @foreach (['/salygos' => 'terms', '/privatumas' => 'privacy', '/pranesti' => 'report'] as $path => $name)
-        <a class="link" href="{{ \App\Support\Subdomains::address(\App\Support\Subdomains::mainHost(), $path) }}">{{ __('landing.footer.'.$name) }}</a>
+        <a href="{{ \App\Support\Subdomains::address(\App\Support\Subdomains::mainHost(), $path) }}">{{ __('landing.footer.'.$name) }}</a>
     @endforeach
-    @include('partials.theme')
 </footer>
 </body>
 </html>

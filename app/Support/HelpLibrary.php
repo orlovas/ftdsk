@@ -17,7 +17,7 @@ final class HelpLibrary
     }
 
     /**
-     * @return array<string, array<string, string>> temos raktas => kalba => adreso dalis, rodymo tvarka
+     * @return array<string, array<string, string>> temos raktas => kalba => adreso dalis ir „photo“, rodymo tvarka
      */
     public function topics(): array
     {

@@ -1,0 +1,313 @@
+/*
+ * ftdsk pagalba (help.ftdsk.com): išdėstymas pagal maketą 2027-01-01. Spalvos ir šriftai – ftdsk.css kintamieji;
+ * čia tik šių puslapių matmenys, kurių ten nėra.
+ */
+:root {
+    --help-title: 60px;
+    --help-title-m: 38px;
+    --help-name: 24px;
+    --help-name-m: 20px;
+    --help-side: 300px;
+    --help-row-gap: 56px;
+    --help-lead-max: 52ch;
+    --help-text-max: 60ch;
+}
+
+.help-wrap {
+    width: 100%;
+    max-width: var(--landing-max);
+    margin: 0 auto;
+    padding-inline: var(--landing-pad);
+}
+
+.help-body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.help-head {
+    min-height: var(--landing-header-h);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-4);
+}
+
+.help-head a,
+.help-foot a,
+.help-crumbs a {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+}
+
+.help-head a,
+.help-foot a {
+    text-decoration: none;
+}
+
+.help-crumbs a {
+    text-underline-offset: 4px;
+}
+
+.help-head a {
+    min-width: var(--touch-min);
+    justify-content: center;
+}
+
+.help-head .help-brand {
+    justify-content: flex-start;
+    gap: var(--space-2);
+    font-size: var(--landing-text-brand);
+    font-weight: 700;
+    letter-spacing: var(--display-tracking);
+}
+
+.help-brand span {
+    color: var(--color-muted);
+    font: 400 var(--text-body) var(--font-ui);
+    letter-spacing: 0;
+}
+
+.help-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+}
+
+/* Vienas temos mygtukas, kaip makete: rodomas tik tas, kurį galima įjungti (theme.js žymi aria-pressed). */
+.help-nav .theme {
+    font-size: var(--text-body);
+}
+
+.help-nav .theme__option {
+    text-decoration: none;
+}
+
+.help-nav .theme__option[aria-pressed='true'] {
+    display: none;
+}
+
+.help-main {
+    flex: 1;
+    padding-bottom: var(--space-7);
+}
+
+.help-title {
+    margin: 0;
+    font-size: var(--help-title);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 640;
+    overflow-wrap: break-word;
+}
+
+.help-hero {
+    padding-block: var(--space-7) 80px;
+}
+
+.help-hero .help-title {
+    font-size: var(--landing-h1);
+    line-height: 0.98;
+}
+
+.help-tiles,
+.help-list,
+.help-side ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--help-row-gap) var(--space-4);
+}
+
+.help-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    text-decoration: none;
+}
+
+.help-tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    object-position: 50% 33%;
+    background: var(--color-ground);
+}
+
+.help-tile__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.help-tile__name,
+.help-text h2 {
+    font-size: var(--help-name);
+    line-height: 1.15;
+    letter-spacing: var(--display-tracking);
+    font-weight: 600;
+}
+
+.help-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+    color: var(--color-muted);
+}
+
+.help-list {
+    margin-top: var(--space-5);
+    border-top: var(--line) solid var(--color-text);
+}
+
+.help-list li,
+.help-side li {
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.help-list a,
+.help-side a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--help-row-gap);
+    padding-block: var(--space-2);
+    text-decoration: none;
+}
+
+.help-list a strong {
+    font-size: var(--text-large);
+}
+
+.help-article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--help-side);
+    gap: var(--space-7);
+    align-items: start;
+    padding-top: var(--space-4);
+}
+
+.help-text .help-lead {
+    margin: var(--space-4) 0 0;
+    max-width: var(--help-lead-max);
+    font-size: var(--landing-text-lead);
+    color: var(--color-body);
+}
+
+.help-text h2 {
+    margin: var(--space-6) 0 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+}
+
+.help-text p,
+.help-text ul,
+.help-text ol {
+    margin: var(--space-3) 0 0;
+    max-width: var(--help-text-max);
+    font-size: var(--text-large);
+    color: var(--color-body);
+}
+
+.help-text li {
+    margin-top: var(--space-2);
+}
+
+.help-text blockquote {
+    margin: var(--space-4) 0 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+}
+
+.help-text blockquote p:first-child {
+    margin-top: 0;
+}
+
+.help-text a {
+    text-underline-offset: 4px;
+}
+
+.help-text img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: var(--line) solid var(--color-line);
+}
+
+.help-side {
+    border-top: var(--line) solid var(--color-text);
+}
+
+.help-side p {
+    margin: 0;
+    padding-block: var(--space-3) var(--space-1);
+    font-weight: 600;
+}
+
+.help-side a[aria-current='page'] {
+    font-weight: 600;
+}
+
+.help-foot {
+    border-top: var(--line) solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--landing-text-note);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--landing-nav-gap);
+    padding-block: var(--space-3) var(--space-5);
+}
+
+@media (max-width: 999.98px) {
+    .help-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .help-article {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+    }
+}
+
+@media (max-width: 743.98px) {
+    :root {
+        --help-title: var(--help-title-m);
+        --help-name: var(--help-name-m);
+    }
+
+    .help-wrap {
+        padding-inline: var(--landing-pad-m);
+    }
+
+    .help-nav {
+        column-gap: var(--space-3);
+    }
+
+    .help-title {
+        hyphens: auto;
+    }
+
+    .help-hero {
+        padding-block: 40px;
+    }
+
+    .help-tiles {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-6) 0;
+    }
+}
