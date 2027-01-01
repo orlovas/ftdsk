@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ __('landing.meta.title') }}</title>
-    <meta name="description" content="{{ __('landing.meta.description', ['price' => $priceMonthly]) }}">
+    <title>{{ $metaTitle }}</title>
+    <meta name="description" content="{{ $metaDescription }}">
     <link rel="canonical" href="{{ $canonicalUrl }}">
     @foreach ($alternates as $alternate)
         <link rel="alternate" hreflang="{{ $alternate['locale'] }}" href="{{ $alternate['url'] }}">
     @endforeach
     <link rel="alternate" hreflang="x-default" href="{{ $defaultUrl }}">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="{{ __('landing.meta.title') }}">
-    <meta property="og:description" content="{{ __('landing.meta.description', ['price' => $priceMonthly]) }}">
+    <meta property="og:title" content="{{ $metaTitle }}">
+    <meta property="og:description" content="{{ $metaDescription }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta property="og:locale" content="{{ $ogLocale }}">
     @if ($ogImage !== null)

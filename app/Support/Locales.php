@@ -78,24 +78,30 @@ final class Locales
     }
 
     /**
-     * Pradinio puslapio maršruto vardas: numatytoji kalba – `home`, kitos – `home.<kalba>`.
+     * Viešo puslapio maršruto vardas: numatytoji kalba – `<puslapis>`, kitos – `<puslapis>.<kalba>`.
      */
+    public static function pageRoute(string $page, string $locale): string
+    {
+        return $locale === self::default() ? $page : $page.'.'.$locale;
+    }
+
+    /** Pradinio puslapio maršruto vardas. */
     public static function homeRoute(string $locale): string
     {
-        return $locale === self::default() ? 'home' : 'home.'.$locale;
+        return self::pageRoute('home', $locale);
     }
 
     /**
-     * Pradinio puslapio adresai: hreflang pačiame puslapyje ir sitemap.xml.
+     * Viešo puslapio adresai visomis kalbomis: hreflang pačiame puslapyje ir sitemap.xml.
      *
      * @return array<string, string> kalba => adresas
      */
-    public static function homeUrls(): array
+    public static function pageUrls(string $page): array
     {
         $urls = [];
 
         foreach (self::all() as $locale) {
-            $urls[$locale] = route(self::homeRoute($locale));
+            $urls[$locale] = route(self::pageRoute($page, $locale));
         }
 
         return $urls;
