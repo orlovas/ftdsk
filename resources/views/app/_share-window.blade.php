@@ -5,7 +5,7 @@
 <x-pop id="share" class="pop--share" :heading="__('ftdsk.share_window.title')" end>
     <div class="share" data-share data-may-enter="{{ $mayEnter ? '1' : '0' }}" data-failed="{{ __('ftdsk.share_window.failed') }}"
         data-expired="{{ __('ftdsk.share_window.expired') }}" data-saved="{{ __('ftdsk.share_window.saved') }}"
-        data-copied="{{ __('ftdsk.share_window.copied') }}" data-manual="{{ __('ftdsk.share_window.manual') }}">
+        data-copied="{{ __('ftdsk.share.copying.copied') }}" data-manual="{{ __('ftdsk.share.copying.copy_manually') }}">
         <div class="share__part">
             <p class="share__title" aria-hidden="true">{{ __('ftdsk.share_window.title') }}</p>
             <p class="muted" data-share-state>{{ $shareState }}</p>
@@ -44,17 +44,19 @@
             @foreach (\App\Enums\AccessMode::cases() as $case)
                 <p class="muted" data-share-for="{{ $case->value }}" @if ($mode !== $case) hidden @endif>{{ __('ftdsk.access.hint.'.$case->value) }}</p>
             @endforeach
+            {{-- „Atvira“ ar „Uždaryta“, pasirinkta klaviatūra: paspaudus pele saugoma iš karto. --}}
+            <button class="button" type="submit" data-share-apply hidden>{{ __('ftdsk.access.save') }}</button>
             <p data-share-access-state @if ($accessState === null) hidden @endif>{{ $accessState }}</p>
             @foreach (['password' => ['password', $hasPassword, __('ftdsk.access.password')], 'temporary' => ['temporary_password', $hasTemporary, __('ftdsk.access.temporary_password')]] as $of => [$name, $isSet, $label])
                 <div class="share__secret" data-share-for="{{ $of }}" @if ($mode->value !== $of) hidden @endif>
                     <label class="share__label" for="share-{{ $name }}">{{ $label }}</label>
                     <p class="muted" data-share-kept="{{ $of }}" @if (! $isSet) hidden @endif>{{ __('ftdsk.access.kept') }}</p>
-                    <input class="field" id="share-{{ $name }}" name="{{ $name }}" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
-                    <p class="error" role="alert" data-share-error="{{ $name }}" hidden></p>
+                    <input class="field" id="share-{{ $name }}" name="{{ $name }}" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="share-error-{{ $name }}">
+                    <p class="error" role="alert" id="share-error-{{ $name }}" data-share-error="{{ $name }}" hidden></p>
                     @if ($of === 'temporary')
                         <label class="share__label" for="share-days">{{ __('ftdsk.access.days') }}</label>
-                        <input class="field field--days" id="share-days" name="temporary_days" type="number" inputmode="numeric" min="1" max="{{ $maxDays }}" value="{{ $days }}">
-                        <p class="error" role="alert" data-share-error="temporary_days" hidden></p>
+                        <input class="field field--days" id="share-days" name="temporary_days" type="number" inputmode="numeric" min="1" max="{{ $maxDays }}" value="{{ $days }}" aria-describedby="share-error-temporary_days">
+                        <p class="error" role="alert" id="share-error-temporary_days" data-share-error="temporary_days" hidden></p>
                     @endif
                     <button class="button" type="submit">{{ __('ftdsk.access.save') }}</button>
                 </div>
@@ -65,19 +67,13 @@
         <form class="share__part" method="post" action="{{ route('app.albums.access.pin', ['album' => $album->id]) }}" novalidate data-share-form="pin">
             @csrf
             <input type="hidden" name="action" value="save">
-            {{-- Papildomos PIN nuostatos keičiamos prieigos puslapyje; čia jos tik išlaikomos. --}}
-            @if ($album->pin_singles_free)
-                <input type="hidden" name="pin_singles_free" value="1">
-            @endif
-            @if ($album->pin_web_free)
-                <input type="hidden" name="pin_web_free" value="1">
-            @endif
             <div class="share__row">
                 <label class="share__label" for="share-pin">{{ __('pin.title') }}</label>
-                <input class="field share__pin" id="share-pin" name="pin" type="text" inputmode="numeric" maxlength="{{ $pinDigits }}" autocomplete="off" value="{{ $album->download_pin_encrypted }}">
-                <input class="switch" type="checkbox" role="switch" data-share-pin-switch aria-label="{{ __('pin.title') }}" @checked($album->download_pin_encrypted !== null)>
+                <input class="field share__pin" id="share-pin" name="pin" type="text" inputmode="numeric" maxlength="{{ $pinDigits }}" autocomplete="off" value="{{ $album->download_pin_encrypted }}" aria-describedby="share-error-pin">
+                <label class="share__switch"><input class="switch" type="checkbox" role="switch" data-share-pin-switch aria-label="{{ __('pin.title') }}" @checked($album->download_pin_encrypted !== null)></label>
             </div>
-            <p class="error" role="alert" data-share-error="pin" hidden></p>
+            <button class="button" type="submit" data-share-pin-save hidden>{{ __('ftdsk.access.save') }}</button>
+            <p class="error" role="alert" id="share-error-pin" data-share-error="pin" hidden></p>
             <p class="error" role="alert" data-share-error="form" hidden></p>
         </form>
 

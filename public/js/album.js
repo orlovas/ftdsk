@@ -191,8 +191,9 @@
         var send = document.querySelector('[data-album-send]');
         if (send && navigator.share) {
             send.addEventListener('click', function () {
-                var client = document.getElementById('album-message');
-                var text = client ? client.value : document.getElementById('album-url').value;
+                // Lange „Bendrinti“ tekstas visada toks, koks išsaugota prieiga; kolonoje – iš puslapio įkėlimo.
+                var client = document.getElementById('share-window-message') || document.getElementById('album-message');
+                var text = (client && client.value) || document.getElementById('album-url').value;
 
                 navigator.share({ text: text }).catch(function (error) {
                     // Atšaukė pats arba meniu jau atidarytas (dvigubas palietimas) – tylim; kitaip kopijuojama ranka.

@@ -375,6 +375,14 @@
     visibility: hidden;
 }
 
+.share__switch {
+    display: grid;
+    place-items: center;
+    min-width: var(--control-small);
+    min-height: var(--control-small);
+    cursor: pointer;
+}
+
 .share__link {
     display: flex;
     gap: var(--space-2);
@@ -408,6 +416,13 @@
     margin: 0;
     padding: 0;
     border: 0;
+}
+
+/* Labai siaurame ekrane keturi režimai vienoje eilėje netelpa. */
+@media (max-width: 359px) {
+    .share__modes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .share__modes legend {
@@ -450,8 +465,11 @@
     gap: var(--space-2);
 }
 
-.share__said:empty {
-    display: none;
+/* Vieta atsakymui yra visada (skyriaus apatinėje paraštėje): atsiradęs ar dingęs tekstas nustumtų mygtuką iš
+   po pelės, o dingstanti „status“ sritis liktų neperskaityta. */
+.share__part .share__said {
+    min-height: 1lh;
+    margin-bottom: -1lh;
 }
 
 .share__all {

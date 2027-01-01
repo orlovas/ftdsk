@@ -637,23 +637,21 @@ return [
         'error' => 'Something went wrong. Reload the page and try again.',
     ],
 
-    // Upload screen: gallery address and text for the client (D-074, D-122).
     'share_window' => [
         'title' => 'Share the gallery',
         'who' => 'Who can open it',
         'password' => 'Password',
         'temporary' => 'Temporary',
         'copy' => 'Copy',
-        'copied' => 'Copied.',
         'as_guest' => 'As a guest',
         'all' => 'All access settings',
         'saved' => 'Saved.',
         'failed' => 'Could not save. Check your connection and try again.',
         'expired' => 'The page has expired: reload it and try again.',
-        'manual' => 'Could not copy. The text is selected, copy it yourself.',
         'ask' => 'Ask for email',
-        'random' => 'New random PIN',
     ],
+
+    // Upload screen: gallery address and text for the client (D-074, D-122).
     'share' => [
         'link' => 'Gallery address',
         'copy_link' => 'Copy link',
@@ -666,7 +664,7 @@ return [
         ],
         'state' => [
             'preparing' => 'The gallery is not published yet, so the link does not work for now. Send it when you see "Gallery published" here.',
-            'preparing_closed' => 'The gallery is not published yet, and it is closed to guests. Change the access if you want to show it.',
+            'preparing_closed' => 'The gallery is not published yet, and it is closed to guests, so the link does not work. Change the access if you want to show it.',
             'published' => 'The gallery is published, the link works.',
             'empty' => 'The link does not work yet: the gallery will be published once it has photos.',
             'empty_needs_email' => 'The link does not work yet: the gallery will be published once it has photos and you add your email.',

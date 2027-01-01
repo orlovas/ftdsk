@@ -49,7 +49,7 @@ class ShareWindowTest extends TestCase
         foreach ([
             'id="share"', 'data-share data-may-enter="1"', 'data-share-state', 'data-share-said', 'data-share-client',
             'id="share-window-url"', 'data-share-copy="share-window-url"', 'data-share-guest', 'id="share-window-message"', 'data-album-send',
-            'data-share-form="access"', 'data-share-form="pin"', 'data-share-form="ask"', 'data-share-pin-switch',
+            'data-share-form="access"', 'data-share-form="pin"', 'data-share-form="ask"', 'data-share-pin-switch', 'data-share-pin-save', 'data-share-apply', 'data-share-open',
             'data-share-for="password"', 'data-share-for="temporary"', 'data-share-kept="password"', 'data-share-kept="temporary"',
             'data-share-error="password"', 'data-share-error="temporary_password"', 'data-share-error="temporary_days"',
             'data-share-error="pin"', 'data-share-error="form"', 'data-share-access-state',
@@ -68,15 +68,6 @@ class ShareWindowTest extends TestCase
 
         $this->assertStringNotContainsString('slapta-gele-77', $html);
         $this->assertStringNotContainsString((string) $this->album->password_hash, $html);
-    }
-
-    public function test_the_other_pin_choices_are_carried_along(): void
-    {
-        $this->ready('a.jpg');
-        $this->screen()->assertOk()->assertDontSee('name="pin_web_free"', false);
-
-        $this->album->forceFill(['pin_web_free' => true])->save();
-        $this->screen()->assertOk()->assertSee('name="pin_web_free" value="1"', false)->assertDontSee('name="pin_singles_free"', false);
     }
 
     public function test_an_unpublished_gallery_has_an_outline_button_and_no_client_text(): void

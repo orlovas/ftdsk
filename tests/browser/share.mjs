@@ -27,6 +27,7 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <body><p data-share-head>2027-01-01 · <span class="album__narrow">Uždaryta · </span><span data-share-status>Juodraštis</span></p>
 <dl><div data-share-row="access"><dd>Uždaryta</dd></div><div data-share-row="pin" data-off="Išjungtas"><dd>Išjungtas</dd></div><div data-share-row="ask"><dd>Atidarius</dd></div></dl>
 <textarea id="album-message" aria-label="Tekstas">senas tekstas</textarea>
+<a data-share-open id="as-guest" href="/g">Atidaryti kaip svečias</a>
 <a class="button" href="/access" id="open" data-pop-open="share" aria-expanded="false">Bendrinti</a>
 <div class="pop pop--share" id="share" popover="manual" role="dialog" aria-label="Bendrinti" tabindex="-1">
 <div class="share" data-share data-may-enter="1" data-failed="Nepavyko." data-expired="Puslapis paseno." data-saved="Išsaugota." data-copied="Nukopijuota." data-manual="Nukopijuok pats.">
@@ -36,10 +37,12 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
     <textarea class="field" id="share-window-message" readonly hidden aria-label="Tekstas klientui"></textarea><p role="status" data-share-said></p></div>
 <form class="share__part" method="post" action="/access" novalidate data-share-form="access"><input type="hidden" name="_token" value="zetonas">
     <fieldset class="share__modes">${mode('open')}${mode('password')}${mode('temporary')}${mode('closed', 'checked')}</fieldset>
+    <button class="button" type="submit" data-share-apply hidden>Išsaugoti</button>
     <p data-share-access-state hidden></p>${secret('password', 'password')}${secret('temporary', 'temporary_password', '<input name="temporary_days" type="number" value="7">')}
     <p class="error" data-share-error="form" hidden></p></form>
-<form class="share__part" method="post" action="/pin" novalidate data-share-form="pin"><input type="hidden" name="action" value="save"><input type="hidden" name="pin_web_free" value="1">
-    <div class="share__row"><input class="field share__pin" name="pin" maxlength="4" aria-label="PIN"><input class="switch" type="checkbox" role="switch" data-share-pin-switch aria-label="PIN jungiklis"></div>
+<form class="share__part" method="post" action="/pin" novalidate data-share-form="pin"><input type="hidden" name="action" value="save">
+    <div class="share__row"><input class="field share__pin" name="pin" maxlength="4" aria-label="PIN"><label class="share__switch"><input class="switch" type="checkbox" role="switch" data-share-pin-switch aria-label="PIN jungiklis"></label></div>
+    <button class="button" type="submit" data-share-pin-save hidden>Išsaugoti</button>
     <p class="error" data-share-error="pin" hidden></p><p class="error" data-share-error="form" hidden></p></form>
 <form class="share__part" method="post" action="/ask" data-share-form="ask"><select class="field" name="ask" aria-label="Klausti"><option value="entry">Atidarius</option><option value="download">Prieš atsisiuntimą</option></select>
     <p class="error" data-share-error="form" hidden></p></form>
@@ -48,14 +51,14 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 const LABELS = { open: 'Atvira', password: 'Su slaptažodžiu', temporary: 'Laikinas', closed: 'Uždaryta' };
 
 export async function shareChecks(browser) {
-    // `answer` – ką serveris atsako į kitą POST: null (pavyko), 422, 419 arba 'drop' (ryšys nutrūko).
-    const api = { answer: null, sent: [], state: { mode: 'closed', ask: 'entry' } };
+    // `answer` – ką serveris atsako į kitą POST: null (pavyko), 422, 419 arba 'drop' (ryšys nutrūko); `delay` – po kiek ms.
+    const api = { answer: null, delay: 0, sent: [], state: { mode: 'closed', ask: 'entry' } };
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, 'http://x').pathname;
         if (request.method === 'POST') {
             let body = '';
             request.on('data', (chunk) => { body += chunk; });
-            request.on('end', () => {
+            request.on('end', () => setTimeout(() => {
                 const fields = Object.fromEntries([...body.matchAll(/name="([^"]+)"\r\n\r\n([^\r]*)/g)].map((m) => [m[1], m[2]]));
                 api.sent.push({ url, fields, accept: request.headers.accept });
                 // Nežinomas adresas – 404, kaip tikrame serveryje.
@@ -83,7 +86,7 @@ export async function shareChecks(browser) {
                     ask_label: api.state.ask === 'entry' ? 'Atidarius' : 'Prieš atsisiuntimą', message: open ? 'Sveiki!' : null,
                     ...(url === '/access' ? { access_state: null, has_password: api.state.mode === 'password', has_temporary: false, days: 7 } : {}),
                 }));
-            });
+            }, api.delay));
 
             return;
         }
@@ -96,7 +99,7 @@ export async function shareChecks(browser) {
     let failed = 0;
 
     async function run(name, { width = 1440 }, check) {
-        Object.assign(api, { answer: null, sent: [], state: { mode: 'closed', ask: 'entry' } });
+        Object.assign(api, { answer: null, delay: 0, sent: [], state: { mode: 'closed', ask: 'entry' } });
         const context = await browser.createBrowserContext();
         const page = await context.newPage();
         const problems = [];
@@ -121,6 +124,8 @@ export async function shareChecks(browser) {
     const value = (page, selector) => page.$eval(selector, (el) => el.value);
     const picked = (page) => page.$eval('[name="mode"]:checked', (el) => el.value);
     const until = (page, selector, wanted) => page.waitForFunction((s, w) => document.querySelector(s).textContent === w, { timeout: 3000 }, selector, wanted);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const hidden = (page, selector) => page.$eval(selector, (el) => el.hidden);
     const errorOf = (form) => `[data-share-form="${form}"] [data-share-error="form"]`;
 
     try {
@@ -145,6 +150,7 @@ export async function shareChecks(browser) {
             api.answer = 422;
             await page.click('#save-password');
             await until(page, '[data-share-error="password"]', 'Įrašyk slaptažodį.');
+            is('laukelis pažymėtas', await page.$eval('[name="password"]', (el) => el.getAttribute('aria-invalid')), 'true');
             is('pasirinkimas lieka', await picked(page), 'password');
             is('nėra „išsaugota“', await text(page, '[data-share-said]'), '');
             is('prieiga ta pati', await text(page, '[data-share-row="access"] dd'), 'Uždaryta');
@@ -177,15 +183,82 @@ export async function shareChecks(browser) {
             await until(page, '[data-share-said]', 'Išsaugota.');
             const first = await value(page, '[name="pin"]');
             is('keturi skaitmenys', /^\d{4}$/.test(first), true);
-            is('išsiųsta', `${api.sent[0].fields.action} ${api.sent[0].fields.pin === first} ${api.sent[0].fields.pin_web_free}`, 'save true 1');
+            is('išsiųsta', `${api.sent[0].fields.action} ${api.sent[0].fields.pin === first}`, 'save true');
             is('puslapyje', await text(page, '[data-share-row="pin"] dd'), first);
             await page.$eval('[name="pin"]', (el) => el.select());
             await page.type('[name="pin"]', '2027');
             await page.keyboard.press('Enter');
             await page.waitForFunction(() => document.querySelector('[data-share-row="pin"] dd').textContent === '2027', { timeout: 3000 });
+            await settle();
+            is('Enter – viena užklausa', api.sent.length, 2);
             await page.click('[data-share-pin-switch]');
             await page.waitForFunction(() => document.querySelector('[data-share-row="pin"] dd').textContent === 'Išjungtas', { timeout: 3000 });
             is('išjungta', `${api.sent.at(-1).fields.action} ${await value(page, '[name="pin"]')}`, 'off ');
+        });
+
+        await run('rodyklės režimo nekeičia – tik pasirenka; saugo Enter ar mygtukas', {}, async (page, is) => {
+            await page.focus('[value="closed"]');
+            await page.keyboard.press('ArrowRight');
+            await settle();
+            is('pasirinkta', await picked(page), 'open');
+            is('nieko nesiųsta', api.sent.length, 0);
+            is('mygtukas', await hidden(page, '[data-share-apply]'), false);
+            await page.keyboard.press('Enter');
+            await until(page, '[data-share-said]', 'Išsaugota.');
+            is('išsiųsta', api.sent.map((r) => r.fields.mode).join(), 'open');
+            is('mygtuko nebėra', await hidden(page, '[data-share-apply]'), true);
+        });
+
+        await run('atsakymas nepaliečia kitos formos, kurią žmogus jau pildo', {}, async (page, is) => {
+            api.delay = 400;
+            await page.click('[data-share-pin-switch]');
+            await page.click('[value="password"]');
+            await page.type('[name="password"]', 'puse-zodz');
+            await until(page, '[data-share-said]', 'Išsaugota.');
+            is('režimas', await picked(page), 'password');
+            is('įrašyta', await value(page, '[name="password"]'), 'puse-zodz');
+        });
+
+        await run('uždarius langą neišsaugota dingsta, Esc PIN neįrašo', {}, async (page, is) => {
+            await page.click('[value="password"]');
+            await page.type('[name="password"]', 'neissaugota');
+            await page.keyboard.press('Escape');
+            await page.click('#open');
+            is('režimas', await picked(page), 'closed');
+            is('laukelis', await value(page, '[name="password"]'), '');
+            await page.click('[data-share-pin-switch]');
+            await until(page, '[data-share-said]', 'Išsaugota.');
+            const kept = await value(page, '[name="pin"]');
+            await page.$eval('[name="pin"]', (el) => el.select());
+            await page.type('[name="pin"]', '1111');
+            await page.keyboard.press('Escape');
+            await settle();
+            is('viena PIN užklausa', api.sent.length, 1);
+            await page.click('#open');
+            is('PIN tas pats', await value(page, '[name="pin"]'), kept);
+        });
+
+        await run('įrašius PIN ir paspaudus režimą paspaudimas nepradingsta', {}, async (page, is) => {
+            await page.click('[data-share-pin-switch]');
+            await until(page, '[data-share-said]', 'Išsaugota.');
+            await page.$eval('[name="pin"]', (el) => el.select());
+            await page.type('[name="pin"]', '2027');
+            await page.click('[value="open"]');
+            await page.waitForFunction(() => document.querySelector('[data-share-row="access"] dd').textContent === 'Atvira', { timeout: 3000 });
+            is('išsiųsta', api.sent.map((r) => r.url).join(), '/pin,/access');
+        });
+
+        await run('pavykus sena klaida dingsta, o uždarius galeriją dingsta „kaip svečias“', {}, async (page, is) => {
+            api.answer = 'drop';
+            await page.click('[value="open"]');
+            await until(page, errorOf('access'), 'Nepavyko.');
+            api.answer = null;
+            await page.click('[value="open"]');
+            await until(page, '[data-share-said]', 'Išsaugota.');
+            is('klaidos nebėra', await text(page, errorOf('access')), '');
+            is('„kaip svečias“', await hidden(page, '#as-guest'), false);
+            await page.click('[value="closed"]');
+            await page.waitForFunction(() => document.querySelector('#as-guest').hidden, { timeout: 3000 });
         });
 
         await run('nuorodos kopijavimas; atsisakius tekstas lieka pažymėtas', {}, async (page, is) => {

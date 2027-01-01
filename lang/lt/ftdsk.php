@@ -531,23 +531,21 @@ return [
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',
     ],
 
-    // Įkėlimo ekranas: galerijos adresas ir tekstas klientui (D-074, D-122).
     'share_window' => [
         'title' => 'Bendrinti galeriją', // RU: Поделиться галереей
         'who' => 'Kas gali atidaryti', // RU: Кто может открыть
         'password' => 'Slaptažodis', // RU: Пароль
         'temporary' => 'Laikinas', // RU: Временный
         'copy' => 'Kopijuoti', // RU: Копировать
-        'copied' => 'Nukopijuota.', // RU: Скопировано.
         'as_guest' => 'Kaip svečias', // RU: Как гость
         'all' => 'Visi prieigos nustatymai', // RU: Все настройки доступа
         'saved' => 'Išsaugota.', // RU: Сохранено.
         'failed' => 'Nepavyko išsaugoti. Patikrink ryšį ir bandyk dar kartą.', // RU: Не удалось сохранить. Проверьте связь и попробуйте ещё раз.
         'expired' => 'Puslapis paseno: perkrauk jį ir bandyk dar kartą.', // RU: Страница устарела: перезагрузите её и попробуйте ещё раз.
-        'manual' => 'Nepavyko nukopijuoti. Tekstas pažymėtas, nukopijuok pats.', // RU: Не удалось скопировать. Текст выделен, скопируйте сами.
         'ask' => 'Klausti el. pašto', // RU: Спрашивать email
-        'random' => 'Naujas atsitiktinis PIN', // RU: Новый случайный PIN
     ],
+
+    // Įkėlimo ekranas: galerijos adresas ir tekstas klientui (D-074, D-122).
     'share' => [
         'link' => 'Galerijos adresas',
         'copy_link' => 'Kopijuoti nuorodą',
@@ -560,7 +558,7 @@ return [
         ],
         'state' => [
             'preparing' => 'Galerija dar nepaskelbta, nuoroda kol kas neveikia. Siųsk ją, kai čia pamatysi „Galerija paskelbta“.',
-            'preparing_closed' => 'Galerija dar nepaskelbta, o svečiams ji uždaryta. Pakeisk prieigą, jei nori ją parodyti.',
+            'preparing_closed' => 'Galerija dar nepaskelbta, o svečiams ji uždaryta, todėl nuoroda neveikia. Pakeisk prieigą, jei nori ją parodyti.',
             'published' => 'Galerija paskelbta, nuoroda veikia.',
             'empty' => 'Nuoroda dar neveikia: galerija bus paskelbta, kai joje bus nuotraukų.',
             'empty_needs_email' => 'Nuoroda dar neveikia: galerija bus paskelbta, kai joje bus nuotraukų ir nurodysi el. paštą.',
