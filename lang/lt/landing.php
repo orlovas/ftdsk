@@ -323,6 +323,69 @@ return [
         ],
         'by_hand' => 'Perkeliame rankiniu būdu, todėl termino iš anksto nežadame.', // RU: Переносим вручную, поэтому срок заранее не обещаем.
         'write' => 'Parašyti mums', // RU: Написать нам
+        'compare' => [
+            'title' => 'ftdsk, Pixieset ir Pic-Time: funkcijos', // RU: ftdsk, Pixieset и Pic-Time: функции
+            'feature' => 'Funkcija', // RU: Функция
+            'rows' => [
+                'hearts' => [
+                    'label' => 'Atranka širdelėmis', // RU: Отбор сердечками
+                    'ftdsk' => '✓', // RU: ✓
+                    'pixieset' => '✓', // RU: ✓
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'slideshow' => [
+                    'label' => 'Skaidrės', // RU: Слайдшоу
+                    'ftdsk' => '✓', // RU: ✓
+                    'pixieset' => '✓ (ne telefono naršyklėje)', // RU: ✓ (не в браузере телефона)
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'password' => [
+                    'label' => 'Galerija su slaptažodžiu ar kodu', // RU: Галерея с паролем или кодом
+                    'ftdsk' => '✓', // RU: ✓
+                    'pixieset' => '✓', // RU: ✓
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'raw' => [
+                    'label' => 'RAW failai', // RU: RAW-файлы
+                    'ftdsk' => 'ftdsk+, iki :raw_total', // RU: ftdsk+, до :raw_total
+                    'pixieset' => 'Brangesniuose planuose', // RU: В более дорогих планах
+                    'pictime' => 'Įkeliamų formatų sąraše neminimi', // RU: Не названы среди форматов загрузки
+                ],
+                'lightroom' => [
+                    'label' => 'Lightroom įskiepis', // RU: Плагин Lightroom
+                    'ftdsk' => 'Netrukus (ftdsk+)', // RU: Скоро (ftdsk+)
+                    'pixieset' => '✓', // RU: ✓
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'video' => [
+                    'label' => 'Vaizdo įrašai', // RU: Видео
+                    'ftdsk' => '–', // RU: –
+                    'pixieset' => 'Mokamuose planuose', // RU: В платных планах
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'print' => [
+                    'label' => 'Spauda ir parduotuvė', // RU: Печать и магазин
+                    'ftdsk' => '–', // RU: –
+                    'pixieset' => '✓', // RU: ✓
+                    'pictime' => '✓', // RU: ✓
+                ],
+                'watermark' => [
+                    'label' => 'Vandens ženklai', // RU: Водяные знаки
+                    'ftdsk' => '–', // RU: –
+                    'pixieset' => '✓', // RU: ✓
+                    'pictime' => 'Mokamuose planuose', // RU: В платных планах
+                ],
+                'domain' => [
+                    'label' => 'Savo domenas', // RU: Свой домен
+                    'ftdsk' => '–', // RU: –
+                    'pixieset' => 'Mokamuose planuose', // RU: В платных планах
+                    'pictime' => 'Brangesniuose planuose', // RU: В более дорогих планах
+                ],
+            ],
+            'checked' => 'Tikrinta :date pagal pačių paslaugų svetaines.', // RU: Проверено :date по сайтам самих сервисов.
+            'sources' => 'Šaltiniai:', // RU: Источники:
+            'disclaimer' => 'ftdsk nesusijęs su Pixieset ir Pic-Time; pavadinimai priklauso jų savininkams.', // RU: ftdsk не связан с Pixieset и Pic-Time; названия принадлежат их владельцам.
+        ],
     ],
 
     'final' => [

@@ -951,12 +951,46 @@
     margin-bottom: var(--space-2);
 }
 
+.landing-table--compare thead th:first-child {
+    width: 34%;
+}
+
+.landing-sources {
+    margin-top: var(--space-4);
+    font-size: var(--text-small);
+    line-height: 1.6;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+}
+
 .landing-page__sub {
     margin: 0 0 var(--space-2);
     font-size: var(--landing-text-sub);
 }
 
 @media (max-width: 860px) {
+    /* Telefone trys tarnybos – stulpeliuose, funkcijos pavadinimas – virš jų per visą plotį. */
+    .landing-table--compare tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .landing-table--compare thead th:first-child {
+        display: none;
+    }
+
+    .landing-table--compare tbody th {
+        grid-column: 1 / -1;
+        border-bottom: 0;
+        padding-bottom: 0;
+        font-weight: 700;
+    }
+
+    .landing-table--compare th,
+    .landing-table--compare td {
+        padding-left: 0;
+    }
+
     .landing-table {
         font-size: var(--text-small);
     }
