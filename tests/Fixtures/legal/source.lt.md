@@ -17,7 +17,7 @@ Galioja nuo :date.
 2.5. Kiekvienas naudotojas gauna adresą vardas.ftd.sk. Kai kurie vardai rezervuoti. Galime pakeisti ar atimti vardą, jei jis klaidina, pažeidžia kito asmens prekių ženklą ar vardą arba naudojamas apsimetinėti. Apie tai pranešime iš anksto, išskyrus akivaizdaus sukčiavimo atvejus.
 
 #### 3. Planai ir kainos
-3.1. **Nemokamas planas** – 15 GB originalams, neriboti albumai, iki 3 prijungtų įrenginių. Galerijos, skaidrės, atranka širdelėmis ir atsisiuntimas su PIN kodu veikia visuose planuose.
+3.1. **Nemokamas planas** – 15 GB originalams, neriboti albumai, iki 3 prijungtų įrenginių. Nuotraukos kartu su šiukšline (7.6 punktas) ir failais, kurių nepavyko įkelti ar apdoroti, gali užimti iki 30 GB; pasiekus šią ribą, naujų įkelti negalima, kol vietos neatsilaisvins. Galerijos, skaidrės, atranka širdelėmis ir atsisiuntimas su PIN kodu veikia visuose planuose.
 3.2. **ftdsk+** – neribota vieta nuotraukoms pagal 4 skyriaus taisykles, RAW failai pagal 2.2 punktą, neribotas prijungtų įrenginių skaičius. Kaina – 19,90 € per mėnesį arba 199 € per metus. :company nėra PVM mokėtoja, kainos galutinės.
 3.3. Pakviestiems naudotojams ftdsk+ nemokamas iki 2028 m. kovo 31 d. (arba iki kvietime nurodytos datos). Jei po to jų prenumerata nenutrūksta, kaina jiems nedidinama iki 2030 m. kovo 31 d.
 3.4. Naudotojams, kurie pereina iš Pixieset ar Pic-Time, įskaitome jau ten apmokėtus pilnus mėnesius, bet ne daugiau kaip 12, pateikus mokėjimo puslapio ekrano kopiją ar sąskaitą. Įskaitymas suteikiamas vieną kartą ir nesumuojamas su 3.3 punkto pasiūlymu.
