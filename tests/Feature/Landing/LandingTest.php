@@ -524,10 +524,12 @@ class LandingTest extends TestCase
         }
     }
 
-    /** Vienas <script src> be kodo viduje ir du mygtukai, abu temos perjungiklyje; daugiau scenarijų ir mygtukų nėra. */
+    /** Vienas <script src> be kodo viduje, vienas JSON-LD blokas ir du mygtukai, abu temos perjungiklyje; daugiau scenarijų ir mygtukų nėra. */
     private function assertOnlyTheThemeScriptAndSwitch(string $html): void
     {
-        $this->assertSame(1, substr_count($html, '<script'));
+        // Vienintelis vykdomas scenarijus; greta – tik vienas JSON-LD duomenų blokas.
+        $this->assertSame(2, substr_count($html, '<script'));
+        $this->assertSame(1, substr_count($html, '<script type="application/ld+json">'));
         $this->assertStringContainsString('<script src="'.asset('js/theme.js').'"></script>', $html);
         $this->assertSame(2, substr_count($html, '<button'));
         $this->assertSame(0, substr_count($this->withoutThemeSwitch($html), '<button'));
