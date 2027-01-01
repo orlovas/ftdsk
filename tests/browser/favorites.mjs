@@ -1160,6 +1160,14 @@ export async function favoritesChecks(browser) {
             assert(await page.evaluate(() => document.getElementById('p1').hidden && !document.getElementById('p2').hidden), 'filtras rodo tik pažymėtą', problems);
             await click('[data-heart="p2"]');
             same((await now()).marked, '', 'nuėmus', problems);
+            await click('[data-heart="p1"]');
+            await open(page, '/demo');
+            await flush(page);
+            same((await now()).marked, 'p1', 'įkėlus puslapį iš naujo', problems);
+            // Serverio svečias (el. paštas prieš atsisiuntimą) žymų nepakeičia.
+            await page.evaluate(() => window.ftdskFavorites.setState({ guest: { email: 'ona@example.test' }, ask: 'download', marks: [], list: { limit: 5, count: 0 } }));
+            same(await now(), { dialog: false, marked: 'p1', counter: 'Pažymėta: 1', email: false }, 'po serverio atsakymo', problems);
+            assert(await page.evaluate(() => !window.ftdskFavorites.hasGuest()), 'PIN langas el. pašto lauko neslepia', problems);
             same([mock.stateRequests, mock.markRequests], [0, 0], 'serveriui nieko nesiunčiama', problems);
         });
 

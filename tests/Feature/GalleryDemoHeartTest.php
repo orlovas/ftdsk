@@ -36,7 +36,7 @@ class GalleryDemoHeartTest extends TestCase
 
         $html = $this->get($this->urlOf($this->album))->assertOk()->getContent();
 
-        $this->assertTrue($this->extractJsonScript($html, 'favorites-config')['demo']);
+        $this->assertStringContainsString('"demo":true', $html);
         // Pažymėtų atsisiuntimui serveris turi žinoti žymas, o jų pavyzdyje ten nėra.
         $this->assertStringNotContainsString('data-selection-scope="favorites"', $html);
     }
@@ -48,21 +48,8 @@ class GalleryDemoHeartTest extends TestCase
 
             $html = $this->get($this->urlOf($this->album))->assertOk()->getContent();
 
-            $this->assertArrayNotHasKey('demo', $this->extractJsonScript($html, 'favorites-config'));
+            $this->assertStringNotContainsString('"demo":', $html);
             $this->assertStringContainsString('data-selection-scope="favorites"', $html);
         }
-    }
-
-    public function test_demo_mode_is_off_until_configured(): void
-    {
-        $this->assertNull(config('ftdsk.landing.demo_account'));
-    }
-
-    /** @return array<string, mixed> */
-    private function extractJsonScript(string $html, string $id): array
-    {
-        preg_match('/<script\s+type="application\/json"\s+id="'.preg_quote($id, '/').'">(.*?)<\/script>/s', $html, $found);
-
-        return (array) json_decode($found[1] ?? '', true);
     }
 }

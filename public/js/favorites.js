@@ -53,16 +53,25 @@
         return texts.limit_full.replace(/:limit/g, String(state.list.limit));
     }
 
-    // Pavyzdinė galerija: būsena ir žymos lieka šiame puslapyje, serveriui nesiunčiama ir el. pašto neklausiama.
-    var demoMarks = [];
+    // Pavyzdinė galerija: būsena ir žymos lieka naršyklės kortelėje (sessionStorage – kad išliktų pereinant į nuotraukos
+    // puslapį), serveriui nesiunčiama ir el. pašto neklausiama.
+    var demoKey = 'ftdsk-demo:' + config.urls.state, demoMarks = [];
+    if (config.demo) {
+        try { demoMarks = JSON.parse(window.sessionStorage.getItem(demoKey)) || []; } catch (e) { demoMarks = []; }
+    }
+
+    function demoState() {
+        return { guest: { email: '' }, ask: 'never', marks: demoMarks.slice(), list: null };
+    }
 
     function demoAnswer(method, url) {
         var base = config.urls.mark.split('{photo}');
-        if (method === 'GET' && url === config.urls.state) return { guest: { email: '' }, ask: 'never', marks: demoMarks.slice(), list: null };
+        if (method === 'GET' && url === config.urls.state) return demoState();
         if (url.indexOf(base[0]) !== 0 || (method !== 'PUT' && method !== 'DELETE')) return null;
         var id = decodeURIComponent(url.slice(base[0].length, url.length - base[1].length));
         demoMarks = demoMarks.filter(function (mark) { return mark !== id; });
         if (method === 'PUT') demoMarks.push(id);
+        try { window.sessionStorage.setItem(demoKey, JSON.stringify(demoMarks)); } catch (e) { /* lieka tik šiame puslapyje */ }
         return { marked: method === 'PUT', count: null, limit: null };
     }
 
@@ -302,7 +311,8 @@
     function setState(data) {
         stateSeq += 1;
         unavailable = false;
-        state = data;
+        // Pavyzdyje serverio svečias (el. paštas prieš atsisiuntimą) puslapio žymų nepakeičia.
+        state = config.demo ? demoState() : data;
         render();
         setStatus('', false);
     }
@@ -596,7 +606,7 @@
         },
         // PIN langui (pin.js): ta pati užklausa, tie patys klaidų tekstai ir ta pati svečio būsena.
         request: request, messageOf: messageOf, setState: setState, trapTab: trapTab, guestUrl: config.urls.guest,
-        hasGuest: function () { return !!(state && state.guest); },
+        hasGuest: function () { return !config.demo && !!(state && state.guest); },
         // Atsisiuntimui (selection.js): serverio patvirtintos žymos ir palaukimas, kol patvirtins išsiųstas.
         marks: function () { return !unavailable && state && Array.isArray(state.marks) ? state.marks.slice() : []; },
         marksSaved: function () {
