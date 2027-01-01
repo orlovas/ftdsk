@@ -126,6 +126,7 @@ return [
 
     'pricing' => [
         'compare' => 'Compare the plans in full',
+        'how_to_move' => 'How to move your galleries',
         'title' => 'Pricing',
         'free' => [
             'name' => 'Free',
@@ -282,6 +283,46 @@ return [
         ],
     ],
 
+    'move' => [
+        'title' => 'Move your galleries from Pixieset or Pic-Time',
+        'lead' => 'For photographers who already have galleries in another service and do not want to pay twice.',
+        'how' => 'How it works',
+        'steps' => [
+            'write' => [
+                'title' => 'Write to us.',
+                'text' => 'Tell us where your galleries are now and roughly how many photos you have.',
+            ],
+            'download' => [
+                'title' => 'Download your archives.',
+                'text' => 'From your current service to your computer.',
+            ],
+            'upload' => [
+                'title' => 'Upload the folders.',
+                'text' => 'Drag them into ftdsk in your browser. If you have questions, we will help.',
+            ],
+            'links' => [
+                'title' => 'Send the new links.',
+                'text' => 'Your clients will open the galleries at name.ftd.sk.',
+            ],
+        ],
+        'blocks' => [
+            'paid' => [
+                'title' => 'Months already paid for',
+                'text' => 'We credit up to :months full months: send an invoice or a screenshot showing the “paid until” date. Once; not combined with invitation terms.',
+            ],
+            'large' => [
+                'title' => 'Large libraries',
+                'text' => 'During the first :import_days days of ftdsk+ you can upload up to :import of older galleries.',
+            ],
+            'lost' => [
+                'title' => 'What does not transfer',
+                'text' => 'Old links, clients’ hearts and selections, gallery settings (passwords, PINs, covers) and videos.',
+            ],
+        ],
+        'by_hand' => 'We move galleries by hand, so we do not promise a timeline in advance.',
+        'write' => 'Write to us',
+    ],
+
     'final' => [
         'title' => 'You can upload your first gallery today.',
         'lead' => ':free free. No card required.',
@@ -290,6 +331,7 @@ return [
     ],
 
     'footer' => [
+        'move' => 'Move galleries',
         'company_country' => ':company, Lithuania',
         'terms' => 'Terms',
         'privacy' => 'Privacy',

@@ -1131,6 +1131,9 @@ return [
         'plus_from' => '2027-03',
         // Po ftdsk+ pabaigos po tiek dienų nuotraukos virš nemokamo plano gali būti ištrintos (sąlygų 7.2 d).
         'plus_end_keep_days' => 90,
+        // Senų galerijų perkėlimas: kiek galima įkelti ir per kiek dienų nuo ftdsk+ įjungimo (sąlygų 4.6).
+        'import_days' => 90,
+        'import_bytes' => 1024 * 1024 * 1024 * 1024,
         'signup_url' => env('LANDING_SIGNUP_URL') ?: null,
         'demo_url' => env('LANDING_DEMO_URL') ?: null,
         'company_name' => env('LANDING_COMPANY_NAME', 'MB Jodian') ?: null,

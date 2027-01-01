@@ -40,7 +40,7 @@ final class SiteFilesController extends Controller
         abort_unless((bool) config('ftdsk.landing.enabled'), 404);
 
         return response()->view('site.sitemap', [
-            'pages' => [Locales::pageUrls('home'), Locales::pageUrls('pricing')],
+            'pages' => [Locales::pageUrls('home'), Locales::pageUrls('pricing'), Locales::pageUrls('move')],
             'defaultLocale' => Locales::default(),
         ], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
