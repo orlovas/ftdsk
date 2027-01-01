@@ -7,17 +7,19 @@ use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
  * Peržiūros Bunny Storage zonoje (D-028, D-029): PUT ir GET https://{host}/{zona}/{raktas} su AccessKey antraštėje.
- * Svečiams platina pull zona, kurią sukonfigūruoja žmogus; čia – įrašymas ir skaitymas web dydžio ZIP sudarymui.
+ * Svečiams platina pull zona, kurią sukonfigūruoja žmogus; čia – įrašymas, skaitymas web dydžio ZIP sudarymui ir
+ * pasirašytas adresas (Q-067). Be token_key adresas nepasirašomas: raktas įrašomas anksčiau, nei zonoje įjungiama patikra.
  */
 final class BunnyPreviewStore implements PreviewStore
 {
     /**
-     * @param  array{storage_host: string, zone: string, access_key: string, public_url: string|null, timeout_seconds: int}  $config
+     * @param  array{storage_host: string, zone: string, access_key: string, public_url: string|null, token_key: string|null, link_days: int, timeout_seconds: int}  $config
      */
     public function __construct(private readonly array $config) {}
 
@@ -30,7 +32,19 @@ final class BunnyPreviewStore implements PreviewStore
             throw new RuntimeException('BUNNY_PUBLIC_URL is not set');
         }
 
-        return rtrim($base, '/').'/'.$key;
+        $url = rtrim($base, '/').'/'.$key;
+        $secret = (string) $this->config['token_key'];
+
+        if ($secret === '') {
+            return $url;
+        }
+
+        // Pasirašomas vienas failas, ne aplankas: slaptažodžio puslapio og:image kitų galerijos nuotraukų neatveria.
+        // Terminas – paros riba, todėl adresas visą parą tas pats ir naršyklės podėlis veikia.
+        $expires = Carbon::now('UTC')->startOfDay()->addDays($this->config['link_days'])->getTimestamp();
+        $digest = hash_hmac('sha256', parse_url($url, PHP_URL_PATH).$expires, $secret, true);
+
+        return $url.'?token=HS256-'.rtrim(strtr(base64_encode($digest), '+/', '-_'), '=').'&expires='.$expires;
     }
 
     public function put(string $key, string $contents, string $contentType): void

@@ -634,6 +634,11 @@ return [
             'access_key' => env('BUNNY_STORAGE_KEY'),
             // Pull zonos adresas, per kurį svečiai atidaro peržiūras, pvz. https://ftdsk.b-cdn.net.
             'public_url' => env('BUNNY_PUBLIC_URL'),
+            // Pull zonos „Token Authentication“ raktas (Q-067). Tuščias – adresai be termino. Tvarka: raktas čia, tada
+            // jungiklis Bunny skydelyje (docs/manual-check.md).
+            'token_key' => env('BUNNY_TOKEN_KEY'),
+            // Paros riba (UTC), iki kurios adresas galioja, skaičiuojant nuo šios paros pradžios: su 2 – nuo 24 iki 48 valandų.
+            'link_days' => 2,
             'timeout_seconds' => 30,
         ],
     ],

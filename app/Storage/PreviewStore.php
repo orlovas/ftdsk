@@ -28,8 +28,8 @@ interface PreviewStore
     public function read(string $key): string;
 
     /**
-     * Viešas varianto adresas, kurį naršyklė atidaro tiesiogiai (D-140: peržiūros viešos, svečias per Bunny).
-     * Kol nėra pasirašytų nuorodų (Q-067), kelią saugo tik neatspėjamas raktas.
+     * Varianto adresas, kurį naršyklė atidaro tiesiogiai (D-140, svečias per Bunny). Su ftdsk.previews.bunny.token_key jis
+     * turi terminą (Q-067), be jo kelią saugo tik neatspėjamas raktas. Adreso nesaugok: kitą dieną jis kitoks.
      */
     public function url(string $key): string;
 
