@@ -11,11 +11,10 @@
 
     if (!('popover' in HTMLElement.prototype)) return;
 
-    var GAP = 6;
-    var EDGE = 8;
     var wide = window.matchMedia('(min-width: 1000px)');
     var stack = []; // atidaryti: { panel, trigger }; vidinis (submeniu) – po to, kuriame jis yra
     var pressed = false;
+    var swallow = false;
 
     // Kiek atidarytų langų (nuo apačios) turi šį elementą savyje.
     function depth(node) {
@@ -36,21 +35,27 @@
     function place(entry) {
         var panel = entry.panel;
         var style = panel.style;
+        var scrolled = panel.scrollTop;
         style.top = style.left = style.maxHeight = '';
         if (!wide.matches) return;
 
+        // Atstumai – ftdsk.css kintamieji (--pop-gap, --pop-edge).
+        var sizes = getComputedStyle(panel);
+        var gap = parseFloat(sizes.getPropertyValue('--pop-gap')) || 0;
+        var edge = parseFloat(sizes.getPropertyValue('--pop-edge')) || 0;
         var anchor = entry.trigger.getBoundingClientRect();
         var width = document.documentElement.clientWidth;
-        var below = window.innerHeight - anchor.bottom - GAP - EDGE;
-        var above = anchor.top - GAP - EDGE;
+        var below = window.innerHeight - anchor.bottom - gap - edge;
+        var above = anchor.top - gap - edge;
         var up = panel.offsetHeight > below && above > below;
         style.maxHeight = (up ? above : below) + 'px';
-        style.top = (up ? anchor.top - GAP - panel.offsetHeight : anchor.bottom + GAP) + 'px';
+        style.top = Math.max(edge, up ? anchor.top - gap - panel.offsetHeight : anchor.bottom + gap) + 'px';
 
         // data-pop-end: dešinysis lango kraštas sutampa su mygtuko (dešinėje ekrano pusėje esantys mygtukai).
-        var end = panel.hasAttribute('data-pop-end') || anchor.left + panel.offsetWidth > width - EDGE;
+        var end = panel.hasAttribute('data-pop-end') || anchor.left + panel.offsetWidth > width - edge;
         var left = end ? anchor.right - panel.offsetWidth : anchor.left;
-        style.left = Math.max(EDGE, Math.min(left, width - EDGE - panel.offsetWidth)) + 'px';
+        style.left = Math.max(edge, Math.min(left, width - edge - panel.offsetWidth)) + 'px';
+        panel.scrollTop = scrolled;
     }
 
     // Uždaro langą nr. `from` ir visus virš jo; refocus – grąžinti fokusą žemiausio uždaryto mygtukui.
@@ -74,6 +79,15 @@
         (panel.querySelector('[autofocus]') || first || panel).focus({ preventScroll: true });
     }
 
+    // Lapo patamsinto fono paspausti negalima (::backdrop įvykių negauna), jie eina tiesiai į tai, kas po juo.
+    // Todėl lapą uždaręs paspaudimas sulaikomas čia, dar neperėjęs į puslapį.
+    window.addEventListener('click', function (event) {
+        if (!swallow || event.detail === 0) return; // detail 0 – klaviatūros paspaudimas
+        swallow = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+
     document.addEventListener('click', function (event) {
         if (event.target.closest('[data-pop-close]')) return closeFrom(depth(event.target) - 1, true);
 
@@ -95,27 +109,22 @@
         else open(trigger, panel);
     });
 
-    // Paspaudimas šalia. Siaurame lange „šalia“ yra ir patamsintas fonas: jo įvykių taikinys – pats langas.
-    function level(event) {
-        var found = depth(event.target);
-        if (found && stack[found - 1].panel === event.target) {
-            var box = event.target.getBoundingClientRect();
-            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) found--;
-        }
-
-        return found;
-    }
-
     // Nuspaudimas ir atleidimas, ne „click“: iOS jo nesiunčia paspaudus tuščią vietą, o slinkimas atšaukiamas.
     document.addEventListener('pointerdown', function (event) {
-        pressed = stack.length > 0 && level(event) < stack.length && !event.target.closest('[data-pop-open]');
+        swallow = false;
+        pressed = stack.length > 0 && depth(event.target) < stack.length && !(wide.matches && event.target.closest('[data-pop-open]'));
     });
     document.addEventListener('pointercancel', function () { pressed = false; });
     document.addEventListener('pointerup', function (event) {
         if (!pressed) return;
         pressed = false;
-        var from = level(event);
+        var from = depth(event.target);
         if (from >= stack.length) return;
+        if (!wide.matches) {
+            swallow = true;
+
+            return closeFrom(from, true);
+        }
         var trigger = stack[from].trigger;
         var lost = document.activeElement === document.body || depth(document.activeElement) > from;
         closeFrom(from, false);
@@ -126,7 +135,9 @@
     // Tab klavišu išėjus iš lango, jis užsidaro.
     document.addEventListener('focusin', function (event) {
         var own = stack.some(function (entry) { return entry.trigger === event.target; });
-        if (stack.length && !own) closeFrom(depth(event.target), false);
+        // Nuspaudus pelę šalia fokusas gaunamas anksčiau už atleidimą – tada uždaro pointerup, kitaip lapas
+        // nesulaikytų paspaudimo.
+        if (stack.length && !own && !pressed) closeFrom(depth(event.target), false);
     });
 
     // Gaudymo fazėje ant window: Esc atidarytame lange neturi pasiekti puslapio (nuimti žymėjimą, užverti peržiūrą).
@@ -157,7 +168,18 @@
         }
     }, true);
 
-    function replace() {
+    // Pasikeitus ekranui: paslėpto ar už ekrano nuvažiavusio mygtuko langas užsidaro, kiti perstatomi.
+    function replace(event) {
+        // Paties lango slinkimas nieko nekeičia.
+        if (event.type === 'scroll' && event.target !== document && depth(event.target)) return;
+
+        var gone = stack.findIndex(function (entry) {
+            var anchor = entry.trigger.getBoundingClientRect();
+
+            return !entry.panel.getClientRects().length || !entry.trigger.getClientRects().length
+                || (wide.matches && (anchor.bottom < 0 || anchor.top > window.innerHeight));
+        });
+        if (gone >= 0) closeFrom(gone, false);
         stack.forEach(place);
     }
 
