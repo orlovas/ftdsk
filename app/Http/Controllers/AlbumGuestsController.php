@@ -7,9 +7,11 @@ use App\Models\Account;
 use App\Models\Album;
 use App\Models\Guest;
 use App\Services\GuestMarks;
+use App\Services\SharePanel;
 use App\Support\AccountEmail;
 use App\Support\MarkedPhotos;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -89,12 +91,12 @@ class AlbumGuestsController extends Controller
         return $this->back($album);
     }
 
-    public function ask(Request $request, Album $album): RedirectResponse
+    public function ask(Request $request, Album $album, SharePanel $panel): RedirectResponse|JsonResponse
     {
         $data = $request->validate(['ask' => ['required', Rule::enum(GuestEmailAsk::class)->only(GuestEmailAsk::offered())]]);
         $album->forceFill(['guest_email_ask' => $data['ask']])->save();
 
-        return $this->back($album);
+        return $request->wantsJson() ? response()->json($panel->of($album)) : $this->back($album);
     }
 
     public function reopen(Album $album, string $guest, GuestMarks $marks): RedirectResponse

@@ -6,11 +6,13 @@ use App\Enums\AccessMode;
 use App\Models\Account;
 use App\Models\Album;
 use App\Services\GalleryAccess;
+use App\Services\SharePanel;
 use App\Support\CommonPasswords;
 use App\Support\DisplayTime;
 use App\Zip\ZipPartTransitions;
 use Closure;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,7 +51,7 @@ class AlbumAccessController extends Controller
         ]);
     }
 
-    public function update(Request $request, Album $album): RedirectResponse
+    public function update(Request $request, Album $album, SharePanel $panel): RedirectResponse|JsonResponse
     {
         // Tarpai pradžioje ir gale – dažniausiai įklijavimo likutis; svečias jų neįves.
         $request->merge([
@@ -111,6 +113,16 @@ class AlbumAccessController extends Controller
                 $this->parts->revoke($album);
             }
         });
+
+        // Langas „Bendrinti“ (JSON): tas pats tikrinimas, tik atsakymas – naujas ekrano vaizdas be slaptažodžių.
+        if ($request->wantsJson()) {
+            return response()->json($panel->of($album) + [
+                'access_state' => $this->state($album),
+                'has_password' => self::isSet($album->password_hash),
+                'has_temporary' => self::isSet($album->temp_password_hash),
+                'days' => $this->suggestedDays($album),
+            ]);
+        }
 
         return redirect()->route('app.albums.access', ['album' => $album->id])->with('access_saved', true);
     }

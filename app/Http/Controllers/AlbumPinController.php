@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Album;
+use App\Services\SharePanel;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,7 +16,7 @@ use Illuminate\Validation\Rule;
  */
 class AlbumPinController extends Controller
 {
-    public function update(Request $request, Album $album): RedirectResponse
+    public function update(Request $request, Album $album, SharePanel $panel): RedirectResponse|JsonResponse
     {
         $digits = (int) config('ftdsk.download_pin.digits');
 
@@ -35,6 +37,11 @@ class AlbumPinController extends Controller
         $album->pin_singles_free = $request->boolean('pin_singles_free');
         $album->pin_web_free = $request->boolean('pin_web_free');
         $album->save();
+
+        // Lange „Bendrinti“ naujus skaitmenis parenka naršyklė ir siunčia „save“, todėl PIN atgal negrąžinamas.
+        if ($request->wantsJson()) {
+            return response()->json($panel->of($album));
+        }
 
         return redirect()->route('app.albums.access', ['album' => $album->id])->with('pin_saved', true);
     }
