@@ -832,6 +832,51 @@
     }
 }
 
+/* Dažni klausimai */
+.landing-faq h2 {
+    margin-bottom: var(--space-4);
+}
+
+.landing-faq__item {
+    border-top: var(--line) solid var(--color-line);
+}
+
+.landing-faq__item:last-child {
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.landing-faq__question {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--landing-btn-lg);
+    padding-block: var(--space-3);
+    font-size: var(--landing-text-sub);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+.landing-faq__question::-webkit-details-marker {
+    display: none;
+}
+
+.landing-faq__question::after {
+    content: '+';
+    font-weight: 400;
+}
+
+.landing-faq__item[open] > .landing-faq__question::after {
+    content: '−';
+}
+
+.landing-faq__answer {
+    max-width: var(--landing-lead-sample-max);
+    margin: 0 0 var(--space-4);
+    line-height: 1.6;
+}
+
 @media (max-width: 860px) {
     .landing-wrap,
     .landing-cover-wrap {

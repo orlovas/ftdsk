@@ -160,6 +160,44 @@ return [
         ],
     ],
 
+    'faq' => [
+        'title' => 'Questions and answers',
+        'items' => [
+            'unlimited' => [
+                'q' => 'What does “unlimited storage” mean?',
+                'a' => 'With ftdsk+ we do not limit the number, size or traffic of the photos you deliver to clients. It does not cover a personal archive you share with no one, file hosting for websites, or reselling other photographers’ work. RAW files have a :raw_total limit.',
+            ],
+            'free' => [
+                'q' => 'What is in the free plan?',
+                'a' => 'You get :free and unlimited albums for free. Galleries open at name.ftd.sk and include favorites, slideshows and downloads with a PIN. You can connect up to :devices devices, and no card is required.',
+            ],
+            'ended' => [
+                'q' => 'What happens to my photos if I stop paying?',
+                'a' => 'They do not disappear right away: photos and galleries stay visible, and new uploads follow the free plan limits. After :days days we may delete what is above :free; we email you first and you choose which albums to keep. RAW files are kept for another :raw_days days, with warnings :notice_first and :notice_last days before they are deleted.',
+            ],
+            'account' => [
+                'q' => 'Does my client need an account?',
+                'a' => 'No, a link is enough. The gallery asks for an email address when your client marks the first favorite. In the gallery settings you can choose to ask for it on opening, or also before downloading.',
+            ],
+            'move' => [
+                'q' => 'How do I move galleries from Pixieset or Pic-Time?',
+                'a' => 'You download the archives from your current service and upload the folders to ftdsk, and we help. Months you have already paid for there are credited to ftdsk+, up to :months.',
+            ],
+            'formats' => [
+                'q' => 'Which files can I upload?',
+                'a' => 'JPEG, HEIC, PNG, TIFF and GIF up to :size. With ftdsk+ also RAW files up to :raw_each each, up to :raw_total in total. Video cannot be uploaded.',
+            ],
+            'storage' => [
+                'q' => 'Where are photos stored, and does ftdsk replace my archive?',
+                'a' => 'Originals are stored in the European Union, but ftdsk does not replace your archive. We keep two copies of originals, in Poland and Germany, and one copy of RAW files. Keep your originals yourself as well.',
+            ],
+            'missing' => [
+                'q' => 'What does ftdsk not have?',
+                'a' => 'ftdsk has no video, photo printing, store, watermarks or custom domains. Galleries open at name.ftd.sk.',
+            ],
+        ],
+    ],
+
     'final' => [
         'title' => 'You can upload your first gallery today.',
         'lead' => ':free free. No card required.',
