@@ -326,7 +326,7 @@ class LandingTest extends TestCase
             $allowedRaw = $expected['locale'] === 'lt'
                 ? ['RAW failų saugome tik vieną kopiją.', 'RAW failai iki 1 TB', 'Saugome vieną RAW failų kopiją.']
                 : ['RAW files are stored as a single copy only.', 'RAW files up to 1 TB', 'RAW files are stored as a single copy.'];
-            // Trečia leistina vieta – DUK atsakymai (jų tekstą tikrina LandingFaqTest).
+            // Trečia leistina vieta – DUK: visus jo klausimus ir atsakymus abiem kalbomis pažodžiui tikrina LandingFaqTest.
             $this->assertSame(1, preg_match('/<section id="klausimai".*?<\/section>/s', $html, $faq));
             $withoutFaq = str_replace($faq[0], '', $html);
             foreach ($allowedRaw as $allowed) {
@@ -336,6 +336,7 @@ class LandingTest extends TestCase
 
             // Vandens ženklai minimi tik atsakyme „Ko ftdsk neturi“ – kartą; prekės ženklo pažadų nėra niekur.
             $this->assertSame(1, preg_match_all('/ženkl|watermark/iu', $faq[0]));
+            $this->assertMatchesRegularExpression('/ženkl|watermark/iu', substr($faq[0], (int) strrpos($faq[0], '<details')));
             $this->assertStringNotContainsString('ženkl', mb_strtolower($withoutFaq));
             $this->assertStringNotContainsString('branding', mb_strtolower($html));
             $this->assertStringNotContainsString('watermark', mb_strtolower($withoutFaq));

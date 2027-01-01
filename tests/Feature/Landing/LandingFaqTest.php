@@ -51,20 +51,48 @@ class LandingFaqTest extends TestCase
             'ftdsk neturi vaizdo įrašų, nuotraukų spaudos, parduotuvės, vandens ženklų ir galimybės prijungti savo domeną. Galerijos atsidaro adresu vardas.ftd.sk.',
         ], $this->answers('/'));
 
-        $english = $this->answers('/en');
-        $this->assertStringContainsString('number, size or traffic', $english[0]);
-        $this->assertStringContainsString('up to 3 devices', $english[1]);
-        $this->assertStringContainsString('warnings 30 and 7 days before', $english[2]);
-        $this->assertStringContainsString('available to buy from March 2027.', $english[4]);
-        $this->assertStringContainsString('RAW files up to 200 MB each, up to 1 TB in total', $english[5]);
-        foreach ($english as $answer) {
-            $this->assertDoesNotMatchRegularExpression('/:[a-z_]+\b/', $answer);
-        }
+        $this->assertSame([
+            'With ftdsk+ we do not limit the number, size or traffic of the photos you deliver to clients. It does not cover a personal archive you share with no one, file hosting for websites, or reselling other photographers’ work. RAW files have a 1 TB limit.',
+            'You get 15 GB and unlimited albums for free. Galleries open at name.ftd.sk and include favorites, slideshows and downloads with a PIN. You can connect up to 3 devices, and no card is required.',
+            'They do not disappear right away: photos and galleries stay visible, and new uploads follow the free plan limits. After 90 days we may delete what is above 15 GB; we email you first and you choose which albums to keep. RAW files are kept for another 90 days, with warnings 30 and 7 days before they are deleted.',
+            'No, a link is enough. The gallery asks for an email address when your client marks the first favorite. In the gallery settings you can choose to ask for it on opening, or also before downloading.',
+            'You download the archives from your current service and upload the folders to ftdsk, and we help. Months you have already paid for there are credited to ftdsk+, up to 12. ftdsk+ will be available to buy from March 2027.',
+            'JPEG, HEIC, PNG, TIFF and GIF up to 25 MB. With ftdsk+ also RAW files up to 200 MB each, up to 1 TB in total. Video cannot be uploaded.',
+            'Originals are stored in the European Union, but ftdsk does not replace your archive. We keep two copies of originals, in Poland and Germany, and one copy of RAW files. Keep your originals yourself as well.',
+            'ftdsk has no video, photo printing, store, watermarks or custom domains. Galleries open at name.ftd.sk.',
+        ], $this->answers('/en'));
+    }
+
+    public function test_the_questions_are_the_approved_ones(): void
+    {
+        $this->assertSame([
+            'Ką reiškia „neribota vieta“?',
+            'Kas yra nemokamame plane?',
+            'Kas nutinka nuotraukoms, jei nustoju mokėti?',
+            'Ar klientui reikia paskyros?',
+            'Kaip perkelti galerijas iš Pixieset ar Pic-Time?',
+            'Kokius failus galima įkelti?',
+            'Kur saugomos nuotraukos ir ar ftdsk pakeičia archyvą?',
+            'Ko ftdsk neturi?',
+        ], $this->questions('/'));
+        $this->assertSame([
+            'What does “unlimited storage” mean?',
+            'What is in the free plan?',
+            'What happens to my photos if I stop paying?',
+            'Does my client need an account?',
+            'How do I move galleries from Pixieset or Pic-Time?',
+            'Which files can I upload?',
+            'Where are photos stored, and does ftdsk replace my archive?',
+            'What does ftdsk not have?',
+        ], $this->questions('/en'));
     }
 
     public function test_the_numbers_come_from_the_configuration(): void
     {
         config([
+            'ftdsk.quota.free_bytes' => 7 * 1024 ** 3,
+            'ftdsk.upload.max_file_bytes' => 12 * 1024 * 1024,
+            'ftdsk.raw.quota_bytes' => 3 * 1024 ** 4,
             'ftdsk.device.max_per_account' => 5,
             'ftdsk.landing.credit_months' => 7,
             'ftdsk.landing.plus_end_keep_days' => 45,
@@ -78,7 +106,10 @@ class LandingFaqTest extends TestCase
         $this->assertStringContainsString('Praėjus 45 dienų', $answers[2]);
         $this->assertStringContainsString('dar 60 dienų, įspėjame likus 20 ir 4 dienoms', $answers[2]);
         $this->assertStringContainsString('iki 7 mėnesių', $answers[4]);
-        $this->assertStringContainsString('iki 100 MB kiekvieną', $answers[5]);
+        $this->assertStringContainsString('iki 100 MB kiekvieną, iš viso iki 3 TB', $answers[5]);
+        $this->assertStringContainsString('GIF iki 12 MB.', $answers[5]);
+        $this->assertStringContainsString('gaunate 7 GB vietos', $answers[1]);
+        $this->assertStringContainsString('viršija 7 GB', $answers[2]);
     }
 
     public function test_the_sales_month_is_not_promised_once_billing_is_on(): void
@@ -97,6 +128,17 @@ class LandingFaqTest extends TestCase
         }
 
         return $answers;
+    }
+
+    /** @return list<string> */
+    private function questions(string $path): array
+    {
+        $questions = [];
+        foreach ($this->page($path)->query("//section[@id='klausimai']//details/summary") as $question) {
+            $questions[] = trim((string) preg_replace('/\s+/u', ' ', $question->textContent));
+        }
+
+        return $questions;
     }
 
     private function page(string $path): DOMXPath

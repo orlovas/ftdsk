@@ -272,7 +272,8 @@ final class LandingController extends Controller
     }
 
     /**
-     * Skaičiai DUK atsakymams – tie patys, pagal kuriuos veikia programa.
+     * Skaičiai DUK atsakymams iš config: ribos – tos pačios, pagal kurias veikia programa; įskaitomi mėnesiai ir dienos po
+     * ftdsk+ pabaigos – tik pažadas šiame puslapyje ir sąlygose.
      *
      * @return array<string, int|string>
      */

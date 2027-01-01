@@ -22,7 +22,8 @@
 }
 
 .landing a:focus-visible,
-.landing button:focus-visible {
+.landing button:focus-visible,
+.landing summary:focus-visible {
     outline: var(--line-strong) solid var(--color-text);
     outline-offset: var(--landing-focus-offset);
 }
