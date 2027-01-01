@@ -127,6 +127,7 @@ return [
 
     'pricing' => [
         'compare' => 'Visas planų palyginimas', // RU: Сравнить планы целиком
+        'how_to_move' => 'Kaip perkelti galerijas', // RU: Как перенести галереи
         'title' => 'Kainos', // RU: Цены
         'free' => [
             'name' => 'Nemokamai', // RU: Бесплатно
@@ -284,6 +285,46 @@ return [
         ],
     ],
 
+    'move' => [
+        'title' => 'Perkelkite galerijas iš Pixieset ar Pic-Time', // RU: Перенесите галереи из Pixieset или Pic-Time
+        'lead' => 'Fotografams, kurie jau turi galerijas kitoje paslaugoje ir nenori mokėti dukart.', // RU: Для тех, у кого галереи в другом сервисе и кто не хочет платить дважды.
+        'how' => 'Kaip tai vyksta', // RU: Как это происходит
+        'steps' => [
+            'write' => [
+                'title' => 'Parašykite mums.', // RU: Напишите нам.
+                'text' => 'Kur dabar laikote galerijas ir kiek maždaug turite nuotraukų.', // RU: Где сейчас галереи и сколько примерно фото.
+            ],
+            'download' => [
+                'title' => 'Atsisiųskite archyvus.', // RU: Скачайте архивы.
+                'text' => 'Iš dabartinės paslaugos į savo kompiuterį.', // RU: Из нынешнего сервиса на свой компьютер.
+            ],
+            'upload' => [
+                'title' => 'Įkelkite aplankus.', // RU: Загрузите папки.
+                'text' => 'Nutempkite juos į ftdsk naršyklėje. Jei kils klausimų, padėsime.', // RU: Перетащите их в ftdsk в браузере. Будут вопросы – поможем.
+            ],
+            'links' => [
+                'title' => 'Nusiųskite naujas nuorodas.', // RU: Отправьте новые ссылки.
+                'text' => 'Klientai atsidarys galerijas adresu vardas.ftd.sk.', // RU: Клиенты откроют галереи по адресу имя.ftd.sk.
+            ],
+        ],
+        'blocks' => [
+            'paid' => [
+                'title' => 'Jau apmokėti mėnesiai', // RU: Уже оплаченные месяцы
+                'text' => 'Įskaitysime iki :months pilnų mėnesių: atsiųskite sąskaitą arba ekrano nuotrauką su data „apmokėta iki“. Vieną kartą; nesumuojama su pakvietimo sąlygomis.', // RU: Зачтём до :months полных месяцев по счёту или скриншоту с датой «оплачено до». Один раз; не суммируется с приглашением.
+            ],
+            'large' => [
+                'title' => 'Didelis kiekis', // RU: Большой объём
+                'text' => 'Per pirmas :import_days dienų nuo ftdsk+ įjungimo senas galerijas galima įkelti iki :import.', // RU: За первые :import_days дней ftdsk+ можно загрузить до :import старых галерей.
+            ],
+            'lost' => [
+                'title' => 'Kas neperkeliama', // RU: Что не переносится
+                'text' => 'Senos nuorodos, klientų širdelės ir atsirinkimai, galerijų nustatymai (slaptažodžiai, PIN, viršeliai) ir vaizdo įrašai.', // RU: Старые ссылки, сердечки и отборы клиентов, настройки галерей и видео.
+            ],
+        ],
+        'by_hand' => 'Perkeliame rankiniu būdu, todėl termino iš anksto nežadame.', // RU: Переносим вручную, поэтому срок заранее не обещаем.
+        'write' => 'Parašyti mums', // RU: Написать нам
+    ],
+
     'final' => [
         'title' => 'Pirmą galeriją galite įkelti šiandien.', // RU: Первую галерею можно загрузить сегодня.
         'lead' => ':free nemokamai. Mokėjimo kortelės nereikia.', // RU: :free бесплатно. Банковская карта не нужна.
@@ -292,6 +333,7 @@ return [
     ],
 
     'footer' => [
+        'move' => 'Perkelti galerijas', // RU: Перенести галереи
         'company_country' => ':company, Lietuva', // RU: :company, Литва
         'terms' => 'Taisyklės', // RU: Условия
         'privacy' => 'Privatumas', // RU: Приватность

@@ -195,6 +195,18 @@ final class LandingController extends Controller
         ]);
     }
 
+    /** „/perkelti-galerijas“: kaip pereiti iš kitos paslaugos. Perkeliama rankiniu būdu (D-280), todėl veiksmas – laiškas. */
+    public function move(Request $request, string $locale): View
+    {
+        abort_unless((bool) config('ftdsk.landing.enabled'), 404);
+
+        return view('landing.move', [
+            ...$this->page($request, $locale, 'move'),
+            'metaTitle' => __('landing.move.title').' – '.__('ftdsk.brand'),
+            'metaDescription' => __('landing.move.lead'),
+        ]);
+    }
+
     /**
      * Tai, kas bendra visiems viešiems puslapiams: adresai kalbomis, kainos ir ribos, registracija, poraštė.
      *
@@ -228,6 +240,7 @@ final class LandingController extends Controller
             // Pradiniame puslapyje meniu veda į jo vietas, kituose – į tas pačias vietas pradiniame.
             'anchorBase' => $page === 'home' ? '' : route(Locales::homeRoute($locale), $query),
             'pricingUrl' => route(Locales::pageRoute('pricing', $locale), $query),
+            'moveUrl' => route(Locales::pageRoute('move', $locale), $query),
             'priceFree' => Euro::format(0, $locale),
             'priceMonthly' => Euro::format($monthlyCents, $locale),
             'priceYearly' => Euro::format($yearlyCents, $locale),
@@ -325,6 +338,8 @@ final class LandingController extends Controller
             'notice_last' => (int) $lastNotice,
             'raw_each' => Number::fileSize((int) config('ftdsk.raw.file_bytes')),
             'raw_total' => Number::fileSize(Limits::forPlan(Plan::Plus)->rawQuotaBytes()),
+            'import_days' => (int) config('ftdsk.landing.import_days'),
+            'import' => Number::fileSize((int) config('ftdsk.landing.import_bytes')),
         ];
     }
 

@@ -284,7 +284,10 @@
 
             <p class="landing-pricing__note landing-pricing__note--ended"><strong>{{ __('landing.pricing.notes.ended_title') }}</strong> {{ __('landing.pricing.notes.ended_text', ['days' => $plusEndDays, 'free' => $freeQuota]) }}</p>
 
-            <p class="landing-pricing__more"><a href="{{ $pricingUrl }}" class="link">{{ __('landing.pricing.compare') }}</a></p>
+            <p class="landing-pricing__more">
+                <a href="{{ $pricingUrl }}" class="link">{{ __('landing.pricing.compare') }}</a>
+                <a href="{{ $moveUrl }}" class="link">{{ __('landing.pricing.how_to_move') }}</a>
+            </p>
 
             <div class="landing-two landing-pricing__notes">
                 <p class="landing-pricing__note"><strong>{{ __('landing.pricing.notes.migrate_title') }}</strong> {{ __('landing.pricing.notes.migrate_text', ['months' => $creditMonths]) }}</p>
