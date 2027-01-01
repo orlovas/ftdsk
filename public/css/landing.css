@@ -885,6 +885,7 @@
 /* Vidiniai vieši puslapiai („/kainos“) */
 .landing-page {
     padding-top: var(--landing-hero-top);
+    padding-bottom: var(--space-6);
 }
 
 .landing-page__lead {
@@ -943,6 +944,22 @@
 }
 
 @media (max-width: 860px) {
+    .landing-table {
+        font-size: var(--text-small);
+    }
+
+    .landing-table thead th {
+        font-size: var(--text-body);
+    }
+
+    .landing-table thead td {
+        width: 33%;
+    }
+
+    .landing-table thead th:last-child {
+        width: 36%;
+    }
+
     .landing-wrap,
     .landing-cover-wrap {
         padding-inline: var(--landing-pad-m);
