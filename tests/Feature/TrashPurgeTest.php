@@ -74,6 +74,27 @@ class TrashPurgeTest extends TestCase
         $this->assertFileExists($this->root.'/'.$kept->previews->firstOrFail()->key);
     }
 
+    public function test_erasing_a_file_that_was_never_in_a_zip_leaves_the_parts_alone(): void
+    {
+        $this->copied('a.jpg');
+        $broken = $this->accepted('b.jpg');
+        $this->transitions->reject($broken, 'signature');
+        $this->copied('c.jpg');
+        $this->travel(2)->hours();
+        app(ZipReconciler::class)->reconcile($this->album);
+        $zip = ZipPart::query()->firstOrFail();
+        $this->originals->putContents($zip->key, 'zip with a and c');
+        $state = $zip->state;
+        $this->transitions->delete($this->album, [$broken->id]);
+        $this->travel((int) config('ftdsk.trash.days') + 1)->days();
+
+        $this->artisan('ftdsk:purge-trash')->expectsOutputToContain('photos: 1')->assertSuccessful();
+
+        $this->assertArrayNotHasKey($broken->original_key, $this->originals->objects);
+        $this->assertArrayHasKey($zip->key, $this->originals->objects);
+        $this->assertSame($state, $zip->refresh()->state);
+    }
+
     public function test_a_trashed_gallery_is_erased_after_the_term_and_cannot_be_restored(): void
     {
         $photo = $this->copied('a.jpg');

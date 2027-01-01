@@ -630,6 +630,7 @@ return [
             'skip' => 'Do not upload these',
         ],
         'quota' => 'The photos do not fit within the account limit (:limit). Used :used, trying to upload :requested.',
+        'quota_trash' => 'The photos do not fit: together with the trash you can keep up to :limit. There is :used now, trying to upload :requested. Deleted photos free up their space after :days days.',
         'too_many' => 'Too many files in the folder: at most :max.',
         'server_down' => 'The server is not responding. Trying again – keep the tab open.',
         'error' => 'Something went wrong. Reload the page and try again.',

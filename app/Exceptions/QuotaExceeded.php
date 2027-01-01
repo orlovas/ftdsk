@@ -11,6 +11,7 @@ final class QuotaExceeded extends RuntimeException
         public readonly int $usedBytes,
         public readonly int $requestedBytes,
         public readonly bool $raw = false,
+        public readonly bool $withTrash = false,
     ) {
         parent::__construct('Storage quota exceeded.');
     }

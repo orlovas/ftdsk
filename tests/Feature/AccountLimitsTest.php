@@ -31,6 +31,8 @@ class AccountLimitsTest extends TestCase
 
         $this->assertSame(110 * self::MB, $free->quotaBytes(), 'Free: riba su paklaida.');
         $this->assertSame(100 * self::MB, $free->quotaShownBytes(), 'Free: žmogui rodoma be paklaidos.');
+        $this->assertSame(200 * self::MB, $free->storedBytes(), 'Free: kartu su šiukšline – dvigubai.');
+        $this->assertNull($plus->storedBytes());
         $this->assertNull($plus->quotaBytes());
         $this->assertNull($plus->quotaShownBytes());
         foreach ([$free, $plus] as $limits) {
@@ -57,6 +59,7 @@ class AccountLimitsTest extends TestCase
 
         $this->assertSame(50 * self::MB, $limits->quotaBytes(), 'Sutarta riba – be paklaidos.');
         $this->assertSame(50 * self::MB, $limits->quotaShownBytes());
+        $this->assertSame(100 * self::MB, $limits->storedBytes());
         $this->assertSame(3 * self::MB, $limits->maxFileBytes());
         $this->assertSame(9, $limits->maxDevices());
     }
@@ -66,6 +69,7 @@ class AccountLimitsTest extends TestCase
         $limits = Limits::for($this->account(Plan::Plus, ['quota_bytes' => 5 * self::MB]));
 
         $this->assertSame(5 * self::MB, $limits->quotaBytes());
+        $this->assertNull($limits->storedBytes(), 'Riba kartu su šiukšline – tik Free.');
         $this->assertSame((int) config('ftdsk.upload.max_file_bytes'), $limits->maxFileBytes());
     }
 

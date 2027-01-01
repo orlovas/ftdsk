@@ -221,6 +221,17 @@ class Photo extends Model
             ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
     }
 
+    /**
+     * Netinkami failai (rejected), nesikeitę nuo $since; užblokuotos galerijos neliečiamos (kaip scopeDueForPurge).
+     *
+     * @param  Builder<Photo>  $query
+     */
+    public function scopeRejectedSince(Builder $query, Carbon $since): void
+    {
+        $query->where('status', PhotoStatus::Rejected)->whereNull('deleted_at')->where('updated_at', '<=', $since)
+            ->whereHas('album', fn (Builder $album) => $album->whereNull('blocked_at'));
+    }
+
     public static function purgeBefore(): Carbon
     {
         return self::trashTermEnd()->subMinutes((int) config('ftdsk.trash.purge_grace_minutes'));

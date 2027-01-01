@@ -21,6 +21,7 @@ final class Limits
     private function __construct(
         private readonly ?int $quotaBytes,
         private readonly ?int $quotaShownBytes,
+        private readonly ?int $storedBytes,
         private readonly int $maxFileBytes,
         private readonly int $maxDevices,
         private readonly int $rawQuotaBytes,
@@ -32,10 +33,12 @@ final class Limits
         $plan = $account->effectivePlan();
         $tariff = self::forPlan($plan);
         $plusRawQuota = self::forPlan(Plan::Plus)->rawQuotaBytes();
+        $shown = $account->quota_bytes ?? $tariff->quotaShownBytes;
 
         return new self(
             $account->quota_bytes ?? $tariff->quotaBytes,
-            $account->quota_bytes ?? $tariff->quotaShownBytes,
+            $shown,
+            $plan === Plan::Free ? self::storedFor((int) $shown) : null,
             $account->max_file_bytes ?? $tariff->maxFileBytes,
             $account->max_devices ?? $tariff->maxDevices,
             // Sutarta RAW riba galioja tik ftdsk+: pasibaigus planui ji RAW neatveria.
@@ -55,6 +58,7 @@ final class Limits
         return new self(
             $plan === Plan::Free ? $free + (int) config('ftdsk.quota.free_tolerance_bytes') : null,
             $plan === Plan::Free ? $free : null,
+            $plan === Plan::Free ? self::storedFor($free) : null,
             (int) config('ftdsk.upload.max_file_bytes'),
             (int) config($plan === Plan::Plus ? 'ftdsk.device.max_per_account_plus' : 'ftdsk.device.max_per_account'),
             $plan === Plan::Plus ? $rawQuota : 0,
@@ -76,6 +80,14 @@ final class Limits
     public function quotaShownBytes(): ?int
     {
         return $this->quotaShownBytes;
+    }
+
+    /**
+     * Kiek paskyra gali užimti kartu su šiukšline ir netinkamais failais, arba null (ftdsk+): ribojama tik Free.
+     */
+    public function storedBytes(): ?int
+    {
+        return $this->storedBytes;
     }
 
     public function maxFileBytes(): int
@@ -110,5 +122,10 @@ final class Limits
     public function rawRestoreLimitBytes(): int
     {
         return $this->rawRestoreLimitBytes;
+    }
+
+    private static function storedFor(int $shownBytes): int
+    {
+        return $shownBytes * (int) config('ftdsk.quota.stored_factor');
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\Plan;
 use App\Models\Album;
 use App\Models\Photo;
 use App\Services\AlbumCreator;
+use App\Services\PhotoTransitions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
@@ -495,6 +496,61 @@ class UploadTest extends TestCase
         $this->open($album, [$this->file('a.jpg', 10 * 1024 * self::MB)])->assertOk();
     }
 
+    public function test_deleted_photos_take_space_until_the_trash_term_ends(): void
+    {
+        $album = $this->fullAndEmptied();
+        $second = $this->openOne($album, 'b.jpg', 15 * 1024 * self::MB);
+        $this->store($album, $second);
+
+        // 30 GB užimta (15 šiukšlinėje, 15 galerijoje): paskyros ribos paklaida dar likusi, o vietos kartu su šiukšline – ne.
+        $message = __('ftdsk.upload.quota_trash', ['limit' => '30,0 GB', 'used' => '30,0 GB', 'requested' => '1,0 MB', 'days' => 14]);
+        $this->open($album, [$this->file('c.jpg', self::MB)])->assertUnprocessable()->assertJsonPath('quota', $message);
+        $this->plan($album, [$this->file('c.jpg', self::MB)])->assertOk()->assertJsonPath('quota', $message);
+
+        // Terminas praėjo – vieta laisva, nors fizinis trynimas dar nepaleistas.
+        $this->travel(14)->days();
+        $this->open($album, [$this->file('c.jpg', self::MB)])->assertOk();
+    }
+
+    public function test_restoring_from_a_full_trash_is_not_stopped_by_the_trash_itself(): void
+    {
+        $album = $this->fullAndEmptied();
+        $trashed = Photo::query()->sole();
+        $this->store($album, $this->openOne($album, 'b.jpg', 15 * 1024 * self::MB));
+        app(PhotoTransitions::class)->delete($album, [Photo::query()->where('original_name', 'b.jpg')->sole()->id]);
+
+        $this->assertSame(1, app(PhotoTransitions::class)->restore($album, [$trashed->id]));
+    }
+
+    public function test_rejected_and_failed_files_take_space_too(): void
+    {
+        config(['ftdsk.quota.free_bytes' => 10 * self::MB, 'ftdsk.quota.free_tolerance_bytes' => 0]);
+        $album = $this->createAlbum('Vestuvės');
+        $transitions = app(PhotoTransitions::class);
+
+        $rejected = $this->openOne($album, 'x.jpg', 10 * self::MB);
+        $this->store($album, $rejected);
+        $transitions->reject($rejected->refresh(), 'signature');
+        // Patvirtinta anksčiau, nei failas atkeliavo: nuoroda dar galioja, objektas gali atsirasti vėliau.
+        $early = $transitions->verifyUpload($this->openOne($album, 'y.jpg', 10 * self::MB));
+        $this->assertSame(PhotoStatus::Failed, $early->status);
+
+        $this->open($album, [$this->file('z.jpg', 1)])->assertUnprocessable();
+    }
+
+    public function test_an_upload_deleted_before_it_was_confirmed_still_takes_space(): void
+    {
+        config(['ftdsk.quota.free_bytes' => 10 * self::MB, 'ftdsk.quota.free_tolerance_bytes' => 0]);
+        $album = $this->createAlbum('Vestuvės');
+
+        // Nuoroda dar galioja, todėl objektas gali atsirasti ir po ištrynimo.
+        foreach (['x.jpg', 'y.jpg'] as $name) {
+            app(PhotoTransitions::class)->delete($album, [$this->openOne($album, $name, 10 * self::MB)->id]);
+        }
+
+        $this->open($album, [$this->file('z.jpg', 1)])->assertUnprocessable();
+    }
+
     public function test_plus_accounts_have_no_limit(): void
     {
         config(['ftdsk.upload.max_file_bytes' => 200 * 1024 * self::MB]);
@@ -608,6 +664,18 @@ class UploadTest extends TestCase
     private function files(int $count, int $size = self::MB): array
     {
         return array_map(fn (int $n) => $this->file(sprintf('IMG_%04d.jpg', $n), $size), range(1, $count));
+    }
+
+    /** Galerija, kurioje visa Free riba (15 GB) įkelta ir ištrinta. */
+    private function fullAndEmptied(): Album
+    {
+        config(['ftdsk.upload.max_file_bytes' => 20 * 1024 * self::MB]);
+        $album = $this->createAlbum('Vestuvės');
+        $photo = $this->openOne($album, 'a.jpg', 15 * 1024 * self::MB);
+        $this->store($album, $photo);
+        app(PhotoTransitions::class)->delete($album, [$photo->id]);
+
+        return $album;
     }
 
     private function createAlbum(string $title): Album

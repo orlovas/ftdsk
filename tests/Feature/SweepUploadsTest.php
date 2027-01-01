@@ -7,10 +7,12 @@ use App\Models\Album;
 use App\Models\Photo;
 use App\Services\AlbumCreator;
 use App\Services\PhotoTransitions;
+use App\Storage\ArchiveStore;
 use App\Uploads\DeclaredFile;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\FakeArchiveStore;
 use Tests\TestCase;
 
 /**
@@ -119,6 +121,57 @@ class SweepUploadsTest extends TestCase
         $this->originals->down = false;
         $this->artisan('ftdsk:sweep-uploads')->expectsOutput('processing: 0, failed: 3, unavailable: 0')->assertSuccessful();
         $this->assertSame(PhotoStatus::Failed, $photos[2]->refresh()->status);
+    }
+
+    public function test_rejected_files_move_to_the_trash_after_their_term_and_are_then_erased(): void
+    {
+        $this->app->instance(ArchiveStore::class, new FakeArchiveStore);
+        config(['ftdsk.trash.purge_enabled' => true]);
+        $transitions = app(PhotoTransitions::class);
+        $photos = [];
+
+        foreach (['notes.jpg', 'broken.jpg', 'fine.jpg'] as $name) {
+            $photos[$name] = $this->startUpload($name, 1000);
+            $this->originals->put($photos[$name]->original_key, 1000);
+            $transitions->verifyUpload($photos[$name]);
+        }
+
+        $transitions->reject($photos['notes.jpg']->refresh(), 'signature');
+        $transitions->failProcessing($photos['broken.jpg']->refresh(), 'decoder');
+
+        $this->travel(30)->days();
+        $this->travel(-1)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+        $this->assertSame(0, Photo::query()->whereNotNull('deleted_at')->count());
+
+        $this->travel(1)->minutes();
+        $this->artisan('ftdsk:sweep-uploads')->expectsOutput('moved to the trash: 1')->assertSuccessful();
+        $this->assertNotNull($photos['notes.jpg']->refresh()->deleted_at);
+        // Nepavykusi gali būti gera nuotrauka, kurios neįveikėme mes: ji lieka.
+        $this->assertNull($photos['broken.jpg']->refresh()->deleted_at);
+        // Vieta grąžinta jau atmetant: antrą kartą ji nemažinama.
+        $this->assertSame(1000, $this->album->account->refresh()->bytes_originals);
+
+        $this->travel(15)->days();
+        $this->artisan('ftdsk:purge-trash')->assertSuccessful();
+        $this->assertSame(
+            [$photos['broken.jpg']->original_key, $photos['fine.jpg']->original_key],
+            array_keys($this->originals->objects),
+        );
+    }
+
+    public function test_rejected_files_of_a_blocked_album_stay_where_they_are(): void
+    {
+        $photo = $this->startUpload('notes.jpg', 1000);
+        $this->originals->put($photo->original_key, 1000);
+        $transitions = app(PhotoTransitions::class);
+        $transitions->reject($transitions->verifyUpload($photo), 'signature');
+        $this->album->forceFill(['blocked_at' => now(), 'blocked_reason' => 'Priežastis.'])->save();
+
+        $this->travel(31)->days();
+        $this->artisan('ftdsk:sweep-uploads')->assertSuccessful();
+
+        $this->assertNull($photo->refresh()->deleted_at);
     }
 
     public function test_the_sweeper_gives_up_before_its_next_run(): void

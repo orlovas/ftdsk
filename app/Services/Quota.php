@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Photo;
 use App\Models\RawFile;
 use App\Support\Limits;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -62,6 +63,43 @@ final class Quota
         if ($used + $newBytes > $limit) {
             throw new QuotaExceeded($limit, $used, $newBytes);
         }
+    }
+
+    /**
+     * Nauji failai: ir į paskyros ribą, ir į visą vietą kartu su šiukšline. Atkuriant iš šiukšlinės tinka assertFits():
+     * grąžinama nuotrauka vietos saugykloje nepadaugina.
+     *
+     * @throws QuotaExceeded
+     */
+    public function assertUploadFits(Account $account, int $newBytes): void
+    {
+        $this->assertFits($account, $newBytes);
+
+        $limit = Limits::for($account)->storedBytes();
+
+        if ($limit === null || $newBytes === 0) {
+            return;
+        }
+
+        $stored = $this->storedBytes($account);
+
+        if ($stored + $newBytes > $limit) {
+            throw new QuotaExceeded($limit, $stored, $newBytes, withTrash: true);
+        }
+    }
+
+    /**
+     * Viskas, kas dar gali gulėti saugykloje: nuotraukos, keliami failai, šiukšlinė, nepavykę ir netinkami. Pagal deklaruotą
+     * dydį ir be išimčių būsenoms: kol nuoroda galioja, objektas gali atsirasti ir po nesėkmės. Šiukšlinė – tik iki termino:
+     * jei fizinis trynimas išjungtas ar vėluoja, fotografas dėl to vietos neturi netekti.
+     */
+    private function storedBytes(Account $account): int
+    {
+        return (int) Photo::query()
+            ->whereIn('album_id', $account->albums()->select('id'))
+            ->whereNull('purged_at')
+            ->where(fn (Builder $kept) => $kept->whereNull('deleted_at')->orWhere('deleted_at', '>', Photo::trashTermEnd()))
+            ->sum('bytes_declared');
     }
 
     /**

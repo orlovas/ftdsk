@@ -76,7 +76,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '3.1',
-                        'text' => '[[b]]Nemokamas planas[[/b]] – 15 GB originalams, neriboti albumai, iki 3 prijungtų įrenginių. Galerijos, skaidrės, atranka širdelėmis ir atsisiuntimas su PIN kodu veikia visuose planuose.',
+                        'text' => '[[b]]Nemokamas planas[[/b]] – 15 GB originalams, neriboti albumai, iki 3 prijungtų įrenginių. Nuotraukos kartu su šiukšline (7.6 punktas) ir failais, kurių nepavyko įkelti ar apdoroti, gali užimti iki 30 GB; pasiekus šią ribą, naujų įkelti negalima, kol vietos neatsilaisvins. Galerijos, skaidrės, atranka širdelėmis ir atsisiuntimas su PIN kodu veikia visuose planuose.',
                     ],
                     [
                         'type' => 'item',

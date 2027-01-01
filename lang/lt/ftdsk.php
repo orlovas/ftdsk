@@ -525,6 +525,7 @@ return [
             'skip' => 'Šių neįkelti', // RU: Эти не загружать
         ],
         'quota' => 'Nuotraukos netelpa į paskyros limitą (:limit). Užimta :used, bandoma įkelti :requested.',
+        'quota_trash' => 'Nuotraukos netelpa: kartu su šiukšline galima laikyti iki :limit. Dabar yra :used, bandoma įkelti :requested. Ištrintos nuotraukos vietą atlaisvina po :days d.', // RU: Не помещается: вместе с корзиной можно хранить до :limit. Сейчас :used, загружается :requested. Удалённые фото освобождают место через :days дн.
         'too_many' => 'Aplanke per daug failų: daugiausia :max.',
         'server_down' => 'Serveris neatsako. Bandoma dar kartą – skirtuko neuždaryk.',
         'error' => 'Įvyko klaida. Perkrauk puslapį ir pabandyk dar kartą.',

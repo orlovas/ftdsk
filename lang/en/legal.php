@@ -76,7 +76,7 @@ return [
                     [
                         'type' => 'item',
                         'number' => '3.1',
-                        'text' => '[[b]]Free plan[[/b]] – 15 GB for originals, unlimited albums, up to 3 connected devices. Galleries, slideshow, heart selection and downloading with a PIN code work on all plans.',
+                        'text' => '[[b]]Free plan[[/b]] – 15 GB for originals, unlimited albums, up to 3 connected devices. Photos together with the trash (clause 7.6) and files that could not be uploaded or processed can take up to 30 GB; once this limit is reached, nothing new can be uploaded until space is freed. Galleries, slideshow, heart selection and downloading with a PIN code work on all plans.',
                     ],
                     [
                         'type' => 'item',
