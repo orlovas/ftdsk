@@ -20,7 +20,7 @@ class LandingMoveCompareTest extends TestCase
     {
         parent::setUp();
 
-        config(['ftdsk.landing.enabled' => true, 'ftdsk.billing.enabled' => false, 'ftdsk.landing.compare_checked_on' => '2027-01-02']);
+        config(['ftdsk.landing.enabled' => true, 'ftdsk.billing.enabled' => false, 'ftdsk.landing.compare_checked_on' => '2027-02-15']);
     }
 
     public function test_the_table_shows_what_each_service_has(): void
@@ -48,10 +48,10 @@ class LandingMoveCompareTest extends TestCase
     public function test_the_date_sources_and_disclaimer_are_under_the_table(): void
     {
         $this->get('/perkelti-galerijas')->assertSeeTextInOrder([
-            'ftdsk, Pixieset ir Pic-Time: funkcijos', 'Tikrinta 2027-01-02 pagal pačių paslaugų svetaines.', 'Šaltiniai:',
+            'ftdsk, Pixieset ir Pic-Time: funkcijos', 'Tikrinta 2027-02-15 pagal pačių paslaugų svetaines.', 'Šaltiniai:',
             'ftdsk nesusijęs su Pixieset ir Pic-Time; pavadinimai priklauso jų savininkams.',
         ]);
-        $this->get('/en/move-galleries')->assertSeeText('Checked on 2027-01-02 on each service’s own website.')
+        $this->get('/en/move-galleries')->assertSeeText('Checked on 2027-02-15 on each service’s own website.')
             ->assertSeeText('ftdsk is not affiliated with Pixieset or Pic-Time');
 
         $links = iterator_to_array($this->page('/perkelti-galerijas')->query("//*[@class='landing-sources']//a"), false);
