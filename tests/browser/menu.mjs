@@ -2,7 +2,7 @@
  * Kabineto viršutinė eilutė (paskyros meniu, albumo pasirinkimas; public/js/menu.js, popover.js, album-picker.js,
  * theme.js) ir albumų sąrašas siaurame ekrane tikroje naršyklėje su CSP.
  * Žymėjimas atkartoja app/_nav.blade.php ir app/albums.blade.php; kad šablonuose yra tos pačios klasės,
- * tikrina CabinetPhoneListTest.
+ * tikrina CabinetHeaderTest (eilutė) ir CabinetPhoneListTest (sąrašas).
  *
  *   CHROME=/kelias/iki/chrome node menu.mjs
  */
@@ -39,6 +39,7 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <script src="/js/album-picker.js" defer></script></div>
 <button class="bar__account" type="button" data-pop-open="account-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Paskyra"><span class="bar__initials">TF</span></button>
 <div class="pop pop--menu bar__menu" id="account-menu" popover="manual" role="menu" aria-label="Paskyra" tabindex="-1" data-pop-end>
+<div class="pop__head"><span class="pop__title" aria-hidden="true">Paskyra</span><button class="ghost" type="button" role="menuitem" data-pop-close>Uždaryti</button></div>
 ${['Profilis', 'Tarifas', 'Lightroom', 'Įrenginiai', 'Šiukšlinė'].map((name) => item(name)).join('')}<div class="pop__sep" role="separator"></div>
 <button class="ghost" type="button" role="menuitemcheckbox" aria-checked="false" data-theme-toggle hidden>Tamsi tema</button>
 <form method="POST" action="/revoke"><button class="ghost" type="submit" role="menuitem">Atsijungti</button></form></div></nav></header>
@@ -80,7 +81,7 @@ export async function menuChecks(browser) {
     }
 
     // Kas matoma: paskyros mygtukas, meniu eilutė, lentelės antraštė.
-    const shown = (page) => page.evaluate(() => ['.bar__account', '.bar__menu [role="menuitem"]', 'thead'].map((q) => document.querySelector(q).getClientRects().length > 0).join(' '));
+    const shown = (page) => page.evaluate(() => ['.bar__account', '.bar__menu [role="menuitem"]:not([data-pop-close])', 'thead'].map((q) => document.querySelector(q).getClientRects().length > 0).join(' '));
     const focus = (page) => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim());
 
     try {
@@ -101,6 +102,17 @@ export async function menuChecks(browser) {
             is('fokusas', await focus(page), 'Paskyra');
         });
 
+        await run('lape „Uždaryti“ pasiekiamas klaviatūra, o fokusas prasideda nuo pirmos eilutės', {}, async (page, is) => {
+            await page.focus('.bar__account');
+            await page.keyboard.press('Enter');
+            is('pirmas', await focus(page), 'Profilis');
+            await page.keyboard.press('ArrowUp');
+            is('aukštyn', await focus(page), 'Uždaryti');
+            await page.keyboard.press('Enter');
+            is('uždaryta', await shown(page), 'true false false');
+            is('fokusas', await focus(page), 'Paskyra');
+        });
+
         await run('atsijungimas iš meniu išsiunčia formą POST', {}, async (page, is) => {
             await page.click('.bar__account');
             await Promise.all([page.waitForNavigation(), page.click('form [role="menuitem"]')]);
@@ -110,6 +122,12 @@ export async function menuChecks(browser) {
         await run('be JavaScript nuorodos matomos eilute, paskyros mygtuko nėra, pavadinimas veda į sąrašą', { js: false }, async (page, is) => {
             is('matoma', await shown(page), 'false true false');
             is('plotis', await page.evaluate(() => document.documentElement.scrollWidth), 390);
+            const order = await page.evaluate(() => {
+                const box = (q) => document.querySelector(q).getBoundingClientRect();
+
+                return [box('.bar__brand').top < 20, box('.bar__crumbs').top < 20, box('.bar__menu').top >= box('.bar__crumbs').bottom, box('.bar__menu').left < 20].join(' ');
+            });
+            is('ženklas ir pavadinimas viršuje, meniu po jais', order, 'true true true true');
             await Promise.all([page.waitForNavigation(), page.click('.bar__album')]);
             is('adresas', page.url().endsWith('/list'), true);
         });
@@ -135,7 +153,7 @@ export async function menuChecks(browser) {
             is('Enter', page.url().endsWith('/album'), true);
         });
 
-        await run('kompiuteryje: 48 px eilutė, 32 px mygtukas, meniu prie jo dešinės, lentelė be telefono užrašų', { width: 1000 }, async (page, is) => {
+        await run('kompiuteryje: 48 px eilutė, meniu prie mygtuko dešinės, lentelė be telefono užrašų', { width: 1000 }, async (page, is) => {
             is('matoma', await shown(page), 'true false true');
             is('eilutė', await page.$eval('.bar', (el) => Math.round(el.getBoundingClientRect().height)), 48);
             const hidden = await page.evaluate(() => ['.table__narrow', '.table__progress'].map((q) => document.querySelector(q).getClientRects().length).join(' '));

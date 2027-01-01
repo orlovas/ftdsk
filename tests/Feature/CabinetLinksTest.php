@@ -25,8 +25,11 @@ class CabinetLinksTest extends TestCase
     {
         config(['ftdsk.billing.enabled' => true]);
 
-        $this->asDevice($this->device)->get(route('app.profile'))->assertOk()
-            ->assertSeeInOrder(['href="'.route('app.billing').'" >', __('ftdsk.nav.billing')], false);
+        $page = (string) $this->asDevice($this->device)->get(route('app.profile'))->assertOk()->getContent();
+
+        // Nuorodos viduje – jos pačios užrašas, ne bet kur žemiau rastas žodis.
+        $link = '#href="'.preg_quote(route('app.billing'), '#').'"\\s*>(?:(?!</a>).)*'.preg_quote((string) __('ftdsk.nav.billing'), '#').'#s';
+        $this->assertMatchesRegularExpression($link, $page);
     }
 
     public function test_the_plan_link_is_marked_as_current_on_the_plan_screen(): void

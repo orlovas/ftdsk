@@ -65,6 +65,35 @@ class CabinetHeaderTest extends TestCase
         $this->assertSame($one, $this->queries());
     }
 
+    /** Klasės ir žymos, kurių ieško ftdsk.css ir scriptai; tests/browser/menu.mjs žymėjimą tik atkartoja. */
+    public function test_the_header_carries_what_the_styles_and_scripts_look_for(): void
+    {
+        $html = (string) $this->screen()->assertOk()->getContent();
+
+        foreach ([
+            'class="bar bar--cabinet"', 'bar__brand', 'bar__nav', 'bar__crumbs', 'bar__crumb', 'bar__album', 'bar__title', 'bar__account', 'bar__initials', 'bar__menu',
+            'data-pop-open="album-picker"', 'data-pop-open="account-menu"', 'picker__search', 'data-album-search', 'data-album-row', 'picker__cover', 'data-album-none', 'data-theme-toggle',
+        ] as $hook) {
+            $this->assertStringContainsString($hook, $html, $hook);
+        }
+    }
+
+    /** Naujas viršus – tik kabinete: kitas puslapis su „nav“ sekcija (administravimas) lieka kaip buvęs. */
+    public function test_another_layout_with_navigation_keeps_the_old_header(): void
+    {
+        $this->blade("@extends('layouts.app') @section('title', 'x') @section('nav') <a class=\"link\">x</a> @endsection")
+            ->assertSee('bar__nav', false)
+            ->assertDontSee('bar--cabinet', false);
+    }
+
+    public function test_initials_keep_whole_letters_and_ignore_apostrophes(): void
+    {
+        $this->assertSame('TS', CabinetNav::initials('Tom Smith'));
+        $this->assertSame('TS', CabinetNav::initials("Tom's Studio"));
+        $this->assertSame('OP', CabinetNav::initials('ona.petraitiene@example.test'));
+        $this->assertSame("S\u{30C}", CabinetNav::initials("s\u{30C}aru\u{304}nas"));
+    }
+
     public function test_an_album_settings_page_only_links_back_to_its_album(): void
     {
         $this->asDevice($this->ownerDevice)->get(route('app.albums.access', ['album' => $this->album->id]))->assertOk()

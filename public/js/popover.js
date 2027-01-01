@@ -75,7 +75,10 @@
         trigger.setAttribute('aria-expanded', 'true');
         place(stack[stack.length - 1]);
 
-        var first = panel.getAttribute('role') === 'menu' ? items(panel)[0] : null;
+        // „Uždaryti“ lapo viršuje pasiekiamas rodyklėmis, bet fokusas prasideda nuo pirmos tikros eilutės.
+        var first = panel.getAttribute('role') === 'menu'
+            ? items(panel).filter(function (item) { return !item.hasAttribute('data-pop-close'); })[0]
+            : null;
         // data-pop-focus: laukas, į kurį rašoma iškart. Telefone ne – klaviatūra uždengtų lapą.
         var field = wide.matches ? panel.querySelector('[data-pop-focus]') : null;
         (field || first || panel).focus({ preventScroll: true });

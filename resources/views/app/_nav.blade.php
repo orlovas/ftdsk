@@ -1,3 +1,4 @@
+@section('bar-class', 'bar--cabinet')
 <script src="{{ asset('js/menu.js') }}?v={{ filemtime(public_path('js/menu.js')) }}"></script>
 <script src="{{ asset('js/popover.js') }}?v={{ filemtime(public_path('js/popover.js')) }}" defer></script>
 <div class="bar__crumbs">
@@ -15,7 +16,7 @@
                 @foreach ($navAlbums as $item)
                     <a class="picker__row" href="{{ $item['url'] }}" data-album-row="{{ $item['title'] }}" @if ($item['id'] === $navAlbum->id) aria-current="true" @endif>
                         @if ($item['cover'] !== null)
-                            <img class="picker__cover" src="{{ $item['cover'] }}" width="48" height="36" alt="" loading="lazy">
+                            <img class="picker__cover" src="{{ $item['cover'] }}" alt="" loading="lazy">
                         @else
                             <span class="picker__cover" aria-hidden="true"></span>
                         @endif

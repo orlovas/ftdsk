@@ -215,6 +215,8 @@
     --pop-width: 280px;
     --pop-wide: 340px;
     --picker-row: 52px;
+    --picker-cover-width: 48px;
+    --picker-cover-height: 36px;
     --bar-height: 48px;
     --avatar-size: 32px;
     --pop-sheet-height: 85%;
@@ -873,7 +875,18 @@ a {
 }
 
 :root:not([data-menu]) .bar--cabinet .bar__nav {
-    flex-wrap: wrap;
+    display: contents;
+}
+
+:root:not([data-menu]) .bar__crumbs {
+    min-height: var(--bar-height);
+    margin-left: var(--space-2);
+}
+
+@media (max-width: 999px) {
+    :root:not([data-menu]) .bar--cabinet .bar__menu {
+        flex-basis: 100%;
+    }
 }
 
 /* Be data-menu – ne langas, o eilutė puslapio srauto viduje. */
@@ -938,7 +951,7 @@ a {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: var(--touch-min);
+    min-height: var(--control-small);
     padding: 0 var(--space-3);
     border-bottom: var(--line) solid var(--color-line);
 }
@@ -985,8 +998,8 @@ a {
 
 .picker__cover {
     flex: none;
-    width: 48px;
-    height: 36px;
+    width: var(--picker-cover-width);
+    height: var(--picker-cover-height);
     object-fit: cover;
     background: var(--color-line);
 }
