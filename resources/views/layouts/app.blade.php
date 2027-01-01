@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/ftdsk.css') }}">
 @stack('styles')</head>
 <body>
-<header class="bar">
+<header class="bar @hasSection('nav') bar--cabinet @endif">
     <a class="bar__brand" href="{{ route('home') }}">{{ __('ftdsk.brand') }}</a>
     @hasSection('nav')
         <nav class="bar__nav">@yield('nav')</nav>

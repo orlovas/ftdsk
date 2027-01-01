@@ -12,9 +12,12 @@ return [
         'billing' => 'Tarifas', // RU: Тариф
         'profile' => 'Profilis',
         'trash' => 'Šiukšlinė', // RU: Корзина
-        // Telefone: mygtukas, už kurio – kabineto meniu. Juodraštis (Q-055).
-        'menu' => 'Meniu', // RU: Меню
-        'close' => 'Uždaryti', // RU: Закрыть
+        'account' => 'Paskyra', // RU: Аккаунт
+        'dark' => 'Tamsi tema', // RU: Тёмная тема
+        'sign_out' => 'Atsijungti', // RU: Выйти
+        'pick_album' => 'Pasirinkti albumą', // RU: Выбрать альбом
+        'find_album' => 'Ieškoti albumo', // RU: Найти альбом
+        'no_album' => 'Tokio albumo nėra.', // RU: Такого альбома нет.
     ],
 
     'theme' => [

@@ -34,6 +34,11 @@
             });
             group.hidden = false;
         });
+        // Kabineto meniu eilutė „Tamsi tema“ (app/_nav) – tas pats pasirinkimas vienu mygtuku.
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
+            button.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+            button.hidden = false;
+        });
     }
 
     function choose(theme) {
@@ -52,6 +57,11 @@
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-theme-choice]').forEach(function (button) {
             button.addEventListener('click', function () { choose(button.dataset.themeChoice); });
+        });
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                choose(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+            });
         });
         apply();
     });

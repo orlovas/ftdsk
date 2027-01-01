@@ -28,7 +28,7 @@
     }
 
     function items(panel) {
-        return Array.prototype.filter.call(panel.querySelectorAll('[role="menuitem"]'), function (item) {
+        return Array.prototype.filter.call(panel.querySelectorAll('[role^="menuitem"]'), function (item) {
             return item.closest('[role="menu"]') === panel && item.getClientRects().length > 0;
         });
     }
@@ -71,7 +71,9 @@
         place(stack[stack.length - 1]);
 
         var first = panel.getAttribute('role') === 'menu' ? items(panel)[0] : null;
-        (panel.querySelector('[autofocus]') || first || panel).focus({ preventScroll: true });
+        // data-pop-focus: laukas, į kurį rašoma iškart. Telefone ne – klaviatūra uždengtų lapą.
+        var field = wide.matches ? panel.querySelector('[data-pop-focus]') : null;
+        (field || first || panel).focus({ preventScroll: true });
     }
 
     document.addEventListener('click', function (event) {

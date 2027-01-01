@@ -21,11 +21,7 @@ class AlbumController extends Controller
     {
         $account = CurrentDevice::of($request)->account;
 
-        $albums = Album::withPhotoCounts()
-            ->where('account_id', $account->id)
-            ->whereNull('trashed_at')
-            ->orderByDesc('id')
-            ->get();
+        $albums = Album::listOf($account->id);
 
         $limit = $quota->limitBytes($account);
         $used = Number::fileSize($account->bytes_originals, precision: 1);

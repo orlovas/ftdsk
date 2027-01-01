@@ -26,7 +26,7 @@ class CabinetLinksTest extends TestCase
         config(['ftdsk.billing.enabled' => true]);
 
         $this->asDevice($this->device)->get(route('app.profile'))->assertOk()
-            ->assertSee('href="'.route('app.billing').'" >'.__('ftdsk.nav.billing').'</a>', false);
+            ->assertSeeInOrder(['href="'.route('app.billing').'" >', __('ftdsk.nav.billing')], false);
     }
 
     public function test_the_plan_link_is_marked_as_current_on_the_plan_screen(): void

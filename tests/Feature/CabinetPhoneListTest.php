@@ -8,7 +8,7 @@ use Tests\Support\GalleryFixtures;
 use Tests\TestCase;
 
 /**
- * Kabinetas telefone: meniu mygtukas ir albumų sąrašo kortelės (išvaizdą tikrina tests/browser/menu.mjs).
+ * Kabinetas telefone: paskyros meniu ir albumų sąrašo kortelės (išvaizdą tikrina tests/browser/menu.mjs).
  */
 class CabinetPhoneListTest extends TestCase
 {
@@ -27,12 +27,11 @@ class CabinetPhoneListTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_cabinet_pages_carry_the_menu_button_around_the_same_links(): void
+    public function test_cabinet_pages_carry_the_account_menu_with_the_same_links(): void
     {
         foreach (['app.albums', 'app.trash', 'app.devices', 'app.profile'] as $route) {
             $this->asDevice($this->ownerDevice)->get(route($route))->assertOk()
-                ->assertSeeInOrder(['js/menu.js', 'data-menu-toggle', 'class="bar__links"', 'href="'.route('app.albums').'"', 'href="'.route('app.profile').'"'], false)
-                ->assertSee('data-close="'.__('ftdsk.nav.close').'"', false);
+                ->assertSeeInOrder(['js/menu.js', 'href="'.route('app.albums').'"', 'data-pop-open="account-menu"', 'id="account-menu"', 'href="'.route('app.profile').'"', 'href="'.route('app.trash').'"'], false);
         }
     }
 
@@ -46,7 +45,7 @@ class CabinetPhoneListTest extends TestCase
             ->assertDontSee('table__progress', false);
 
         // Tie kabliukai, kuriuos stiliai dėlioja į kortelę (tests/browser/menu.mjs juos atkartoja).
-        foreach (['page--albums', 'albums__head', 'table--albums', 'table__cover', 'table__name', 'table__title', 'table__add', 'table__date', 'table__count', 'table__wide', 'table__state', 'table__access', 'bar__toggle'] as $hook) {
+        foreach (['page--albums', 'albums__head', 'table--albums', 'table__cover', 'table__name', 'table__title', 'table__add', 'table__date', 'table__count', 'table__wide', 'table__state', 'table__access', 'bar__account'] as $hook) {
             $list->assertSee($hook, false);
         }
 
