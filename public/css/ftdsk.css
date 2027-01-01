@@ -80,7 +80,6 @@
     --album-guest-row: 52px;
     --album-settings: 288px;
     --album-settings-collapsed: 48px;
-    --album-size-width: 112px;
     --album-check: 20px;
     --album-check-inset: 10px;
     --album-viewer-bar: 56px;
@@ -212,6 +211,13 @@
     /* Kabineto mygtukų, laukelių ir meniu eilučių aukštis: pirštui – visas, pelei plačiame lange – žemesnis. */
     --control-small: var(--touch-min);
     --icon-size: 16px;
+    --pop-width: 280px;
+    --pop-sheet-height: 85%;
+    --pop-enter: 4px;
+    --pop-gap: 6px;
+    --pop-edge: 8px;
+    --switch-width: 34px;
+    --switch-height: 20px;
 }
 
 @media (min-width: 1000px) and (pointer: fine) {
@@ -245,6 +251,189 @@
 
 [hidden] {
     display: none !important;
+}
+
+/* Iškylantis langas ir meniu (x-pop, public/js/popover.js). Vietą plačiame lange įrašo scenarijus. */
+.pop {
+    position: fixed;
+    inset: auto;
+    width: var(--pop-width);
+    max-width: calc(100% - 2 * var(--space-2));
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    border: var(--line) solid var(--color-line);
+    border-radius: var(--radius);
+    background: var(--color-pop);
+    color: var(--color-text);
+    box-shadow: var(--shadow-pop);
+    font-size: var(--text-small);
+}
+
+.pop:focus {
+    outline: none;
+}
+
+.pop:popover-open {
+    animation: pop-in var(--motion-pop) var(--motion-curve);
+}
+
+@keyframes pop-in {
+    from { opacity: 0; transform: translateY(calc(-1 * var(--pop-enter))); }
+}
+
+.pop__head {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border-bottom: var(--line) solid var(--color-line);
+}
+
+.pop__title {
+    font-size: var(--text-body);
+    font-weight: 600;
+}
+
+.pop__body {
+    padding: var(--space-2) var(--space-3);
+}
+
+.pop__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--control-small);
+    cursor: pointer;
+}
+
+.pop__row input[type='range'] {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--color-text);
+}
+
+/* Meniu eilutės: ženklas, žodis, dešinėje – prierašas ar varnelė. */
+.pop--menu {
+    padding: var(--space-1);
+}
+
+.pop--menu .ghost {
+    justify-content: flex-start;
+    width: 100%;
+}
+
+/* Mygtukas be rėmelio: įrankių eilutė ir langų vidus. */
+.ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--control-small);
+    padding: 0 var(--space-2);
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-small);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.ghost:hover,
+.ghost[aria-expanded='true'] {
+    background: var(--color-hover);
+}
+
+.ghost:focus-visible,
+.switch:focus-visible {
+    outline: var(--line-strong) solid var(--color-text);
+    outline-offset: var(--line-strong);
+}
+
+/* Jungiklis – tas pats checkbox, tik kitaip nupieštas. */
+.switch {
+    appearance: none;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    width: var(--switch-width);
+    height: var(--switch-height);
+    margin: 0;
+    padding: var(--line-strong);
+    background: var(--color-line);
+    cursor: pointer;
+}
+
+.switch::before {
+    content: '';
+    width: calc(var(--switch-height) - 2 * var(--line-strong));
+    height: 100%;
+    background: var(--color-on-dark);
+    transition: transform var(--motion-pop) var(--motion-curve);
+}
+
+.switch:checked {
+    background: var(--color-text);
+}
+
+.switch:checked::before {
+    background: var(--color-bg);
+    transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+}
+
+@media (max-width: 999.98px) {
+    .pop {
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        max-width: 100%;
+        max-height: var(--pop-sheet-height);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        border-width: var(--line) 0 0;
+    }
+
+    .pop::backdrop {
+        background: var(--landing-overlay-scrim);
+    }
+
+    .pop:popover-open {
+        animation-name: pop-up;
+    }
+
+    .pop__head {
+        display: flex;
+    }
+
+    @keyframes pop-up {
+        from { transform: translateY(var(--space-5)); opacity: 0; }
+    }
+}
+
+/* Naršyklė be popover: langų ir jų mygtukų nėra, nuorodos veda į savo puslapius. */
+@supports not selector(:popover-open) {
+    .pop,
+    button[data-pop-open] {
+        display: none;
+    }
+
+    /* „Rodinys“ savo puslapio neturi: dydis ir failų vardai lieka įrankių eilutėje. */
+    .album__controls .pop {
+        position: static;
+        display: block;
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .album__controls .pop__head {
+        display: none;
+    }
 }
 
 /* Kabineto ženklas (x-icon): vienas linijos stilius, spalva – teksto. */

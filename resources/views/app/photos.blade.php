@@ -118,9 +118,15 @@
                                         @endforeach
                                     </select></label>
                             @endif
-                            <label class="album__control"><input type="checkbox" data-album-files checked> {{ __('guests.files') }}</label>
-                            <label class="album__control">{{ __('ftdsk.albums.screen.size') }}
-                                <input class="album__size" type="range" min="{{ $rowMin }}" max="{{ $rowMax }}" value="{{ $row }}" data-album-size></label>
+                            <button class="ghost" type="button" data-pop-open="album-view" aria-haspopup="dialog" aria-expanded="false"><x-icon name="grid" />{{ __('ftdsk.albums.screen.view') }}</button>
+                            <x-pop id="album-view" :heading="__('ftdsk.albums.screen.view')" end>
+                                <div class="pop__body">
+                                    <label class="pop__row">{{ __('ftdsk.albums.screen.size') }}
+                                        <input type="range" min="{{ $rowMin }}" max="{{ $rowMax }}" value="{{ $row }}" data-album-size></label>
+                                    <label class="pop__row">{{ __('guests.files') }}
+                                        <input class="switch" type="checkbox" role="switch" data-album-files checked></label>
+                                </div>
+                            </x-pop>
                         </div>
                     @endif
                 </div>

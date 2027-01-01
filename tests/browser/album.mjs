@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FILES = Object.fromEntries(['js/album.js', 'js/album-select.js', 'js/album-viewer.js', 'css/album.css', 'css/ftdsk.css'].map((name) => ['/' + name, fs.readFileSync(path.join(ROOT, 'public', name), 'utf8')]));
+const FILES = Object.fromEntries(['js/popover.js', 'js/album.js', 'js/album-select.js', 'js/album-viewer.js', 'css/album.css', 'css/ftdsk.css'].map((name) => ['/' + name, fs.readFileSync(path.join(ROOT, 'public', name), 'utf8')]));
 const CSP = "default-src 'self'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
 // Eina iškart po album.js: ką matytų naršyklė, prieš piešdama pirmą kadrą.
@@ -24,7 +24,7 @@ const tiles = Array.from({ length: 12 }, (_, i) => `<li class="grid__item" style
     <i class="grid__ratio"></i><img class="grid__image" alt=""><input type="checkbox" name="photos[]" value="${i}"></span><span class="album__file">IMG_${i}.jpg</span></label></li>`).join('');
 
 const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/css/ftdsk.css"><link rel="stylesheet" href="/css/album.css"><script src="/js/album.js"></script><script src="/probe.js"></script></head>
+<link rel="stylesheet" href="/css/ftdsk.css"><link rel="stylesheet" href="/css/album.css"><script src="/js/album.js"></script><script src="/probe.js"></script><script src="/js/popover.js" defer></script></head>
 <body><main class="page page--album">
 <div class="album__head"><div class="album__narrow album__top"><a class="link album__back" href="#">← Albumai</a><button class="link link--button" type="button" data-album-js data-album-sheet-open>Nustatymai</button></div>
     <input type="hidden" id="album-url" value="https://ftd.example.test/jonas/rasa">
@@ -35,8 +35,9 @@ const HTML = `<!doctype html><html lang="lt"><head><meta charset="utf-8"><meta n
 <div class="album__main"><div class="album__tools">
     <button class="link link--button" type="button" data-album-js data-album-copy="album-file-names" data-done="Failų vardai nukopijuoti.">Kopijuoti failų vardus</button>
     <details class="album__names" data-album-nojs><summary class="link">Failų vardai</summary><p class="small" id="album-file-names">IMG_1.jpg, IMG_2.jpg</p></details>
-    <div class="album__controls album__wide" data-album-js><label class="album__control"><input type="checkbox" data-album-files checked> Failų vardai</label>
-        <label class="album__control">Dydis <input class="album__size" type="range" min="84" max="260" value="132" data-album-size></label></div></div>
+    <div class="album__controls album__wide" data-album-js><button class="ghost" type="button" data-pop-open="album-view" aria-expanded="false">Rodinys</button>
+        <div class="pop" id="album-view" popover="manual" role="dialog" aria-label="Rodinys" tabindex="-1"><div class="pop__body"><label class="pop__row">Dydis <input type="range" min="84" max="260" value="132" data-album-size></label>
+            <label class="pop__row">Failų vardai <input class="switch" type="checkbox" role="switch" data-album-files checked></label></div></div></div></div>
 <div class="album__scroll"><form style="--album-row: 132px; --album-row-phone: 92px"><ul class="grid">${tiles}</ul></form></div></div>
 <aside class="album__settings"><div class="album__settings-head"><h2 class="album__settings-title" id="album-settings">Nustatymai</h2>
     <button class="link link--button album__toggle album__wide" type="button" aria-labelledby="album-settings" data-album-js data-album-toggle></button>
@@ -69,7 +70,7 @@ function selectPage(n, undo, sections = false) {
 <div class="album__main">
 <div class="album__bar"><div class="album__tools album__selection" data-album-selection data-count="Pažymėta: :count" hidden><span class="album__heading" data-album-count role="status"></span>
     <div class="album__picked"><button class="link link--button" type="button" data-album-move="start">Į pradžią</button><button class="link link--button" type="button" data-album-move="end">Į pabaigą</button>${sections ? '<button class="link link--button album__to-section" type="button" data-album-section-open>Į skyrių…</button>' : ''}<button class="link link--button" type="button" data-album-cover-set>Viršelis</button><button class="link link--button" type="button" data-album-delete>Ištrinti</button></div><button class="link link--button album__clear" type="button" data-album-clear><span class="album__wide">Nuimti žymėjimą</span><span class="album__narrow">Baigti</span></button></div>
-<div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls"><label class="album__control">Tvarka <select class="field album__order-mode" data-album-mode><option value="name" selected>pagal pavadinimą</option><option value="time">pagal laiką</option><option value="manual">rankinė</option></select></label>${'<label class="album__control">Dydis <input class="album__size" type="range"></label>'.repeat(3)}</div></div></div>
+<div class="album__tools"><h2 class="album__heading">Pažymėjo labai.ilgas.svecio.adresas.kuris.netelpa@example.test</h2><button class="link link--button" type="button">Kopijuoti failų vardus</button><div class="album__controls"><label class="album__control">Tvarka <select class="field album__order-mode" data-album-mode><option value="name" selected>pagal pavadinimą</option><option value="time">pagal laiką</option><option value="manual">rankinė</option></select></label>${'<label class="album__control">Dydis <input type="range"></label>'.repeat(3)}</div></div></div>
 <textarea id="album-file-names" hidden>a.jpg</textarea><dl><dd class="album__cover" data-album-cover><img src="/sena.jpg" alt=""><span class="small">sena.jpg</span></dd></dl>
 <div class="album__scroll"><form method="post" action="/delete" data-album-grid data-guest="g1" data-corner="38" data-move-url="/move" data-order-url="/order" data-section-url="/section" data-section-undo-url="/section/undo" data-moved="Perkelta nuotraukų: :count" data-already="Jau ten." data-cover-url="/cover" data-cover-changed="Viršelis pakeistas." data-restore-url="/restore" data-undo="${undo}" data-failed="Nepavyko išsaugoti." data-deleted="Ištrinta nuotraukų: :count" data-restore="Atkurti" style="--album-row: 132px; --album-row-phone: 92px">
     <input type="hidden" name="_token" value="zetonas">
@@ -195,7 +196,9 @@ export async function albumChecks(browser) {
     const resize = (page, value) => page.$eval('[data-album-size]', (el, next) => { el.value = next; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
     const choose = async (page) => {
         await resize(page, 240);
+        await page.click('[data-pop-open="album-view"]');
         await page.click('[data-album-files]');
+        await page.keyboard.press('Escape');
         await page.click('[data-album-toggle]');
     };
     const chosen = { row: 240, names: false, panel: 48, rows: false };
