@@ -321,11 +321,15 @@ class LandingTest extends TestCase
         foreach ($cases as $path => $expected) {
             $html = $this->get($path)->assertOk()->getContent();
 
-            // Jokių RAW pažadų ir jokio „Be ftdsk ženklo“. Vienintelė išimtis – Sergej patvirtinta išlyga apie vieną
-            // RAW kopiją prie „Dvi kopijos“ (Q-129): ji ne pažadas, o jo apribojimas.
-            $caveat = $expected['locale'] === 'lt' ? 'RAW failų saugome tik vieną kopiją.' : 'RAW files are stored as a single copy only.';
-            $this->assertSame(1, substr_count($html, $caveat));
-            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', str_replace($caveat, '', $html));
+            // RAW – tik trijose patvirtintose vietose (Sergej, 2026-12-30): tarifo eilutėje, pastaboje po ja ir „Dvi kopijos“
+            // išlygoje (Q-129), kiekvienoje po vieną kartą. Jokio „Be ftdsk ženklo“.
+            $allowedRaw = $expected['locale'] === 'lt'
+                ? ['RAW failų saugome tik vieną kopiją.', 'RAW failai iki 1 TB', 'Saugome vieną RAW failų kopiją.']
+                : ['RAW files are stored as a single copy only.', 'RAW files up to 1 TB', 'RAW files are stored as a single copy.'];
+            foreach ($allowedRaw as $allowed) {
+                $this->assertSame(1, substr_count($html, $allowed), $allowed);
+            }
+            $this->assertDoesNotMatchRegularExpression('/\braw\b/i', str_replace($allowedRaw, '', $html));
             $this->assertStringNotContainsString('ženkl', mb_strtolower($html));
             $this->assertStringNotContainsString('branding', mb_strtolower($html));
             $this->assertStringNotContainsString('watermark', mb_strtolower($html));
@@ -419,13 +423,15 @@ class LandingTest extends TestCase
 
                 $this->assertStringNotContainsString($cta, $html);
                 $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $html, $pricingSection));
-                $this->assertSame(1, substr_count($pricingSection[0], 'landing-plan__cta'));
+                $this->assertSame(2, substr_count($pricingSection[0], 'landing-plan__cta'));
                 $this->assertStringNotContainsString('mailto:', $pricingSection[0]);
+                $this->assertStringNotContainsString('href="'.route('login').'"', $pricingSection[0]);
 
-                // Antroje plano kortelėje (ftdsk+) neturi būti jokios CTA nuorodos į /login ar kitur.
+                // ftdsk+ kortelėje – tik registracijos mygtukas ir eilutė, nuo kada bus galima pirkti.
                 preg_match_all('/<div class="landing-plan">.*?<\/ul>\s*(.*?)\s*<\/div>/s', $pricingSection[0], $planMatches);
                 $this->assertCount(2, $planMatches[1]);
-                $this->assertSame('', trim($planMatches[1][1]));
+                $this->assertSame(1, substr_count($planMatches[1][1], '<a '));
+                $this->assertStringContainsString('<a href="'.route('register').'" class="landing-btn landing-btn--primary landing-plan__cta">'.__('landing.cta.start_free', [], $locale).'</a>', $planMatches[1][1]);
             }
 
             // Net ir kai LANDING_SIGNUP_URL nurodytas, #kainos sekcijoje nėra nuorodos į /login.
@@ -433,7 +439,7 @@ class LandingTest extends TestCase
             $customHtml = $this->get('/')->assertOk()->getContent();
             $this->assertSame(1, preg_match('/<section id="kainos"[^>]*>.*?<\/section>/s', $customHtml, $customPricing));
             $this->assertStringNotContainsString('href="'.route('login').'"', $customPricing[0]);
-            $this->assertSame(1, substr_count($customPricing[0], 'landing-plan__cta'));
+            $this->assertSame(2, substr_count($customPricing[0], 'href="https://ftd.sk/register"'));
         }
 
         // Mygtukas priklauso nuo pirkimo, ne nuo el. pašto (Sergej, 2026-12-21): išjungtas – nėra; įjungtas – svečiui
