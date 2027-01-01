@@ -24,6 +24,7 @@
         @endif
 
         <div class="landing-footer__col">
+            <a href="{{ $pricingUrl }}">{{ __('landing.nav.pricing') }}</a>
             <a href="{{ route('legal.terms') }}">{{ __('landing.footer.terms') }}</a>
             <a href="{{ route('legal.privacy') }}">{{ __('landing.footer.privacy') }}</a>
             @if ($reportUrl !== null)

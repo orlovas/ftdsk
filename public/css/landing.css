@@ -878,7 +878,88 @@
     line-height: 1.6;
 }
 
+.landing-pricing__more {
+    margin: var(--space-3) 0 0;
+}
+
+/* Vidiniai vieši puslapiai („/kainos“) */
+.landing-page {
+    padding-top: var(--landing-hero-top);
+    padding-bottom: var(--space-6);
+}
+
+.landing-page__lead {
+    max-width: var(--landing-lead-sample-max);
+    margin: var(--space-3) 0 var(--space-5);
+    font-size: var(--landing-text-lead);
+    line-height: 1.55;
+    color: var(--color-body);
+}
+
+.landing-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.landing-table th,
+.landing-table td {
+    padding: var(--space-3) var(--space-2);
+    border-bottom: var(--line) solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.landing-table th:first-child,
+.landing-table td:first-child {
+    padding-left: 0;
+}
+
+.landing-table thead th {
+    font-size: var(--landing-text-sub);
+}
+
+.landing-table tbody th {
+    font-weight: 400;
+    color: var(--color-body);
+}
+
+.landing-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.landing-page__blocks {
+    margin-top: var(--space-6);
+    line-height: 1.6;
+}
+
+.landing-page__sub {
+    margin: 0 0 var(--space-2);
+    font-size: var(--landing-text-sub);
+}
+
 @media (max-width: 860px) {
+    .landing-table {
+        font-size: var(--text-small);
+    }
+
+    .landing-table thead th {
+        font-size: var(--text-body);
+    }
+
+    .landing-table thead td {
+        width: 33%;
+    }
+
+    .landing-table thead th:last-child {
+        width: 36%;
+    }
+
     .landing-wrap,
     .landing-cover-wrap {
         padding-inline: var(--landing-pad-m);

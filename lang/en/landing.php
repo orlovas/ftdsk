@@ -125,6 +125,7 @@ return [
     ],
 
     'pricing' => [
+        'compare' => 'Compare the plans in full',
         'title' => 'Pricing',
         'free' => [
             'name' => 'Free',
@@ -195,6 +196,89 @@ return [
                 'q' => 'What does ftdsk not have?',
                 'a' => 'ftdsk has no video, photo printing, store, watermarks or custom domains. Galleries open at name.ftd.sk.',
             ],
+        ],
+    ],
+
+    'pricing_page' => [
+        'title' => 'Pricing',
+        'lead' => 'Two plans: free and ftdsk+. Prices are final – :company is not registered for VAT.',
+        'rows' => [
+            'month' => [
+                'label' => 'Price per month',
+                'free' => ':zero',
+                'plus' => ':monthly',
+            ],
+            'year' => [
+                'label' => 'Price per year',
+                'free' => ':zero',
+                'plus' => ':yearly (save :savings)',
+            ],
+            'storage' => [
+                'label' => 'Photo storage',
+                'free' => ':free',
+                'plus' => 'Unlimited for photos you deliver to clients',
+            ],
+            'raw' => [
+                'label' => 'RAW files',
+                'free' => '–',
+                'plus' => 'Up to :raw_total, single copy',
+            ],
+            'albums' => [
+                'label' => 'Albums',
+                'free' => 'Unlimited',
+                'plus' => 'Unlimited',
+            ],
+            'devices' => [
+                'label' => 'Connected devices',
+                'free' => 'Up to :devices',
+                'plus' => 'Unlimited',
+            ],
+            'address' => [
+                'label' => 'Gallery address name.ftd.sk',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+            'hearts' => [
+                'label' => 'Favorites and selection',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+            'slideshow' => [
+                'label' => 'Slideshows',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+            'pin' => [
+                'label' => 'Downloads with a PIN',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+            'copies' => [
+                'label' => 'Two copies of originals in the EU',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+            'upload' => [
+                'label' => 'Browser upload',
+                'free' => '✓',
+                'plus' => '✓',
+            ],
+        ],
+        'credit' => [
+            'title' => 'Already paying for Pixieset or Pic-Time?',
+            'text' => 'We credit up to :months full months you have paid for in advance there: send us the invoice or a screenshot. Credited once, from the day ftdsk+ is activated, and not combined with invitation terms.',
+        ],
+        'ended' => [
+            'title' => 'When ftdsk+ ends',
+            'text' => 'Uploaded photos and galleries stay visible, and new uploads follow the free plan limits. We keep RAW files for another :raw_days days and then delete them, with warnings :notice_first and :notice_last days before.',
+        ],
+        'missing' => [
+            'title' => 'What ftdsk does not have',
+            'text' => 'Video, photo printing, a store, watermarks or custom domains.',
+        ],
+        'buyers' => [
+            'title' => 'Who can buy',
+            'text' => 'For now, we only sell ftdsk+ to buyers with a Lithuanian address. The free plan is for everyone.',
         ],
     ],
 
